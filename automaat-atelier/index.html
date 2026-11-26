@@ -1241,7 +1241,7 @@ const tlkXo=(i)=>D.tlkPerp?Math.min(TLK_XO,(D.tlkG&&D.tlkG[i])||0):0; // schuive
 function buildBallEye(depth){ const g=buildEye(depth), b=new THREE.SphereGeometry(2.4,16,12); b.translate(0,-(depth||D.hTab-D.t/2),0); return merge([g,b]); }
 // kruisstuk: blokje met een gat langs z (pen door de lipjes van het vorige segment) en een spil langs x die in de lagerbus van het volgende segment draait
 const eyeR=()=>D.v6?Math.max(D.t/2,D.rh+1.6):D.t/2; /* 6.0: liggende ogen met minstens 1,6 mm wand (4 printlijnen) */
-function buildCross3(){ const cb=2, /* 2,6 botste met het eind van de ligger */ sh=shapeFrom([[-cb,-cb],[cb,-cb],[cb,cb],[-cb,cb]]); sh.holes.push(circlePath(0,0,D.rh)); const b=plateXY(sh,4.8); return merge(D.tiles?[b,tubeX(0.01,1.3,1.9,2.5,0,0),tubeX(0.01,1.0,2.5,3.3,0,0),tubeX(0.01,1.3,3.3,7.2,0,0)]:[b,tubeX(0.01,1.3,1.9,8.2,0,0)]); } /* met ligger: groefje vóór de lagerbus voor de borgclip */
+function buildCross3(){ const cb=2, /* 2,6 botste met het eind van de ligger */ cy=D.v6?2.6:cb, /* 6.0: opzij 1,6 mm wand naast het pengat */ sh=shapeFrom([[-cb,-cb],[cb,-cb],[cb,cy],[-cb,cy]]); sh.holes.push(circlePath(0,0,D.rh)); const b=plateXY(sh,4.8); return merge(D.tiles?[b,tubeX(0.01,1.3,1.9,2.5,0,0),tubeX(0.01,1.0,2.5,3.3,0,0),tubeX(0.01,1.3,3.3,7.2,0,0)]:[b,tubeX(0.01,1.3,1.9,8.2,0,0)]); } /* met ligger: groefje vóór de lagerbus voor de borgclip */
 // borgclip: schijfje met sleuf, zijwaarts in het groefje van de spil geschoven en op de voorkant van de lagerbus gelijmd
 function buildSpindleClip(){ const R=2.3, rh=1.15, sw=1.05, y0=-Math.sqrt(R*R-sw*sw), pts=[]; const a0=Math.atan2(y0,sw), a1=Math.atan2(y0,-sw)+2*Math.PI; for(let k=0;k<=28;k++){ const a=a0+(a1-a0)*k/28; pts.push([R*Math.cos(a),Math.min(1.7,R*Math.sin(a))]); } /* bovenkant vlak: de vleugelrand van het vorige segment loopt erover */ pts.push([-sw,-Math.sqrt(rh*rh-sw*sw)]); const b0=Math.PI+Math.asin(Math.sqrt(rh*rh-sw*sw)/rh), b1=2*Math.PI-Math.asin(Math.sqrt(rh*rh-sw*sw)/rh); for(let k=0;k<=16;k++){ const a=b0-(b0-(b1-2*Math.PI))*k/16; pts.push([rh*Math.cos(a),rh*Math.sin(a)]); } const sh=shapeFrom(dedupe(pts)); const g=plateYZ(sh,0.8); return g; } /* met ligger: spil houdt op in de lagerbus (daarachter begint de ligger) */
 function cylBetween(a,b,r){ const d=b.clone().sub(a), L=d.length(), g=new THREE.CylinderGeometry(r,r,L,14); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()))); const m=a.clone().add(b).multiplyScalar(0.5); g.translate(m.x,m.y,m.z); return g; }
@@ -1269,7 +1269,7 @@ function buildRodBall(L){ const r=ROD.w/2, rc=BALL.ro-0.1, pts=[]; for(let k=0;k
   const spc=dedupe(sp); spc.push(spc[0]); const ring=new THREE.LatheGeometry(spc.map(p=>new THREE.Vector2(p[0],p[1])),36); ring.rotateX(Math.PI/2);
   const g=merge([plateXY(s,ROD.t),ring]); g.userData.hg=true; /* zoals de kantelstang: de bovenpen klemt in het stangkruisje, niet in de stang */ return g; }
 // stangkruisje (mini-cardan) bovenaan de vleugelstangen: pen langs z voor de stang, twee asjes langs de span in het oogvorkje
-function buildUBlock(){ const sh=shapeFrom([[-2,-2],[2,-2],[2,2],[-2,2]]); sh.holes.push(circlePath(0,0,D.rh)); return merge([plateXY(sh,5.4),tubeX(0.01,1.2,2,4.6,0,0),tubeX(0.01,1.2,-4.6,-2,0,0)]); }
+function buildUBlock(){ const by=D.v6?2.4:2, sh=shapeFrom([[-2,-2],[2,-2],[2,by],[-2,by]]); /* 6.0: 1,4 mm wand boven het liggende pengat (meer raakt tuimelaar 3; onder en opzij geen ruimte: segment 2 en de tanden van het oogvorkje) */ sh.holes.push(circlePath(0,0,D.rh)); return merge([plateXY(sh,5.4),tubeX(0.01,1.2,2,4.6,0,0),tubeX(0.01,1.2,-4.6,-2,0,0)]); }
 function buildForkTab(x,depth){ const w=D.v6?2.15:2.6, wt=D.v6?1.0:w, yt=-depth+w*0.6, pts=[[-wt,0],[-wt,Math.min(-0.5,yt+1.2)],[-w,yt]]; for(let k=0;k<=16;k++){ const a=Math.PI+Math.PI*k/16; pts.push([w*Math.cos(a),-depth+w*Math.sin(a)]); } pts.push([w,yt],[wt,Math.min(-0.5,yt+1.2)],[wt,0]); /* 6.0: tand boven het asje smaller (3 mm), het stangoog naast het kruisje zwaait er langs */ /* 6.0: smallere tand, het stangoog naast het kruisje schuurt er anders langs */
   const sh=shapeFrom(dedupe(pts)); sh.holes.push(circlePath(0,-depth,1.35)); const g=plateYZ(sh,3); g.translate(x,0,0); return g; }
 function buildEyeFork(depth,dw){ const z0=D.v6?-1.0:-3.75, pad=dw?padGeo(-5.3,5.3,z0,3.75,dw):(()=>{ const b=new THREE.BoxGeometry(10.6,1.5,3.75-z0); b.translate(0,-0.75,(z0+3.75)/2); return b; })(); /* 6.0: lijmvlak houdt op naast de tand: daar komt het stangoog langs */ return merge([pad,buildForkTab(3.8,depth)]); }
@@ -1793,9 +1793,45 @@ function tagCodes(t){ const cs=new Set(); asm.traverse(o=>{ if(o.isMesh&&o.userD
 function tagLabelC(t){ const cs=tagCodes(t), l=tagLabel(t); return cs.length&&cs.length<=3?cs.join('/')+' '+l:l; }
 function finalizePart(p){ if(p.printGeo) p.printGeo.dispose(); if(!p.rot0) p.rot0=p.rot.clone(); const ko=P.orient&&P.orient[p.id]; if(ko!=null&&ORIENTS[ko]){ p.rot=new THREE.Matrix4().multiplyMatrices(ORIENTS[ko](),p.rot0); p.userRot=true; } else if(D&&D.v6&&p.kind!=='box') autoOrient(p); /* stand door de gebruiker gekozen (printbedcontrole) gaat voor */
   const g=p.geo.clone(); g.applyMatrix4(p.rot); g.computeBoundingBox();
-  const bb=g.boundingBox; g.translate(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2); g.computeBoundingBox();
-  p.printGeo=g; const s=g.boundingBox.getSize(new THREE.Vector3()); p.size=[s.x,s.z,s.y];
+  const bb=g.boundingBox, off=new THREE.Vector3(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2); g.translate(off.x,off.y,off.z); g.computeBoundingBox();
+  p.printGeo=g; p.prOff=off; teardropPrint(p); const s=g.boundingBox.getSize(new THREE.Vector3()); p.size=[s.x,s.z,s.y];
   p.vol=Math.abs(signedVol(g.attributes.position.array))/1000; p.mi=massInfo(p.geo); }
+// 6.0: liggende pengaten (in de printstand) als druppel: bovenin een punt van 45°, zodat er niets doorzakt en de ronde onderkant (waar de pen draait) op maat blijft.
+// De punt is afgeknot op 1,2 × de straal (brugje van 0,4 mm). Alleen in de printvorm; het model in de simulatie houdt ronde gaten. Klapt er een driehoek om, dan een kleinere punt (of niets).
+function teardropPrint(p){ if(!D||!D.v6||D.horse||!M||!M.hinges||M.pinsPending||!p.printGeo||p._tdG===p.printGeo||!p.prOff) return 0; if(p.printGeo.index) return 0; const hs=partHoles(p); p._tdG=p.printGeo; p._tdSig=M.hinges.length; p.td=0; p.tdLog=[]; if(!hs.length) return 0;
+  const g=p.printGeo, R=new THREE.Matrix4().extractRotation(p.rot), C45=Math.cos(Math.PI/4); let a=g.attributes.position.array, grown=false;
+  const tri=(b,t)=>{ const ux=b[t+3]-b[t],uy=b[t+4]-b[t+1],uz=b[t+5]-b[t+2],wx=b[t+6]-b[t],wy=b[t+7]-b[t+1],wz=b[t+8]-b[t+2]; return [uy*wz-uz*wy,uz*wx-ux*wz,ux*wy-uy*wx]; };
+  const flipped=(a0,b,ts)=>[...ts].filter(t=>{ const A=tri(a0,t*9), la=Math.hypot(...A); if(la<1e-3) return false; const B=tri(b,t*9); return A[0]*B[0]+A[1]*B[1]+A[2]*B[2]<0; });
+  for(const h0 of hs){ const c=h0.c.clone().applyMatrix4(p.rot).add(p.prOff), u=h0.u.clone().applyMatrix4(R).normalize(); if(Math.abs(u.y)>=0.35) continue;
+    const w=new THREE.Vector3(0,1,0).addScaledVector(u,-u.y).normalize(), r=h0.r, mv=[];
+    for(let i=0;i<a.length;i+=3){ const dx=a[i]-c.x, dy=a[i+1]-c.y, dz=a[i+2]-c.z, t=dx*u.x+dy*u.y+dz*u.z; if(Math.abs(t)>h0.half+0.6) continue; const qx=dx-t*u.x, qy=dy-t*u.y, qz=dz-t*u.z, rho=Math.hypot(qx,qy,qz); if(Math.abs(rho-r)>0.03) continue;
+      const cf=(qx*w.x+qy*w.y+qz*w.z)/rho; if(cf<=C45+1e-6) continue; const ph=Math.acos(Math.min(1,cf)), nr=Math.min(r/Math.cos(Math.PI/4-ph),1.2*r/Math.cos(ph)); /* afgeknot op 1,2 r: brugje van 0,4 mm, meer wand boven het gat */ mv.push([i,qx/rho,qy/rho,qz/rho,nr-rho]); }
+    if(!mv.length){ p.tdLog.push('geen rand'); continue; } const ts=new Set(); for(const m of mv) ts.add(Math.floor(m[0]/9)); let done=false;
+    for(const f of [1,0.6,0.3]){ const b=a.slice(); for(const [i,x,y,z,dr] of mv){ b[i]+=x*dr*f; b[i+1]+=y*dr*f; b[i+2]+=z*dr*f; }
+      let fl=flipped(a,b,ts); if(!fl.length){ a=b; done=true; break; }
+      const nb=tdRetri(a,b,fl,u); if(nb){ a=nb; grown=true; done=true; break; } p.tdLog.push('omgeklapt f'+f); }
+    if(done) p.td++; }
+  if(p.td){ if(grown){ for(const k of Object.keys(g.attributes)) if(k!=='position') g.deleteAttribute(k); g.setAttribute('position',new THREE.BufferAttribute(a,3)); } else { g.attributes.position.array.set(a); g.attributes.position.needsUpdate=true; } g.computeBoundingBox(); g.computeVertexNormals(); } return p.td; }
+// eindvlak opnieuw in driehoeken: het vlakke stuk (loodrecht op de gatas) rond de omgeklapte driehoeken, met dezelfde randpunten (blijft dicht)
+function tdRetri(a,b,fl,u){ const K=(arr,i)=>Math.round(arr[i]*1e4)+','+Math.round(arr[i+1]*1e4)+','+Math.round(arr[i+2]*1e4), nT=a.length/9;
+  const nrm=(t)=>{ const o=t*9, ux=a[o+3]-a[o],uy=a[o+4]-a[o+1],uz=a[o+5]-a[o+2],wx=a[o+6]-a[o],wy=a[o+7]-a[o+1],wz=a[o+8]-a[o+2], n=[uy*wz-uz*wy,uz*wx-ux*wz,ux*wy-uy*wx], l=Math.hypot(...n); return l<1e-12?null:n.map(v=>v/l); };
+  const em=new Map(), pos=new Map(); for(let t=0;t<nT;t++) for(let e=0;e<3;e++){ const i=t*9+e*3, j=t*9+((e+1)%3)*3, pk=K(a,i), qk=K(a,j), k=pk<qk?pk+'|'+qk:qk+'|'+pk; let l=em.get(k); if(!l) em.set(k,l=[]); l.push(t); if(!pos.has(pk)) pos.set(pk,[b[i],b[i+1],b[i+2]]); }
+  const inC=new Set(), comps=[];
+  for(const t0 of fl){ if(inC.has(t0)) continue; const n0=nrm(t0); if(!n0||Math.abs(n0[0]*u.x+n0[1]*u.y+n0[2]*u.z)<0.99) return null; const d0=n0[0]*a[t0*9]+n0[1]*a[t0*9+1]+n0[2]*a[t0*9+2], C=[t0]; inC.add(t0);
+    for(let k=0;k<C.length;k++){ const t=C[k]; for(let e=0;e<3;e++){ const pk=K(a,t*9+e*3), qk=K(a,t*9+((e+1)%3)*3); for(const t2 of em.get(pk<qk?pk+'|'+qk:qk+'|'+pk)){ if(inC.has(t2)) continue; const n2=nrm(t2); if(!n2||n2[0]*n0[0]+n2[1]*n0[1]+n2[2]*n0[2]<0.9999) continue; if(Math.abs(n0[0]*a[t2*9]+n0[1]*a[t2*9+1]+n0[2]*a[t2*9+2]-d0)>1e-3) continue; inC.add(t2); C.push(t2); } } }
+    comps.push({C,n:n0}); }
+  const out=[]; for(let t=0;t<nT;t++) if(!inC.has(t)) for(let q=0;q<9;q++) out.push(b[t*9+q]);
+  for(const {C,n} of comps){ const cnt=new Map(); for(const t of C) for(let e=0;e<3;e++){ const pk=K(a,t*9+e*3), qk=K(a,t*9+((e+1)%3)*3), k=pk<qk?pk+'|'+qk:qk+'|'+pk; cnt.set(k,(cnt.get(k)||0)+1); }
+    const nx=new Map(); for(const t of C) for(let e=0;e<3;e++){ const pk=K(a,t*9+e*3), qk=K(a,t*9+((e+1)%3)*3); if(cnt.get(pk<qk?pk+'|'+qk:qk+'|'+pk)!==1) continue; if(nx.has(pk)) return null; nx.set(pk,qk); }
+    const loops=[], seen=new Set(); for(const s0 of nx.keys()){ if(seen.has(s0)) continue; const L=[]; let k=s0; while(!seen.has(k)){ seen.add(k); L.push(k); k=nx.get(k); if(k===undefined) return null; } if(k!==s0) return null; loops.push(L); }
+    const N=new THREE.Vector3(...n), e1=new THREE.Vector3(Math.abs(N.x)<0.9?1:0,Math.abs(N.x)<0.9?0:1,0).cross(N).normalize(), e2=N.clone().cross(e1);
+    const to2=(k)=>{ const P=pos.get(k); return new THREE.Vector2(P[0]*e1.x+P[1]*e1.y+P[2]*e1.z,P[0]*e2.x+P[1]*e2.y+P[2]*e2.z); };
+    const L2=loops.map(L=>L.map(to2)), ar=L2.map(l=>Math.abs(THREE.ShapeUtils.area(l))); let oi=0; ar.forEach((v,i)=>{ if(v>ar[oi]) oi=i; });
+    const keys=[loops[oi],...loops.filter((_,i)=>i!==oi)].flat(), outer=L2[oi], holes=L2.filter((_,i)=>i!==oi), faces=THREE.ShapeUtils.triangulateShape(outer.map(v=>v.clone()),holes.map(h=>h.map(v=>v.clone())));
+    if(!faces.length) return null; const V2=[outer,...holes].flat(), used=new Set(faces.flat()); /* earcut laat punten op een rechte rand weg: terugzetten, anders sluit de zijkant niet meer aan */
+    for(let v=0;v<V2.length;v++){ if(used.has(v)) continue; const P=V2[v]; let hit=false; for(let fi=0;fi<faces.length&&!hit;fi++){ const f=faces[fi]; for(let e=0;e<3;e++){ const i=f[e], j=f[(e+1)%3], k=f[(e+2)%3], A=V2[i], B=V2[j], dx=B.x-A.x, dy=B.y-A.y, L2=dx*dx+dy*dy; if(L2<1e-12) continue; const t=((P.x-A.x)*dx+(P.y-A.y)*dy)/L2; if(t<=1e-6||t>=1-1e-6) continue; const ex=A.x+t*dx-P.x, ey=A.y+t*dy-P.y; if(ex*ex+ey*ey>1e-8) continue; faces.splice(fi,1,[i,v,k],[v,j,k]); used.add(v); hit=true; break; } } if(!hit) return null; }
+    for(const f of faces){ const P=f.map(i=>pos.get(keys[i])); const ux=P[1][0]-P[0][0],uy=P[1][1]-P[0][1],uz=P[1][2]-P[0][2],wx=P[2][0]-P[0][0],wy=P[2][1]-P[0][1],wz=P[2][2]-P[0][2], d=(uy*wz-uz*wy)*n[0]+(uz*wx-ux*wz)*n[1]+(ux*wy-uy*wx)*n[2]; const ord=d<0?[P[0],P[2],P[1]]:P; for(const q of ord) out.push(q[0],q[1],q[2]); } }
+  return new Float32Array(out); }
 function massInfo(geo){ const a=geo.attributes.position.array; let V=0,A=0,cx=0,cy=0,cz=0;
   for(let i=0;i<a.length;i+=9){ const v=(a[i]*(a[i+4]*a[i+8]-a[i+5]*a[i+7])-a[i+1]*(a[i+3]*a[i+8]-a[i+5]*a[i+6])+a[i+2]*(a[i+3]*a[i+7]-a[i+4]*a[i+6]))/6;
     const ux=a[i+3]-a[i],uy=a[i+4]-a[i+1],uz=a[i+5]-a[i+2],wx=a[i+6]-a[i],wy=a[i+7]-a[i+1],wz=a[i+8]-a[i+2];
@@ -2242,7 +2278,7 @@ function appendGeo(g,items){ const m=merge([g,...items]); for(const k of Object.
 // welk onderdeel zit aan de onderkant en welk aan de bovenkant van de stapel (per wang, niet per onderdeel: een vork uit één stuk heeft twee wangen)
 function endBodies(h){ const iv=[]; for(const x of h.cl) for(const v of (x.iv&&x.iv.length?x.iv:[[x.lo,x.hi]])) iv.push({b:x.body,x,lo:v[0],hi:v[1]}); if(!iv.length) return {lo:null,hi:null};
   let a=iv[0], z=iv[0]; for(const v of iv){ if(v.lo<a.lo) a=v; if(v.hi>z.hi) z=v; } return {lo:a.b,hi:z.b,loX:a.x,hiX:z.x}; }
-function planRetention(){ const H=(M.hinges||[]).filter(h=>h.cl.length&&h.bodies>=2), key=(m,pt)=>{ const v=pt.clone().applyMatrix4(new THREE.Matrix4().copy(m.matrixWorld).invert()); return m.geometry.uuid+':'+[v.x,v.y,v.z].map(a=>Math.round(a*5)).join(','); };
+function planRetention(){ for(const h of (M.hinges||[])) for(const x of h.cl) x.inv0=new THREE.Matrix4().copy(x.m.matrixWorld).invert(); /* stand 0: voor de gatenlijst (druppelgaten, printcontrole) */ const H=(M.hinges||[]).filter(h=>h.cl.length&&h.bodies>=2), key=(m,pt)=>{ const v=pt.clone().applyMatrix4(new THREE.Matrix4().copy(m.matrixWorld).invert()); return m.geometry.uuid+':'+[v.x,v.y,v.z].map(a=>Math.round(a*5)).join(','); };
   const partGeo=new Set(), mirr=new Map(); for(const p of PARTS){ partGeo.add(p.geo); const src=p.geo.userData&&p.geo.userData.mirrorSrc; if(src) mirr.set(src,(mirr.get(src)||[]).concat([p])); }
   const free=new Set(), want=[];
   const okG=(g)=>g&&(partGeo.has(g)||mirr.has(g));
@@ -2703,7 +2739,7 @@ function orientGeo(g){ const a=g.attributes.position.array, nT=a.length/9, vid=n
   const nA=g.attributes.normal?g.attributes.normal.array:null, cA=g.attributes.color?g.attributes.color.array:null; let nf=0;
   for(let t=0;t<nT;t++){ if(fl[t]*sgn[comp[t]]>0) continue; nf++; for(const arr of [a,nA,cA]){ if(!arr) continue; const i=t*9; for(let q=0;q<3;q++){ const x=arr[i+3+q]; arr[i+3+q]=arr[i+6+q]; arr[i+6+q]=x; } } if(nA){ const i=t*9; for(let q=0;q<9;q++) nA[i+q]=-nA[i+q]; } }
   g.attributes.position.needsUpdate=true; if(nA) g.attributes.normal.needsUpdate=true; if(cA) g.attributes.color.needsUpdate=true; g.userData._os=null; return nf; }
-function fixWinding(list){ let n=0; for(const p of list){ if(p._wOK===p.geo) continue; if(!p.geo.index&&badWinding(p.geo)){ orientGeo(p.geo); finalizePart(p); n++; } p._wOK=p.geo; } return n; }
+function fixWinding(list){ let n=0; for(const p of list){ if(D&&D.v6&&!D.horse&&M.hinges&&!M.pinsPending&&p.printGeo&&p._tdSig!==M.hinges.length) finalizePart(p); /* druppelgaten bijwerken als de pennen na het opbouwen nog veranderd zijn */ if(p._wOK===p.geo) continue; if(!p.geo.index&&badWinding(p.geo)){ orientGeo(p.geo); finalizePart(p); n++; } p._wOK=p.geo; } return n; }
 
 // losse stukken in een onderdeel: deelvormen (via gedeelde hoekpunten) die elkaar raken of overlappen tellen als één stuk
 function partIslands(g){ const a=g.attributes.position.array, nT=a.length/9; if(!nT) return {n:0,vols:[]}; const map=new Map(), vid=new Int32Array(nT*3);
@@ -2733,11 +2769,11 @@ function polyDist2(A,B){ if(A.some(([x,y])=>inPoly2(B,x,y))||B.some(([x,y])=>inP
   let d=1e9; for(const [P,Q] of [[A,B],[B,A]]) for(const [x,y] of P) for(let i=0,j=Q.length-1;i<Q.length;j=i++) d=Math.min(d,segD2(x,y,Q[j][0],Q[j][1],Q[i][0],Q[i][1])); return d; }
 function polyArea2(P){ let s=0; for(let i=0,j=P.length-1;i<P.length;j=i++) s+=(P[j][0]+P[i][0])*(P[j][1]-P[i][1]); return Math.abs(s)/2; }
 // pengaten van een onderdeel, in zijn eigen assen (uit de scharnieranalyse, stand 0); linkse spiegeldelen via hun bron
-function partHoles(p){ if(p._holes) return p._holes; const out=[], seen=new Set(); if(!M.hinges) return out; const src=p.geo.userData&&p.geo.userData.mirrorSrc;
+function partHoles(p){ if(p._holes&&p._holesM===M.hinges&&p._holesN===(M.hinges||[]).length) return p._holes; const out=[], seen=new Set(); if(!M.hinges) return out; const src=p.geo.userData&&p.geo.userData.mirrorSrc;
   for(const h of M.hinges){ if(!h.pinLen) continue; for(const x of h.cl){ const g=x.m.geometry, mir=g!==p.geo&&src&&g===src; if(g!==p.geo&&!mir) continue;
-      const inv=new THREE.Matrix4().copy(x.m.matrixWorld).invert(), a=h.P.clone().addScaledVector(h.u,x.lo).applyMatrix4(inv), b=h.P.clone().addScaledVector(h.u,x.hi).applyMatrix4(inv); if(mir){ a.x=-a.x; b.x=-b.x; }
-      const c=a.clone().add(b).multiplyScalar(0.5), k=[c.x,c.y,c.z].map(v=>Math.round(v*2)).join(','); if(seen.has(k)) continue; seen.add(k); const L=a.distanceTo(b); if(L<0.3) continue; out.push({c,u:b.clone().sub(a).normalize(),half:L/2,r:D.rh}); } }
-  p._holes=out; return out; }
+      const inv=x.inv0||new THREE.Matrix4().copy(x.m.matrixWorld).invert(), a=h.P.clone().addScaledVector(h.u,x.lo).applyMatrix4(inv), b=h.P.clone().addScaledVector(h.u,x.hi).applyMatrix4(inv); if(mir){ a.x=-a.x; b.x=-b.x; }
+      const c=a.clone().add(b).multiplyScalar(0.5), L=a.distanceTo(b); if(L<0.3) continue; const uu=b.clone().sub(a).normalize(); if(out.some(o=>o.c.distanceTo(c)<0.6&&Math.abs(o.u.dot(uu))>0.95)) continue; /* zelfde gat (links/rechts gespiegeld): op afstand, niet op afronding */ out.push({c,u:uu,half:L/2,r:D.rh}); } }
+  if(!M.pinsPending){ p._holes=out; p._holesM=M.hinges; p._holesN=M.hinges.length; } return out; } /* pas vastleggen als alle pennen bekend zijn */
 function orientedGeo(p,rot){ const g=p.geo.clone(); g.applyMatrix4(rot); g.computeBoundingBox(); const bb=g.boundingBox, off=new THREE.Vector3(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2); g.translate(off.x,off.y,off.z); return {g,off}; }
 // alle snijpunten langs een straal; diepte tellen (in/uit) zodat overlappende deelvormen niet als wand tellen
 function triGrid(a,c){ const cells=new Map(); let mn=[1e9,1e9,1e9]; for(let i=0;i<a.length;i+=3) for(let q=0;q<3;q++) mn[q]=Math.min(mn[q],a[i+q]); mn=mn.map(v=>v-c);
@@ -2969,9 +3005,9 @@ let pinTok=0;
 function runPinsAsync(){ if(!M.pinsPending||D.horse||!M.pinList) return runPins(); const tok=++pinTok, MM=M, pins=M.pinList.slice(), t00=performance.now(); let meshes=null, idx=0; M.hinges=[]; M.pinsAsync=true;
   const step=()=>{ if(tok!==pinTok||MM!==M||!M.pinsPending) return; poseAny(0); asm.updateMatrixWorld(true); if(!meshes) meshes=hingeMeshes(); const t0=performance.now(); while(idx<pins.length&&performance.now()-t0<25) fitOnePin(pins[idx++],meshes);
     if(idx<pins.length){ poseAny(curTheta); asm.updateMatrixWorld(true); setTimeout(step,0); return; }
-    planRetention(); poseAny(curTheta); M.pinsAsync=false; M.pinsPending=false; window.__pinMs=Math.round(performance.now()-t00); renderParts(); renderHinges(); if(viewMode==='bed') buildBedScene(); };
+    planRetention(); poseAny(curTheta); M.pinsAsync=false; M.pinsPending=false; for(const q of PARTS){ q._holes=null; teardropPrint(q); } window.__pinMs=Math.round(performance.now()-t00); renderParts(); renderHinges(); if(viewMode==='bed') buildBedScene(); };
   setTimeout(step,0); }
-function runPins(){ if(!M.pinsPending) return; M.pinsPending=false; const t0=performance.now(); fitPins(); window.__pinMs=Math.round(performance.now()-t0); renderParts(); renderHinges(); if(viewMode==='bed') buildBedScene(); }
+function runPins(){ if(!M.pinsPending) return; M.pinsPending=false; const t0=performance.now(); fitPins(); for(const q of PARTS){ q._holes=null; teardropPrint(q); } window.__pinMs=Math.round(performance.now()-t0); renderParts(); renderHinges(); if(viewMode==='bed') buildBedScene(); }
 function scheduleRebuild(){ clearTimeout(rbTimer); rbTimer=setTimeout(()=>rebuild(false),90); }
 function analyzeOnly(){ if(D.horse){ hAnalyze(); renderStatus(); hRenderForces(); hRenderReal(); return; } analyze(); renderStatus(); renderForces(); renderReal(); }
 function rebuild(reframe){
@@ -3337,7 +3373,7 @@ async function doStageExport(){ runPins(); fixWinding(PARTS); const msg=document
   let dl=null; try{ if(window.claude&&window.claude.use) dl=await window.claude.use('downloads'); }catch(e){ dl=null; }
   if(dl){ try{ await dl.save({filename:fname,data:blob}); msg.textContent=`Opgeslagen: ${fname}`; }catch(err){ msg.textContent='Downloaden lukt hier niet.'; } }
   else { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); msg.textContent=`Download gestart: ${fname} (${files.length-1} onderdelen + LEESMIJ).`; } }
-async function doTestExport(){ runPins(); const msg=document.getElementById('exportMsg'), tp=testParts(); const files=tp.map((p,i)=>({name:`proef_${String(i+1).padStart(2,'0')}_${p.id}.stl`,data:stlBinary(p.printGeo,p.name)}));
+async function doTestExport(){ runPins(); fixWinding(PARTS); const msg=document.getElementById('exportMsg'), tp=testParts(); const files=tp.map((p,i)=>({name:`proef_${String(i+1).padStart(2,'0')}_${p.id}.stl`,data:stlBinary(p.printGeo,p.name)}));
   files.push({name:'LEESMIJ_PROEF.txt',data:new TextEncoder().encode(testReadme())}); const blob=zip(files), fname=`proefprintset-${P.preset}.zip`;
   let dl=null; try{ if(window.claude&&window.claude.use) dl=await window.claude.use('downloads'); }catch(e){ dl=null; }
   if(dl){ try{ await dl.save({filename:fname,data:blob}); msg.textContent=`Opgeslagen: ${fname}`; }catch(err){ msg.textContent='Downloaden lukt hier niet.'; } }
