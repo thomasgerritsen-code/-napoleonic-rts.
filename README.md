@@ -2,6 +2,24 @@
 
 Een browser-RTS geïnspireerd door klassieke Napoleontische strategiespellen. De game draait in HTML5 Canvas + JavaScript en wordt vóór iedere GitHub Pages-release automatisch getest in Chromium.
 
+## Simpele 2.5D-veldslag (`simple/`)
+
+Een aparte, lichte versie in gewoon JavaScript: één pagina (`simple/index.html`)
+en zeven kleine modules in `simple/js/`, zonder bouwstap. Open
+`/simple/index.html`. Frankrijk (blauw) tegen Groot-Brittannië (rood, de
+computer) op een slagveld met weg, bossen en een dorp, getekend met de
+Blender-sprites uit `graphics-lab/assets/`.
+
+- Tik of klik een regiment om het te kiezen, tik op de kaart om te marcheren,
+  tik een vijand om aan te vallen. Sleep om rond te kijken, knijp of scroll om
+  te zoomen. De frontrichting kies je door vanaf een plek te slepen (muis) of
+  je vinger even stil te houden en dan te slepen (telefoon).
+- Bataljons vuren salvo's met kruitdamp, kanonnen schieten op afstand, huzaren
+  chargeren. Verliezen en vuur kosten moreel; een gebroken regiment vlucht en
+  verzamelt zich weer als het veilig is.
+- Knoppen: Alle, Colonne/Linie, Halt, Charge, pauze, snelheid 1×/2×/3×.
+- Getest in `tests/simple-2.5d.spec.js`.
+
 ## v1.4.7 — startmenu
 
 De game opent eerst een licht startscherm met **Singleplayer** en **Multiplayer**.

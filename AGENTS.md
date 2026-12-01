@@ -6,6 +6,11 @@ de een heel als de ander pusht.
 
 ## Waar het werk nu heen gaat (besluit van de eigenaar, 10 november 2026)
 
+- Sinds 1 december 2026: de eigenaar wil een simpele 2.5D-versie in JavaScript.
+  Die staat los in `simple/` (ES-modules `.mjs`, geen bouwstap, hergebruikt de
+  sprites uit `graphics-lab/assets/`). Nieuw werk aan het spel gaat daarheen;
+  houd hem klein, overzichtelijk en snel op de telefoon. Test met
+  `tests/simple-2.5d.spec.js`.
 - De webversie (JavaScript: `play.html`, `src/`) wordt weer verder gebouwd, met
   voorrang voor snelheid (vloeiend spelen, ook op de telefoon) en de 2.5D-weergave
   (`?view=iso`: `src/systems/rendering/iso-view-v1.js`, `iso-gl-scene-v1.js`,

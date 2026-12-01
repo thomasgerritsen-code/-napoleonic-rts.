@@ -1,0 +1,124 @@
+const { test, expect, devices } = require('@playwright/test');
+test.describe.configure({ timeout: 120000 });
+
+// The simple 2.5D battle (simple/index.html): one page, plain JavaScript.
+async function open(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/simple/index.html');
+  await page.waitForFunction(() => window.__SIMPLE__?.game && document.getElementById('loading').hidden, null, { timeout: 60000 });
+  return errors;
+}
+// Screen point of a regiment's centre (feet), for taps.
+const screenOf = (page, pick) => page.evaluate(pick => {
+  const S = window.__SIMPLE__, reg = S.game.regs.find(r => r.side === pick.side && r.kind === pick.kind);
+  const cam = S.cam, { W, H } = S.renderer.size();
+  const u = reg.units[Math.floor(reg.units.length / 3)];
+  return { id: reg.id, x: (u.x - cam.x) * cam.zoom + W / 2, y: (u.y - cam.y) * cam.zoom * 0.5 + H / 2 };
+}, pick);
+
+test('the battle loads with both armies drawn from the Blender sprites', async ({ page }) => {
+  const errors = await open(page);
+  const s = await page.evaluate(() => { const S = window.__SIMPLE__; return {
+    regs: S.game.regs.map(r => r.side + ':' + r.kind), units: S.game.units.length, drawn: S.renderer.stats.drawn,
+    props: S.game.world.props.length, atlases: Object.keys(S.assets.fr).length };
+  });
+  expect(s.regs.filter(r => r.startsWith('fr')).length).toBe(6);
+  expect(s.regs.filter(r => r.startsWith('br')).length).toBe(7);
+  expect(s.units).toBeGreaterThan(200);
+  expect(s.drawn).toBeGreaterThan(50);
+  expect(s.props).toBeGreaterThan(100);
+  expect(s.atlases).toBe(11);
+  expect(errors).toEqual([]);
+});
+
+test('a click selects a French battalion, a click on the ground marches it there, a click on a foe attacks', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { window.__SIMPLE__.paused = true; });
+  const own = await screenOf(page, { side: 'fr', kind: 'inf' });
+  await page.mouse.click(own.x, own.y);
+  expect(await page.evaluate(() => [...window.__SIMPLE__.game.selected].map(r => r.id))).toEqual([own.id]);
+  await page.mouse.click(own.x, own.y - 120);
+  const dest = await page.evaluate(id => window.__SIMPLE__.game.regs.find(r => r.id === id).dest, own.id);
+  expect(dest).not.toBeNull();
+  await page.evaluate(() => { window.__SIMPLE__.paused = false; window.__SIMPLE__.advance(4); });
+  const moved = await page.evaluate(id => { const r = window.__SIMPLE__.game.regs.find(r => r.id === id); return r.y; }, own.id);
+  expect(moved).toBeLessThan(dest.y + 40);
+  // A foe: bring the camera over the British line and click one of theirs.
+  await page.evaluate(() => { const S = window.__SIMPLE__, b = S.game.regs.find(r => r.side === 'br' && r.kind === 'inf'); S.cam.x = b.x; S.cam.y = b.y + 30; S.paused = true; });
+  const foe = await screenOf(page, { side: 'br', kind: 'inf' });
+  await page.mouse.click(foe.x, foe.y);
+  expect(await page.evaluate(id => window.__SIMPLE__.game.regs.find(r => r.id === id).target?.id, own.id)).toBe(foe.id);
+  expect(errors).toEqual([]);
+});
+
+test('the order bar: all, column and back, halt and charge', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { window.__SIMPLE__.paused = true; });
+  await page.getByRole('button', { name: 'Alle' }).click();
+  expect(await page.evaluate(() => window.__SIMPLE__.game.selected.size)).toBe(6);
+  await page.getByRole('button', { name: 'Colonne' }).click();
+  expect(await page.evaluate(() => [...window.__SIMPLE__.game.selected].filter(r => r.kind === 'inf').every(r => r.formation === 'column'))).toBe(true);
+  await page.getByRole('button', { name: 'Linie' }).click();
+  expect(await page.evaluate(() => [...window.__SIMPLE__.game.selected].filter(r => r.kind === 'inf').every(r => r.formation === 'line'))).toBe(true);
+  await page.getByRole('button', { name: 'Halt' }).click();
+  expect(await page.evaluate(() => [...window.__SIMPLE__.game.selected].every(r => !r.dest && !r.target))).toBe(true);
+  // Charge with a foe picked: the hussars go in.
+  const charged = await page.evaluate(() => {
+    const S = window.__SIMPLE__, cav = S.game.regs.find(r => r.side === 'fr' && r.kind === 'cav'), foe = S.game.regs.find(r => r.side === 'br' && r.kind === 'gun');
+    S.game.selected.clear(); S.game.selected.add(cav); cav.target = foe; return cav.id;
+  });
+  await page.getByRole('button', { name: 'Charge' }).click();
+  expect(await page.evaluate(id => window.__SIMPLE__.game.regs.find(r => r.id === id).charging, charged)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('left to itself the battle is fought out: volleys, losses, a rout and an end', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const S = window.__SIMPLE__;
+    // The French line holds and fires where it stands; the British come on.
+    S.advance(600);
+    const g = S.game;
+    return { over: g.over, volleys: g.stats.volleys, kills: g.stats.kills, corpses: g.corpses.length, smokeCap: g.smoke.length <= 420 };
+  });
+  expect(r.volleys).toBeGreaterThan(10);
+  expect(r.kills).toBeGreaterThan(30);
+  expect(r.corpses).toBeGreaterThan(30);
+  expect(r.smokeCap).toBe(true);
+  expect(r.over).not.toBeNull();
+  await expect(page.locator('#end')).toBeVisible();
+  await page.locator('#endBtn').click();
+  await expect(page.locator('#end')).toBeHidden();
+  expect(await page.evaluate(() => window.__SIMPLE__.game.regs.length)).toBe(13);
+  expect(errors).toEqual([]);
+});
+
+test('on a phone: tap to select and march, one finger pans, two fingers pinch', async ({ browser }) => {
+  const context = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await context.newPage();
+  const errors = await open(page);
+  await page.evaluate(() => { window.__SIMPLE__.paused = true; });
+  const own = await screenOf(page, { side: 'fr', kind: 'inf' });
+  await page.touchscreen.tap(own.x, own.y);
+  expect(await page.evaluate(() => window.__SIMPLE__.game.selected.size)).toBe(1);
+  await page.touchscreen.tap(own.x, own.y - 150);
+  expect(await page.evaluate(id => !!window.__SIMPLE__.game.regs.find(r => r.id === id).dest, own.id)).toBe(true);
+  // Touch gestures by pointer events (as a finger sends them).
+  const cam0 = await page.evaluate(() => ({ ...window.__SIMPLE__.cam }));
+  await page.evaluate(() => {
+    const c = document.getElementById('field'), ev = (type, id, x, y) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, isPrimary: id === 1 }));
+    ev('pointerdown', 1, 200, 400); ev('pointermove', 1, 200, 340); ev('pointermove', 1, 200, 300); ev('pointerup', 1, 200, 300);
+  });
+  const cam1 = await page.evaluate(() => ({ ...window.__SIMPLE__.cam }));
+  expect(cam1.y).toBeGreaterThan(cam0.y);
+  await page.evaluate(() => {
+    const c = document.getElementById('field'), ev = (type, id, x, y) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+    ev('pointerdown', 1, 150, 400); ev('pointerdown', 2, 250, 400); ev('pointermove', 1, 100, 400); ev('pointermove', 2, 300, 400); ev('pointerup', 1, 100, 400); ev('pointerup', 2, 300, 400);
+  });
+  const cam2 = await page.evaluate(() => ({ ...window.__SIMPLE__.cam }));
+  expect(cam2.zoom).toBeGreaterThan(cam1.zoom * 1.5);
+  expect(errors).toEqual([]);
+  await context.close();
+});
