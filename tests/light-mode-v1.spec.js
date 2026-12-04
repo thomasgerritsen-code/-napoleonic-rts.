@@ -27,7 +27,9 @@ test("light mode loads only the base sheets, and a troop type's when one appears
   expect(await page.evaluate(() => window.__LIGHT_MODE__.on)).toBe(true);
   const unique = [...new Set(sheets)];
   for (const variant of ['fr2:', 'fr3:', 'br2:', 'br3:', 'frc2:', 'wds:', 'wdh:', 'wrb:']) expect(unique.some(s => s.startsWith(variant))).toBe(false);
-  for (const base of ['fr:infantry', 'br:infantry', 'frc:cavalry', 'frg:gun', 'fr:dig']) expect(unique).toContain(base);
+  for (const base of ['fr:infantry', 'br:infantry', 'frc:cavalry', 'frg:gun']) expect(unique).toContain(base);
+  // Digging, the gallop and melee, a gunner's march: when first needed.
+  for (const late of ['fr:dig', 'frc:cavfight', 'fra:gunner2']) expect(unique).not.toContain(late);
   // A grenadier on the field: his uniform's sheets follow, he wears the base until then.
   await page.evaluate(() => {
     const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
@@ -63,4 +65,27 @@ test('the start menu switch is remembered and reaches the battle', async ({ page
   await page.goto('/play.html?view=iso&mode=singleplayer');
   await page.waitForFunction(() => window.__LIGHT_MODE__);
   expect(await page.evaluate(() => [window.__LIGHT_MODE__.on, window.__LIGHT_MODE__.reason])).toEqual([true, 'saved']);
+});
+
+test('light mode: horse at the gallop trots until its gallop sheet is in, then gallops; village in eight headings, ground as WebP', async ({ page }) => {
+  const requests = []; page.on('request', r => requests.push(r.url()));
+  const { errors } = await open(page, 'licht=1');
+  expect(requests.some(u => u.includes('village-light.json'))).toBe(true);
+  expect(requests.some(u => u.includes('ground-light.webp'))).toBe(true);
+  expect(requests.some(u => /_cavfight_atlas/.test(u))).toBe(false);
+  expect(await page.evaluate(() => window.__ISO_VIEW_V1__.stats().villageKinds)).toBeGreaterThan(5);
+  // A hussar charging: drawn at once (with a stand-in), the gallop sheet follows.
+  await page.evaluate(() => {
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
+    const men = []; for (let i = 0; i < 6; i++) men.push(createUnit('france', 'cavalry', tc.x + 160 + i * 30, tc.y + 80));
+    camera.x = tc.x + 230; camera.y = tc.y + 80; window.__riders = men;
+    for (const u of men) { u.chargeStartedAt = elapsed; u.charging = true; u.targetX = u.x + 400; u.targetY = u.y; }
+    window.__ISO_VIEW_V1__.stats().missing = 0;
+  });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => ({ late: window.__ISO_VIEW_V1__.stats().lateSheets || 0, missing: [...(window.__ISO_VIEW_V1__.stats().missingNames || [])] }));
+  expect(r.missing.filter(n => /gallop|slash|rear/.test(n))).toEqual([]);
+  expect(r.late).toBeGreaterThan(0);                  // the gallop sheet came
+  expect(requests.some(u => /frc_iso_cavfight_atlas/.test(u))).toBe(true);
+  expect(errors).toEqual([]);
 });

@@ -231,8 +231,25 @@
     for (const p of parts) for (const a of Object.keys(p.sheet.animations)) byAnim.set(a, p);
     return { ...parts[0], byAnim };
   }
-  const load = (key, kinds) => Promise.all(kinds.map(k => loadSheet(key, k))).then(indexAtlas)
-    .then(a => { view.atlases[key] = a; });
+  // Lichte modus: the sheets of rarer moments (horse at the gallop and in the
+  // melee, a gunner's march and fall) wait until one is first drawn (lateParts).
+  const LATE = new Set(['cavfight', 'gunner2']), lateParts = new Map();
+  const load = (key, kinds) => {
+    const now = LIGHT ? kinds.filter(k => !LATE.has(k)) : kinds, later = kinds.filter(k => !now.includes(k));
+    return Promise.all(now.map(k => loadSheet(key, k))).then(indexAtlas)
+      .then(a => { a.key = key; view.atlases[key] = a; if (later.length) lateParts.set(key, later); });
+  };
+  // Load a sheet's late parts into its atlas (once).
+  function loadLate(atlas) {
+    const kinds = lateParts.get(atlas.key); if (!kinds || atlas.lateLoading) return;
+    atlas.lateLoading = true;
+    Promise.all(kinds.map(k => loadSheet(atlas.key, k)))
+      .then(parts => { for (const p of parts) for (const a of Object.keys(p.sheet.animations)) atlas.byAnim.set(a, p); lateParts.delete(atlas.key); view.stats.lateSheets = (view.stats.lateSheets || 0) + parts.length; })
+      .catch(error => console.warn('iso: later blad', atlas.key, error))
+      .finally(() => { atlas.lateLoading = false; });
+  }
+  // Until it is in: the nearest move the sheet already has.
+  const STAND_IN = { gallop: 'trot', slash: 'trot', rear: 'idle', die: 'idle', diefwd: 'idle', dieside: 'idle', march: 'haul' };
   const INFANTRY = ['infantry', 'fallen', 'combat', 'morale'];
   // A gun's model (troops-v1) by its sprite suffix.
   const GUN_MODEL = { heavy12: '12', howitzer: 'h', horseart: 'l' };
@@ -270,7 +287,7 @@
     const horse = LIGHT ? [] : ['fr', 'br'].flatMap(p => [p + 'c2', p + 'co']).concat(global.NRTS_CONFIG?.troops ? ['frck', 'frcl', 'brcg'] : []);
     const guns = !LIGHT && global.NRTS_CONFIG?.troops ? ['fr', 'br'].flatMap(p => Object.values(GUN_MODEL).map(m => [p + 'g' + m, 'gun' + m])) : [];
     // Base digging and wildlife first; cosmetic uniform variations follow in two bounded streams.
-    const extra = (LIGHT ? ['fr', 'br'] : looks).map(k => () => loadSheet(k, 'dig').then(part => { view.atlases[k + ':dig'] = indexAtlas([part]); }))
+    const extra = (LIGHT ? [] : looks).map(k => () => loadSheet(k, 'dig').then(part => { view.atlases[k + ':dig'] = indexAtlas([part]); }))
       .concat(global.NRTS_CONFIG?.wildlife && !LIGHT ? [() => load('wds', ['stag']), () => load('wdh', ['hind']), () => load('wrb', ['rabbit'])] : [])
       .concat(looks.filter(k => k.length > 2).map(k => () => load(k, INFANTRY)))
       .concat(horse.map(k => () => load(k, ['cavalry', 'cavfight'])))
@@ -296,7 +313,8 @@
   // The whole battlefield rendered in Blender (scripts/render-iso-gamemap.py).
   function loadGround() {
     const dir = ASSETS + 'iso/game/';
-    return fetch(dir + 'ground.json').then(r => { if (!r.ok) throw new Error('iso: grond ontbreekt'); return r.json(); }).then(meta => meta && loadImage(dir + meta.image)
+    // Lichte modus: the same ground as WebP (scripts/make-light-assets.py), half the bytes.
+    return fetch(dir + 'ground.json').then(r => { if (!r.ok) throw new Error('iso: grond ontbreekt'); return r.json(); }).then(meta => meta && loadImage(dir + (LIGHT ? 'ground-light.webp' : meta.image))
       .then(img => {
         view.ground = { ...meta, img, k: meta.pxPerM / meta.gamePxPerM, pad: meta.padTop || 0 };
         const R = meta.relief;
@@ -312,7 +330,8 @@
   // Village buildings: one sheet per kind with 16 headings (scripts/render-iso-village.py).
   function loadVillage() {
     const dir = ASSETS + 'iso/village/';
-    return fetch(dir + 'village.json').then(r => r.json()).then(m => Promise.all(Object.entries(m.kinds)
+    // Lichte modus: eight headings instead of sixteen (scripts/make-light-village.py), half the bytes.
+    return fetch(dir + (LIGHT ? 'village-light.json' : 'village.json')).then(r => r.json()).then(m => Promise.all(Object.entries(m.kinds)
       .map(([kind, meta]) => loadImage(dir + meta.image).then(image => [kind, { ...meta, image }])))
       .then(list => { view.village = { kinds: Object.fromEntries(list), pxPerM: m.pxPerM, headings: m.headings }; }))
       ;
@@ -841,6 +860,12 @@
     try { return fn(); } finally { drawHouseV069 = base; }
   }
   function drawSprite(atlas, anim, f, x, y, k, pose) {
+    if (atlas && !atlas.byAnim.has(anim) && lateParts.has(atlas.key)) {
+      loadLate(atlas);
+      const cut = anim.lastIndexOf('_'), stand = STAND_IN[anim.slice(0, cut)] + anim.slice(cut);
+      const list = atlas.byAnim.get(stand)?.sheet.animations[stand];
+      if (list) { anim = stand; f = f % list.length; }
+    }
     const src = atlas && atlas.byAnim.get(anim), name = src && src.sheet.animations[anim] && src.sheet.animations[anim][f];
     if (!name) { view.stats.missing++; if (view.missingNames.size < 20) view.missingNames.add((atlas ? '' : 'noatlas:') + anim); return false; }
     const fr = src.sheet.frames[name].frame, p = src.sheet.meta.pivot, s = src.scale || 1;
@@ -1153,6 +1178,11 @@
     if (action === 'parry') return [key, 'aim_' + actionDir, actionAge < .12 ? 0 : 1];
     if (action === 'recoil') return [key, 'charge_' + actionDir, actionAge < .1 ? 0 : 1];
     const dk = view.atlases[key + ':dig'] ? key + ':dig' : p + ':dig';
+    // Lichte modus: the digging sheet comes with the first spade (normal poses until then).
+    if (LIGHT && (m.digging || m.parapet) && !view.atlases[p + ':dig'] && !wanted.has(p + ':dig') && assetState.ready) {
+      wanted.add(p + ':dig');
+      loadSheet(p, 'dig').then(part => { view.atlases[p + ':dig'] = indexAtlas([part]); }).catch(() => wanted.delete(p + ':dig'));
+    }
     if (m.digging && !m.moving && !u.routing && view.atlases[dk]) {
       // Each man at his own pace through set, push, lever, lift, throw and back.
       return [dk, 'dig_' + DIRS[dirOf(m.digging.facing)], Math.floor(now / 0.28 + hash(u.id, 6) * 6) % 6];
