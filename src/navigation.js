@@ -4,6 +4,9 @@ const NAV_CELL = 52;
 const navBuckets = new Map();
 const navColumns = new Map();
 let navStats = { buckets: 0, overlapCorrections: 0 };
+// Which rebuild a man was put in a bucket by, and that bucket's cell (the
+// overlap pass reads these to know whom another man's neighbours held).
+let navRebuilds = 0;
 
 function navKey(x, y) {
   return `${Math.floor(x / NAV_CELL)},${Math.floor(y / NAV_CELL)}`;
@@ -12,9 +15,11 @@ function navKey(x, y) {
 function rebuildSpatialHash() {
   navBuckets.clear();
   navColumns.clear();
+  navRebuilds++;
   for (const u of units) {
     if (u.dead) continue;
     const cx = Math.floor(u.x / NAV_CELL), cy = Math.floor(u.y / NAV_CELL);
+    u.navCx = cx; u.navCy = cy; u.navRebuild = navRebuilds;
     let column = navColumns.get(cx);
     if (!column) { column = new Map(); navColumns.set(cx, column); }
     let bucket = column.get(cy);
