@@ -8,6 +8,7 @@ import { think } from './ai.mjs';
 import { makeRenderer, makeCamera, clampCamera } from './render.mjs';
 import { installInput } from './input.mjs';
 import { makeAudio } from './audio.mjs';
+import { makeHud } from './hud.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('field');
@@ -22,6 +23,7 @@ async function start() {
   state.assets = assets;
   newBattle(state.seed);
   installInput(canvas, state);
+  state.hud = makeHud(state, $);
   $('loading').hidden = true;
   let last = performance.now(), acc = 0;
   function frame(now) {
@@ -38,6 +40,7 @@ async function start() {
     state.renderer.draw(state.game, state.cam, state.ui);
     const { W, H } = state.renderer.size();
     audio.play(state.game, state.cam, W, H, state.side);
+    state.hud?.update(now);
     hud();
     requestAnimationFrame(frame);
   }
@@ -47,6 +50,8 @@ async function start() {
 function newBattle(seed) {
   const world = makeWorld(seed);
   const ground = paintGround(world);
+  state.ground = ground;
+  state.hud?.reset();
   const game = newGame(world, seed);
   game.assets = state.assets;
   state.game = game;
@@ -56,7 +61,7 @@ function newBattle(seed) {
   clampCamera(state.cam, W, H);
   $('end').hidden = true;
   state.lastMessage = 0;
-  show('Tik een regiment aan en tik op de kaart om te marcheren. Tik een vijand om aan te vallen.');
+  if (!state.hud || !state.hud.tipsLeft()) show('Tik een regiment aan en tik op de kaart om te marcheren. Tik een vijand om aan te vallen.');
 }
 
 // ---- the bar, the order buttons, messages and the end ----
@@ -123,6 +128,8 @@ addEventListener('resize', () => { if (!state.renderer) return; state.renderer.r
 // Tests: run the battle ahead without drawing.
 state.advance = seconds => { for (let t = 0; t < seconds && !state.game.over; t += STEP) { step(state.game, STEP); think(state.game, 'br', STEP); } };
 state.sim = sim;
+state.show = text => show(text);
+state.onCamera = () => { const { W, H } = state.renderer.size(); clampCamera(state.cam, W, H); };
 state.reset = () => newBattle(state.seed);
 // For tests and curious players: window.__SIMPLE__.
 window.__SIMPLE__ = state;

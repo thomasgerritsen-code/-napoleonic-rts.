@@ -192,3 +192,34 @@ test('atmosphere: ensigns, flying round shot, wounded crawling back, wind-blown 
   await expect(page.locator('#soundBtn')).toHaveText('🔇');
   expect(errors).toEqual([]);
 });
+
+test('controls: the panel tells about the chosen regiment, the minimap moves the view, a box and a double tap select', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { window.__SIMPLE__.paused = true; });
+  await expect(page.locator('#info')).toBeHidden();
+  const own = await screenOf(page, { side: 'fr', kind: 'inf' });
+  await page.mouse.click(own.x, own.y);
+  await expect(page.locator('#info')).toBeVisible();
+  await expect(page.locator('#info b')).toHaveText(/ligne|léger/);
+  await expect(page.locator('#info')).toContainText('man');
+  await expect(page.locator('#info')).toContainText('Moreel');
+  // Double click: every battalion of foot.
+  await page.waitForTimeout(450); await page.mouse.dblclick(own.x, own.y);
+  expect(await page.evaluate(() => [...window.__SIMPLE__.game.selected].filter(r => r.kind === 'inf').length)).toBe(4);
+  await expect(page.locator('#info b')).toHaveText('4 regimenten');
+  // A box over open ground with nothing chosen.
+  await page.evaluate(() => window.__SIMPLE__.game.selected.clear());
+  const box = await page.evaluate(() => {
+    const S = window.__SIMPLE__, { W, H } = S.renderer.size(), regs = S.game.regs.filter(r => r.side === 'fr' && r.kind === 'inf').slice(0, 2);
+    const pts = regs.flatMap(r => r.units).map(u => [(u.x - S.cam.x) * S.cam.zoom + W / 2, (u.y - S.cam.y) * S.cam.zoom * 0.5 + H / 2]);
+    return { x0: Math.min(...pts.map(p => p[0])) - 10, y0: Math.min(...pts.map(p => p[1])) - 30, x1: Math.max(...pts.map(p => p[0])) + 10, y1: Math.max(...pts.map(p => p[1])) + 10 };
+  });
+  await page.mouse.move(box.x0, box.y0); await page.mouse.down(); await page.mouse.move((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2); await page.mouse.move(box.x1, box.y1); await page.mouse.up();
+  expect(await page.evaluate(() => window.__SIMPLE__.game.selected.size)).toBeGreaterThanOrEqual(2);
+  // The minimap: a click at its top brings the view to the British side.
+  const before = await page.evaluate(() => window.__SIMPLE__.cam.y);
+  const mm = await page.locator('#minimap').boundingBox();
+  await page.mouse.click(mm.x + mm.width / 2, mm.y + mm.height * 0.15);
+  expect(await page.evaluate(() => window.__SIMPLE__.cam.y)).toBeLessThan(before - 100);
+  expect(errors).toEqual([]);
+});

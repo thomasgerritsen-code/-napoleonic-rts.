@@ -50,9 +50,20 @@ export function installInput(canvas, state) {
     });
     state.onOrder?.('march', at);
   }
+  let lastTap = { at: 0, reg: null };
   function tap(p, e) {
     const reg = hitRegiment(p.x, p.y), game = state.game;
-    if (reg && reg.side === state.side) { select(reg, e.shiftKey || e.ctrlKey || e.metaKey); return; }
+    if (reg && reg.side === state.side) {
+      // Two taps on a regiment: every regiment of its kind.
+      const now = performance.now();
+      if (lastTap.reg === reg && now - lastTap.at < 380) {
+        game.selected.clear();
+        for (const r of game.regs) if (r.side === state.side && r.kind === reg.kind && !r.routing) game.selected.add(r);
+        state.onSelect?.(); lastTap = { at: 0, reg: null }; return;
+      }
+      lastTap = { at: now, reg };
+      select(reg, e.shiftKey || e.ctrlKey || e.metaKey); return;
+    }
     if (reg && game.selected.size) {
       for (const own of game.selected) orderAttack(own, reg);
       state.onOrder?.('attack', reg);
@@ -102,14 +113,19 @@ export function installInput(canvas, state) {
     if (gesture.kind === 'tap' && moved > MOVE_PX) {
       clearTimeout(gesture.timer);
       // Mouse: a left drag from open ground with regiments selected sets their front; else the map moves.
-      if (gesture.mouse && gesture.button === 0 && !gesture.onUnit && state.game.selected.size) {
+      if (gesture.mouse && gesture.button === 0 && !gesture.onUnit && state.game.selected.size && !e.shiftKey) {
         gesture.kind = 'face'; gesture.a = world(gesture.start);
+      } else if (gesture.mouse && gesture.button === 0 && !gesture.onUnit) {
+        // Left drag over open ground with nothing chosen (or with Shift): a box round regiments.
+        gesture.kind = 'box'; gesture.add = e.shiftKey;
       } else gesture.kind = 'pan';
     }
     if (gesture.kind === 'pan') {
       cam.x -= (p.x - gesture.last.x) / cam.zoom; cam.y -= (p.y - gesture.last.y) / (cam.zoom * SQ); clampCamera(cam, W, H);
     } else if (gesture.kind === 'face') {
       state.ui.drag = { a: gesture.a, b: world(p) };
+    } else if (gesture.kind === 'box') {
+      state.ui.box = { x0: gesture.start.x, y0: gesture.start.y, x1: p.x, y1: p.y };
     }
     gesture.last = p;
   });
@@ -125,6 +141,15 @@ export function installInput(canvas, state) {
       // Right click: march / attack, as many RTS games do.
       const reg = hitRegiment(p.x, p.y);
       if (reg && reg.side !== state.side) { for (const own of state.game.selected) orderAttack(own, reg); } else marchTo(world(p));
+    } else if (gesture.kind === 'box') {
+      const { W, H } = size(), cam = state.cam, game = state.game;
+      const x0 = Math.min(gesture.start.x, p.x), x1 = Math.max(gesture.start.x, p.x), y0 = Math.min(gesture.start.y, p.y), y1 = Math.max(gesture.start.y, p.y);
+      if (!gesture.add) game.selected.clear();
+      for (const r of game.regs) {
+        if (r.side !== state.side || r.routing) continue;
+        if (r.units.some(u => { const [X, Y] = toScreen(cam, W, H, u.x, u.y); return X >= x0 && X <= x1 && Y >= y0 && Y <= y1; })) game.selected.add(r);
+      }
+      state.ui.box = null; state.onSelect?.();
     } else if (gesture.kind === 'face') {
       const a = gesture.a, b = world(p);
       if (dist(a, b) > 3) marchTo(a, Math.atan2(b.y - a.y, b.x - a.x)); else marchTo(a);

@@ -167,6 +167,11 @@ export function makeRenderer(canvas, assets, ground) {
     }
     for (const reg of game.regs) drawBanner(game, cam, reg, ui.selected.has(reg));
     if (ui.drag) drawDrag(cam, ui.drag);
+    if (ui.box) {
+      const b = ui.box; ctx.strokeStyle = 'rgba(255,225,120,.9)'; ctx.fillStyle = 'rgba(255,225,120,.12)'; ctx.lineWidth = 1.5;
+      ctx.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));
+      ctx.strokeRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));
+    }
     stats.ms = stats.ms * 0.9 + (performance.now() - t0) * 0.1;
   }
 

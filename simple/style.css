@@ -54,3 +54,20 @@ button:disabled { opacity: .45; }
 #formations[hidden] { display: none; }
 #formations button { flex: 1 1 0; max-width: 140px; background: var(--panel); }
 #status.warn { border-color: #e0663a; color: #ffd2b8; }
+
+#info { position: fixed; left: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 52px); display: flex; flex-direction: column;
+  gap: 3px; padding: 8px 10px; min-width: 190px; max-width: 260px; background: var(--panel); border: 1px solid var(--edge);
+  border-radius: 10px; font-size: 13px; pointer-events: none; }
+#info[hidden] { display: none; }
+#info b { color: var(--gold); font-size: 14px; }
+#info .meter { height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+#info .meter i { display: block; height: 100%; }
+#minimap { position: fixed; right: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 52px); width: 128px; height: 144px;
+  border: 1px solid var(--edge); border-radius: 8px; background: #34452a; touch-action: none; cursor: pointer; }
+body:has(#formations:not([hidden])) #info, body:has(#formations:not([hidden])) #minimap { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 100px); }
+@media (max-width: 520px) {
+  #info { top: calc(max(8px, env(safe-area-inset-top)) + 56px); bottom: auto; min-width: 0; max-width: 58%; font-size: 12px; }
+  #minimap { top: calc(max(8px, env(safe-area-inset-top)) + 56px); bottom: auto; width: 84px; height: 95px; }
+  #status { top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 104px); }
+  #info { padding: 6px 8px; gap: 2px; }
+}
