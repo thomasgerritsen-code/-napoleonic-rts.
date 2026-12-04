@@ -27,7 +27,11 @@
   const HD = params.has('hd');
   const MOBILE_RENDER = global.__MOBILE_RENDER_BUDGET_V1__?.state?.()?.mobile ??
     (matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) <= 700);
-  const MARCH_STRIDE = 1.5, DIE_FRAME = 0.17, CORPSE_MAX = 320, SMOKE_MAX = 260, BLOOD_SPREAD = 6;
+  // Lichte modus (foundation/light-mode.js): fewer sheets loaded, no wildlife,
+  // chimney smoke, rain or snow particles or wet tracks drawn, less smoke and
+  // fewer fallen kept. The simulation is the same.
+  const LIGHT = !!global.__LIGHT_MODE__?.on;
+  const MARCH_STRIDE = 1.5, DIE_FRAME = 0.17, CORPSE_MAX = LIGHT ? 160 : 320, SMOKE_MAX = LIGHT ? 120 : 260, BLOOD_SPREAD = 6;
   // Village houses in the game are about a third of real size next to its
   // soldiers; drawn at their footprint they would be shorter than a man. They are
   // drawn this much larger than the footprint (the footprint still decides where
@@ -257,12 +261,17 @@
       progress.remove(); const retry = document.createElement('button'); retry.textContent = 'Opnieuw laden';
       retry.onclick = () => location.reload(); panel.appendChild(retry); console.warn('iso: laden', error); return;
     }
-    const looks = ['fr', 'br'].flatMap(p => ['', '2', '3', '4', '5'].map(l => p + l)).concat(global.NRTS_CONFIG?.troops ? ['fr6', 'fr7', 'br6'] : []);
-    const horse = ['fr', 'br'].flatMap(p => [p + 'c2', p + 'co']).concat(global.NRTS_CONFIG?.troops ? ['frck', 'frcl', 'brcg'] : []);
-    const guns = global.NRTS_CONFIG?.troops ? ['fr', 'br'].flatMap(p => Object.values(GUN_MODEL).map(m => [p + 'g' + m, 'gun' + m])) : [];
+    // Lichte modus: no uniform or horse-colour variations (the base sheets stand
+    // in for them, as they do until variations arrive), only the troop types.
+    // Troop types' own sheets (grenadiers, horse, guns) come when such a unit
+    // first appears on the field (want, below), not all at the start.
+    const looks = LIGHT ? ['fr', 'br']
+      : ['fr', 'br'].flatMap(p => ['', '2', '3', '4', '5'].map(l => p + l)).concat(global.NRTS_CONFIG?.troops ? ['fr6', 'fr7', 'br6'] : []);
+    const horse = LIGHT ? [] : ['fr', 'br'].flatMap(p => [p + 'c2', p + 'co']).concat(global.NRTS_CONFIG?.troops ? ['frck', 'frcl', 'brcg'] : []);
+    const guns = !LIGHT && global.NRTS_CONFIG?.troops ? ['fr', 'br'].flatMap(p => Object.values(GUN_MODEL).map(m => [p + 'g' + m, 'gun' + m])) : [];
     // Base digging and wildlife first; cosmetic uniform variations follow in two bounded streams.
-    const extra = looks.map(k => () => loadSheet(k, 'dig').then(part => { view.atlases[k + ':dig'] = indexAtlas([part]); }))
-      .concat(global.NRTS_CONFIG?.wildlife ? [() => load('wds', ['stag']), () => load('wdh', ['hind']), () => load('wrb', ['rabbit'])] : [])
+    const extra = (LIGHT ? ['fr', 'br'] : looks).map(k => () => loadSheet(k, 'dig').then(part => { view.atlases[k + ':dig'] = indexAtlas([part]); }))
+      .concat(global.NRTS_CONFIG?.wildlife && !LIGHT ? [() => load('wds', ['stag']), () => load('wdh', ['hind']), () => load('wrb', ['rabbit'])] : [])
       .concat(looks.filter(k => k.length > 2).map(k => () => load(k, INFANTRY)))
       .concat(horse.map(k => () => load(k, ['cavalry', 'cavfight'])))
       .concat(guns.map(([k, kind]) => () => load(k, [kind])));
@@ -1032,6 +1041,8 @@
     const key = u.troop === 'grenadier' ? p + '4' : u.troop === 'voltigeur' ? p + '5'
       : u.troop === 'guard' || u.troop === 'rifle' ? p + '6' : u.troop === 'sapper' ? p + '7'
       : !kinds && h < 0.1 ? p + '4' : !kinds && h < 0.2 ? p + '5' : p + ['', '2', '3'][Math.floor(hash(u.id, 13) * 3)];
+    // A troop type's uniform comes when first needed (lichte modus); the line's variations do not.
+    if (LIGHT && u.troop && key !== p && !view.atlases[key]) want(key, INFANTRY);
     return view.atlases[key] ? key : p;
   };
   const crewIds = new Set();
@@ -1046,11 +1057,28 @@
   }
 
   // Officers on horseback ride the cavalry officer's horse.
-  const gunKey = (u, p) => { const k = p + 'g' + (GUN_MODEL[u.troop] || ''); return view.atlases[k] ? k : p + 'g'; };
-  const mountedKey = (u, p) => u.type === 'officer' && u.troop === 'mounted' && view.atlases[p + 'co'] ? p + 'co' : null;
+  // Lichte modus: a troop type's sheets load the first time one is drawn; until
+  // then (as while the full mode streams them) it wears the base sheets.
+  const wanted = new Set();
+  function want(key, kinds) {
+    if (!LIGHT || view.atlases[key] || wanted.has(key) || !assetState.ready) return;
+    wanted.add(key); view.stats.lazySheets = wanted.size;
+    load(key, kinds).catch(error => { assetState.failed++; console.warn('iso: troepensoort', key, error); });
+  }
+  const gunKey = (u, p) => {
+    const m = GUN_MODEL[u.troop], k = p + 'g' + (m || '');
+    if (m && !view.atlases[k]) want(k, ['gun' + m]);
+    return view.atlases[k] ? k : p + 'g';
+  };
+  const mountedKey = (u, p) => {
+    if (u.type !== 'officer' || u.troop !== 'mounted') return null;
+    if (!view.atlases[p + 'co']) want(p + 'co', ['cavalry', 'cavfight']);
+    return view.atlases[p + 'co'] ? p + 'co' : null;
+  };
   function cavalryKey(u, p) {
-    const coat = u.troop === 'cuirassier' ? (view.atlases[p + 'ck'] ? 'k' : '2') : u.troop === 'lancer' ? 'l' : u.troop === 'greys' ? 'g'
-      : u.troop === 'hussar' ? '' : (hash(u.id, 5) < 0.5 ? '' : '2');
+    const coat = u.troop === 'cuirassier' ? (view.atlases[p + 'ck'] || LIGHT ? 'k' : '2') : u.troop === 'lancer' ? 'l' : u.troop === 'greys' ? 'g'
+      : u.troop === 'hussar' || LIGHT ? '' : (hash(u.id, 5) < 0.5 ? '' : '2');
+    if (coat && !view.atlases[p + 'c' + coat]) want(p + 'c' + coat, ['cavalry', 'cavfight']);
     return mountedKey(u, p) || (view.atlases[p + 'c' + coat] ? p + 'c' + coat : p + 'c');
   }
   // Animation for one live unit: [atlas key, animation, frame].
@@ -2088,7 +2116,7 @@
     ensureAttackHook();
     drawBakedGround();
     view.stats.trenches = 0;
-    drawWetGround(t);
+    if (!LIGHT) drawWetGround(t);
     drawTrenchBeds(t);
     drawCraters();
     const k = spriteK(), seen = new Set(), list = [], trackWetness = Math.max(weather()?.wetness || 0,(seasonState()?.snow || 0)*.8);
@@ -2112,7 +2140,7 @@
       if (onScreen) { const uy = gy(u.x, u.y); onScreen = uy >= -40 && uy <= innerHeight + 140; }
       const m = infoOf(u); track(u, m, t, dt, onScreen);
       if (!onScreen) {
-        wetTracks.sample(u, m, trackWetness, elapsed, false); continue;
+        if (!LIGHT) wetTracks.sample(u, m, trackWetness, elapsed, false); continue;
       }
       const orders = global.__REGIMENT_ORDERS_V1__, deck = deckAt(u.x, u.y);
       const sunk = !deck && (orders?.trenchAt?.(u.x, u.y) || orders?.diggingAt?.(u.x, u.y));
@@ -2121,7 +2149,7 @@
       // ...also while they revet or fortify a finished one (an upgrade bought for resources).
       m.digging = sunk && (sunk.progress < 1 || sunk.upgrade) && musketeer && orders?.diggingAt?.(u.x, u.y) ? sunk : null;
       if (m.digging) st.digging++;
-      wetTracks.sample(u, m, trackWetness, elapsed, !deck && !sunk);
+      if (!LIGHT) wetTracks.sample(u, m, trackWetness, elapsed, !deck && !sunk);
       // The front rank of a finished trench steps up to the parapet and leans on it.
       let wx = u.x, wy = u.y;
       m.parapet = null;
@@ -2187,7 +2215,7 @@
     }
     st.corpses = view.corpses.length;
     medicsDrawables(list, t, k);
-    wildlifeDrawables(list, t, k);
+    if (!LIGHT) wildlifeDrawables(list, t, k);
     for (const b of buildings) { const d = buildingDrawable(b); if (d) list.push(d); }
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
@@ -2255,7 +2283,7 @@
     drawProjectiles();
     drawGrenades();
     drawStances();
-    if (detailed()) drawChimneySmoke(t);
+    if (detailed() && !LIGHT) drawChimneySmoke(t);
     drawSmoke(t);
     drawHitDust(t);
     // Back to the game canvas for what lies over the scene.
@@ -2494,7 +2522,7 @@
     // Overcast darkening and ground haze: page layers over the canvas (see grade).
     grade.set(grade.layers.dark, w.dark > 0.01 ? grade.round(`rgba(28,34,46,${0.5 * w.dark})`) : '');
     grade.set(grade.layers.haze, w.fog > 0.01 ? grade.round(`linear-gradient(rgba(214,219,224,${0.6 * w.fog}) 0%, rgba(214,219,224,${0.4 * w.fog}) 55%, rgba(214,219,224,${0.28 * w.fog}) 100%)`) : '');
-    if (w.rain > 0.02) {
+    if (w.rain > 0.02 && !LIGHT) {
       // Streaks slanting with the wind, a fixed set wrapped over the screen.
       const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: 0.4, y: 0 };
       const vx = Math.max(-1, Math.min(1, wind.x)) * 160, vy = 620, len = 16, nx = vx / Math.hypot(vx, vy), ny = vy / Math.hypot(vx, vy);

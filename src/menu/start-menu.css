@@ -19,3 +19,7 @@ h1{font:normal clamp(30px,5vw,54px)/1.1 Georgia,serif;letter-spacing:.05em;margi
 @media(max-width:580px){.start-screen{padding:36px 26px 24px}.start-brand{margin-bottom:26px}.start-emblem{width:48px;height:48px;font-size:29px;margin-bottom:18px}.start-modes{grid-template-columns:1fr;gap:14px}.mode-card{padding:22px;min-height:170px}.mode-icon{display:none}.mode-title{font-size:25px}.mode-description{max-width:none}.mode-action{padding-top:18px}.start-footer{padding-top:24px;font-size:10px}}
 @media(max-height:500px) and (min-width:581px){.start-screen{padding-top:26px}.start-emblem{display:none}.start-brand{margin-bottom:22px}.mode-card{min-height:168px;padding:20px}.mode-icon{display:none}.mode-action{padding-top:14px}.start-footer{padding-top:18px}}
 @media(prefers-reduced-motion:reduce){.mode-card{transition:none}}
+
+.start-light{display:flex;gap:10px;align-items:flex-start;margin-top:18px;color:#c9d2c2;font-size:13px;line-height:1.35;cursor:pointer}
+.start-light input{width:18px;height:18px;margin:1px 0 0;accent-color:#c9a64a;flex:none}
+.start-light b{color:#f1e6c4}

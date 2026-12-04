@@ -2,6 +2,17 @@
 
 Een browser-RTS geïnspireerd door klassieke Napoleontische strategiespellen. De game draait in HTML5 Canvas + JavaScript en wordt vóór iedere GitHub Pages-release automatisch getest in Chromium.
 
+## Lichte modus
+
+De volledige veldslag (`play.html?view=iso`) start standaard in de **lichte
+modus**: dezelfde slag, maar met veel minder laden en tekenen. Op een telefoon
+gaat de download van ongeveer 24 MB naar 9,5 MB, en alles staat er in de helft
+van de tijd. Uniform- en paardvarianten, wild, schoorsteenrook, regen- en
+sneeuwdeeltjes en natte sporen blijven weg; troepensoorten (grenadiers,
+kurassiers, 12-ponders…) laden pas als ze op het veld komen. De simulatie is
+gelijk, dus online spelen met en zonder lichte modus kan samen. Uitzetten: de
+schakelaar in het startmenu (onthouden op dit toestel) of `?licht=0`.
+
 ## Simpele 2.5D-veldslag (`simple/`)
 
 Een aparte, lichte versie in gewoon JavaScript: één pagina (`simple/index.html`)

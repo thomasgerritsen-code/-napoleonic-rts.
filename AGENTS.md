@@ -6,7 +6,13 @@ de een heel als de ander pusht.
 
 ## Waar het werk nu heen gaat (besluit van de eigenaar, 10 november 2026)
 
-- Sinds 1 december 2026: de eigenaar wil een simpele 2.5D-versie in JavaScript.
+- Sinds 4 december 2026: terug naar de grote, uitgebreide webversie
+  (`play.html?view=iso`), zo licht mogelijk. De lichte modus
+  (`src/foundation/light-mode.js`, standaard aan voor spelers, schakelaar in het
+  startmenu, `?licht=0/1`) bepaalt wat er geladen en getekend wordt, nooit de
+  simulatie. Nieuw werk houdt de lichte modus licht; test met
+  `tests/light-mode-v1.spec.js`. De simpele versie in `simple/` blijft staan.
+- (Eerder, 1 december 2026:) de eigenaar wilde een simpele 2.5D-versie in JavaScript.
   Die staat los in `simple/` (ES-modules `.mjs`, geen bouwstap, hergebruikt de
   sprites uit `graphics-lab/assets/`). Nieuw werk aan het spel gaat daarheen;
   houd hem klein, overzichtelijk en snel op de telefoon. Test met
