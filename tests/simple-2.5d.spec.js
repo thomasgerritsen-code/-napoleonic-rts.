@@ -58,10 +58,17 @@ test('the order bar: all, column and back, halt and charge', async ({ page }) =>
   await page.evaluate(() => { window.__SIMPLE__.paused = true; });
   await page.getByRole('button', { name: 'Alle' }).click();
   expect(await page.evaluate(() => window.__SIMPLE__.game.selected.size)).toBe(6);
-  await page.getByRole('button', { name: 'Colonne' }).click();
-  expect(await page.evaluate(() => [...window.__SIMPLE__.game.selected].filter(r => r.kind === 'inf').every(r => r.formation === 'column'))).toBe(true);
-  await page.getByRole('button', { name: 'Linie' }).click();
-  expect(await page.evaluate(() => [...window.__SIMPLE__.game.selected].filter(r => r.kind === 'inf').every(r => r.formation === 'line'))).toBe(true);
+  const formation = async name => {
+    await page.locator('#orders [data-order=formation]').click();
+    await page.locator(`#formations [data-formation=${name}]`).click();
+    expect(await page.evaluate(f => [...window.__SIMPLE__.game.selected].filter(r => r.kind === 'inf').every(r => r.formation === f), name)).toBe(true);
+    await expect(page.locator('#formations')).toBeHidden();
+  };
+  await formation('column');
+  await expect(page.locator('#orders [data-order=formation]')).toHaveText('Colonne');
+  await formation('square');
+  await formation('open');
+  await formation('line');
   await page.getByRole('button', { name: 'Halt' }).click();
   expect(await page.evaluate(() => [...window.__SIMPLE__.game.selected].every(r => !r.dest && !r.target))).toBe(true);
   // Charge with a foe picked: the hussars go in.
@@ -121,4 +128,35 @@ test('on a phone: tap to select and march, one finger pans, two fingers pinch', 
   expect(cam2.zoom).toBeGreaterThan(cam1.zoom * 1.5);
   expect(errors).toEqual([]);
   await context.close();
+});
+
+test('tactics: a square breaks a charge, cover spares men, a hill carries fire further', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const S = window.__SIMPLE__, g = S.game, M = S.sim;
+    // Hussars charging a battalion: in line it breaks, in square it holds.
+    const trial = square => {
+      S.reset(); const G = S.game;
+      const inf = G.regs.find(r => r.side === 'br' && r.kind === 'inf'), cav = G.regs.find(r => r.side === 'fr' && r.kind === 'cav');
+      for (const r of G.regs) if (r !== inf && r !== cav) { r.x += 5000; r.units.forEach(u => { u.x = r.x; u.dead = true; }); }
+      G.regs = [inf, cav]; G.units = [...inf.units, ...cav.units];
+      cav.x = inf.x; cav.y = inf.y + 60; cav.units.forEach((u, i) => { u.x = inf.x + (i % 5) * 3.8 - 8; u.y = inf.y + 60 + Math.floor(i / 5) * 4.6; });
+      if (square) M.setFormation(inf, 'square');
+      M.orderCharge(cav, inf);
+      for (let t = 0; t < 30 && !inf.routing && cav.units.length && !cav.routing; t += 1 / 60) M.step(G, 1 / 60);
+      return { routed: inf.routing, foot: inf.units.length, horse: cav.units.length, horseRouted: cav.routing };
+    };
+    const line = trial(false), sq = trial(true);
+    S.reset();
+    const w = S.game.world, wood = w.woods[0], hill = w.hills[0];
+    return { line, sq, coverWood: w.coverAt(wood.x, wood.y), coverOpen: w.coverAt(w.village.x + 200, w.village.y + 120),
+      hill: hill ? w.heightAt(hill.x, hill.y) : 0 };
+  });
+  expect(r.line.routed).toBe(true);
+  expect(r.sq.routed).toBe(false);
+  expect(r.sq.horse < 10 || r.sq.horseRouted).toBe(true);
+  expect(r.coverWood).toBeGreaterThan(0.3);
+  expect(r.coverOpen).toBe(0);
+  expect(r.hill).toBeGreaterThan(4);
+  expect(errors).toEqual([]);
 });

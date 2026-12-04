@@ -28,10 +28,17 @@
 
 <nav id="orders" aria-label="Bevelen">
   <button data-order="all" type="button">Alle</button>
-  <button data-order="formation" type="button">Colonne</button>
+  <button data-order="formation" type="button" aria-expanded="false">Formatie</button>
   <button data-order="halt" type="button">Halt</button>
   <button data-order="charge" type="button">Charge</button>
 </nav>
+
+<div id="formations" hidden aria-label="Formatie">
+  <button data-formation="line" type="button">Linie</button>
+  <button data-formation="column" type="button">Colonne</button>
+  <button data-formation="square" type="button">Carré</button>
+  <button data-formation="open" type="button">Open orde</button>
+</div>
 
 <div id="loading">Laden…</div>
 <div id="end" hidden>

@@ -66,7 +66,35 @@ export function makeWorld(seed = 1812) {
     { x: villageX + 90, y: villageY - 120, w: 80, h: 60, color: '#8e9a4b' },
   ];
   props.sort((a, b) => a.y - b.y);
-  return { seed, props, houses, woods, road, lane, fields, village: { x: villageX, y: villageY }, roadY };
+  // Two or three low hills on open ground, away from the road and village.
+  const hills = [];
+  for (let i = 0; i < 40 && hills.length < 3; i++) {
+    const x = 60 + rand() * (WORLD.w - 120), y = 120 + rand() * (WORLD.h - 240), r = 45 + rand() * 30;
+    if (Math.abs(y - roadY(x)) < r * 0.6 || Math.hypot(x - villageX, y - villageY) < r + 60) continue;
+    if (hills.some(h => Math.hypot(h.x - x, h.y - y) < h.r + r)) continue;
+    hills.push({ x, y, r, h: 5 + rand() * 4 });
+  }
+  const world = { seed, props, houses, woods, road, lane, fields, hills, village: { x: villageX, y: villageY }, roadY };
+  return Object.assign(world, terrain(world));
+}
+
+// What the ground does to men on it: cover in woods and among houses, pace on
+// the road and in the woods, height on the hills.
+function terrain(world) {
+  const inWood = (x, y) => world.woods.some(w => ((x - w.x) / w.rx) ** 2 + ((y - w.y) / w.ry) ** 2 < 1);
+  const nearHouse = (x, y) => world.houses.some(h => Math.hypot(x - h.x, y - h.y) < h.r + 9);
+  const onRoad = (x, y) => Math.abs(y - world.roadY(x)) < 6 ||
+    world.lane.some((p, i) => i && Math.abs(x - p.x) < 5 && y <= world.lane[i - 1].y && y >= p.y);
+  return {
+    inWood, nearHouse, onRoad,
+    // Share of hits a man there is spared.
+    coverAt: (x, y) => nearHouse(x, y) ? 0.45 : inWood(x, y) ? 0.4 : 0,
+    // Pace there (columns gain on the road; everybody loses in the trees).
+    paceAt: (x, y, column) => inWood(x, y) ? 0.6 : onRoad(x, y) && column ? 1.3 : 1,
+    // Height above the plain, in metres.
+    heightAt: (x, y) => world.hills.reduce((h, k) => h + k.h * Math.exp(-((x - k.x) ** 2 + (y - k.y) ** 2) / (k.r * k.r * 0.5)), 0),
+    terrainName: (x, y) => nearHouse(x, y) ? 'dorp' : inWood(x, y) ? 'bos' : onRoad(x, y) ? 'weg' : world.hills.some(k => Math.hypot(x - k.x, y - k.y) < k.r * 0.6) ? 'heuvel' : 'open veld',
+  };
 }
 
 // The ground as one picture, in world space (2.5 px a metre), drawn under
@@ -88,6 +116,19 @@ export function paintGround(world) {
     g.fillStyle = f.color; g.globalAlpha = 0.85; g.fillRect(f.x * K, f.y * K, f.w * K, f.h * K); g.globalAlpha = 1;
     g.strokeStyle = 'rgba(80,60,30,.35)'; g.lineWidth = 1;
     for (let y = f.y * K + 3; y < (f.y + f.h) * K; y += 4) { g.beginPath(); g.moveTo(f.x * K, y); g.lineTo((f.x + f.w) * K, y); g.stroke(); }
+  }
+  // Hills: lit from the north-west, shaded to the south-east.
+  for (const h of world.hills) {
+    const cx = h.x * K, cy = h.y * K, R = h.r * K * 1.3;
+    let grad = g.createRadialGradient(cx - R * 0.25, cy - R * 0.3, 0, cx, cy, R);
+    grad.addColorStop(0, 'rgba(190,205,120,.35)'); grad.addColorStop(0.55, 'rgba(150,170,90,.12)'); grad.addColorStop(1, 'rgba(150,170,90,0)');
+    g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+    grad = g.createRadialGradient(cx + R * 0.3, cy + R * 0.35, 0, cx + R * 0.1, cy + R * 0.12, R * 0.9);
+    grad.addColorStop(0, 'rgba(25,40,15,.32)'); grad.addColorStop(1, 'rgba(25,40,15,0)');
+    g.fillStyle = grad; g.beginPath(); g.arc(cx + R * 0.1, cy + R * 0.12, R * 0.9, 0, Math.PI * 2); g.fill();
+    // Contour strokes, faint, for the shape.
+    g.strokeStyle = 'rgba(40,55,25,.18)'; g.lineWidth = 1.2;
+    for (const f of [0.35, 0.6, 0.85]) { g.beginPath(); g.ellipse(cx, cy, R * f * 0.8, R * f * 0.8, 0, 0, Math.PI * 2); g.stroke(); }
   }
   // Wood floors: darker under the trees.
   for (const w of world.woods) {

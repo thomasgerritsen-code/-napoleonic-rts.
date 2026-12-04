@@ -21,7 +21,7 @@ export function newGame(world, seed = 1812) {
     const face = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
     // The British attack, so they bring a fifth battalion: the Guards.
     const names = side === 'fr' ? ['1er de ligne', '2e de ligne', '3e de ligne', '4e léger'] : ['1st Foot', '2nd Foot', '3rd Foot', '95th Rifles', 'Coldstream Guards'];
-    names.forEach((name, i) => addRegiment(game, side, 'inf', name, midX + (i - (names.length - 1) / 2) * 42, y0, face, 24));
+    names.forEach((name, i) => { const r = addRegiment(game, side, 'inf', name, midX + (i - (names.length - 1) / 2) * 42, y0, face, 24); if (name === 'Coldstream Guards') r.reserve = true; });
     addRegiment(game, side, 'cav', side === 'fr' ? '1er Hussards' : '7th Hussars', midX + 120 * (side === 'fr' ? 1 : -1), y0 + dir * 22, face, 10);
     addRegiment(game, side, 'gun', side === 'fr' ? 'Batterie à pied' : 'Foot Battery', midX - 118 * (side === 'fr' ? 1 : -1), y0 + dir * 24, face, 2);
   };
@@ -49,6 +49,7 @@ export function addRegiment(game, side, kind, name, x, y, facing, count) {
 // Where each man of the regiment stands: its formation around the centre.
 export function slotsOf(reg, cx = reg.x, cy = reg.y, facing = reg.facing) {
   const K = KINDS[reg.kind], fx = Math.cos(facing), fy = Math.sin(facing), rx = -fy, ry = fx;
+  if (reg.kind === 'inf' && reg.formation === 'square' && !reg.routing) return squareSlots(reg, cx, cy, facing);
   const ranks = reg.kind === 'inf' && reg.formation === 'column' ? 1 : K.ranks;
   const body = reg.units.filter(u => u.type === reg.kind);
   const n = body.length, files = reg.kind === 'inf' && reg.formation === 'column' ? 6 : Math.max(1, Math.ceil(n / ranks));
@@ -59,12 +60,30 @@ export function slotsOf(reg, cx = reg.x, cy = reg.y, facing = reg.facing) {
     let lat, dep;
     if (u.type === reg.kind) {
       const file = i % files, rank = Math.floor(i / files); i++;
-      lat = (file - (files - 1) / 2) * K.gap * spread;
-      dep = (rank - (rows - 1) / 2) * (reg.formation === 'column' ? K.gap * 1.3 : K.rankGap) * spread;
+      // Open order: the tirailleurs spread out, each a little off his file.
+      const open = reg.formation === 'open' && !reg.routing ? 2.3 : 1;
+      lat = (file - (files - 1) / 2) * K.gap * spread * open;
+      dep = (rank - (rows - 1) / 2) * (reg.formation === 'column' ? K.gap * 1.3 : K.rankGap) * spread * open;
       if (reg.routing) { lat += (u.seed - 0.5) * 6; dep += (((u.seed * 97) % 1) - 0.5) * 6; }
+      else if (open > 1) { lat += (u.seed - 0.5) * 3; dep += (((u.seed * 97) % 1) - 0.5) * 3; }
     } else if (u.type === 'officer') { lat = 0; dep = -(rows / 2 + 1.6) * K.rankGap - 1; }
     else { lat = 2.2; dep = -(rows / 2 + 1.6) * K.rankGap - 1; }
     out.push({ x: cx + rx * lat + fx * dep, y: cy + ry * lat + fy * dep });
+  }
+  return out;
+}
+
+// A square: the men on four faces, each facing out; officer and drummer inside.
+function squareSlots(reg, cx, cy, facing) {
+  const men = reg.units.filter(u => u.type === 'inf'), per = Math.max(1, Math.ceil(men.length / 4));
+  const half = Math.max(3, (per - 1) * KINDS.inf.gap * 0.75 / 2 + 2.4), out = [];
+  let i = 0;
+  for (const u of reg.units) {
+    if (u.type !== 'inf') { out.push({ x: cx + (u.type === 'drummer' ? 1.5 : -1.5), y: cy, facing }); continue; }
+    const face = Math.floor(i / per) % 4, k = i % per; i++;
+    const a = facing + face * Math.PI / 2, nx = Math.cos(a), ny = Math.sin(a), tx = -ny, ty = nx;
+    const along = per > 1 ? (k / (per - 1) - 0.5) * 2 * (half - 1.2) : 0;
+    out.push({ x: cx + nx * half + tx * along, y: cy + ny * half + ty * along, facing: a });
   }
   return out;
 }
@@ -86,18 +105,28 @@ export function orderAttack(reg, enemy) {
   if (reg.kind === 'cav') { orderCharge(reg, enemy); return; }
   reg.target = enemy; reg.charging = false; reg.dest = null;
 }
-export function orderCharge(reg, enemy) {
+export function orderCharge(reg, enemy, game = null) {
   if (reg.routing || !alive(reg) || reg.kind === 'gun') return false;
   enemy = enemy || reg.target || reg.enemy;
   if (!enemy || !alive(enemy)) return false;
+  if (game && reg.kind === 'cav' && enemy.kind === 'inf' && enemy.formation !== 'square' && !(reg.target === enemy && reg.charging))
+    say(game, `${reg.name} chargeert ${enemy.name}! Carré vormen?`, enemy.side, 'warn');
   reg.target = enemy; reg.charging = true; reg.dest = null;
   return true;
 }
 export function orderHalt(reg) { reg.dest = null; reg.target = null; reg.charging = false; }
-export function toggleFormation(reg) {
-  if (reg.kind !== 'inf' || reg.routing) return;
-  reg.formation = reg.formation === 'line' ? 'column' : 'line';
+export const FORMATIONS = {
+  // pace, how easily hit, how they fire, how they take a charge
+  line: { name: 'Linie', pace: 1 },
+  column: { name: 'Colonne', pace: 1.25 },
+  square: { name: 'Carré', pace: 0.35 },
+  open: { name: 'Open orde', pace: 1.1 },
+};
+export function setFormation(reg, f) {
+  if (reg.kind !== 'inf' || reg.routing || !FORMATIONS[f]) return;
+  reg.formation = f;
 }
+export function toggleFormation(reg) { setFormation(reg, reg.formation === 'line' ? 'column' : 'line'); }
 
 function nearestEnemy(game, reg, maxD = Infinity, steady = false) {
   let best = null, bd = maxD;
@@ -163,14 +192,16 @@ function regimentStep(game, reg, dt) {
   if (reg.target && (!alive(reg.target) || reg.target.routing && !reg.charging)) reg.target = null;
   if (reg.seekT <= 0) { reg.seekT = 0.5; reg.enemy = reg.target || nearestEnemy(game, reg, Math.max(K.range * 1.15, 40), true) || nearestEnemy(game, reg, Math.max(K.range * 1.15, 40)); }
   const enemy = reg.enemy && alive(reg.enemy) ? reg.enemy : null;
-  let moveTo = reg.dest, speed = K.speed * (reg.formation === 'column' ? 1.25 : 1);
+  const pace = (reg.kind === 'inf' ? FORMATIONS[reg.formation].pace : 1) * game.world.paceAt(reg.x, reg.y, reg.formation === 'column' || reg.kind !== 'inf');
+  let moveTo = reg.dest, speed = K.speed * pace;
   if (reg.charging && reg.target) {
     const t = reg.target, tx = t.cx ?? t.x, ty = t.cy ?? t.y;
-    moveTo = { x: tx, y: ty }; speed = K.run;
+    moveTo = { x: tx, y: ty }; speed = K.run * game.world.paceAt(reg.x, reg.y, false);
     if (t.routing && dist({ x: reg.cx, y: reg.cy }, { x: tx, y: ty }) > 30) { reg.charging = false; reg.target = null; reg.dest = null; moveTo = null; }
   } else if (reg.target && K.range) {
     const t = reg.target, d = dist(reg, t);
-    if (d > K.range * 0.92) { const a = angleTo(t, reg); moveTo = { x: t.x + Math.cos(a) * K.range * 0.75, y: t.y + Math.sin(a) * K.range * 0.75, facing: a + Math.PI }; }
+    const R = reachOf(game, reg, t);
+    if (d > R * 0.92) { const a = angleTo(t, reg); moveTo = { x: t.x + Math.cos(a) * R * 0.75, y: t.y + Math.sin(a) * R * 0.75, facing: a + Math.PI }; }
   }
   reg.moving = false;
   if (moveTo) {
@@ -189,7 +220,7 @@ function regimentStep(game, reg, dt) {
     if (!reg.moving && moveTo.facing != null) reg.facing = turnToward(reg.facing, moveTo.facing, dt * 2);
   }
   // Standing, with a foe in reach outside its front: wheel to face it.
-  if (!reg.moving && enemy && K.range && reg.faceCooldown <= 0) {
+  if (!reg.moving && enemy && K.range && reg.faceCooldown <= 0 && reg.formation !== 'square') {
     const a = angleTo(reg, enemy), d = dist(reg, enemy);
     if (d < K.range * 1.1 && Math.abs(angleDiff(reg.facing, a)) > 0.6) { reg.facing = a; reg.faceCooldown = 3; }
   }
@@ -198,7 +229,8 @@ function regimentStep(game, reg, dt) {
 
 function fire(game, reg, enemy, dt) {
   const K = KINDS[reg.kind];
-  const inReach = enemy && !reg.moving && !reg.charging && dist(reg, enemy) < K.range && Math.abs(angleDiff(reg.facing, angleTo(reg, enemy))) < 0.9;
+  const arc = reg.formation === 'square' || Math.abs(angleDiff(reg.facing, angleTo(reg, enemy || reg))) < 0.9;
+  const inReach = enemy && !reg.moving && !reg.charging && dist(reg, enemy) < reachOf(game, reg, enemy) && arc;
   if (reg.state === 'ready') { if (inReach) { reg.state = 'aim'; reg.stateT = K.aim + game.rand() * 0.4; } return; }
   if (reg.state === 'aim') {
     if (!inReach) { reg.state = 'ready'; return; }
@@ -211,18 +243,36 @@ function fire(game, reg, enemy, dt) {
   if (reg.state === 'reload' && reg.stateT <= 0) reg.state = 'ready';
 }
 
+// How far a regiment's fire carries at that foe: further from higher ground,
+// a little further in open order.
+export function reachOf(game, reg, enemy) {
+  const K = KINDS[reg.kind];
+  if (!K.range) return 0;
+  const dh = game.world.heightAt(reg.x, reg.y) - game.world.heightAt(enemy.x, enemy.y);
+  return K.range * (1 + Math.max(0, Math.min(0.25, dh / 24))) * (reg.formation === 'open' ? 1.1 : 1);
+}
+// How likely a foe there is hit: its formation and the cover it stands in.
+export function exposure(game, reg) {
+  const f = reg.kind !== 'inf' ? (reg.kind === 'cav' ? 0.8 : 1) : reg.formation === 'column' ? 1.3 : reg.formation === 'square' ? 1.5 : reg.formation === 'open' ? 0.55 : 1;
+  return f * (1 - game.world.coverAt(reg.cx ?? reg.x, reg.cy ?? reg.y));
+}
+
 function volley(game, reg, enemy) {
   const shooters = reg.units.filter(u => u.type === 'inf');
-  const firing = reg.formation === 'column' ? shooters.slice(0, 6) : shooters;
-  const d = dist(reg, enemy), K = KINDS.inf;
-  const pHit = 0.085 * (1.25 - d / K.range * 0.7) * (enemy.formation === 'column' ? 1.3 : 1) * (enemy.kind === 'cav' ? 0.8 : 1);
+  // A column fires with its head only, a square with the face towards the foe.
+  const toward = angleTo(reg, enemy);
+  const firing = reg.formation === 'column' ? shooters.slice(0, 6)
+    : reg.formation === 'square' ? shooters.filter(u => Math.abs(angleDiff(u.facing, toward)) < 1.0) : shooters;
+  const d = dist(reg, enemy), R = reachOf(game, reg, enemy);
+  const dh = game.world.heightAt(reg.x, reg.y) - game.world.heightAt(enemy.x, enemy.y);
+  const pHit = 0.085 * (1.25 - d / R * 0.7) * exposure(game, enemy) * (reg.formation === 'open' ? 0.75 : 1) * (1 + Math.max(0, Math.min(0.2, dh / 30)));
   let hits = 0;
   for (const u of firing) {
     u.anim = 'fire'; u.animT = 0;
     puff(game, u, 1.8 + game.rand());
     if (game.rand() < pHit) hits++;
   }
-  enemy.lastHit = game.time; enemy.morale -= 2.5;
+  enemy.lastHit = game.time; enemy.morale -= 2.5 * (1 - game.world.coverAt(enemy.cx ?? enemy.x, enemy.cy ?? enemy.y) * 0.6);
   for (let i = 0; i < hits; i++) {
     const victim = pick(game, enemy, reg);
     if (victim) hurt(game, victim, 1);
@@ -239,8 +289,9 @@ function cannonade(game, reg, enemy) {
     const ix = (enemy.cx ?? enemy.x) + (game.rand() - 0.5) * spread * 2, iy = (enemy.cy ?? enemy.y) + (game.rand() - 0.5) * spread;
     game.effects.push({ kind: 'dirt', x: ix, y: iy, t: 0, life: 0.9 });
     // The ball ploughs through whoever stands about where it lands.
-    const struck = enemy.units.filter(v => Math.hypot(v.x - ix, v.y - iy) < 4.5).slice(0, 3);
-    for (const v of struck) hurt(game, v, v.type === 'gun' ? 1 : 2);
+    const cover = game.world.coverAt(ix, iy), dense = enemy.formation === 'square' || enemy.formation === 'column';
+    const struck = enemy.units.filter(v => Math.hypot(v.x - ix, v.y - iy) < (dense ? 5.5 : 4.5)).slice(0, enemy.formation === 'open' ? 1 : dense ? 4 : 3);
+    for (const v of struck) if (game.rand() >= cover) hurt(game, v, v.type === 'gun' ? 1 : 2);
     enemy.lastHit = game.time; enemy.morale -= 4;
   }
 }
@@ -293,7 +344,7 @@ function manStep(game, u, dt) {
   u.speed = sp / dt;
   const moving = u.speed > 0.4;
   if (moving && d > 0.3) u.facing = turnToward(u.facing, Math.atan2(dy, dx), dt * 8);
-  else u.facing = turnToward(u.facing, reg.facing, dt * 5);
+  else u.facing = turnToward(u.facing, slot.facing ?? reg.facing, dt * 5);
   // What he is doing, for the picture.
   const busy = (u.anim === 'fire' && u.animT < 0.45) || (u.anim === 'thrust' && u.animT < 0.5) || (u.anim === 'slash' && u.animT < 0.5);
   if (busy) return;
@@ -346,14 +397,20 @@ function melee(game, dt) {
     const b = a.target;
     if (dist({ x: a.cx, y: a.cy }, { x: b.cx ?? b.x, y: b.cy ?? b.y }) > 28) continue;
     let contact = 0;
+    // Horse against a square breaks on the bayonets; against tirailleurs or a
+    // line caught in the open it rides them down; trees spoil a charge.
+    const horse = a.kind === 'cav', sq = b.formation === 'square', open = b.formation === 'open';
+    const woods = game.world.inWood(b.cx ?? b.x, b.cy ?? b.y);
+    const strike = (horse ? 1.1 : 0.55) * (b.routing ? 1.6 : 1) * (horse && sq ? 0.2 : horse && open ? 1.4 : 1) * (horse && woods ? 0.5 : 1);
+    const back = (horse ? 0.28 : 0.45) * (horse && sq ? 1.8 : 1);
     for (const u of a.units) {
       for (const v of b.units) {
         if (Math.abs(u.x - v.x) > 3.6 || Math.abs(u.y - v.y) > 3.6) continue;
         contact++;
-        if (game.rand() < dt * (u.type === 'cav' ? 1.1 : 0.55) * (b.routing ? 1.6 : 1)) {
+        if (game.rand() < dt * strike) {
           u.anim = u.type === 'cav' ? 'slash' : 'thrust'; u.animT = 0; hurt(game, v, 1);
         }
-        if (!b.routing && game.rand() < dt * (v.type === 'inf' ? (u.type === 'cav' ? 0.28 : 0.45) : 0.5)) {
+        if (!b.routing && game.rand() < dt * (v.type === 'inf' ? back : 0.5)) {
           v.anim = v.type === 'cav' ? 'slash' : 'thrust'; v.animT = 0; hurt(game, u, 1);
         }
         break;
@@ -361,8 +418,11 @@ function melee(game, dt) {
     }
     if (contact) {
       a.melee = b.melee = true; a.lastHit = b.lastHit = game.time;
-      if (!a.shocked || a.shocked !== b) { a.shocked = b; b.morale -= a.kind === 'cav' ? (b.formation === 'column' ? 18 : 26) : 14; }
-      b.morale -= dt * 1.5; a.morale -= dt * 1.0;
+      if (!a.shocked || a.shocked !== b) {
+        a.shocked = b;
+        b.morale -= horse ? (sq ? 0 : open ? 34 : b.formation === 'column' ? 18 : 26) : 14;
+      }
+      b.morale -= dt * (sq ? 0.4 : 1.5); a.morale -= dt * (horse && sq ? 5 : 1.0);
     }
     if (b.routing && contact === 0 && a.kind === 'cav') { a.charging = false; a.target = null; a.shocked = null; }
   }
@@ -380,7 +440,7 @@ function judge(game) {
   }
 }
 
-export function say(game, text, side) { game.messages.push({ text, side, at: game.time }); }
+export function say(game, text, side, kind = 'info') { game.messages.push({ text, side, kind, at: game.time }); }
 export function turnToward(a, b, max) { const d = angleDiff(a, b); return a + Math.max(-max, Math.min(max, d)); }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 export { dist, angleTo, angleDiff, alive };

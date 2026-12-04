@@ -48,3 +48,9 @@ button:disabled { opacity: .45; }
   #newBtn { display: none; }
   button { padding: 8px 10px; }
 }
+
+#formations { position: fixed; left: 8px; right: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 52px);
+  display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+#formations[hidden] { display: none; }
+#formations button { flex: 1 1 0; max-width: 140px; background: var(--panel); }
+#status.warn { border-color: #e0663a; color: #ffd2b8; }

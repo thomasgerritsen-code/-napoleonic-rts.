@@ -2,7 +2,8 @@
 // step. France (blue) against Britain (red); the computer leads the British.
 import { loadAssets } from './assets.mjs';
 import { makeWorld, paintGround } from './world.mjs';
-import { newGame, step, orderHalt, orderCharge, toggleFormation } from './sim.mjs';
+import * as sim from './sim.mjs';
+import { newGame, step, orderHalt, orderCharge, setFormation, FORMATIONS } from './sim.mjs';
 import { think } from './ai.mjs';
 import { makeRenderer, makeCamera, clampCamera } from './render.mjs';
 import { installInput } from './input.mjs';
@@ -54,7 +55,7 @@ function newBattle(seed) {
 
 // ---- the bar, the order buttons, messages and the end ----
 let shownUntil = 0;
-function show(text) { const s = $('status'); s.textContent = text; s.classList.add('show'); shownUntil = performance.now() + 3500; }
+function show(text, kind = 'info') { const s = $('status'); s.textContent = text; s.classList.add('show'); s.classList.toggle('warn', kind === 'warn'); shownUntil = performance.now() + (kind === 'warn' ? 5000 : 3500); }
 function hud() {
   const game = state.game;
   for (const side of ['fr', 'br']) {
@@ -63,11 +64,20 @@ function hud() {
     $(side + 'Men').textContent = men;
     $(side + 'Bar').firstElementChild.style.width = `${Math.round(men / Math.max(1, start) * 100)}%`;
   }
-  while (state.lastMessage < game.messages.length) show(game.messages[state.lastMessage++].text);
+  while (state.lastMessage < game.messages.length) {
+    const m = game.messages[state.lastMessage++];
+    // Warnings only about one's own men; other news as it comes.
+    if (m.kind !== 'warn' || m.side === state.side) show(m.text, m.kind);
+  }
   if (performance.now() > shownUntil) $('status').classList.remove('show');
   const sel = [...game.selected];
-  $('orders').querySelector('[data-order=formation]').textContent = sel.some(r => r.kind === 'inf' && r.formation === 'line') || !sel.length ? 'Colonne' : 'Linie';
-  for (const b of $('orders').querySelectorAll('button')) if (b.dataset.order !== 'all') b.disabled = !sel.length;
+  const foot = sel.filter(r => r.kind === 'inf');
+  const shown = foot.length && foot.every(r => r.formation === foot[0].formation) ? FORMATIONS[foot[0].formation].name : 'Formatie';
+  const fb = $('orders').querySelector('[data-order=formation]');
+  if (fb.textContent !== shown) fb.textContent = shown;
+  for (const b of $('orders').querySelectorAll('button')) if (b.dataset.order !== 'all') b.disabled = !sel.length || (b.dataset.order === 'formation' && !foot.length);
+  if (!foot.length && !$('formations').hidden) { $('formations').hidden = true; fb.setAttribute('aria-expanded', 'false'); }
+  for (const b of $('formations').querySelectorAll('button')) b.classList.toggle('on', foot.length > 0 && foot.every(r => r.formation === b.dataset.formation));
   if (game.over && $('end').hidden) {
     const won = game.over.winner === state.side;
     $('endTitle').textContent = won ? 'Overwinning!' : 'Nederlaag';
@@ -81,14 +91,20 @@ $('orders').addEventListener('click', e => {
   const game = state.game, sel = [...game.selected];
   switch (b.dataset.order) {
     case 'all': game.selected.clear(); for (const r of game.regs) if (r.side === state.side && !r.routing) game.selected.add(r); break;
-    case 'formation': sel.forEach(toggleFormation); break;
+    case 'formation': { const f = $('formations'); f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden)); break; }
     case 'halt': sel.forEach(orderHalt); break;
     case 'charge': {
-      let any = false; for (const r of sel) any = orderCharge(r) || any;
+      let any = false; for (const r of sel) any = orderCharge(r, null, game) || any;
       show(any ? 'Charge!' : 'Geen vijand om aan te vallen: tik eerst een vijand aan.');
       break;
     }
   }
+});
+ $('formations').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  for (const r of state.game.selected) setFormation(r, b.dataset.formation);
+  $('formations').hidden = true; $('orders').querySelector('[data-order=formation]').setAttribute('aria-expanded', 'false');
+  show({ line: 'In linie: alle musketten vuren.', column: 'In colonne: sneller (over de weg nog sneller), maar een groot doelwit.', square: 'Carré: ruiters breken erop stuk, maar kanonnen maaien erin.', open: 'Open orde: moeilijk te raken, maar ruiters rijden ze omver.' }[b.dataset.formation]);
 });
 state.togglePause = () => { state.paused = !state.paused; $('pauseBtn').classList.toggle('on', state.paused); $('pauseBtn').textContent = state.paused ? '▶' : '❚❚'; };
 $('pauseBtn').addEventListener('click', state.togglePause);
@@ -99,6 +115,8 @@ addEventListener('resize', () => { if (!state.renderer) return; state.renderer.r
 
 // Tests: run the battle ahead without drawing.
 state.advance = seconds => { for (let t = 0; t < seconds && !state.game.over; t += STEP) { step(state.game, STEP); think(state.game, 'br', STEP); } };
+state.sim = sim;
+state.reset = () => newBattle(state.seed);
 // For tests and curious players: window.__SIMPLE__.
 window.__SIMPLE__ = state;
 start().catch(err => { $('loading').textContent = 'Kon het spel niet laden: ' + err.message; console.error(err); });
