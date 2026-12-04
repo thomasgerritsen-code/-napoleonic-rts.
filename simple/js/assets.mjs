@@ -5,14 +5,9 @@ export const DIRS = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
 // Atlas and prop pictures are rendered at this many pixels per metre (full size).
 export const SPRITE_PPM = 128 / 3.1;
 
-// key -> atlas file prefix (the same per side: fr / br).
-const ATLASES = {
-  inf: 'iso_infantry', combat: 'iso_combat', fallen: 'iso_fallen', morale: 'iso_morale',
-};
-const SIDE_ATLASES = {
-  officer: ['o', 'iso_officer'], drummer: ['d', 'iso_drummer'], ensign: ['e', 'iso_ensign'],
-  cav: ['c', 'iso_cavalry'], cavfight: ['c', 'iso_cavfight'], gun: ['g', 'iso_gun'], gunner: ['a', 'iso_gunner'],
-};
+import { sheetsOf } from './scenarios.mjs';
+// Sheets every battle needs, per side: officer, drummer, ensign, gunner.
+const ROLES = { officer: ['o', 'iso_officer'], drummer: ['d', 'iso_drummer'], ensign: ['e', 'iso_ensign'], gunner: ['a', 'iso_gunner'] };
 const PROPS = ['oak', 'beech', 'birch', 'pine', 'spruce', 'poplar', 'willow', 'bush', 'hazel', 'hawthorn', 'fern',
   'cottage', 'farmhouse', 'barn', 'well', 'haystack', 'fence'];
 
@@ -67,12 +62,26 @@ async function atlas(name) {
   return { img, levels: mipmaps(img), anims, scale: k, muzzle };
 }
 
+// The roles and props now; each troop type's sheets when a battle needs them
+// (assets.need), kept once loaded: assets.sets['fr:light'] = { inf, combat, ... }.
 export async function loadAssets(progress = () => {}) {
   const jobs = [];
-  const out = { fr: {}, br: {}, props: {} };
+  const out = { fr: {}, br: {}, props: {}, sets: {} };
+  const cache = new Map();
+  const sheet = name => { if (!cache.has(name)) cache.set(name, atlas(name)); return cache.get(name); };
+  out.need = async (pairs, onProgress = () => {}) => {
+    const todo = [];
+    for (const [side, type] of pairs) {
+      const key = side + ':' + type;
+      if (out.sets[key]) continue;
+      const set = out.sets[key] = {};
+      for (const [k, name] of Object.entries(sheetsOf(side, type))) todo.push(sheet(name).then(a => { set[k] = a; }));
+    }
+    let n = 0;
+    await Promise.all(todo.map(j => j.then(() => onProgress(++n, todo.length))));
+  };
   for (const side of ['fr', 'br']) {
-    for (const [key, suffix] of Object.entries(ATLASES)) jobs.push(atlas(`${side}_${suffix}_atlas`).then(a => { out[side][key] = a; }));
-    for (const [key, [letter, suffix]] of Object.entries(SIDE_ATLASES)) jobs.push(atlas(`${side}${letter}_${suffix}_atlas`).then(a => { out[side][key] = a; }));
+    for (const [key, [letter, suffix]] of Object.entries(ROLES)) jobs.push(atlas(`${side}${letter}_${suffix}_atlas`).then(a => { out[side][key] = a; }));
   }
   const propMeta = await json(BASE + 'iso/props/props.json');
   for (const name of PROPS) {

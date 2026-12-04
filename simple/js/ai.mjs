@@ -7,7 +7,10 @@ import { WORLD } from './world.mjs';
 
 export function think(game, side, dt) {
   game.ai = game.ai || {};
-  const ai = game.ai[side] = game.ai[side] || { clock: 2.5, phase: 'form' };
+  // Attacking or defending (the scenario says who attacks); over a river the
+  // attack goes straight for the crossings.
+  const defend = game.attacker && game.attacker !== side;
+  const ai = game.ai[side] = game.ai[side] || { clock: 2.5, phase: defend || game.world.river ? 'attack' : 'form' };
   ai.clock -= dt;
   if (ai.clock > 0) return;
   ai.clock = 1.0;
@@ -45,6 +48,7 @@ export function think(game, side, dt) {
   if (!ai.reserveIn && (shaken || (ai.attackAt != null && game.time > ai.attackAt + 30))) ai.reserveIn = true;
 
   for (const reg of own) {
+    if (defend) { holdGround(game, reg, foes, steady, nearest); continue; }
     if (reg.kind === 'inf') {
       if (reg.formation === 'square') { reg.target = null; reg.dest = null; continue; }
       if (reg.reserve && !ai.reserveIn) {
@@ -90,4 +94,19 @@ export function think(game, side, dt) {
       }
     }
   }
+}
+
+// The defender stands where it was put: the foot and the guns fire at whatever
+// comes into reach (they do that of themselves), a battalion threatened by
+// horse is in square already, and the horse rides at a broken, busy or
+// gun target that comes near.
+function holdGround(game, reg, foes, steady, nearest) {
+  if (reg.kind !== 'cav' || reg.charging) return;
+  const ceiling = 100 * (0.4 + 0.6 * reg.units.length / Math.max(1, reg.start));
+  if (reg.morale < Math.min(55, ceiling - 8)) return;
+  const prey = foes.filter(e => dist(reg, e) < 230 && e.formation !== 'square' &&
+    (e.routing || e.kind === 'gun' || e.morale < 60 || (e.state !== 'ready' && e.kind === 'inf')));
+  const t = nearest(reg, prey);
+  if (t) orderCharge(reg, t, game);
+  else if (!reg.dest && reg.home && dist(reg, reg.home) > 25) orderMove(reg, reg.home.x, reg.home.y, reg.home.facing);
 }

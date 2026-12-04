@@ -45,8 +45,9 @@ button:disabled { opacity: .45; }
 
 @media (max-width: 520px) {
   .side i { width: 44px; }
-  #newBtn { display: none; }
-  button { padding: 8px 10px; }
+  button { padding: 8px 9px; }
+  .bar-buttons { gap: 4px; }
+  #bar { gap: 4px; }
 }
 
 #formations { position: fixed; left: 8px; right: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 52px);
@@ -71,3 +72,22 @@ body:has(#formations:not([hidden])) #info, body:has(#formations:not([hidden])) #
   #status { top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 104px); }
   #info { padding: 6px 8px; gap: 2px; }
 }
+
+#clock { font-variant-numeric: tabular-nums; color: var(--gold); font-weight: 600; }
+#clock[hidden] { display: none; }
+#menu { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(15,20,12,.78); overflow: auto; padding: 16px; }
+#menu[hidden] { display: none; }
+.menu-card { width: min(560px, 100%); background: var(--panel); border: 1px solid var(--gold); border-radius: 14px; padding: 18px; }
+.menu-card h1 { margin: 0; color: var(--gold); font-size: 24px; }
+.menu-card .sub { margin: 2px 0 12px; opacity: .8; }
+#scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#scenarios button { text-align: left; display: flex; flex-direction: column; gap: 3px; padding: 10px; }
+#scenarios button span { font-size: 12px; opacity: .8; }
+#scenarios button.on, #sides button.on { background: #55663f; border-color: var(--gold); }
+#sides { display: flex; gap: 8px; margin: 12px 0 6px; }
+#sides button { flex: 1; }
+#armies { font-size: 12.5px; opacity: .9; }
+#armies p { margin: 6px 0; }
+#beginBtn { width: 100%; margin-top: 8px; background: #6b5a26; border-color: var(--gold); font-weight: 700; font-size: 16px; }
+.card button + button { margin-left: 8px; }
+@media (max-width: 520px) { #scenarios { grid-template-columns: 1fr; } }

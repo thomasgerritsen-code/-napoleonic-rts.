@@ -67,9 +67,18 @@ export function makeRenderer(canvas, assets, ground) {
     if (alpha !== 1) ctx.globalAlpha = 1;
     stats.drawn++;
   }
+  // A side's role sheets with a troop type's sheets, merged once.
+  const merged = new Map();
+  function sheets(side, type) {
+    const key = side + ':' + type, set = assets.sets[key];
+    let m = merged.get(key);
+    if (!m || m.set !== set) { m = { set, A: { ...assets[side], ...set } }; merged.set(key, m); }
+    return m.A;
+  }
   // The atlas and animation a man is drawn with.
   function look(side, u) {
-    const A = assets[side];
+    // Roles (officer, drummer, ensign) per side; the men by their troop type.
+    const A = sheets(side, u.reg.type);
     switch (u.type) {
       case 'officer': return [A.officer, u.anim === 'march' ? 'march' : u.anim === 'command' ? 'command' : 'idle'];
       case 'drummer': return [A.drummer, u.anim === 'march' ? 'march' : u.anim === 'command' ? 'command' : 'idle'];
@@ -192,7 +201,12 @@ export function makeRenderer(canvas, assets, ground) {
     sprite(atlas, frameOf(atlas, anim, dir, u.animT + u.seed), X, Y, men);
   }
   function drawCorpse(c, X, Y, men) {
-    const A = assets[c.side], dir = dirOf(c.facing);
+    const A = sheets(c.side, c.unitType), dir = dirOf(c.facing);
+    if (c.type === 'officer' || c.type === 'drummer' || c.type === 'ensign') {
+      const F = assets.sets[c.side + ':line']?.fallen || Object.values(assets.sets).find(x => x.fallen && x.fallen)?.fallen;
+      if (F) { const list = F.anims['die_' + DIRS[dir]]; sprite(F, list[Math.min(list.length - 1, Math.floor(c.t * 7))], X, Y, men); }
+      return;
+    }
     if (c.type === 'gun') { sprite(A.gun, frameOf(A.gun, 'idle', dir, 0), X, Y, men * 0.9, 0.55); return; }
     if (c.type === 'cav') { sprite(A.cavfight, frameOf(A.cavfight, 'die', dir, Math.min(c.t, 0.5)), X, Y, men); return; }
     // Still crawling back: the wounded man on his elbows.

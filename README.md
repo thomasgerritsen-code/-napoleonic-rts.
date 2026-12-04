@@ -17,7 +17,19 @@ Blender-sprites uit `graphics-lab/assets/`.
 - Bataljons vuren salvo's met kruitdamp, kanonnen schieten op afstand, huzaren
   chargeren. Verliezen en vuur kosten moreel; een gebroken regiment vlucht en
   verzamelt zich weer als het veilig is.
-- Knoppen: Alle, Colonne/Linie, Halt, Charge, pauze, snelheid 1×/2×/3×.
+- Vier slagen in het menu (Veldslag, De brug, Het dorp, Achterhoede); speel
+  Frankrijk of Groot-Brittannië, de computer leidt de andere kant. Direct
+  starten kan met `?scenario=brug&side=br`.
+- Troepensoorten: linie-infanterie, grenadiers, lichte infanterie, lichte
+  cavalerie, kurassiers / zware dragonders, lansiers, 6-ponders, 12-ponders
+  en rijdende artillerie, elk met eigen sterke punten.
+- Tactiek: bos en dorp geven dekking, heuvels reiken verder, de weg is sneller;
+  linie, colonne, carré en open orde; een rivier oversteek je alleen via brug of
+  doorwaadbare plaats.
+- Sfeer: geluid (salvo's, kanonnen, trommels), vaandels, kogelbanen, rook op de
+  wind, gewonden die wegkruipen, juichende winnaars.
+- Bediening: infopaneel, minikaart, selectiekader (muis), dubbeltik voor alle
+  regimenten van een soort, tips bij de eerste slagen.
 - Getest in `tests/simple-2.5d.spec.js`.
 
 ## v1.4.7 — startmenu

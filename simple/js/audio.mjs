@@ -69,8 +69,8 @@ export function makeAudio() {
       } else if (s.kind === 'clash') {
         for (let i = 0; i < 6; i++) tone(at + i * 0.07 + Math.random() * 0.05, 1800 + Math.random() * 1600, 0.12, 0.08 * v, 'triangle');
         burst(at, 0.6, 700, 0.6, 0.2 * v);
-      } else if (s.kind === 'victory' || s.kind === 'defeat') {
-        const notes = s.kind === 'victory' ? [523, 659, 784, 1047] : [440, 415, 392, 330];
+      } else if (s.kind === 'end') {
+        const notes = s.winner === ownSide ? [523, 659, 784, 1047] : [440, 415, 392, 330];
         notes.forEach((f, i) => tone(at + i * 0.22, f, i === 3 ? 1.2 : 0.28, 0.22, 'triangle'));
       }
     }
