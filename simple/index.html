@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d2418">
+<title>Napoleonic RTS · Veldslag</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="field" aria-label="Slagveld"></canvas>
+
+<header id="bar">
+  <div class="sides">
+    <span id="clock" hidden></span>
+    <span class="side fr" title="Frankrijk"><b>FR</b><i id="frBar"><em></em></i><span id="frMen">0</span></span>
+    <span class="side br" title="Groot-Brittannië"><b>GB</b><i id="brBar"><em></em></i><span id="brMen">0</span></span>
+  </div>
+  <div class="bar-buttons">
+    <button id="soundBtn" type="button" aria-label="Geluid aan/uit">🔊</button>
+    <button id="pauseBtn" type="button" aria-label="Pauze">❚❚</button>
+    <button id="speedBtn" type="button" aria-label="Snelheid">1×</button>
+    <button id="newBtn" type="button">Menu</button>
+  </div>
+</header>
+
+<div id="status" role="status"></div>
+<aside id="info" hidden aria-live="polite"></aside>
+<canvas id="minimap" width="128" height="144" aria-label="Minikaart: tik om daar te kijken"></canvas>
+
+<nav id="orders" aria-label="Bevelen">
+  <button data-order="all" type="button">Alle</button>
+  <button data-order="formation" type="button" aria-expanded="false">Formatie</button>
+  <button data-order="halt" type="button">Halt</button>
+  <button data-order="charge" type="button">Charge</button>
+</nav>
+
+<div id="formations" hidden aria-label="Formatie">
+  <button data-formation="line" type="button">Linie</button>
+  <button data-formation="column" type="button">Colonne</button>
+  <button data-formation="square" type="button">Carré</button>
+  <button data-formation="open" type="button">Open orde</button>
+</div>
+
+<div id="menu" hidden>
+  <div class="menu-card">
+    <h1>Veldslag</h1>
+    <p class="sub">Kies een slag en een kant.</p>
+    <div id="scenarios"></div>
+    <div id="sides" role="group" aria-label="Kant">
+      <button type="button" data-side="fr" class="on">🇫🇷 Frankrijk</button>
+      <button type="button" data-side="br">🇬🇧 Groot-Brittannië</button>
+    </div>
+    <div id="armies"></div>
+    <button id="beginBtn" type="button">Begin de slag</button>
+  </div>
+</div>
+<div id="loading">Laden…</div>
+<div id="end" hidden>
+  <div class="card">
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <button id="endBtn" type="button">Opnieuw</button>
+    <button id="menuBtn" type="button">Menu</button>
+  </div>
+</div>
+
+<script type="module" src="js/main.mjs"></script>
+</body>
+</html>

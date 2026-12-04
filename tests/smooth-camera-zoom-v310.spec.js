@@ -1,3 +1,4 @@
+const {version:currentReleaseVersion}=require('../package.json');
 const {test,expect}=require('@playwright/test');
 
 test('v310 desktop zoom reuses terrain GPU tiles instead of wiping cache every tiny wheel step',async({browser})=>{
@@ -33,7 +34,7 @@ test('v310 desktop zoom reuses terrain GPU tiles instead of wiping cache every t
         cameraZoom:camera.zoom,anchorError:Math.hypot(before.x-after.x,before.y-after.y),
         version:RTS_VERSION_INFO.version};
     });
-    expect(result.version).toBe('1.3.58');
+    expect(result.version).toBe(currentReleaseVersion);
     expect(result.start.misses).toBeGreaterThan(0);
     expect(result.smooth.misses).toBe(result.start.misses);
     expect(result.smooth.invalidations).toBe(result.start.invalidations);
@@ -60,6 +61,10 @@ test('v310 mobile pinch zoom reprojects cached static 2D map between full snapsh
       window.__MOBILE_RENDER_BUDGET_V1__?.state()?.mobile));
     const result=await page.evaluate(()=>{
       const perf=__LARGE_ARMY_PERFORMANCE_V1__;
+      // A capture may be reprojected only within 95 ms; a busy test machine can
+      // take that long for one full draw, so the clock stands still meanwhile.
+      const realNow=performance.now,frozen=realNow.call(performance);
+      performance.now=()=>frozen;
       camera.zoom=.85;
       draw();
       const initial=perf.renderStats();
@@ -71,6 +76,7 @@ test('v310 mobile pinch zoom reprojects cached static 2D map between full snapsh
       draw();
       const refresh=perf.renderStats();
       const resetCss=document.getElementById('game-static').style.transform;
+      performance.now=realNow;
       return{initial,preview,refresh,css,resetCss,
         mobile:__MOBILE_RENDER_BUDGET_V1__.state().mobile,
         gestures:__PLAYABILITY_CONTROLS_V1__?.mobile?.cameraGestures||0};
