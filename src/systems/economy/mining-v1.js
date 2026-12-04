@@ -8,6 +8,17 @@
   const baseValid=validBuildingSpot,baseCreate=createBuilding,baseConstruct=constructBuilding;
   let workerSide=null,assigningAI=false;
   const {edgeDistance,approach,walk}=root.__WORK_SITE_NAV_V1__;
+  // Workers with no further work stop where they delivered, by the
+  // headquarters' wall; a carrier the crowd holds back within reach of it (no
+  // headway for three seconds) hands its ore over from there instead of
+  // waiting for good. Kept here, not on the unit, so snapshots are unchanged.
+  const held=new WeakMap();
+  function heldBack(u,tc,dt){
+    if(edgeDistance(u,tc)>120){held.delete(u);return false;}
+    let h=held.get(u);
+    if(!h||Math.hypot(u.x-h.x,u.y-h.y)>3){held.set(u,{x:u.x,y:u.y,t:0});return false;}
+    h.t+=dt;return h.t>=3;
+  }
   const deposits=()=>resources.filter(r=>r.type==='iron'&&r.deposit&&!r.dead);
   const reserve=b=>resources.find(r=>r.id===b?.depositId&&r.deposit)||deposits().find(r=>Math.hypot(r.x-(b?.x||0),r.y-(b?.y||0))<2);
   const occupied=r=>buildings.some(b=>!b.dead&&b.type==='mine'&&b.depositId===r.id);
@@ -108,7 +119,8 @@
       // be entered, so a fixed centre distance strands carts outside its walls.
       if(u.task==='return'&&u.mineId){
         const tc=nearestTownCenter(u.side,u.x,u.y);if(!tc){stopWorkerAtCurrentPosition(u);return;}
-        if(edgeDistance(u,tc)>64){const p=approach(u,tc);walk(u,p.x,p.y,dt);return;}
+        if(edgeDistance(u,tc)>64&&!heldBack(u,tc,dt)){const p=approach(u,tc);walk(u,p.x,p.y,dt);return;}
+        held.delete(u);
         if(u.carryType&&u.carry>0)economies[u.side][u.carryType]+=u.carry;
         u.carry=0;u.carryType=null;
         const r=reserve(buildings.find(b=>b.id===u.mineId));
