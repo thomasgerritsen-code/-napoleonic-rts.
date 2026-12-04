@@ -13,6 +13,13 @@ kurassiers, 12-ponders…) laden pas als ze op het veld komen. De simulatie is
 gelijk, dus online spelen met en zonder lichte modus kan samen. Uitzetten: de
 schakelaar in het startmenu (onthouden op dit toestel) of `?licht=0`.
 
+Terwijl je in het startmenu kiest, haalt de browser de slag in lichte modus al
+op de achtergrond binnen (`src/menu/start-menu.js`): `play.html`, de scripts
+en de plaatjes uit `src/menu/warm-list.json`. Op een 4G-lijn staat de slag dan
+in ongeveer 1,5 s in beeld in plaats van 7,5 s. Niet bij databesparing op het
+toestel. Na nieuwe sprites of plaatjes: `node scripts/make-warm-list.js`
+(`tests/start-warmup.spec.js` waarschuwt als de lijst achterloopt).
+
 ## Simpele 2.5D-veldslag (`simple/`)
 
 Een aparte, lichte versie in gewoon JavaScript: één pagina (`simple/index.html`)
