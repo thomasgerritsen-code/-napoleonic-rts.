@@ -170,11 +170,16 @@ test('tactics: a square breaks a charge, cover spares men, a hill carries fire f
 test('atmosphere: ensigns, flying round shot, wounded crawling back, wind-blown smoke, sounds queued, winners cheer', async ({ page }) => {
   const errors = await open(page);
   await page.click('#soundBtn');
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(async () => {
+    // Nobody commands the French here, and an idle army can leave the last
+    // foes in a standoff: the computer's commander leads them too, so the
+    // battle is fought out (two commanders end it in 240-400 s).
+    const { think } = await import('/simple/js/ai.mjs');
     const S = window.__SIMPLE__, g = S.game;
     const ensigns = g.units.filter(u => u.type === 'ensign').length;
     let ball = false, crawl = false, sounds = new Set(), smokeDrift = 0;
-    for (let i = 0; i < 4000 && !g.over; i++) {
+    for (let i = 0; i < 12000 && !g.over; i++) {
+      think(g, 'fr', 0.1);
       S.advance(0.1);
       ball = ball || g.effects.some(e => e.kind === 'ball');
       crawl = crawl || g.corpses.some(c => c.crawl && c.t < c.crawl.time);

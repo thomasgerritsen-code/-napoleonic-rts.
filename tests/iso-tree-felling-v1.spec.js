@@ -14,13 +14,18 @@ test('woods thin out as their trees are cut: scenery trees fall, lie and disappe
   window.fellRAF=false;
   const frame=(ms=0)=>{fellClock+=ms;window.renderStableFrameV1(()=>{},fellClock);return window.__ISO_VIEW_V1__.stats();};
   const inWood=t=>TERRAIN_WOODS.some(w=>t.x>w.x+80&&t.x<w.x+w.w-80&&t.y>w.y+80&&t.y<w.y+w.h-80);
-  const tree=resources.find(t=>t.type==='wood'&&!t.dead&&t.amount>0&&inWood(t));
-  camera.x=tree.x;camera.y=tree.y;camera.zoom=1;
   const game=()=>JSON.stringify(units.map(u=>[u.id,u.x,u.y,u.hp]));
-  const before=game(),full=tree.amount;
-  const standing=frame(16);
-  tree.amount=Math.round(full*.3);
-  const starting=frame(16).fallingTrees,mid=frame(500).fallingTrees,gone=frame(4000).fallingTrees;
+  const before=game();
+  // The scenery is placed afresh each game, so not every wood tree has scenery
+  // of its own in view: take the first that does (its trees start to fall at 30%).
+  let tree,full,standing,starting=0;
+  for(const t of resources.filter(t=>t.type==='wood'&&!t.dead&&t.amount>0&&inWood(t)).slice(0,12)){
+   tree=t;full=t.amount;camera.x=t.x;camera.y=t.y;camera.zoom=1;
+   standing=frame(16);t.amount=Math.round(full*.3);starting=frame(16).fallingTrees;
+   if(starting>0)break;
+   t.amount=full;frame(16);
+  }
+  const mid=frame(500).fallingTrees,gone=frame(4000).fallingTrees;
   tree.amount=0;tree.dead=true;
   const lastFall=frame(16).fallingTrees,lastGone=frame(4000).fallingTrees;
   return{linked:standing.fellLinked,standing:standing.fallingTrees,starting,mid,gone,lastFall,lastGone,game:game()===before};
