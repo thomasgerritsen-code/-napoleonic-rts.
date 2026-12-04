@@ -9,7 +9,7 @@ export const SQ = 0.5;          // north-south foreshortening
 const LIFT = 0.866;             // a metre up shows this many metres higher on screen
 export const MEN = 2.0;         // figures are drawn this much larger than life, to be read
 const PROP_SCALE = { cottage: 1.6, farmhouse: 1.6, barn: 1.6, well: 1.6, haystack: 1.5, fence: 1.5 };
-const FPS = { idle: 2, march: 10, aim: 2, fire: 9, reload: 5, charge: 12, thrust: 9, rout: 11, command: 3,
+const FPS = { cheer: 6, crawl: 5, idle: 2, march: 10, aim: 2, fire: 9, reload: 5, charge: 12, thrust: 9, rout: 11, command: 3,
   walk: 8, trot: 12, gallop: 14, slash: 9, roll: 8, load: 4, ram: 5, touch: 4, ready: 2, haul: 8 };
 const ONCE = new Set(['fire', 'thrust', 'slash']);
 const dirOf = a => ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
@@ -73,11 +73,12 @@ export function makeRenderer(canvas, assets, ground) {
     switch (u.type) {
       case 'officer': return [A.officer, u.anim === 'march' ? 'march' : u.anim === 'command' ? 'command' : 'idle'];
       case 'drummer': return [A.drummer, u.anim === 'march' ? 'march' : u.anim === 'command' ? 'command' : 'idle'];
+      case 'ensign': return [A.ensign, u.anim === 'march' ? 'march' : u.anim === 'command' ? 'command' : 'idle'];
       case 'cav': return u.anim === 'gallop' || u.anim === 'slash' ? [A.cavfight, u.anim] : [A.cav, u.anim];
       case 'gun': return [A.gun, u.anim === 'fire' ? 'fire' : u.anim === 'roll' ? 'roll' : 'idle'];
       default:
         if (u.anim === 'charge' || u.anim === 'thrust') return [A.combat, u.anim];
-        if (u.anim === 'rout') return [A.morale, 'rout'];
+        if (u.anim === 'rout' || u.anim === 'cheer') return [A.morale, u.anim];
         return [A.inf, u.anim];
     }
   }
@@ -134,7 +135,18 @@ export function makeRenderer(canvas, assets, ground) {
 
     // Shots, smoke and dust over the scene.
     for (const e of game.effects) {
-      if (e.kind !== 'dirt') continue;
+      if (e.kind === 'ball') {
+        // A round shot: a dark ball on a shallow arc, with a faint streak behind.
+        const p = e.t / e.life, x = e.x0 + (e.x1 - e.x0) * p, y = e.y0 + (e.y1 - e.y0) * p, h = 2 + Math.sin(p * Math.PI) * 6;
+        const [X, Y0] = toScreen(cam, W, H, x, y), Y = Y0 - h * lift;
+        const q = Math.max(0, p - 0.12), [TX, TY0] = toScreen(cam, W, H, e.x0 + (e.x1 - e.x0) * q, e.y0 + (e.y1 - e.y0) * q);
+        const TY = TY0 - (2 + Math.sin(q * Math.PI) * 6) * lift;
+        ctx.strokeStyle = 'rgba(60,55,50,.35)'; ctx.lineWidth = Math.max(1, cam.zoom * 0.18);
+        ctx.beginPath(); ctx.moveTo(TX, TY); ctx.lineTo(X, Y); ctx.stroke();
+        ctx.fillStyle = '#1e1c1a'; ctx.beginPath(); ctx.arc(X, Y, Math.max(1.5, cam.zoom * 0.22), 0, 7); ctx.fill();
+        continue;
+      }
+      if (e.kind !== 'dirt' || e.t < 0) continue;
       const [X, Y] = toScreen(cam, W, H, e.x, e.y), p = e.t / e.life;
       ctx.globalAlpha = (1 - p) * 0.8; ctx.fillStyle = '#6b5638';
       for (let i = 0; i < 5; i++) { const a = i * 1.26; ctx.beginPath(); ctx.arc(X + Math.cos(a) * p * 9, Y - p * 14 - Math.sin(a) * p * 5, (2 + p * 6) * cam.zoom / 5, 0, 7); ctx.fill(); }
@@ -144,7 +156,11 @@ export function makeRenderer(canvas, assets, ground) {
       const [X, Y0] = toScreen(cam, W, H, s.x, s.y), Y = Y0 - (s.z + s.t * 0.6) * lift;
       if (!onScreen(X, Y, 80)) continue;
       const p = s.t / s.life, r = s.r * cam.zoom;
-      if (s.flash && s.t < 0.07) { ctx.fillStyle = 'rgba(255,200,90,.9)'; ctx.beginPath(); ctx.arc(X, Y, Math.max(2, r * 0.25), 0, 7); ctx.fill(); }
+      if (s.flash && s.t < 0.08) {
+        const f = Math.max(2.5, r * 0.4), grad = ctx.createRadialGradient(X, Y, 0, X, Y, f);
+        grad.addColorStop(0, 'rgba(255,250,210,1)'); grad.addColorStop(0.4, 'rgba(255,190,80,.9)'); grad.addColorStop(1, 'rgba(255,120,30,0)');
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(X, Y, f, 0, 7); ctx.fill();
+      }
       ctx.globalAlpha = Math.max(0, (1 - p) * 0.55);
       ctx.drawImage(puff, X - r, Y - r * 0.8, r * 2, r * 1.6);
       ctx.globalAlpha = 1;
@@ -174,9 +190,11 @@ export function makeRenderer(canvas, assets, ground) {
     const A = assets[c.side], dir = dirOf(c.facing);
     if (c.type === 'gun') { sprite(A.gun, frameOf(A.gun, 'idle', dir, 0), X, Y, men * 0.9, 0.55); return; }
     if (c.type === 'cav') { sprite(A.cavfight, frameOf(A.cavfight, 'die', dir, Math.min(c.t, 0.5)), X, Y, men); return; }
+    // Still crawling back: the wounded man on his elbows.
+    if (c.crawl && c.t < c.crawl.time) { sprite(A.morale, frameOf(A.morale, 'crawl', dir, c.t), X, Y, men); return; }
     const kind = ['die', 'diefwd', 'dieside'][c.variant % 3];
     const list = A.fallen.anims[kind + '_' + DIRS[dir]] || A.fallen.anims['die_' + DIRS[dir]];
-    const f = list[Math.min(list.length - 1, Math.floor(c.t * 7))];
+    const f = list[Math.min(list.length - 1, Math.floor((c.crawl ? c.t - c.crawl.time + 1 : c.t) * 7))];
     sprite(A.fallen, f, X, Y, men);
   }
   function drawSelection(game, cam, reg) {

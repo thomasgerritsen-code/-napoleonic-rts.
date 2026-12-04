@@ -13,7 +13,9 @@ let nextId = 1;
 
 export function newGame(world, seed = 1812) {
   const game = { world, time: 0, speed: 1, units: [], regs: [], corpses: [], smoke: [], effects: [], selected: new Set(),
-    over: null, rand: rng(seed + 3), aiClock: 2.5, messages: [], stats: { volleys: 0, kills: 0 } };
+    over: null, rand: rng(seed + 3), aiClock: 2.5, messages: [], stats: { volleys: 0, kills: 0 },
+    // The wind (metres a second) carries the powder smoke; sounds wait here for the speakers.
+    wind: { x: 0.9, y: -0.35 }, sounds: [] };
   const midX = WORLD.w / 2;
   // France comes from the south and faces north, Britain from the north: the
   // lines stand across the screen.
@@ -38,7 +40,7 @@ export function addRegiment(game, side, kind, name, x, y, facing, count) {
     reg.units.push(u); game.units.push(u); return u;
   };
   for (let i = 0; i < count; i++) add(kind, kind === 'gun' ? 4 : 1);
-  if (kind === 'inf') { add('officer'); add('drummer'); }
+  if (kind === 'inf') { add('officer'); add('drummer'); add('ensign'); }
   reg.start = reg.units.length;
   const slots = slotsOf(reg);
   reg.units.forEach((u, i) => { u.x = slots[i].x; u.y = slots[i].y; });
@@ -67,6 +69,7 @@ export function slotsOf(reg, cx = reg.x, cy = reg.y, facing = reg.facing) {
       if (reg.routing) { lat += (u.seed - 0.5) * 6; dep += (((u.seed * 97) % 1) - 0.5) * 6; }
       else if (open > 1) { lat += (u.seed - 0.5) * 3; dep += (((u.seed * 97) % 1) - 0.5) * 3; }
     } else if (u.type === 'officer') { lat = 0; dep = -(rows / 2 + 1.6) * K.rankGap - 1; }
+    else if (u.type === 'ensign') { lat = -2.2; dep = -(rows / 2 + 1.2) * K.rankGap - 0.6; }
     else { lat = 2.2; dep = -(rows / 2 + 1.6) * K.rankGap - 1; }
     out.push({ x: cx + rx * lat + fx * dep, y: cy + ry * lat + fy * dep });
   }
@@ -79,7 +82,7 @@ function squareSlots(reg, cx, cy, facing) {
   const half = Math.max(3, (per - 1) * KINDS.inf.gap * 0.75 / 2 + 2.4), out = [];
   let i = 0;
   for (const u of reg.units) {
-    if (u.type !== 'inf') { out.push({ x: cx + (u.type === 'drummer' ? 1.5 : -1.5), y: cy, facing }); continue; }
+    if (u.type !== 'inf') { out.push({ x: cx + (u.type === 'drummer' ? 1.5 : u.type === 'ensign' ? 0 : -1.5), y: cy + (u.type === 'ensign' ? 1.2 : 0), facing }); continue; }
     const face = Math.floor(i / per) % 4, k = i % per; i++;
     const a = facing + face * Math.PI / 2, nx = Math.cos(a), ny = Math.sin(a), tx = -ny, ty = nx;
     const along = per > 1 ? (k / (per - 1) - 0.5) * 2 * (half - 1.2) : 0;
@@ -147,10 +150,19 @@ export function step(game, dt) {
   melee(game, dt);
   for (const e of game.effects) e.t += dt;
   game.effects = game.effects.filter(e => e.t < e.life);
-  for (const s of game.smoke) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.r += dt * 1.6; }
+  if (game.sounds.length > 120) game.sounds.splice(0, game.sounds.length - 120);
+  // The wind turns slowly; smoke drifts with it and spreads.
+  const wa = Math.atan2(game.wind.y, game.wind.x) + Math.sin(game.time * 0.02) * dt * 0.05;
+  const ws = 0.6 + 0.5 * (1 + Math.sin(game.time * 0.031));
+  game.wind.x = Math.cos(wa) * ws; game.wind.y = Math.sin(wa) * ws;
+  for (const s of game.smoke) { s.t += dt; s.x += (s.vx + game.wind.x) * dt; s.y += (s.vy + game.wind.y) * dt; s.r += dt * 1.6; }
   game.smoke = game.smoke.filter(s => s.t < s.life);
   if (game.smoke.length > 420) game.smoke.splice(0, game.smoke.length - 420);
-  for (const c of game.corpses) c.t += dt;
+  for (const c of game.corpses) {
+    c.t += dt;
+    // A wounded man crawls a few metres back towards his own lines, then lies still.
+    if (c.crawl && c.t < c.crawl.time) { c.x += c.crawl.dx * dt; c.y += c.crawl.dy * dt; }
+  }
   if (game.corpses.length > 600) game.corpses.splice(0, game.corpses.length - 600);
   game.regs = game.regs.filter(alive);
   for (const r of game.selected) if (!alive(r)) game.selected.delete(r);
@@ -267,6 +279,7 @@ function volley(game, reg, enemy) {
   const dh = game.world.heightAt(reg.x, reg.y) - game.world.heightAt(enemy.x, enemy.y);
   const pHit = 0.085 * (1.25 - d / R * 0.7) * exposure(game, enemy) * (reg.formation === 'open' ? 0.75 : 1) * (1 + Math.max(0, Math.min(0.2, dh / 30)));
   let hits = 0;
+  game.sounds.push({ kind: 'volley', x: reg.x, y: reg.y, n: firing.length });
   for (const u of firing) {
     u.anim = 'fire'; u.animT = 0;
     puff(game, u, 1.8 + game.rand());
@@ -287,7 +300,11 @@ function cannonade(game, reg, enemy) {
     for (let i = 0; i < 4; i++) game.smoke.push(smokeAt(game, gun.x + Math.cos(a) * (2 + i * 1.5), gun.y + Math.sin(a) * (2 + i * 1.5), 3 + game.rand() * 2, 5));
     const d = dist(gun, enemy), spread = 4 + d * 0.035;
     const ix = (enemy.cx ?? enemy.x) + (game.rand() - 0.5) * spread * 2, iy = (enemy.cy ?? enemy.y) + (game.rand() - 0.5) * spread;
-    game.effects.push({ kind: 'dirt', x: ix, y: iy, t: 0, life: 0.9 });
+    // The ball's flight (for the eye), its strike on the ground, and the sounds.
+    const flight = Math.min(0.9, 0.15 + d / 900);
+    game.effects.push({ kind: 'ball', x0: gun.x, y0: gun.y, x1: ix, y1: iy, t: 0, life: flight });
+    game.effects.push({ kind: 'dirt', x: ix, y: iy, t: -flight, life: 0.9 });
+    game.sounds.push({ kind: 'cannon', x: gun.x, y: gun.y }, { kind: 'impact', x: ix, y: iy, delay: flight });
     // The ball ploughs through whoever stands about where it lands.
     const cover = game.world.coverAt(ix, iy), dense = enemy.formation === 'square' || enemy.formation === 'column';
     const struck = enemy.units.filter(v => Math.hypot(v.x - ix, v.y - iy) < (dense ? 5.5 : 4.5)).slice(0, enemy.formation === 'open' ? 1 : dense ? 4 : 3);
@@ -318,7 +335,13 @@ function hurt(game, u, dmg) {
   game.units = game.units.filter(v => v !== u);
   reg.morale -= (u.type === 'officer' ? 14 : 0) + 120 / Math.max(10, reg.start);
   reg.lastHit = game.time;
-  game.corpses.push({ x: u.x, y: u.y, side: u.side, type: u.type, facing: u.facing, t: 0, variant: Math.floor(u.seed * 3) });
+  const c = { x: u.x, y: u.y, side: u.side, type: u.type, facing: u.facing, t: 0, variant: Math.floor(u.seed * 3) };
+  if (u.type === 'inf' && game.rand() < 0.3) {
+    const a = Math.atan2(HOME[u.side], 0) + (game.rand() - 0.5);
+    c.crawl = { time: 3 + game.rand() * 4, dx: Math.cos(a) * 0.55, dy: Math.sin(a) * 0.55 };
+    c.facing = a;
+  }
+  game.corpses.push(c);
   if (!reg.units.length) say(game, `${reg.name} is vernietigd.`, reg.side);
 }
 
@@ -327,7 +350,7 @@ function puff(game, u, size) {
   game.smoke.push(smokeAt(game, u.x + Math.cos(a) * 1.4, u.y + Math.sin(a) * 1.4, size, 3.2 + game.rand() * 1.5));
 }
 function smokeAt(game, x, y, r, life) {
-  return { x, y, z: 1.4, r, life, t: 0, vx: 0.4 + (game.rand() - 0.5) * 0.5, vy: (game.rand() - 0.5) * 0.4, flash: true };
+  return { x, y, z: 1.4, r, life, t: 0, vx: (game.rand() - 0.5) * 0.5, vy: (game.rand() - 0.5) * 0.4, flash: true };
 }
 
 // Each man walks to his place in the formation.
@@ -351,7 +374,7 @@ function manStep(game, u, dt) {
   let anim;
   if (u.type === 'gun') anim = moving ? 'roll' : 'idle';
   else if (u.type === 'cav') anim = reg.charging ? 'gallop' : moving ? (u.speed > KINDS.cav.speed * 0.9 ? 'trot' : 'walk') : 'idle';
-  else if (u.type === 'officer' || u.type === 'drummer') anim = moving ? 'march' : reg.state === 'aim' || reg.melee ? 'command' : 'idle';
+  else if (u.type === 'officer' || u.type === 'drummer' || u.type === 'ensign') anim = moving ? 'march' : reg.state === 'aim' || reg.melee ? 'command' : 'idle';
   else if (reg.routing) anim = 'rout';
   else if (reg.charging && moving) anim = 'charge';
   else if (moving) anim = 'march';
@@ -419,7 +442,7 @@ function melee(game, dt) {
     if (contact) {
       a.melee = b.melee = true; a.lastHit = b.lastHit = game.time;
       if (!a.shocked || a.shocked !== b) {
-        a.shocked = b;
+        a.shocked = b; game.sounds.push({ kind: 'clash', x: b.cx ?? b.x, y: b.cy ?? b.y });
         b.morale -= horse ? (sq ? 0 : open ? 34 : b.formation === 'column' ? 18 : 26) : 14;
       }
       b.morale -= dt * (sq ? 0.4 : 1.5); a.morale -= dt * (horse && sq ? 5 : 1.0);
@@ -434,7 +457,11 @@ function judge(game) {
     // regiment: beaten when no foot or horse stands at a fifth of its strength.
     const standing = game.regs.filter(r => r.side === side && r.kind !== 'gun' && !r.routing && r.units.length >= r.start * 0.2);
     if (!standing.length) {
-      game.over = { winner: side === 'fr' ? 'br' : 'fr', time: game.time };
+      const winner = side === 'fr' ? 'br' : 'fr';
+      game.over = { winner, time: game.time };
+      // The winners cheer.
+      for (const u of game.units) if (u.side === winner && u.type === 'inf' && !u.reg.routing) { u.anim = 'cheer'; u.animT = u.seed; }
+      game.sounds.push({ kind: winner === 'fr' ? 'victory' : 'defeat', x: 0, y: 0, global: true });
       return;
     }
   }

@@ -7,13 +7,15 @@ import { newGame, step, orderHalt, orderCharge, setFormation, FORMATIONS } from 
 import { think } from './ai.mjs';
 import { makeRenderer, makeCamera, clampCamera } from './render.mjs';
 import { installInput } from './input.mjs';
+import { makeAudio } from './audio.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('field');
 const params = new URLSearchParams(location.search);
 const STEP = 1 / 60;
 
-const state = { side: 'fr', paused: false, ui: { selected: new Set(), drag: null }, seed: Number(params.get('seed')) || 1812 };
+const audio = makeAudio();
+const state = { side: 'fr', paused: false, audio, ui: { selected: new Set(), drag: null }, seed: Number(params.get('seed')) || 1812 };
 
 async function start() {
   const assets = await loadAssets((done, all) => { $('loading').textContent = `Laden… ${Math.round(done / all * 100)}%`; });
@@ -30,8 +32,12 @@ async function start() {
       while (acc >= STEP && steps < 8) { step(state.game, STEP); think(state.game, 'br', STEP); acc -= STEP; steps++; }
       if (steps === 8) acc = 0;
     }
+    // After the battle the winners go on cheering.
+    if (state.game.over) for (const u of state.game.units) u.animT += dt;
     state.ui.selected = state.game.selected;
     state.renderer.draw(state.game, state.cam, state.ui);
+    const { W, H } = state.renderer.size();
+    audio.play(state.game, state.cam, W, H, state.side);
     hud();
     requestAnimationFrame(frame);
   }
@@ -108,6 +114,7 @@ $('orders').addEventListener('click', e => {
 });
 state.togglePause = () => { state.paused = !state.paused; $('pauseBtn').classList.toggle('on', state.paused); $('pauseBtn').textContent = state.paused ? '▶' : '❚❚'; };
 $('pauseBtn').addEventListener('click', state.togglePause);
+$('soundBtn').addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.muted); $('soundBtn').textContent = audio.muted ? '🔇' : '🔊'; $('soundBtn').classList.toggle('on', audio.muted); });
 $('speedBtn').addEventListener('click', () => { const g = state.game; g.speed = g.speed === 1 ? 2 : g.speed === 2 ? 3 : 1; $('speedBtn').textContent = g.speed + '×'; });
 $('newBtn').addEventListener('click', () => newBattle(++state.seed));
 $('endBtn').addEventListener('click', () => newBattle(++state.seed));

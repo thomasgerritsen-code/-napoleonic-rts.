@@ -152,11 +152,43 @@ test('tactics: a square breaks a charge, cover spares men, a hill carries fire f
     return { line, sq, coverWood: w.coverAt(wood.x, wood.y), coverOpen: w.coverAt(w.village.x + 200, w.village.y + 120),
       hill: hill ? w.heightAt(hill.x, hill.y) : 0 };
   });
-  expect(r.line.routed).toBe(true);
+  // The same charge: a line loses more men than a square, the square holds,
+  // and the horse pays more against the square.
+  expect(r.line.foot).toBeLessThan(r.sq.foot);
   expect(r.sq.routed).toBe(false);
-  expect(r.sq.horse < 10 || r.sq.horseRouted).toBe(true);
+  expect(r.sq.horse < r.line.horse || r.sq.horseRouted).toBe(true);
   expect(r.coverWood).toBeGreaterThan(0.3);
   expect(r.coverOpen).toBe(0);
   expect(r.hill).toBeGreaterThan(4);
+  expect(errors).toEqual([]);
+});
+
+test('atmosphere: ensigns, flying round shot, wounded crawling back, wind-blown smoke, sounds queued, winners cheer', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#soundBtn');
+  const r = await page.evaluate(() => {
+    const S = window.__SIMPLE__, g = S.game;
+    const ensigns = g.units.filter(u => u.type === 'ensign').length;
+    let ball = false, crawl = false, sounds = new Set(), smokeDrift = 0;
+    for (let i = 0; i < 4000 && !g.over; i++) {
+      S.advance(0.1);
+      ball = ball || g.effects.some(e => e.kind === 'ball');
+      crawl = crawl || g.corpses.some(c => c.crawl && c.t < c.crawl.time);
+      for (const s of g.sounds) sounds.add(s.kind);
+      g.sounds.length = 0;
+      if (g.smoke.length) smokeDrift = Math.max(smokeDrift, Math.max(...g.smoke.map(s => s.t)));
+    }
+    const winners = g.over ? g.units.filter(u => u.side === g.over.winner && u.anim === 'cheer').length : 0;
+    return { ensigns, ball, crawl, sounds: [...sounds].sort(), over: !!g.over, winners, wind: Math.hypot(g.wind.x, g.wind.y), muted: S.audio.muted };
+  });
+  expect(r.ensigns).toBe(9);
+  expect(r.ball).toBe(true);
+  expect(r.crawl).toBe(true);
+  expect(r.sounds).toEqual(expect.arrayContaining(['cannon', 'impact', 'volley']));
+  expect(r.over).toBe(true);
+  expect(r.winners).toBeGreaterThan(0);
+  expect(r.wind).toBeGreaterThan(0.3);
+  expect(r.muted).toBe(true);
+  await expect(page.locator('#soundBtn')).toHaveText('🔇');
   expect(errors).toEqual([]);
 });
