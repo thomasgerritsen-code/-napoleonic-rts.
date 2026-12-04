@@ -16,6 +16,9 @@ test('desktop France and mobile Britain form mounted regiments through real serv
     const h=buildings.find(b=>b.side===side&&b.type==='towncenter'),x=h.x+(side==='france'?500:-500),y=h.y+550;
     const officer=createUnit(side,'officer',x,y);__TROOPS_V1__.applyTroop(officer,'mounted');
     const riders=Array.from({length:4},(_,i)=>{const u=createUnit(side,'cavalry',x+35+i*28,y);__TROOPS_V1__.applyTroop(u,'hussar');return u;});
+    // A battalion on each side too (both start with workers only): each player's own
+    // side reads as 'france' on its device, and Britain's phone selects it below.
+    for(let i=0;i<12;i++)createUnit(side,'infantry',x+i%4*22,y+120+Math.floor(i/4)*22);
     __mountedFixture[side]={officer:officer.id,riders:riders.map(u=>u.id)};
    }
   });
@@ -37,7 +40,8 @@ test('desktop France and mobile Britain form mounted regiments through real serv
    await p.evaluate(id=>{selectedUnits.clear();selectedBuilding=null;selectedUnits.add(units.find(u=>u.id===id));updateHud(true);},fixture[side].officer);
    const button=p.locator('[data-action="create-cavalry-regiment"]');await expect(button).toBeEnabled();
    if(side==='britain'){
-    const box=await button.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(390);
+    // Snapshots rebuild the action bar: wait for the button to sit on the phone's screen.
+    await expect.poll(async()=>{const box=await button.boundingBox();return !!box&&box.x>=0&&box.x+box.width<=390;}).toBe(true);
     await p.screenshot({path:test.info().outputPath('mounted-officer-mobile.png')});
    }
    await button.click();await p.waitForFunction(id=>units.find(u=>u.id===id)?.regimentId,fixture[side].officer);

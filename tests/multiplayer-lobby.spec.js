@@ -33,6 +33,14 @@ test('both real players vote for a fresh match in the same room, keep names and 
  test.setTimeout(120000);const s=await setup(browser),{a,b}=s;try{
   await readyPlayers(a,b);for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');}
   const oldRoom=await a.inputValue('#onlineRoom');
+  // Both sides start with workers only: the authority musters the battalion and
+  // the horseman this match is about, and the host waits until it sees them.
+  await s.sim().evaluate(()=>{
+   const h=buildings.find(b=>b.side==='france'&&b.type==='towncenter'),x=h.x+420,y=h.y+420;
+   for(let i=0;i<12;i++)createUnit('france','infantry',x+i%4*22,y+Math.floor(i/4)*22);
+   createUnit('france','officer',x-30,y);createUnit('france','drummer',x-30,y+22);createUnit('france','cavalry',x+120,y);
+  });
+  await a.waitForFunction(()=>units.filter(u=>u.side==='france'&&['infantry','officer','drummer'].includes(u.type)).length===14,null,{timeout:15000});
   await a.evaluate(()=>{selectedUnits.clear();for(const u of units)if(u.side==='france'&&['infantry','officer','drummer'].includes(u.type)&&u.troop!=='mounted')selectedUnits.add(u);makePlayerRegiment();});
   await expect.poll(()=>a.evaluate(()=>__ONLINE_MATCH_V1__.view.state.groups.length)).toBe(1);
   await s.sim().evaluate(()=>{
@@ -45,9 +53,9 @@ test('both real players vote for a fresh match in the same room, keep names and 
   await a.click('#battleRematch');await expect(a.locator('#battleRematch')).toBeDisabled();await expect(b.locator('#battleRematchStatus')).toContainText('Napoleon');expect(await b.evaluate(()=>__ONLINE_MATCH_V1__.round)).toBe(1);expect(s.metrics.created).toBe(1);
   await b.click('#battleRematch');for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.round===2&&__ONLINE_MATCH_V1__.view?.state.elapsed===0);await expect(p.locator('#onlineLobby')).toBeVisible();await expect(p.locator('#battleResult')).not.toBeVisible();}
   expect(s.metrics).toEqual({created:2,live:1,maxLive:1,closed:1});expect(await a.inputValue('#onlineRoom')).toBe(oldRoom);expect(await a.inputValue('#onlineInvite')).toBe(s.invite);
-  for(const p of[a,b]){const fresh=await p.evaluate(()=>({phase:__ONLINE_MATCH_V1__.phase,economy:__ONLINE_MATCH_V1__.view.state.economy,count:__ONLINE_MATCH_V1__.view.state.units.filter(u=>u.side==='france').length,groups:__ONLINE_MATCH_V1__.view.state.groups.length,owners:__ONLINE_MATCH_V1__.view.state.territories.points.map(p=>p.owner),selected:selectedUnits.size,result:__BATTLE__.state().result,corpses:__ISO_VIEW_V1__.stats().corpses}));expect(fresh).toEqual({phase:'waiting',economy:{food:1100,wood:1100,iron:100,popCap:45},count:25,groups:0,owners:[null,null,null],selected:0,result:null,corpses:0});}
+  for(const p of[a,b]){const fresh=await p.evaluate(()=>({phase:__ONLINE_MATCH_V1__.phase,economy:__ONLINE_MATCH_V1__.view.state.economy,count:__ONLINE_MATCH_V1__.view.state.units.filter(u=>u.side==='france').length,groups:__ONLINE_MATCH_V1__.view.state.groups.length,owners:__ONLINE_MATCH_V1__.view.state.territories.points.map(p=>p.owner),selected:selectedUnits.size,result:__BATTLE__.state().result,corpses:__ISO_VIEW_V1__.stats().corpses}));expect(fresh).toEqual({phase:'waiting',economy:{food:1100,wood:1100,iron:100,popCap:45},count:6,groups:0,owners:[null,null,null],selected:0,result:null,corpses:0});}
   await b.reload();await expect(b.locator('#onlineReady')).toBeEnabled({timeout:30000});expect(await b.evaluate(()=>__ONLINE_MATCH_V1__.round)).toBe(2);await expect(b.locator('#onlineName')).toHaveValue('Wellington');expect(await b.evaluate(()=>__ONLINE_MATCH_V1__.phase)).toBe('waiting');
   await b.screenshot({path:test.info().outputPath('rematch-mobile-lobby.png')});await readyPlayers(a,b);for(const p of[a,b])await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');
-  const before=await b.evaluate(()=>{const u=units.find(u=>u.side==='france'&&u.type==='infantry');selectedUnits.clear();selectedUnits.add(u);issueMove(u.x-90,u.y+20);return{id:u.id,x:u.x};});await expect.poll(()=>b.evaluate(id=>__ONLINE_MATCH_V1__.view.state.units.find(u=>u.id===id)?.x,before.id)).toBeLessThan(before.x-8);expect(s.errors).toEqual([]);
+  const before=await b.evaluate(()=>{const u=units.find(u=>u.side==='france'&&u.type==='worker');selectedUnits.clear();selectedUnits.add(u);issueMove(u.x-90,u.y+20);return{id:u.id,x:u.x};});await expect.poll(()=>b.evaluate(id=>__ONLINE_MATCH_V1__.view.state.units.find(u=>u.id===id)?.x,before.id)).toBeLessThan(before.x-8);expect(s.errors).toEqual([]);
  }finally{await s.close();}
 });
