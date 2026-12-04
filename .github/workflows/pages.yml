@@ -72,7 +72,9 @@ jobs:
     if: ${{ needs.impact.outputs.focused == 'true' }}
     name: Focused Chromium gate
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The set is chosen from the whole pull request's diff: a long-running
+    # branch selects a hundred specs (~400 tests, ~20 minutes), not a handful.
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v6
