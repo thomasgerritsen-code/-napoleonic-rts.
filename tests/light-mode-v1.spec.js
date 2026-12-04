@@ -89,3 +89,21 @@ test('light mode: horse at the gallop trots until its gallop sheet is in, then g
   expect(requests.some(u => /frc_iso_cavfight_atlas/.test(u))).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('light mode on a phone: 1.25 pixels a point and 30 frames a second (?fps=60 lifts the cap)', async ({ browser }) => {
+  for (const [query, dpr, capped] of [['licht=1', 1.25, true], ['licht=1&fps=60', 1.25, false], ['licht=0', 1.5, false]]) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await page.goto('/play.html?view=iso&mode=singleplayer&' + query);
+    await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().assets.ready);
+    const r = await page.evaluate(async () => {
+      const f0 = window.__NRTS_FRAMES__, t0 = performance.now();
+      await new Promise(res => setTimeout(res, 2000));
+      return { dpr: window.__MOBILE_RENDER_BUDGET_V1__.state().renderDpr, cap: window.__NRTS_FRAME_CAP__(), fps: (window.__NRTS_FRAMES__ - f0) / ((performance.now() - t0) / 1000) };
+    });
+    expect(r.dpr).toBe(dpr);
+    expect(r.cap).toBe(capped ? 30 : 0);
+    if (capped) expect(r.fps).toBeLessThan(34);
+    await context.close();
+  }
+});
