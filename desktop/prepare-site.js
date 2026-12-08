@@ -17,6 +17,11 @@ for (const entry of SERVED) {
   if (fs.existsSync(from)) fs.cpSync(from, path.join(SITE, entry), { recursive: true });
 }
 const chunks = bundlePlay(SITE);
+// The commit this copy is built from: the program compares it with the
+// published game's to tell of a newer Windows version (update-check.js).
+const { stampVersion, currentCommit } = require('../scripts/stamp-version');
+const commit = currentCommit(REPO);
+if (commit) stampVersion(SITE, commit);
 const version = require('../package.json').version;
 const pkgPath = path.join(__dirname, 'package.json'), pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 if (pkg.version !== version) { pkg.version = version; fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`); }

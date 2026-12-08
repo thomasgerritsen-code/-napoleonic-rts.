@@ -120,6 +120,10 @@ if (require.main === module) {
   const repo = path.resolve(__dirname, '..');
   const root = at > 0 ? copySite(repo, process.argv[at + 1]) : repo;
   const result = bundlePlay(root);
+  // The build's commit, for the page's update check (scripts/stamp-version.js).
+  const { stampVersion, currentCommit } = require('./stamp-version');
+  const commit = currentCommit(repo);
+  if (commit) console.log(`version.json: ${stampVersion(root, commit).commit.slice(0, 7)}`);
   const scripts = result.reduce((sum, chunk) => sum + chunk.scripts, 0);
   console.log(`Bundled ${scripts} scripts into ${result.length} files`);
   for (const chunk of result) console.log(`  ${chunk.file}: ${chunk.scripts} scripts (${chunk.reason})`);

@@ -20,6 +20,21 @@ in ongeveer 1,5 s in beeld in plaats van 7,5 s. Niet bij databesparing op het
 toestel. Na nieuwe sprites of plaatjes: `node scripts/make-warm-list.js`
 (`tests/start-warmup.spec.js` waarschuwt als de lijst achterloopt).
 
+## Nieuwe versies
+
+Elke gepubliceerde kopie (Vercel, GitHub Pages, het Windows-programma) weet
+van welke commit hij is gebouwd en vindt de nieuwste in `version.json`
+(`scripts/stamp-version.js`). Het spel kijkt daar kort na het openen, elke tien
+minuten en bij terugkeer naar het tabblad (`src/foundation/update-check.js`):
+
+- In het startmenu ververst de pagina zichzelf (één keer per nieuwe versie).
+- Tijdens een slag verschijnt alleen een melding met **Vernieuwen**; de slag
+  wordt nooit afgebroken.
+- Het Windows-programma vergelijkt met de gepubliceerde versie en biedt de
+  nieuwe download aan.
+
+Lokaal (zonder build) wordt er niets gecontroleerd.
+
 ## Simpele 2.5D-veldslag (`simple/`)
 
 Een aparte, lichte versie in gewoon JavaScript: één pagina (`simple/index.html`)
