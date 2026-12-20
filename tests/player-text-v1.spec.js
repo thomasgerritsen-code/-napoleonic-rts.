@@ -1,0 +1,62 @@
+const { test, expect, devices } = require('@playwright/test');
+test.describe.configure({ timeout: 120000 });
+
+// Spelerteksten (src/systems/ui/player-text-v1.js): no developer release notes
+// in the status line, Dutch strategy words, and the Overzicht button clear of
+// the top bar on a computer screen.
+async function start(page) {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/play.html?view=iso&mode=singleplayer');
+  await page.waitForFunction(() => window.__PLAYER_TEXT__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  return errors;
+}
+
+test('a battle starts with a tip for the player, also after Nieuwe slag', async ({ page }) => {
+  const errors = await start(page);
+  const tip = await page.evaluate(() => window.__PLAYER_TEXT__.START_TIP);
+  await expect(page.locator('#status')).toHaveText(tip);
+  await page.click('#resetBtn');
+  await expect(page.locator('#status')).toHaveText(tip);
+  // Messages from play itself still come through.
+  await page.evaluate(() => { statusEl.textContent = 'Kazerne gebouwd.'; });
+  await expect(page.locator('#status')).toHaveText('Kazerne gebouwd.');
+  expect(errors).toEqual([]);
+});
+
+test('the enemy plan is shown in Dutch while the game keeps its own words', async ({ page }) => {
+  await start(page);
+  const r = await page.evaluate(() => {
+    aiStrategyV06 = 'aggressive'; aiPlan = 'aggressive: gecombineerde aanval'; updateHud(true);
+    return { shown: document.getElementById('aiPlan').textContent, strategy: aiStrategyV06, plan: aiPlan };
+  });
+  expect(r.shown).toContain('aanvallend');
+  expect(r.shown).not.toMatch(/aggressive|balanced|defensive/);
+  expect(r).toMatchObject({ strategy: 'aggressive', plan: 'aggressive: gecombineerde aanval' });
+});
+
+test('on a computer the panels and the Overzicht button leave the top bar free', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await start(page);
+  const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  await expect.poll(async () => {
+    const button = await page.locator('#isoOverviewToggle').boundingBox();
+    const others = await Promise.all(['#topdown-audio-toggle', '#resetBtn', '.hud.objective'].map(s => page.locator(s).boundingBox()));
+    return others.filter(Boolean).some(box => overlap(button, box));
+  }).toBe(false);
+  // The side panels start under the (two-row) top bar, so the wind stays readable.
+  await expect.poll(async () => {
+    const bar = await page.locator('header.topbar').boundingBox();
+    const sides = await Promise.all(['.hud.help', '.hud.objective'].map(s => page.locator(s).boundingBox()));
+    return sides.every(box => box.y >= bar.y + bar.height);
+  }).toBe(true);
+  await page.click('#isoOverviewToggle');
+  await expect(page.locator('#isoOverviewToggle')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('on a phone the Overzicht button keeps its place', async ({ browser }) => {
+  const context = await browser.newContext({ ...devices['Pixel 7'] });
+  const page = await context.newPage();
+  await start(page);
+  expect(await page.locator('#isoOverviewToggle').evaluate(b => b.style.top)).toBe('58px');
+  await context.close();
+});
