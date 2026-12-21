@@ -60,3 +60,29 @@ test('on a phone the Overzicht button keeps its place', async ({ browser }) => {
   expect(await page.locator('#isoOverviewToggle').evaluate(b => b.style.top)).toBe('58px');
   await context.close();
 });
+
+test('a grey work button says what to build first, and is plain again once it can be used', async ({ page }) => {
+  const errors = await start(page);
+  const work = () => page.evaluate(() => {
+    const w = units.find(u => u.side === 'france' && u.type === 'worker' && !u.dead);
+    selectedUnits.clear(); selectedUnits.add(w); renderDynamicActions(true);
+    return Object.fromEntries(['farm-assign', 'mine-assign', 'lumber-assign'].map(a => {
+      const b = actionsEl.querySelector(`[data-action="${a}"]`);
+      return [a, b && { disabled: b.disabled, small: b.querySelector('small').textContent, title: b.title }];
+    }));
+  });
+  const before = await work();
+  expect(before['farm-assign']).toEqual({ disabled: true, small: 'bouw eerst een akker', title: 'Nog niet mogelijk: bouw eerst een akker' });
+  expect(before['mine-assign']).toMatchObject({ disabled: true, small: 'bouw eerst een mijn' });
+  expect(before['lumber-assign']).toMatchObject({ disabled: true, small: 'bouw eerst een kamp' });
+
+  // A field going up, then finished.
+  await page.evaluate(() => {
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
+    window.__testFarm = createBuilding('france', 'farm', tc.x + 40, tc.y + 220, false);
+  });
+  expect((await work())['farm-assign']).toMatchObject({ disabled: true, small: 'akker wordt nog gebouwd' });
+  await page.evaluate(() => { const f = window.__testFarm; f.complete = true; f.hp = f.maxHp || f.hp; });
+  expect((await work())['farm-assign']).toEqual({ disabled: false, small: 'boeren inzetten', title: '' });
+  expect(errors).toEqual([]);
+});
