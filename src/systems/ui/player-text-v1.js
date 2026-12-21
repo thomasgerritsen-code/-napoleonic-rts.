@@ -5,7 +5,7 @@
 // sees a starting tip and Dutch words instead; the game state (aiPlan,
 // aiStrategyV06) is untouched, only what is shown changes.
 // Also keeps the side panels and the Overzicht button clear of the top bar
-// on a computer screen.
+// on a computer screen, and says why a farmer's work button is still grey.
 (function installPlayerText(root) {
   if (root.__PLAYER_TEXT__ || typeof statusEl === 'undefined' || !statusEl) return;
   const START_TIP = 'Zet je boeren aan het werk en bouw een kazerne.';
@@ -85,5 +85,45 @@
   if (document.readyState === 'complete') watchOverview();
   else root.addEventListener('load', watchOverview, { once: true });
 
-  root.__PLAYER_TEXT__ = Object.freeze({ START_TIP, state: () => ({ ...state }), placeOverview });
+  // Werkknoppen of a selected farmer (Werk op akker, Werk in mijn, Hout hakken)
+  // are grey until there is a place to work; say why instead of "boeren
+  // inzetten". What the buttons do is unchanged.
+  const own = type => typeof buildings === 'undefined' ? [] : buildings.filter(b => b.type === type && b.side === 'france' && !b.dead);
+  function workHint(action) {
+    if (action === 'farm-assign') return own('farm').length ? 'akker wordt nog gebouwd' : 'bouw eerst een akker';
+    if (action === 'mine-assign') {
+      const mines = own('mine');
+      return !mines.length ? 'bouw eerst een mijn' : mines.some(b => b.complete) ? 'mijn is uitgeput' : 'mijn wordt nog gebouwd';
+    }
+    if (action === 'lumber-assign') {
+      const camps = own('lumbercamp');
+      return !camps.length ? 'bouw eerst een kamp' : camps.some(b => b.complete) ? 'geen bomen bij je kamp' : 'kamp wordt nog gebouwd';
+    }
+    return null;
+  }
+  const WORK_ACTIONS = ['farm-assign', 'mine-assign', 'lumber-assign'];
+  function explainWork() {
+    if (typeof actionsEl === 'undefined' || !actionsEl) return;
+    for (const action of WORK_ACTIONS) {
+      const button = actionsEl.querySelector(`[data-action="${action}"]`);
+      const small = button?.querySelector('small');
+      if (!small) continue;
+      if (!('usual' in button.dataset)) button.dataset.usual = small.textContent;
+      const text = button.disabled ? workHint(action) : button.dataset.usual;
+      if (small.textContent !== text) { small.textContent = text; state.workHints++; }
+      const title = button.disabled ? `Nog niet mogelijk: ${text}` : '';
+      if (button.title !== title) button.title = title;
+    }
+  }
+  state.workHints = 0;
+  if (typeof renderDynamicActions === 'function') {
+    const renderBeforeWorkHints = renderDynamicActions;
+    renderDynamicActions = function renderWithWorkHints(...args) {
+      const result = renderBeforeWorkHints.apply(this, args);
+      explainWork();
+      return result;
+    };
+  }
+
+  root.__PLAYER_TEXT__ = Object.freeze({ START_TIP, state: () => ({ ...state }), placeOverview, workHint });
 })(window);
