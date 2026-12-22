@@ -5,7 +5,8 @@
 // sees a starting tip and Dutch words instead; the game state (aiPlan,
 // aiStrategyV06) is untouched, only what is shown changes.
 // Also keeps the side panels and the Overzicht button clear of the top bar
-// on a computer screen, and says why a farmer's work button is still grey.
+// on a computer screen, says why a farmer's work button is still grey, and
+// speaks of tapping (not clicking) when a building is placed on a phone.
 (function installPlayerText(root) {
   if (root.__PLAYER_TEXT__ || typeof statusEl === 'undefined' || !statusEl) return;
   const START_TIP = 'Zet je boeren aan het werk en bouw een kazerne.';
@@ -18,10 +19,20 @@
     [/AI ontwikkeling: barracks\b/g, 'kazerne bouwen'], [/AI ontwikkeling: house\b/g, 'woning bouwen'],
     [/\bBarracks\b/g, 'Kazerne'], [/\bHouse\b/g, 'Woning'], [/\bTown Center\b/g, 'Hoofdkwartier']
   ];
+  // Building names that still have their English label (BUILDINGS[type].label)
+  // when a game message names them: "Barracks wordt gebouwd."
+  const BUILDING_WORDS = [
+    [/\bArtillery Foundry\b/g, 'Geschutsgieterij'], [/\bTown Center\b/g, 'Hoofdkwartier'],
+    [/\bBarracks\b/g, 'Kazerne'], [/\bHouse\b/g, 'Woning'], [/\bStable\b/g, 'Stal']
+  ];
+  const dutch = text => BUILDING_WORDS.reduce((t, [word, nl]) => t.replace(word, nl), String(text));
   const state = { tipsShown: 0, plansTranslated: 0, overviewPlaced: 0, overviewTop: null };
 
   function tidyStatus() {
-    if (DEV_NOTE.test(statusEl.textContent)) { statusEl.textContent = START_TIP; state.tipsShown++; }
+    const text = statusEl.textContent;
+    if (DEV_NOTE.test(text)) { statusEl.textContent = START_TIP; state.tipsShown++; return; }
+    const shown = dutch(text);
+    if (shown !== text) statusEl.textContent = shown;
   }
   tidyStatus();
   new MutationObserver(tidyStatus).observe(statusEl, { childList: true, characterData: true, subtree: true });
@@ -32,7 +43,8 @@
     if (!planEl) return;
     const text = planEl.textContent;
     let shown = text;
-    for (const [word, dutch] of PLAN_WORDS) shown = shown.replace(word, dutch);
+    for (const [word, nl] of PLAN_WORDS) shown = shown.replace(word, nl);
+    shown = dutch(shown);
     if (shown === text) return;
     planEl.textContent = shown;
     state.plansTranslated++;
@@ -125,5 +137,38 @@
     };
   }
 
-  root.__PLAYER_TEXT__ = Object.freeze({ START_TIP, state: () => ({ ...state }), placeOverview, workHint });
+  // Placing a building on a phone: there is no mouse and no Esc key, and the
+  // hint has to lie above the clock and the Overzicht button.
+  const touch = root.matchMedia ? root.matchMedia('(pointer:coarse)') : null;
+  const buildHint = typeof buildHintEl !== 'undefined' ? buildHintEl : document.getElementById('buildHint');
+  const TAP_HINT = 'Tik op het terrein om te bouwen';
+  function tidyBuildHint() {
+    if (!buildHint || !touch?.matches) return;
+    if (/^Klik op het terrein om te bouwen/.test(buildHint.textContent)) buildHint.textContent = TAP_HINT;
+  }
+  if (buildHint) {
+    tidyBuildHint();
+    new MutationObserver(tidyBuildHint).observe(buildHint, { childList: true, characterData: true, subtree: true });
+    const style = document.createElement('style');
+    style.textContent = '@media (pointer:coarse){#buildHint.build-hint{z-index:46}}';
+    document.head.appendChild(style);
+  }
+
+  // The Stal button of a farmer's build menu still read "Stable".
+  function tidyMenu() {
+    const stable = typeof actionsEl !== 'undefined' && actionsEl?.querySelector('[data-action="build-stable"]');
+    const first = stable?.firstChild;
+    if (first?.nodeType === 3 && first.textContent.trim() === 'Stable') first.textContent = 'Stal';
+  }
+  if (typeof renderDynamicActions === 'function') {
+    const renderBeforeMenuText = renderDynamicActions;
+    renderDynamicActions = function renderWithMenuText(...args) {
+      const result = renderBeforeMenuText.apply(this, args);
+      tidyMenu();
+      return result;
+    };
+  }
+  tidyMenu();
+
+  root.__PLAYER_TEXT__ = Object.freeze({ START_TIP, TAP_HINT, state: () => ({ ...state }), placeOverview, workHint, dutch });
 })(window);
