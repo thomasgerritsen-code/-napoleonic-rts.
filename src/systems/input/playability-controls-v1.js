@@ -302,8 +302,17 @@
     const moved = p.moved || Math.hypot(clientX - p.sx, clientY - p.sy) > MOBILE_DRAG_PX;
     const endWorld = screenToWorld(clientX, clientY);
     if (buildMode) {
-      if (!moved) placeBuilding(buildMode, endWorld.x, endWorld.y);
-      hint('Bouwplaats gekozen');
+      if (moved) { hint('Tik op het terrein om te bouwen'); return; }
+      // The status line (hidden on phones) holds what placeBuilding decided:
+      // "… wordt gebouwd.", "Hier kun je niet bouwen." or "Niet genoeg
+      // grondstoffen." Show that, not a "chosen" that may not be true. Online
+      // the order goes to the server and says nothing here: keep "chosen".
+      const before = statusEl.textContent;
+      statusEl.textContent = '';
+      placeBuilding(buildMode, endWorld.x, endWorld.y);
+      const said = statusEl.textContent;
+      if (!said) { statusEl.textContent = before; hint('Bouwplaats gekozen'); return; }
+      hint(root.__PLAYER_TEXT__?.dutch ? root.__PLAYER_TEXT__.dutch(said) : said);
       return;
     }
     // Rally destination placement must take precedence over unit selection,

@@ -86,3 +86,43 @@ test('a grey work button says what to build first, and is plain again once it ca
   expect((await work())['farm-assign']).toEqual({ disabled: false, small: 'boeren inzetten', title: '' });
   expect(errors).toEqual([]);
 });
+
+test('placing a building on a phone: a tap hint above the panels, and a message that says what really happened', async ({ browser }) => {
+  const context = await browser.newContext({ ...devices['Pixel 7'] });
+  const page = await context.newPage();
+  const errors = await start(page);
+  const worker = await page.evaluate(() => {
+    const w = units.find(u => u.side === 'france' && u.type === 'worker' && !u.dead);
+    return worldToScreen(w.x, w.y);
+  });
+  await page.touchscreen.tap(worker.x, worker.y - 8);
+  await expect(page.locator('#selectionTitle')).toHaveText('Boer');
+  const button = page.locator('#actions button[data-action="build-barracks"]');
+  await button.scrollIntoViewIfNeeded();
+  await button.tap();
+  const tapHint = await page.evaluate(() => window.__PLAYER_TEXT__.TAP_HINT);
+  await expect(page.locator('#buildHint')).toHaveText(tapHint);
+  expect(await page.locator('#buildHint').evaluate(e => getComputedStyle(e).zIndex)).toBe('46');
+
+  // On the headquarters: not allowed, and the phone says so.
+  const tc = await page.evaluate(() => { const b = buildings.find(q => q.side === 'france' && q.type === 'towncenter'); return worldToScreen(b.x, b.y); });
+  await page.touchscreen.tap(tc.x, tc.y);
+  await expect(page.locator('#mobileGestureHint')).toHaveText('Hier kun je niet bouwen.');
+  expect(await page.evaluate(() => buildings.filter(b => b.side === 'france' && b.type === 'barracks').length)).toBe(0);
+
+  // A free spot on screen: the barracks goes up, in Dutch.
+  const spot = await page.evaluate(() => {
+    for (let sy = 380; sy < 700; sy += 20) for (let sx = 40; sx < 370; sx += 20) {
+      const w = screenToWorld(sx, sy);
+      if (validBuildingSpot('barracks', w.x, w.y)) return { x: sx, y: sy };
+    }
+    return null;
+  });
+  expect(spot).not.toBe(null);
+  await page.touchscreen.tap(spot.x, spot.y);
+  await expect(page.locator('#mobileGestureHint')).toHaveText('Kazerne wordt gebouwd.');
+  await expect(page.locator('#status')).toHaveText('Kazerne wordt gebouwd.');
+  expect(await page.evaluate(() => buildings.filter(b => b.side === 'france' && b.type === 'barracks').length)).toBe(1);
+  expect(errors).toEqual([]);
+  await context.close();
+});
