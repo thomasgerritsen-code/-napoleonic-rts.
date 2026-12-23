@@ -88,6 +88,21 @@
     return previousValidBuildingSpot(type, x, y) && clearPlacement(type,x,y);
   };
 
+  // Which of the rules above keeps a spot free, so the player can be told
+  // why ("de weg moet vrij blijven"). The rules themselves are unchanged:
+  // null means the spot is either fine or refused by a later, special rule.
+  function placementBlocker(type, x, y) {
+    const def = BUILDINGS[type];
+    if (!def) return null;
+    if (x < 100 || y < 100 || x > WORLD.width - 100 || y > WORLD.height - 100) return 'edge';
+    if (buildings.some(b => !b.dead && Math.abs(b.x - x) < (b.w + def.w) * 0.75 && Math.abs(b.y - y) < (b.h + def.h) * 0.75)) return 'building';
+    if (!clearOfRiver(type, x, y)) return 'river';
+    if (!clearOfRoad(type, x, y, 10)) return 'road';
+    if (!clearOfVillage(type, x, y, 14)) return 'village';
+    return null;
+  }
+  global.__BUILD_PLACEMENT_V2__ = Object.freeze({ blocker: placementBlocker });
+
   const previousCreateBuilding = createBuilding;
   createBuilding = function createBuildingPlacementSafe(side, type, x, y, complete = true) {
     const safe = nearestPlacementSafePosition(type, x, y);

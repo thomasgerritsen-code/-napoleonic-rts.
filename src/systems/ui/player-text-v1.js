@@ -170,5 +170,27 @@
   }
   tidyMenu();
 
-  root.__PLAYER_TEXT__ = Object.freeze({ START_TIP, TAP_HINT, state: () => ({ ...state }), placeOverview, workHint, dutch });
+  // "Hier kun je niet bouwen." gets its reason, from the placement rules
+  // (src/systems/world/building-placement.js). Placement itself is unchanged.
+  const SPOT_REASON = {
+    edge: 'te dicht bij de rand van de kaart', building: 'er staat al een gebouw',
+    river: 'te dicht bij de rivier', road: 'de weg moet vrij blijven', village: 'te dicht bij het dorp'
+  };
+  const REFUSED = 'Hier kun je niet bouwen.';
+  function refusedWhy(type, x, y) {
+    const why = SPOT_REASON[root.__BUILD_PLACEMENT_V2__?.blocker?.(type, x, y)];
+    return why ? `Hier kun je niet bouwen: ${why}.` : REFUSED;
+  }
+  if (typeof placeBuilding === 'function') {
+    const placeBeforeReasons = placeBuilding;
+    const placeWithReasons = function placeBuildingWithReasons(type, x, y, ...rest) {
+      const result = placeBeforeReasons.call(this, type, x, y, ...rest);
+      if (statusEl.textContent === REFUSED) statusEl.textContent = refusedWhy(type, x, y);
+      return result;
+    };
+    // Other layers mark this function (command gateway): keep their marks.
+    placeBuilding = Object.assign(placeWithReasons, placeBeforeReasons);
+  }
+
+  root.__PLAYER_TEXT__ = Object.freeze({ START_TIP, TAP_HINT, state: () => ({ ...state }), placeOverview, workHint, dutch, refusedWhy });
 })(window);

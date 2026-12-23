@@ -107,7 +107,7 @@ test('placing a building on a phone: a tap hint above the panels, and a message 
   // On the headquarters: not allowed, and the phone says so.
   const tc = await page.evaluate(() => { const b = buildings.find(q => q.side === 'france' && q.type === 'towncenter'); return worldToScreen(b.x, b.y); });
   await page.touchscreen.tap(tc.x, tc.y);
-  await expect(page.locator('#mobileGestureHint')).toHaveText('Hier kun je niet bouwen.');
+  await expect(page.locator('#mobileGestureHint')).toHaveText('Hier kun je niet bouwen: er staat al een gebouw.');
   expect(await page.evaluate(() => buildings.filter(b => b.side === 'france' && b.type === 'barracks').length)).toBe(0);
 
   // A free spot on screen: the barracks goes up, in Dutch.
@@ -125,4 +125,26 @@ test('placing a building on a phone: a tap hint above the panels, and a message 
   expect(await page.evaluate(() => buildings.filter(b => b.side === 'france' && b.type === 'barracks').length)).toBe(1);
   expect(errors).toEqual([]);
   await context.close();
+});
+
+test('a refused building spot says why: a building, the road, the edge', async ({ page }) => {
+  const errors = await start(page);
+  const r = await page.evaluate(() => {
+    const w = units.find(u => u.side === 'france' && u.type === 'worker' && !u.dead);
+    selectedUnits.clear(); selectedUnits.add(w);
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
+    const road = window.NRTS_ROAD_NETWORK_V7.flatMap(rd => rd.points).find(p => p.x > 150 && p.y > 150 && p.x < WORLD.width - 150 && p.y < WORLD.height - 150);
+    const tryAt = (x, y) => { placeBuilding('barracks', x, y); return statusEl.textContent; };
+    return {
+      building: tryAt(tc.x, tc.y), road: tryAt(road.x, road.y), edge: tryAt(40, 40),
+      wood: economies.france.wood, barracks: buildings.filter(b => b.side === 'france' && b.type === 'barracks').length,
+      gateway: placeBuilding.commandGatewayV1 === true
+    };
+  });
+  expect(r.building).toBe('Hier kun je niet bouwen: er staat al een gebouw.');
+  expect(r.road).toBe('Hier kun je niet bouwen: de weg moet vrij blijven.');
+  expect(r.edge).toBe('Hier kun je niet bouwen: te dicht bij de rand van de kaart.');
+  // Nothing was built or paid, and the online command layer still knows the function.
+  expect(r).toMatchObject({ wood: 1100, barracks: 0, gateway: true });
+  expect(errors).toEqual([]);
 });
