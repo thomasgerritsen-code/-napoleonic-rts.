@@ -30,12 +30,12 @@ def ramp(t, value, lo, hi): return node(t, 'MapRange', {0: value, 1: lo, 2: hi, 
 def mul(t, a, b, op='MULTIPLY'): return node(t, 'Math', {0: a, 1: b}, operation=op).outputs[0]
 
 
-def clouds(w=2048, h=512, samples=12):
+def clouds(w=2048, h=512, samples=20, place=(88.5, 66.5)):
     s = reset(samples, (w, h), True, True); cam = camera(s); cam.data.type = 'PANO'
     pano = cam.data if hasattr(cam.data, 'panorama_type') else cam.data.cycles; pano.panorama_type = 'EQUIRECTANGULAR'; pano.latitude_min = 0.0; pano.latitude_max = ELEV; pano.longitude_min = -math.pi; pano.longitude_max = math.pi
     cam.location = (0, 0, 0.12); cam.rotation_euler = (math.pi / 2, 0, 0)
-    m, t, out, pos = volume('cloud'); sep = node(t, 'SeparateXYZ', {0: pos}); z = sep.outputs[2]
-    big = node(t, 'TexNoise', {'Vector': pos, 'Scale': 0.17, 'Detail': 2.0, 'Roughness': 0.5}).outputs[0]; fine = node(t, 'TexNoise', {'Vector': pos, 'Scale': 0.85, 'Detail': 6.0, 'Roughness': 0.62}).outputs[0]
+    m, t, out, pos = volume('cloud'); sep = node(t, 'SeparateXYZ', {0: pos}); z = sep.outputs[2]; there = node(t, 'VectorMath', {0: pos, 1: (*place, 0)}, operation='ADD').outputs[0]
+    big = node(t, 'TexNoise', {'Vector': there, 'Scale': 0.17, 'Detail': 2.0, 'Roughness': 0.5}).outputs[0]; fine = node(t, 'TexNoise', {'Vector': there, 'Scale': 0.85, 'Detail': 6.0, 'Roughness': 0.62}).outputs[0]
     base = ramp(t, z, 1.15, 1.35); top = ramp(t, z, 3.4, 1.7); shape = mul(t, mul(t, big, 1.15), mul(t, fine, 0.55), 'ADD'); cut = node(t, 'MapRange', {0: z, 1: 1.2, 2: 3.4, 3: 0.875, 4: 1.12}).outputs[0]
     d = mul(t, mul(t, ramp(t, mul(t, shape, cut, 'SUBTRACT'), 0.0, 0.09), 6.5), mul(t, base, top)); v = node(t, 'VolumeScatter', {'Color': (1, 1, 1, 1), 'Density': d, 'Anisotropy': 0.35}); t.links.new(v.outputs[0], out.inputs['Volume'])
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 2.3)); o = bpy.context.object; o.scale = (56, 56, 2.4); bpy.ops.object.transform_apply(location=True, scale=True); o.data.materials.append(m)

@@ -156,8 +156,8 @@ let last = 0, slowFrames = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const real = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
-  // A device that cannot keep up gets fewer pixels, never slower flying.
-  if (mode === 'play' && ++frames > 90) { slowFrames = slowFrames * 0.97 + (real > 0.027 ? 0.03 : 0); if (slowFrames > 0.55 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.8); slowFrames = 0; frames = 0; resize(); } }
+  // A device that cannot keep up gets fewer pixels and far trees, never slower flying.
+  if (mode === 'play' && ++frames > 90) { slowFrames = slowFrames * 0.97 + (real > 0.027 ? 0.03 : 0); if (slowFrames > 0.55 && (view.thin() | ratio > 0.75)) { ratio = Math.max(0.75, ratio * 0.8); slowFrames = 0; frames = 0; resize(); } }
   const run = mode === 'play' || mode === 'menu', dt = run ? real : 0;
   let ctl = idle;
   if (run) {
@@ -198,7 +198,7 @@ sync(); menu();
 // Start when the pictures are in; the sky then doubles as the reflection on the plane.
 art.done.then(() => requestAnimationFrame(t => {
   const pmrem = new THREE.PMREMGenerator(renderer), studio = new THREE.Scene(), dome = view.sky.clone(); dome.position.set(0, 0, 0); dome.scale.setScalar(0.004); studio.add(dome);
-  scene.environment = pmrem.fromScene(studio, 0, 0.1, 100).texture; scene.environmentIntensity = 0.75; pmrem.dispose();
+  scene.environment = pmrem.fromScene(studio, 0, 0.1, 100).texture; scene.environmentIntensity = 1.05; pmrem.dispose();
   if (art.tex.ground.image?.width && art.tex.light.image?.width) hud.paint(art.tex.ground.image, art.tex.light.image);
   last = t; frame(t); $('loading').hidden = true; if (MISSIONS[query]) start(query);
 }));

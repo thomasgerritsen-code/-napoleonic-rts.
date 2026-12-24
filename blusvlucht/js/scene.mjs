@@ -8,7 +8,7 @@ import { createTrees } from './trees.mjs';
 import BUILDINGS from '../assets/buildings.mjs';
 
 export const SUN = new THREE.Vector3(-0.62, 0.42, 0.66).normalize();
-const HAZE = new THREE.Color('#e3c4a0'), FOG = 0.000125;
+const HAZE = new THREE.Color(0.80, 0.60, 0.41), FOG = 0.000125;
 const SUNLIGHT = new THREE.Color('#ffe0b4'), SUNPOWER = 5.2, SKYLIGHT = new THREE.Color('#bcd2e4'), BOUNCE = new THREE.Color('#80755c'), SKYPOWER = 2.3;
 const lit = (c, power) => { const v = c.clone().multiplyScalar(power / Math.PI); return new THREE.Vector3(v.r, v.g, v.b); };
 
@@ -74,7 +74,7 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
         #include <colorspace_fragment>
       }`
   }));
-  sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+  sky.frustumCulled = false; sky.renderOrder = 3; scene.add(sky);   // behind everything, so drawn last: only the pixels still empty
 
   // --- ground
   const n = GRID + 1, pos = new Float32Array(n * n * 3), index = [];
@@ -113,7 +113,7 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
         float flick = 0.7 + 0.3 * sin(uTime * 5.0 + g1 * 20.0), embers = smoothstep(0.45, 0.8, vnoise(vW.xz * 0.16 + uTime * 0.12)) + 0.8 * smoothstep(0.62, 0.8, grass) * g3;
         totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * smoothstep(0.1, 0.7, fm.g) * embers * flick * 1.7 + vec3(0.5, 0.13, 0.02) * fm.g * 0.35;`);
   };
-  const groundMesh = new THREE.Mesh(ground, groundMat); groundMesh.receiveShadow = true; scene.add(groundMesh);
+  const groundMesh = new THREE.Mesh(ground, groundMat); groundMesh.receiveShadow = true; groundMesh.renderOrder = 1; scene.add(groundMesh);
 
   // --- water: sea and lake share one material
   const depth = new Uint8Array(n * n);
@@ -145,7 +145,7 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
         // Surf that rolls in, and a few white caps.
         float roll = sin(uTime * 0.7 - d * 95.0 + vnoise(p * 0.03) * 6.0), lace = texture2D(uWaves, p / 14.0 + uTime * 0.012).b;
         float foam = smoothstep(0.09, 0.0, d) * inside * smoothstep(0.35, 0.72, lace * 0.8 + 0.22 * roll + 0.14 * smoothstep(0.05, 0.0, d));
-        foam = max(foam, smoothstep(1.08, 1.32, w * calm + lace * 0.22) * 0.55 / (1.0 + dist * 0.001));
+        foam = max(foam, smoothstep(1.14, 1.5, w * calm + lace * 0.3) * 0.5 / (1.0 + dist * 0.001));
         c = mix(c, vec3(0.93, 0.89, 0.82), foam * 0.85);
         // The plane's shadow, drawn as two bars: fuselage and wing.
         vec2 q = p - uShadow.xy; float t = uShadow.z; q = vec2(q.x * cos(t) + q.y * sin(t), -q.x * sin(t) + q.y * cos(t)) + slope * 3.0;
@@ -160,12 +160,13 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000, 24, 24).rotateX(-Math.PI / 2), waterMat); scene.add(sea);
   const lake = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), waterMat);
   lake.scale.set(LAKE.a * 1.11, 1, LAKE.b * 1.11); lake.position.set(LAKE.x, LAKE.level, LAKE.z); scene.add(lake);
+  sea.renderOrder = lake.renderOrder = 2;
 
   const woods = createTrees(scene, world, art, shared, { share, near: detail ? 300 : 170 });
   buildings(scene, world, art, shared);
 
   return {
-    scene, sun, hemi, sky, shared, time, updateFire, shadow,
+    scene, sun, hemi, sky, shared, time, updateFire, shadow, thin: woods.thin,
     update(camera, plane) {
       sky.position.copy(camera.position); woods.update(camera, seen);
       sun.target.position.copy(plane); sun.position.copy(plane).addScaledVector(SUN, 500);

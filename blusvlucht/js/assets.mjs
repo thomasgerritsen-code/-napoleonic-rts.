@@ -17,7 +17,7 @@ export function loadArt(progress = () => {}) {
     const t = tex[name] = new THREE.TextureLoader().load(new URL(`../assets/${name}.webp`, import.meta.url).href, end, undefined, end), [colour, repeat] = FILES[name];
     if (colour) t.colorSpace = THREE.SRGBColorSpace;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.flipY = false; t.anisotropy = 4;
+    t.flipY = false; t.anisotropy = name === 'ground' || name === 'runway' ? 4 : name === 'detail' ? 2 : 1;
   })));
   tex.clouds.wrapS = THREE.RepeatWrapping;
   return { tex, done };

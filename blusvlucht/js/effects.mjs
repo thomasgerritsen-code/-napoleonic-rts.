@@ -37,7 +37,7 @@ export function createEffects(scene, time, art, { smoke: SMOKE = 700, flames: FL
         vec3 p = base.xyz + vec3((fract(seed.x * 57.0) - 0.5) * 44.0, 8.0, (fract(seed.y * 91.0) - 0.5) * 44.0);
         p.y += t * (12.0 - age * 4.0) * (0.6 + 0.5 * base.w);
         p.xz += uWind * t * (0.5 + 0.6 * age) + vec2(sin(t * 0.3 + seed.x * 40.0), cos(t * 0.25 + seed.y * 40.0)) * 9.0 * age;
-        float size = (19.0 + 125.0 * pow(age, 0.75)) * (0.75 + 0.45 * base.w);
+        float size = (17.0 + 100.0 * pow(age, 0.75)) * (0.75 + 0.45 * base.w);
         vC = corner; vAge = age; vH = base.w;
         float a = (fract(seed.x * 23.0) - 0.5) * 5.0 + t * 0.035 * (seed.y - 0.5), pick = floor(fract(seed.x * 71.0 + seed.y * 37.0) * 16.0); vCell = vec4(mod(pick, 4.0), floor(pick / 4.0), sin(a), cos(a));
         vec2 c = vec2(corner.x * vCell.w - corner.y * vCell.z, corner.x * vCell.z + corner.y * vCell.w);
@@ -45,10 +45,10 @@ export function createEffects(scene, time, art, { smoke: SMOKE = 700, flames: FL
       }`,
     fragmentShader: `varying float vAge, vH, vFar; ${PUFF}
       void main(){
-        vec4 t = texture2D(uPuffs, puffUv()); float a = t.a * smoothstep(0.0, 0.05, vAge) * pow(1.0 - vAge, 1.15) * 0.72 * min(1.0, vH * 1.6) * smoothstep(12.0, 90.0, vFar);
+        vec4 t = texture2D(uPuffs, puffUv()); float a = t.a * smoothstep(0.0, 0.05, vAge) * pow(1.0 - vAge, 1.15) * 0.95 * min(1.0, vH * 1.6) * smoothstep(12.0, 90.0, vFar);
         if (a < 0.004) discard;
-        float l = puffLight(t.rgb), young = smoothstep(0.35, 0.0, vAge);
-        vec3 body = mix(vec3(0.60, 0.53, 0.47), vec3(0.14, 0.115, 0.10), young), c = body * (l * vec3(1.25, 0.98, 0.72) + vec3(0.17, 0.20, 0.25));
+        float l = puffLight(t.rgb); l = l * l * 2.1; float young = smoothstep(0.35, 0.0, vAge);
+        vec3 body = mix(vec3(0.62, 0.55, 0.49), vec3(0.16, 0.13, 0.115), young), c = body * (l * vec3(1.25, 0.98, 0.72) + vec3(0.17, 0.20, 0.25));
         c += vec3(1.0, 0.24, 0.03) * smoothstep(0.16, 0.0, vAge) * (0.25 + 0.75 * (1.0 - t.g)) * 0.8;
         gl_FragColor = vec4(c, a);
         #include <tonemapping_fragment>
@@ -69,7 +69,7 @@ export function createEffects(scene, time, art, { smoke: SMOKE = 700, flames: FL
     fragmentShader: `varying vec2 vUv; varying float vFrame, vS; uniform sampler2D uFlames;
       vec3 frame(float f) { f = mod(f, 32.0); return texture2D(uFlames, (vec2(mod(f, 8.0), floor(f / 8.0)) + clamp(vUv, 0.012, 0.988)) / vec2(8.0, 4.0)).rgb; }
       void main(){
-        vec3 c = mix(frame(floor(vFrame)), frame(floor(vFrame) + 1.0), fract(vFrame)); float a = max(c.r, max(c.g, c.b)); if (a < 0.012) discard;
+        vec3 c = mix(frame(floor(vFrame)), frame(floor(vFrame) + 1.0), fract(vFrame)); c *= smoothstep(0.93, 0.74, vUv.y); float a = max(c.r, max(c.g, c.b)); if (a < 0.012) discard;
         gl_FragColor = vec4(c * 1.35, clamp(a * 0.85, 0.0, 1.0));
         #include <colorspace_fragment>
       }`

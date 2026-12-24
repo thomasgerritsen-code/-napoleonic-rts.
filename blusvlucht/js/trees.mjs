@@ -64,7 +64,7 @@ export function createTrees(scene, world, art, shared, { share = 1, near = 300 }
         ${FOG}
       }`
   });
-  const quad = new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), cells = Array.from({ length: SPLIT * SPLIT }, () => []), buckets = Array.from({ length: NB * NB }, () => []);
+  const quad = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), cells = Array.from({ length: SPLIT * SPLIT }, () => []), buckets = Array.from({ length: NB * NB }, () => []);
   for (const t of list) {
     cells[Math.floor((t[2] + HALF) / SIZE * SPLIT) * SPLIT + Math.floor((t[0] + HALF) / SIZE * SPLIT)]?.push(t);
     buckets[Math.floor((t[2] + HALF) / BUCKET) * NB + Math.floor((t[0] + HALF) / BUCKET)]?.push(t);
@@ -74,10 +74,10 @@ export function createTrees(scene, world, art, shared, { share = 1, near = 300 }
     if (!c.length) continue;
     const g = new THREE.InstancedBufferGeometry(), at = new Float32Array(c.length * 4), kind = new Float32Array(c.length * 2), box = new THREE.Box3();
     c.forEach((t, i) => { at.set(t.slice(0, 4), i * 4); kind.set([t[4], t[5]], i * 2); box.expandByPoint(new THREE.Vector3(t[0], t[1] + 10, t[2])); });
-    g.setAttribute('corner', new THREE.BufferAttribute(quad, 2)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3));
+    g.setAttribute('corner', new THREE.BufferAttribute(quad, 2)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 2));
     g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += 25; g.instanceCount = c.length;
-    const m = new THREE.Mesh(g, far); group.add(m); chunks.push({ g, n: c.length, s: g.boundingSphere });
+    const m = new THREE.Mesh(g, far); group.add(m); chunks.push({ g, m, n: c.length, s: g.boundingSphere });
   }
 
   // --- near: meshes, gathered again whenever the camera has moved a bit
@@ -108,7 +108,7 @@ export function createTrees(scene, world, art, shared, { share = 1, near = 300 }
     const base = mesh(MODELS[k]), g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const a of ['position', 'normal', 'uv', 'color']) g.setAttribute(a, base.attributes[a]);
     const at = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), turn = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1); at.setUsage(THREE.DynamicDrawUsage); turn.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('at', at); g.setAttribute('turn', turn); g.instanceCount = 0;
-    const m = new THREE.Mesh(g, close); m.frustumCulled = false; group.add(m); return { g, at, turn, m, n: 0 };
+    const m = new THREE.Mesh(g, close); m.frustumCulled = false; m.renderOrder = -2; group.add(m); return { g, at, turn, m, n: 0 };
   });
   let version = -1; const spot = new THREE.Vector3(0, 1e6, 0);
   function gather(p, fire) {
@@ -122,12 +122,15 @@ export function createTrees(scene, world, art, shared, { share = 1, near = 300 }
     }
     for (const m of meshes) { m.g.instanceCount = m.n; m.m.visible = m.n > 0; m.at.needsUpdate = m.turn.needsUpdate = true; }
   }
+  let part = 1;
   return {
-    count: list.length,
+    // A device that cannot keep up draws fewer far trees; false when it is at the minimum.
+    thin() { if (part < 0.35) return false; part *= 0.7; return true; },
     update(camera, fire) {
       gather(camera.position, fire);
+      // Nearest chunks first, so that they hide what need not be drawn behind them.
       // Far woods are thinned out; you cannot count trees at four kilometres.
-      for (const c of chunks) { const d = c.s.center.distanceTo(camera.position) - c.s.radius; c.g.instanceCount = Math.ceil(c.n * Math.max(0.4, Math.min(1, 1.3 - d / 6000))); }
+      for (const c of chunks) { const d = c.s.center.distanceTo(camera.position) - c.s.radius; c.m.renderOrder = -1 + d * 1e-5; c.g.instanceCount = Math.ceil(c.n * part * Math.max(0.4, Math.min(1, 1.3 - d / 6000))); }
     }
   };
 }
