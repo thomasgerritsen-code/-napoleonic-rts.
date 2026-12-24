@@ -65,6 +65,23 @@ Blender-sprites uit `graphics-lab/assets/`.
   regimenten van een soort, tips bij de eerste slagen.
 - Getest in `tests/simple-2.5d.spec.js`.
 
+## Blusvlucht (`blusvlucht/`)
+
+Een los spel naast de RTS: een 3D-vluchtsimulator waarin je met een
+blusvliegtuig bosbranden blust. Open `/blusvlucht/index.html`; direct starten
+kan met `?missie=oefening`, `?missie=dorp` of `?missie=mistral`.
+
+- Schep water door laag over het meer (of de zee) te scheren, vlieg naar de rook
+  en los de lading als de ring op de vlammen ligt.
+- Besturing: pijltjes sturen, W/S gas, spatie blust, C camera, P pauze. Zonder
+  vlieghulp ook A/D roer, F kleppen, B rem. Gamepad en telefoon werken ook.
+- De regels staan los van het beeld en van three.js: `world.mjs` (eiland),
+  `flight.mjs` (vliegmodel), `fire.mjs` (brand), `game.mjs` (missies, score) en
+  `bot.mjs` (automatische piloot, ook de demo achter het menu). `scene.mjs`,
+  `plane-model.mjs`, `effects.mjs`, `hud.mjs` en `main.mjs` tekenen het.
+- three.js r170 staat in `blusvlucht/vendor/`; er is geen bouwstap.
+- Getest in `tests/headless/blusvlucht.test.js` en `tests/blusvlucht.spec.js`.
+
 ## v1.4.7 — startmenu
 
 De game opent eerst een licht startscherm met **Singleplayer** en **Multiplayer**.

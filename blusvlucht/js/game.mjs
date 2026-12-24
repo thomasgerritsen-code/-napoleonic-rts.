@@ -1,0 +1,154 @@
+// One mission: the plane, its water, the fire, the village and the score.
+// Pure logic; main.mjs draws it, bot.mjs can fly it.
+import { createWorld, LAKE, RUNWAY, HALF, clamp, rng } from './world.mjs';
+import { createFire } from './fire.mjs';
+import { createPlane, stepPlane, attitude, TANK } from './flight.mjs';
+
+export const MISSIONS = {
+  oefening: {
+    name: 'Oefenvlucht', brief: 'Een klein brandje bij het meer. Je hangt al in de lucht.', air: true,
+    wind: { x: -1.5, z: 1 }, spread: 0.75, spotting: 0, fires: [[-1250, -350, 7]], limit: [0.003, 0.01], bumps: 0.3
+  },
+  dorp: {
+    name: 'Het dorp', brief: 'Stijg op en houd het vuur weg bij de huizen.', air: false,
+    wind: { x: -5, z: -0.4 }, spread: 0.9, spotting: 0, fires: [[-1480, 1050, 9]], limit: [0.007, 0.025], bumps: 0.7
+  },
+  mistral: {
+    name: 'Mistral', brief: 'Harde wind, drie branden en vonken die overslaan.', air: false,
+    wind: { x: -4.5, z: 6 }, spread: 0.62, spotting: 0.0001, fires: [[-1500, -500, 8], [900, -900, 8], [1700, 900, 6]], limit: [0.015, 0.04], bumps: 1.3
+  }
+};
+export const PLANES = 3;
+const FILL = TANK / 11, DROP = TANK / 2.8;
+
+export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
+  const m = MISSIONS[id], rand = rng(seed + 99);
+  const fire = createFire(world, { wind: m.wind, spread: m.spread, spotting: m.spotting, seed });
+  for (const [x, z, n] of m.fires) fire.start(x, z, n);
+  const events = [];
+  const houses = world.houses.map(h => ({ ...h, damage: 0, lost: false }));
+  const gust = [0, 0, 0], gustTo = [0, 0, 0];
+  let gustClock = 0, houseClock = 0, pour = 0;
+
+  const spawnAir = () => createPlane({ x: 1500, y: 230, z: 420, heading: Math.PI * 1.5, speed: 75, throttle: 0.6 });
+  const spawnRunway = () => { const s = createPlane({ x: RUNWAY.x + RUNWAY.len / 2 - 60, y: RUNWAY.h + 2.3, z: RUNWAY.z, heading: Math.PI * 1.5, throttle: 0 }); s.on = 'land'; return s; };
+
+  const g = {
+    id, mission: m, world, fire, houses, events, plane: m.air ? spawnAir() : spawnRunway(), parcels: [],
+    time: 0, state: 'fly', planes: PLANES, downFor: 0, dropped: 0, hit: 0, drops: 0, scoops: 0, scooping: false, dropping: false,
+    landed: false, fireOutAt: null, outside: false, gust, result: null
+  };
+  const say = (type, data = {}) => events.push({ type, ...data });
+
+  function stepDrop(dt, wanted) {
+    const s = g.plane, was = g.dropping;
+    g.dropping = wanted && s.water > 0 && !s.on && !s.crashed;
+    if (g.dropping && !was) { g.drops++; say('drop'); }
+    if (was && !g.dropping && s.water <= 0) say('empty');
+    if (g.dropping) { const l = Math.min(s.water, DROP * dt); s.water -= l; g.dropped += l; pour += l; }
+    if (pour > 100 || (pour > 0 && (!g.dropping || s.water <= 0))) {
+      g.parcels.push({ p: [s.p[0], s.p[1] - 1.5, s.p[2]], v: [s.v[0] * 0.94, s.v[1] - 2, s.v[2] * 0.94], l: pour, from: s.p[1], age: 0 });
+      pour = 0;
+    }
+  }
+  function moveParcel(o, dt) {
+    const k = 0.55 * dt;
+    o.v[0] += (m.wind.x - o.v[0]) * k; o.v[2] += (m.wind.z - o.v[2]) * k; o.v[1] += (-9.81 - o.v[1] * 0.28) * dt;
+    for (let i = 0; i < 3; i++) o.p[i] += o.v[i] * dt;
+    o.age += dt;
+  }
+  function stepParcels(dt) {
+    for (const o of g.parcels) {
+      moveParcel(o, dt);
+      const s = world.surface(o.p[0], o.p[2]);
+      if (o.p[1] > s.y + 3) continue;
+      o.done = true;
+      const fall = o.from - s.y;
+      // Released high, the water drifts apart and half of it never lands.
+      const l = o.l * clamp(1.25 - fall / 320, 0.25, 1);
+      const hit = s.water ? 0 : fire.douse(o.p[0], o.p[2], l, 58 + fall * 0.16);
+      g.hit += hit;
+      say('land', { x: o.p[0], y: s.y, z: o.p[2], hit, water: s.water });
+    }
+    if (g.parcels.length) g.parcels = g.parcels.filter(o => !o.done);
+  }
+  // Where water released right now would land (the ring on the ground).
+  g.aim = () => {
+    const s = g.plane, o = { p: [...s.p], v: [s.v[0] * 0.94, s.v[1] - 2, s.v[2] * 0.94], age: 0 };
+    while (o.age < 14) { moveParcel(o, 0.08); const f = world.surface(o.p[0], o.p[2]); if (o.p[1] <= f.y + 3) return { x: o.p[0], y: f.y, z: o.p[2], water: f.water, fall: s.p[1] - f.y }; }
+    return null;
+  };
+
+  function stepHouses() {
+    for (const h of houses) {
+      if (h.lost) continue;
+      const heat = fire.heatNear(h.x, h.z, 130), k = world.cellAt(h.x, h.z);
+      h.damage = clamp(h.damage + (heat > 0.1 ? heat * 0.022 * (1 - fire.wet[k]) : -0.01), 0, 1);
+      if (h.damage >= 1) { h.lost = true; say('house', { x: h.x, y: h.y, z: h.z }); }
+    }
+  }
+
+  function finish(won, why) {
+    if (g.result) return;
+    const lostShare = fire.lostTrees() / fire.trees, lostHouses = houses.filter(h => h.lost).length;
+    let stars = 0;
+    if (won) stars = 1 + (lostHouses === 0 && lostShare < m.limit[1] ? 1 : 0) + (lostHouses === 0 && lostShare < m.limit[0] && g.planes === PLANES ? 1 : 0);
+    const aim = g.dropped ? g.hit / g.dropped : 0;
+    const score = won ? Math.round(5000 * (1 - clamp(lostShare / m.limit[1] / 1.5, 0, 1)) + 100 * (houses.length - lostHouses) + 2500 * aim + 500 * (g.planes - 1) + (g.landed ? 1000 : 0)) : 0;
+    g.result = { won, why, stars, score, lostShare, lostHouses, houses: houses.length, aim, time: g.time, drops: g.drops, scoops: g.scoops, landed: g.landed, planes: g.planes };
+    g.state = 'over'; say('over', { won });
+  }
+  g.finish = () => { if (g.fireOutAt !== null) finish(true, 'uit'); };
+
+  g.step = (dt, ctl) => {
+    if (g.state === 'over') return;
+    g.time += dt;
+    const s = g.plane;
+
+    // Bumpy air: a slow random breeze, and hot rising air above the fire.
+    gustClock -= dt;
+    if (gustClock <= 0) { gustClock = 0.5 + rand() * 0.9; for (let i = 0; i < 3; i++) gustTo[i] = (rand() - 0.5) * 5 * m.bumps * (i === 1 ? 0.8 : 1); }
+    const hot = s.agl < 260 ? Math.min(5, fire.heatNear(s.p[0], s.p[2], 170)) * (1 - s.agl / 260) : 0;
+    for (let i = 0; i < 3; i++) gust[i] += (gustTo[i] + (i === 1 ? hot * 1.1 : 0) - gust[i]) * Math.min(1, dt * 1.8);
+    g.hot = hot;
+
+    if (s.crashed) {
+      g.downFor += dt;
+      if (g.downFor > 3.6) {
+        if (g.planes <= 0) return finish(false, 'planes');
+        g.downFor = 0; g.plane = spawnAir(); say('respawn');
+      }
+    } else {
+      // Far out at sea the plane turns back by itself.
+      const far = Math.hypot(s.p[0], s.p[2]);
+      g.outside = far > HALF + 900;
+      let c = ctl;
+      if (far > HALF + 2200) {
+        const home = Math.atan2(-s.p[0], s.p[2]), off = Math.atan2(Math.sin(home - s.heading), Math.cos(home - s.heading));
+        c = { ...ctl, assist: true, roll: clamp(off * 1.5, -0.8, 0.8), pitch: s.p[1] < 200 ? 0.3 : 0 };
+      }
+      const was = s.on;
+      stepPlane(s, c, dt, world, [m.wind.x + gust[0], gust[1], m.wind.z + gust[2]]);
+      if (s.crashed) { g.planes--; g.dropping = g.scooping = false; g.downFor = 0; say('crash', { why: s.crashed }); }
+      else {
+        if (s.on && !was) say('touch', { on: s.on });
+        const scoop = s.on === 'water' && s.speed > 26 && s.water < TANK;
+        if (scoop && !g.scooping) say('scoop');
+        if (scoop) { s.water = Math.min(TANK, s.water + FILL * dt); if (s.water >= TANK) { g.scoops++; say('full'); } }
+        g.scooping = scoop;
+        stepDrop(dt, ctl.drop);
+      }
+    }
+    stepParcels(dt);
+    fire.step(dt);
+    houseClock += dt;
+    if (houseClock > 0.5) { houseClock -= 0.5; stepHouses(); }
+
+    if (!fire.burning.size && g.fireOutAt === null) { g.fireOutAt = g.time; say('out'); }
+    if (g.fireOutAt !== null && s.on === 'land' && s.speed < 4 && world.onRunway(s.p[0], s.p[2], 30)) { g.landed = true; finish(true, 'geland'); }
+    if (houses.every(h => h.lost)) finish(false, 'dorp');
+    else if (fire.lostTrees() / fire.trees > 0.4) finish(false, 'bos');
+  };
+  return g;
+}
+export { TANK, LAKE, RUNWAY };

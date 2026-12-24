@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Blusvlucht</title>
+  <meta name="claude:search" content="Dutch 3D flight simulator game in the browser. You fly a yellow and red amphibious water bomber over a Mediterranean island, scoop water from a lake and drop it on spreading forest fires before they reach the village. Firefighting plane, Canadair style, three missions, keyboard, gamepad and touch.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffc907'/%3E%3Cpath d='M16 4C11 12 8 15 8 20a8 8 0 0 0 16 0c0-5-3-8-8-16Z' fill='%23cf2118'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="menu">
+  <canvas id="view" aria-label="Zicht op het vliegtuig en het eiland"></canvas>
+  <p id="loading">Het eiland wordt opgebouwd…</p>
+
+  <main id="menu" hidden>
+    <h1>Blusvlucht</h1>
+    <p class="intro">Schep water uit het meer, vlieg naar de rook en los je lading op de vlammen.</p>
+    <div class="missions">
+      <button data-mission="oefening" id="go-oefening"><b>Oefenvlucht</b><span>Klein brandje bij het meer. Je hangt al in de lucht.</span><small class="best"></small></button>
+      <button data-mission="dorp" id="go-dorp"><b>Het dorp</b><span>Stijg op en houd het vuur weg bij de huizen.</span><small class="best"></small></button>
+      <button data-mission="mistral" id="go-mistral"><b>Mistral</b><span>Harde wind, drie branden en vonken die overslaan.</span><small class="best"></small></button>
+    </div>
+    <div class="settings">
+      <label><input type="checkbox" id="setAssist" data-set="assist"> Vlieghulp</label>
+      <label><input type="checkbox" id="setInvert" data-set="invert"> Stick omgekeerd</label>
+      <label><input type="checkbox" id="setSound" data-set="sound"> Geluid</label>
+    </div>
+    <dl class="keys">
+      <div><dt>Sturen en hoogte</dt><dd><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></dd></div>
+      <div><dt>Gas</dt><dd><kbd>W</kbd><kbd>S</kbd></dd></div>
+      <div><dt>Blussen</dt><dd><kbd>Spatie</kbd></dd></div>
+      <div><dt>Camera</dt><dd><kbd>C</kbd></dd></div>
+    </dl>
+  </main>
+
+  <section id="hud" hidden aria-label="Instrumenten">
+    <div class="marker" id="mFire"><i></i><b>Brand</b><span></span></div>
+    <div class="marker" id="mWater"><i></i><b>Water</b><span></span></div>
+    <div class="marker" id="mHome"><i></i><b>Vliegveld</b><span></span></div>
+    <div id="status">
+      <p><b id="burning">0</b><span>ha brandt</span></p>
+      <p><b id="houses">0</b><span>huizen</span></p>
+      <p><b id="planes">3</b><span>toestellen</span></p>
+    </div>
+    <div id="chart">
+      <canvas id="map" width="300" height="300" aria-label="Kaart van het eiland, noord boven"></canvas>
+      <p id="wind"><svg id="windArrow" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 1 16 9H12V19H8V9H4Z" fill="currentColor"/></svg>Wind <span id="windSpeed"></span></p>
+    </div>
+    <div id="advice"><p id="warn" hidden></p><p id="hint" role="status"></p><button id="finishBtn" hidden>Afronden</button></div>
+    <div id="panel">
+      <div id="tank"><div class="glass"><div id="tankFill"></div></div><p><b id="litres">0</b><span>liter</span></p></div>
+      <div id="attitude" aria-hidden="true"><div id="horizon"></div><i></i></div>
+      <p class="dial"><b id="speed">0</b><span>km/u</span></p>
+      <p class="dial"><b id="alt">0</b><span>m hoog</span></p>
+      <div id="power"><span>Gas</span><div class="bar"><div id="gasFill"></div></div></div>
+    </div>
+    <div id="tools"><button id="camBtn">Camera</button><button id="pauseBtn">Pauze</button></div>
+    <div id="stick" aria-label="Stuurknuppel"><div id="knob"></div></div>
+    <label id="gasBox"><span>Gas</span><input id="gas" type="range" min="0" max="100" value="60" aria-label="Gas"></label>
+    <button id="dropBtn">Blus</button>
+  </section>
+
+  <section id="pause" class="card" hidden role="dialog" aria-label="Pauze">
+    <h2>Pauze</h2>
+    <div class="settings">
+      <label><input type="checkbox" id="setAssist2" data-set="assist"> Vlieghulp</label>
+      <label><input type="checkbox" id="setInvert2" data-set="invert"> Stick omgekeerd</label>
+      <label><input type="checkbox" id="setSound2" data-set="sound"> Geluid</label>
+    </div>
+    <p>Met vlieghulp vliegt het toestel recht door als je de stick loslaat. Zonder vlieghulp stuur je alles zelf: roer met A en D, kleppen met F, remmen met B.</p>
+    <div class="row"><button id="resume" class="main">Verder vliegen</button><button id="restart">Opnieuw</button><button id="toMenu">Menu</button></div>
+  </section>
+  <section id="over" class="card" hidden role="dialog" aria-labelledby="overTitle">
+    <p id="overStars" role="img"></p>
+    <h2 id="overTitle"></h2>
+    <p id="overScore"></p>
+    <dl id="overRows"></dl>
+    <div class="row"><button id="again" class="main">Nog een keer</button><button id="toMenu2">Menu</button></div>
+  </section>
+  <script type="module" src="js/main.mjs"></script>
+</body>
+</html>
