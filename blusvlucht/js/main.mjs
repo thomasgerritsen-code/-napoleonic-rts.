@@ -60,7 +60,7 @@ function run(name) {
 }
 function load(id, demo) {
   game = createGame(id, { world, seed: demo ? 11 : 1 + Math.floor(Math.random() * 1e6) });
-  bot = demo ? createBot(game) : null; fx.clear(); fx.setWind(game.mission.wind); mood(game.mission.sky); input.reset(game.plane.throttle || (game.mission.air ? 0.6 : 0));
+  bot = demo ? createBot(game) : null; fx.clear(); fx.setWind(game.mission.wind); mood(game.mission.sky); input.reset(game.plane.throttle || (game.mission.air ? 0.45 : 0));
   cam = 'chase'; look = { x: 0, y: 0 }; snap = true;
 }
 function show(next) {
@@ -87,7 +87,7 @@ function sync() {
   for (const e of document.querySelectorAll('[data-set]')) e.checked = settings[e.dataset.set];
   $('look').value = settings.look;
   for (const e of document.querySelectorAll('[data-sens]')) e.value = settings.sens;
-  document.body.classList.toggle('mouse', settings.mouse);
+  document.body.classList.toggle('mouse', settings.mouse); $('flapBtn').hidden = settings.assist;
   audio.level(mode === 'menu' || mode === 'pause'); save();
 }
 for (const e of document.querySelectorAll('[data-set]')) e.addEventListener('change', () => { settings[e.dataset.set] = e.checked; sync(); });
@@ -97,7 +97,7 @@ $('look').addEventListener('change', e => { settings.look = e.target.value; save
 for (const b of document.querySelectorAll('[data-mission]')) b.addEventListener('click', () => start(b.dataset.mission));
 $('resume').addEventListener('click', () => show('play')); $('restart').addEventListener('click', () => start(chosen)); $('again').addEventListener('click', () => start(chosen));
 for (const id of ['toMenu', 'toMenu2']) $(id).addEventListener('click', menu);
-$('pauseBtn').addEventListener('click', () => run('pause')); $('camBtn').addEventListener('click', () => run('camera')); $('finishBtn').addEventListener('click', () => run('finish'));
+$('pauseBtn').addEventListener('click', () => run('pause')); $('flapBtn').addEventListener('click', () => run('flaps')); $('camBtn').addEventListener('click', () => run('camera')); $('finishBtn').addEventListener('click', () => run('finish'));
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') show('pause'); });
 // Drag the view to look around (with the right button when the mouse steers).
 $('view').addEventListener('contextmenu', e => e.preventDefault());
@@ -124,7 +124,7 @@ function events() {
     if (mode === 'play') audio.event(e);
     if (e.type === 'land') fx.splash(e);
     if (e.type === 'crash') { fx.crash(game.plane); shake.v = 1; }
-    if (e.type === 'respawn') { snap = true; input.ctl.throttle = 0.6; look = { x: 0, y: 0 }; }
+    if (e.type === 'respawn') { snap = true; input.ctl.throttle = game.plane.throttle; look = { x: 0, y: 0 }; }
     if (e.type === 'full') hud.note('Tank vol: 6.000 liter. Trek op.');
     if (e.type === 'new') hud.note('Nieuwe brand gemeld! Kijk op de kaart.', 5);
     if (e.type === 'closed') hud.note('Dit meer is gesloten. Schep op zee.');

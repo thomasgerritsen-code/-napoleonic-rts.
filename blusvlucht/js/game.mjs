@@ -56,7 +56,8 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
   const gust = [0, 0, 0, 0], gustTo = [0, 0, 0, 0];     // the fourth rolls the plane
   let gustClock = 0, houseClock = 0, pour = 0;
 
-  const spawnAir = () => createPlane({ x: 1500, y: 230, z: 420, heading: Math.PI * 1.5, speed: 75, throttle: 0.6 });
+  // In line with the water and far enough out to slow down and sink by hand: that takes 1.5 to 2 km.
+  const spawnAir = () => createPlane({ x: m.sea ? SEA.x + 3300 : 3500, y: m.sea ? 150 : 205, z: m.sea ? SEA.z : LAKE.z, heading: Math.PI * 1.5, speed: 60, throttle: 0.45 });
   const spawnRunway = () => { const s = createPlane({ x: RUNWAY.x + RUNWAY.len / 2 - 60, y: RUNWAY.h + 2.3, z: RUNWAY.z, heading: Math.PI * 1.5, throttle: 0 }); s.on = 'land'; return s; };
 
   const g = {

@@ -56,6 +56,14 @@ export function createHud(world) {
     const d = Math.hypot(pos.x - plane.p[0], pos.z - plane.p[2]); el.lastElementChild.textContent = (d / 1000).toFixed(1).replace('.', ',') + ' km';
   }
 
+  // Flying by hand: what to do on the way to the water, in good time.
+  function approach(g, s) {
+    const W = g.mission.sea ? SEA : LAKE, d = Math.max(0, Math.hypot(s.p[0] - W.x, s.p[2] - W.z) - (g.mission.sea ? 500 : 900)), high = s.p[1] - W.level, off = Math.abs(Math.atan2(Math.sin(Math.atan2(W.x - s.p[0], s.p[2] - W.z) - s.heading), Math.cos(Math.atan2(W.x - s.p[0], s.p[2] - W.z) - s.heading)));
+    if (d > 2600 || off > 0.6 || s.surface?.water && s.agl < 40 && s.speed < 46) return '';
+    if (d < 500 && high > 90 + d * 0.15) return 'Te hoog voor deze aanvliegroute. Vlieg een rondje en begin 2 km eerder.';
+    if (s.speed > 47) return s.flapsWanted ? 'Gas dicht en neus vlak: eerst afremmen tot 160 km/u, dan pas dalen.' : 'Gas dicht en kleppen uit (F of de knop). Rem af tot 160 km/u.';
+    return high > 25 + d * 0.1 ? 'Goede snelheid. Zak nu rustig naar het water.' : 'Goede snelheid. Houd hem met een beetje gas vast.';
+  }
   let slow = 0, note = '', noteUntil = 0, shownHint = '';
   const text = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
   return {
@@ -68,7 +76,7 @@ export function createHud(world) {
       $('gasFill').style.transform = `scaleX(${s.throttle})`;
       $('horizon').style.transform = `rotate(${-s.bank}rad) translateY(${clamp(s.pitch * 60, -22, 22)}px)`;
       $('warn').hidden = !(s.stalled || g.pullUp) || !!s.crashed; text('warn', s.stalled ? 'Te langzaam: gas erbij' : 'Trek op');
-      $('dropBtn').classList.toggle('ready', s.water > 300 && !s.on);
+      $('flapBtn').setAttribute('aria-pressed', String(!!s.flapsWanted)); $('dropBtn').classList.toggle('ready', s.water > 300 && !s.on);
 
       // The point the plane is really flying to, wind and slip included.
       v.set(...s.p).addScaledVector(new THREE.Vector3(...s.v), 6).project(camera);
@@ -95,6 +103,7 @@ export function createHud(world) {
       else if (g.fireOutAt !== null) t = `Brand meester. Land op het vliegveld voor een bonus, of ${K.end}.`;
       else if (s.on === 'land') t = s.speed < 40 ? `${K.gas} en rol rechtdoor.` : `Snel genoeg: ${K.up}.`;
       else if (s.on === 'water') t = s.water >= TANK ? `Tank vol. ${K.gas} en ${K.up}.` : s.speed < 27 ? `Te langzaam om te scheppen. ${K.gas}.` : s.speed > 46 ? 'Water scheppen. Neem gas terug, dit remt hard.' : s.speed < 34 ? 'Water scheppen. Geef gas bij, de tank wordt zwaar.' : 'Water scheppen: blijf op het water.';
+      else if (dry && !ctl.assist && approach(g, s)) t = approach(g, s);
       else if (dry) t = s.surface?.water && s.agl < 90 ? s.speed > 50 ? 'Neem gas terug tot ongeveer 150 km/u en zak naar het water.' : 'Zak rustig door tot je romp het water raakt.' : g.mission.sea ? 'Het meer is gesloten. Haal water uit zee: vlieg laag over de golven.' : 'Haal water: vlieg laag over het meer.';
       else if (near && near.d < 1100) t = s.agl > 75 ? 'Zak tot ongeveer 40 meter. Van hoger verwaait het water.' : `${K.drop} als de ring op de vlammen ligt.`;
       else t = 'Vlieg naar de rook en zak tot ongeveer 40 meter hoogte.';

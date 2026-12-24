@@ -231,3 +231,17 @@ test('every mission has its own rules: a clock, a closed lake, a fire-raiser, on
   const scoop = id => { const g = k.createGame(id, { world: k.world }), L = k.LAKE; Object.assign(g.plane, { p: [L.x + 400, L.level + 1.6, L.z], v: [-40, 0, 0], q: k.attitude(Math.PI * 1.5), on: null, water: 0, throttle: 0.6 }); for (let i = 0; i < 180; i++) g.step(1 / 60, { ...HANDS_OFF, throttle: 0.7 }); return g; };
   assert.ok(scoop('oefening').plane.water > 500); const shut = scoop('zee'); assert.equal(shut.plane.water, 0); assert.ok(shut.events.some(e => e.type === 'closed'));
 });
+
+test('without flight assist there is room from the start to slow down, land on the water and fill up', async () => {
+  const k = await ready;
+  for (const id of ['oefening', 'zee']) {
+    const g = k.createGame(id, { world: k.world }), s = g.plane, level = id === 'zee' ? 0 : k.LAKE.level; let touched = null;
+    for (let i = 0; i < 60 * 150 && s.water < 6000 && !s.crashed; i++) {
+      // Gas shut and flaps out, then down the path that the advice on screen gives; no more than a careful player does.
+      if (s.on === 'water' && touched === null) touched = s.speed;
+      const high = s.p[1] - level, shore = Math.max(0, s.p[0] + 300 - (id === 'zee' ? 500 : 900)), sink = s.on ? 0 : high < 12 ? -0.03 : high > 25 + shore * 0.1 || !shore ? -0.09 : 0, climb = Math.atan2(s.v[1], Math.hypot(s.v[0], s.v[2])), clamp = v => Math.max(-0.7, Math.min(0.7, v)); s.flapsWanted = s.on ? 0.6 : 1;
+      g.step(1 / 60, { ...HANDS_OFF, assist: false, pitch: s.on ? 0.05 : clamp((sink - climb) * 5 - s.w[0] * 1.5), roll: clamp(-s.bank * 2), throttle: s.on ? 0.8 : s.speed < 41 ? 0.5 : 0 });
+    }
+    assert.ok(!s.crashed, `${id}: ${s.crashed} at ${s.p.map(Math.round)}`); assert.ok(touched && touched < 50, `${id}: touched down at ${touched} m/s`); assert.ok(s.water >= 6000, `${id}: ${s.water} litres`);
+  }
+});

@@ -101,7 +101,7 @@ function step(s, ctl, dt, world, wind) {
   const float = 1 + 0.09 * (1 - cushion);
   const wing = a => { const l = lift(a, s.flaps) * float; return [l, l * l / 21 * cushion + (a > STALL - 0.02 ? Math.min(0.6, (a - STALL + 0.02) * 3.5) : 0)]; };
   const [lL, dL] = wing(alpha - sweep), [lR, dR] = wing(alpha + sweep), cl = (lL + lR) / 2;
-  const cd = 0.046 + 0.04 * s.flaps + 0.026 * (1 - s.power) + (dL + dR) / 2 + 0.5 * beta * beta;
+  const cd = 0.046 + 0.04 * s.flaps + 0.050 * (1 - s.power) + (dL + dR) / 2 + 0.5 * beta * beta;
   const thrust = s.power * Math.min(56000, 2.75e6 / V);
   const wash = pressure + thrust / 25 * 0.45;               // the propellers blow over the tail
   const up = cross(R, air.map(c => c / V)), force = [0, 1, 2].map(i => up[i] * dyn * cl - air[i] / V * dyn * cd - B[i] * thrust + R[i] * dyn * AERO.side * clamp(beta, -0.4, 0.4));
