@@ -1,5 +1,9 @@
 'use strict';
 // ---------- HUD/actions ----------
+  // Phones and tablets have no right mouse button: tell them to tap.
+  const hudCoarsePointerV1 = window.matchMedia ? window.matchMedia('(pointer:coarse)') : null;
+  function hudTouchScreenV1() { return !!hudCoarsePointerV1?.matches; }
+
   function setHudText(el, text) {
     const next = String(text);
     if (el.textContent !== next) el.textContent = next;
@@ -285,7 +289,7 @@
         const drum = group.filter(u => u.type === 'drummer').length;
         setHudText(selectionTitleEl, group.length === 1 ? TYPES[group[0].type].label : `${group.length} eenheden`);
         setSelectionDetails(workers
-          ? `${workers} boeren · rechtsklik op grondstof om te verzamelen`
+          ? `${workers} boeren · ${hudTouchScreenV1() ? 'tik op een grondstof' : 'rechtsklik op grondstof'} om te verzamelen`
           : `Losse troepen · musketiers ${inf} · officier ${off} · drummer ${drum}`);
       }
     } else {
