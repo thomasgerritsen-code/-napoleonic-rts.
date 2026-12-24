@@ -85,10 +85,10 @@ export function createHud(world) {
       else if (g.outside) t = 'Je vliegt van het eiland weg. Keer om.';
       else if (g.fireOutAt !== null) t = `Brand meester. Land op het vliegveld voor een bonus, of ${K.end}.`;
       else if (s.on === 'land') t = s.speed < 40 ? `${K.gas} en rol rechtdoor.` : `Snel genoeg: ${K.up}.`;
-      else if (s.on === 'water') t = s.water >= TANK ? `Tank vol. ${K.gas} en ${K.up}.` : s.speed < 27 ? `Te langzaam om te scheppen. ${K.gas}.` : 'Water scheppen: blijf op het water.';
-      else if (dry) t = s.surface?.water && s.agl < 90 ? 'Zak rustig door tot je romp het water raakt.' : 'Haal water: vlieg laag over het meer.';
-      else if (near && near.d < 1100) t = `${K.drop} als de ring op de vlammen ligt.`;
-      else t = 'Vlieg naar de rook en zak tot zo\'n 80 meter hoogte.';
+      else if (s.on === 'water') t = s.water >= TANK ? `Tank vol. ${K.gas} en ${K.up}.` : s.speed < 27 ? `Te langzaam om te scheppen. ${K.gas}.` : s.speed > 46 ? 'Water scheppen. Neem gas terug, dit remt hard.' : s.speed < 34 ? 'Water scheppen. Geef gas bij, de tank wordt zwaar.' : 'Water scheppen: blijf op het water.';
+      else if (dry) t = s.surface?.water && s.agl < 90 ? s.speed > 50 ? 'Neem gas terug tot ongeveer 150 km/u en zak naar het water.' : 'Zak rustig door tot je romp het water raakt.' : 'Haal water: vlieg laag over het meer.';
+      else if (near && near.d < 1100) t = s.agl > 75 ? 'Zak tot ongeveer 40 meter. Van hoger verwaait het water.' : `${K.drop} als de ring op de vlammen ligt.`;
+      else t = 'Vlieg naar de rook en zak tot ongeveer 40 meter hoogte.';
       if (t !== shownHint) { shownHint = t; $('hint').textContent = t; }
     }
   };

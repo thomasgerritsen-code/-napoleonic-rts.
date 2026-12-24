@@ -10,8 +10,8 @@ const HANDS_OFF = { pitch: 0, roll: 0, yaw: 0, throttle: 0.7, assist: true, drop
 const calm = [0, 0, 0];
 
 async function setup() {
-  const [w, f, g, b] = await Promise.all(['world.mjs', 'flight.mjs', 'game.mjs', 'bot.mjs'].map(load));
-  return { ...w, ...f, ...g, ...b, world: w.createWorld() };
+  const [w, f, i, g, b] = await Promise.all(['world.mjs', 'flight.mjs', 'fire.mjs', 'game.mjs', 'bot.mjs'].map(load));
+  return { ...w, ...f, ...i, ...g, ...b, world: w.createWorld() };
 }
 const ready = setup();
 
@@ -101,6 +101,35 @@ test('a parked plane rests on its wheels and a full bank after lift-off keeps th
   assert.equal(s.crashed, null); assert.ok(s.agl > 15);
 });
 
+test('scooping matches a real CL-415: no skipping, some 410 m and 12 s, and drag builds up above 80 knots', async () => {
+  const k = await ready;
+  for (const [speed, throttle, assist] of [[38, 0.6, true], [50, 0.6, true], [62, 1, true], [38, 0.6, false], [50, 0.6, false], [62, 0.6, false]]) {
+    const s = k.createPlane({ x: 4400, y: 2.2, z: 4000, heading: 0, speed, throttle }); s.v[1] = -1.5;
+    let z0 = null, t = 0, air = 0;
+    for (let i = 0; i < 60 * 20 && s.water < k.TANK; i++) {
+      k.stepPlane(s, { ...HANDS_OFF, assist, throttle }, 1 / 60, k.world, [Math.sin(i / 40) * 2, Math.sin(i / 23) * 1.2, Math.cos(i / 31) * 2, 0]);
+      if (z0 === null && s.on) z0 = s.p[2];
+      if (z0 !== null) { t += 1 / 60; if (t > 1) air = Math.max(air, s.agl); s.water = Math.min(k.TANK, s.water + k.scoopRate(s) / 60); }
+    }
+    const run = z0 - s.p[2], name = `${speed} m/s, gas ${throttle}, assist ${assist}`;
+    assert.equal(s.crashed, null, name); assert.equal(s.water, k.TANK, name);
+    assert.ok(air < 0.3, `${name}: left the water by ${air} m`);
+    assert.ok(run > 380 && run < 520, `${name}: ${run} m`); assert.ok(t > 7 && t < 14, `${name}: ${t} s`);
+    if (speed === 62) assert.ok(s.speed < 56, `${name}: slowed to ${s.speed}`);
+  }
+});
+
+test('pulling up with a full tank leaves the water once and does not fall back on it', async () => {
+  const k = await ready;
+  for (const speed of [36, 42, 50]) for (const pitch of [0.4, 1]) {
+    const s = k.createPlane({ x: 4400, y: 1.5, z: 4000, heading: 0, speed, throttle: 0.7, water: k.TANK });
+    fly(k, s, HANDS_OFF, 2);
+    let off = false, back = 0;
+    fly(k, s, { ...HANDS_OFF, throttle: 1, pitch }, 25, p => { if (!p.on) off = true; else if (off) back++; return false; });
+    assert.ok(off && s.agl > 60, `${speed} m/s: at ${s.agl} m`); assert.equal(back, 0, `${speed} m/s, stick ${pitch}`);
+  }
+});
+
 test('fire runs with the wind and water stops it', async () => {
   const k = await ready, { createFire } = await load('fire.mjs');
   const spread = wind => { let sum = 0; for (let seed = 1; seed <= 6; seed++) { const f = createFire(k.world, { wind, spread: 1, seed }); f.start(-1000, 1500, 6); const from = -1000; for (let i = 0; i < 300; i++) f.step(0.5); for (let c = 0; c < f.burnt.length; c++) if (f.burnt[c] || f.heat[c]) sum += k.world.cellPos(c).x - from; } return sum; };
@@ -108,6 +137,15 @@ test('fire runs with the wind and water stops it', async () => {
   const f = createFire(k.world, { wind: { x: 0, z: 0 }, seed: 3 }); f.start(-1000, 1500, 1);
   const [c] = f.burning, p = k.world.cellPos(c);
   assert.ok(f.douse(p.x, p.z, 1500, 60) > 0); assert.equal(f.burning.size, 0); assert.ok(f.wet[c] > 0.5);
+});
+
+test('no fire goes out by itself: without water every mission stays unsolved', async () => {
+  const k = await ready;
+  for (const [id, m] of Object.entries(k.MISSIONS)) for (const seed of [11, 14]) {
+    const f = k.createFire(k.world, { ...m, seed });
+    for (const [x, z, n] of m.fires) f.start(x, z, n);
+    f.step(840); assert.ok(f.burning.size > 0, `${id} ${seed}`);
+  }
 });
 
 test('the ring on the ground shows where the water lands', async () => {

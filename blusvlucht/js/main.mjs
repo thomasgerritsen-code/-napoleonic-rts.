@@ -136,7 +136,7 @@ function moveCamera(dt) {
   }
   if (!drag) { const f = Math.exp(-dt * 1.3); look.x *= f; look.y *= f; }
   const ground = world.surface(camera.position.x, camera.position.z).y + 2.5; if (camera.position.y < ground) camera.position.y = ground;
-  shake.v = Math.max(0, shake.v - dt); const tremble = mode === 'play' ? shake.v * 1.5 + (s.on === 'water' ? Math.min(0.12, s.speed / 500) : 0) + (game.hot || 0) * 0.05 + (s.stalled ? 0.12 : 0) : 0;
+  shake.v = Math.max(0, shake.v - dt); const tremble = mode === 'play' ? shake.v * 1.5 + (s.on === 'water' ? Math.min(0.12, s.speed / 500) : 0) + (game.hot || 0) * 0.05 + (s.on || s.crashed ? 0 : clamp((s.alpha - 0.2) / 0.07, 0, 1) * (0.08 + 0.12 * s.flaps)) : 0;
   if (tremble) camera.position.add(new THREE.Vector3(fx.rnd(tremble), fx.rnd(tremble), fx.rnd(tremble)));
   camera.up.copy(up); camera.lookAt(aimAt); camera.updateMatrixWorld(); snap = false;
 }

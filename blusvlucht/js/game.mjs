@@ -2,7 +2,7 @@
 // Pure logic; main.mjs draws it, bot.mjs can fly it.
 import { createWorld, LAKE, RUNWAY, HALF, clamp, rng } from './world.mjs';
 import { createFire } from './fire.mjs';
-import { createPlane, stepPlane, attitude, TANK } from './flight.mjs';
+import { createPlane, stepPlane, attitude, TANK, scoopRate } from './flight.mjs';
 
 export const MISSIONS = {
   oefening: {
@@ -11,15 +11,15 @@ export const MISSIONS = {
   },
   dorp: {
     name: 'Het dorp', brief: 'Stijg op en houd het vuur weg bij de huizen.', air: false,
-    wind: { x: -5, z: -0.4 }, spread: 0.8, spotting: 0, fires: [[-1480, 1050, 9]], limit: [0.007, 0.025], bumps: 0.7
+    wind: { x: -5, z: -0.4 }, spread: 0.72, spotting: 0, fires: [[-1480, 1050, 9]], limit: [0.007, 0.025], bumps: 0.7
   },
   mistral: {
     name: 'Mistral', brief: 'Harde wind, drie branden en vonken die overslaan.', air: false,
-    wind: { x: -4.5, z: 6 }, spread: 0.56, spotting: 0.0001, fires: [[-1500, -500, 8], [900, -900, 8], [1700, 900, 6]], limit: [0.015, 0.04], bumps: 1.3
+    wind: { x: -4.5, z: 6 }, spread: 0.48, spotting: 0.0001, fires: [[-1500, -500, 8], [900, -900, 8], [1700, 900, 6]], limit: [0.015, 0.04], bumps: 1.3
   }
 };
 export const PLANES = 3;
-const FILL = TANK / 11, DROP = TANK / 2.8;
+const DROP = TANK / 2.4;               // some 120 m of forest at drop speed
 
 export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
   const m = MISSIONS[id], rand = rng(seed + 99);
@@ -64,8 +64,8 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
       if (o.p[1] > s.y + 3) continue;
       o.done = true;
       const fall = o.from - s.y;
-      // Released high, the water drifts apart and half of it never lands.
-      const l = o.l * clamp(1.25 - fall / 320, 0.25, 1);
+      // Best from 30-45 m. Higher, the water drifts apart and much of it never lands.
+      const l = o.l * clamp(1.17 - fall / 300, 0.25, 1);
       const hit = s.water ? 0 : fire.douse(o.p[0], o.p[2], l, 58 + fall * 0.16);
       g.hit += hit;
       say('land', { x: o.p[0], y: s.y, z: o.p[2], hit, water: s.water });
@@ -133,9 +133,9 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
       if (s.crashed) { g.planes--; g.dropping = g.scooping = false; g.downFor = 0; say('crash', { why: s.crashed }); }
       else {
         if (s.on && !was) say('touch', { on: s.on });
-        const scoop = s.on === 'water' && s.speed > 26 && s.water < TANK;
+        const rate = scoopRate(s), scoop = rate > 0;
         if (scoop && !g.scooping) say('scoop');
-        if (scoop) { s.water = Math.min(TANK, s.water + FILL * clamp(s.speed / 55, 0.5, 1.2) * dt); if (s.water >= TANK) { g.scoops++; say('full'); } }
+        if (scoop) { s.water = Math.min(TANK, s.water + rate * dt); if (s.water >= TANK) { g.scoops++; say('full'); } }
         g.scooping = scoop;
         stepDrop(dt, ctl.drop);
       }

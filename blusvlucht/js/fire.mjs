@@ -4,6 +4,7 @@ import { CELLS, CELL, clamp, rng } from './world.mjs';
 
 export const BURN_TIME = 150;          // seconds a cell feeds the fire
 const LITRES_TO_KILL = 130;            // water that puts out a fully burning cell
+const LAST = 2;                        // this many cells smoulder on until water puts them out
 const TICK = 0.5;
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -30,10 +31,10 @@ export function createFire(world, { wind, spread = 1, spotting = 0, seed = 1 }) 
   function tick() {
     for (const k of [...burning]) {
       const fuel = world.forest[k];
-      burnt[k] = Math.min(1, burnt[k] + TICK / BURN_TIME);
+      if (burning.size > LAST || burnt[k] < 0.7) burnt[k] = Math.min(1, burnt[k] + TICK / BURN_TIME);
       const target = burnt[k] < 0.75 ? 0.45 + 0.55 * fuel : (1 - burnt[k]) * 4 * (0.45 + 0.55 * fuel);
       heat[k] += clamp(target - heat[k], -0.05, 0.035 * (1 - wet[k]));
-      if (burnt[k] >= 1 || heat[k] <= 0.04) { heat[k] = 0; burning.delete(k); continue; }
+      if (burnt[k] >= 1 || (heat[k] <= 0.04 && burning.size > LAST)) { heat[k] = 0; burning.delete(k); continue; }
       if (heat[k] < 0.4) continue;
       const i = k % CELLS, j = (k - i) / CELLS;
       for (const [dx, dz] of AROUND) {

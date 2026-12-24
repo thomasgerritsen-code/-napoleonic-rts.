@@ -78,7 +78,9 @@ kan met `?missie=oefening`, `?missie=dorp` of `?missie=mistral`.
   de muis en de gevoeligheid stel je in (menu of pauze).
 - Het vliegmodel rekent met krachten en momenten: twee vleugelhelften, staart in
   de schroefwind, overtrek, grondeffect, veren onder wielen en romp. De
-  vlieghulp stuurt via dezelfde roeren als de speler.
+  vlieghulp stuurt via dezelfde roeren als de speler. De cijfers volgen de
+  CL-415 (bronnen boven in `flight.mjs`): scheppen op 130-150 km/u in 410 m,
+  lossen vanaf 30-45 m. Vuur dooft niet vanzelf.
 - De regels staan los van het beeld en van three.js: `world.mjs` (eiland),
   `flight.mjs` (vliegmodel), `fire.mjs` (brand), `game.mjs` (missies, score) en
   `bot.mjs` (automatische piloot, ook de demo achter het menu). `scene.mjs`,
