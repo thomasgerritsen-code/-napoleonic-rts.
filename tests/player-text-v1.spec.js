@@ -189,3 +189,27 @@ for (const device of ['Pixel 7 landscape', 'Galaxy Tab S4 landscape']) {
     await context.close();
   });
 }
+
+test('a low laptop screen: the help panel ends above the bottom bar and scrolls; larger screens are unchanged', async ({ browser }) => {
+  const look = async (width, height) => {
+    const context = await browser.newContext({ viewport: { width, height } });
+    const page = await context.newPage();
+    const errors = await start(page);
+    await page.evaluate(() => {
+      const w = units.filter(u => u.side === 'france' && u.type === 'worker' && !u.dead);
+      selectedUnits.clear(); w.forEach(u => selectedUnits.add(u)); updateHud(true);
+    });
+    const read = () => page.evaluate(() => {
+      const help = document.querySelector('.hud.help');
+      return { end: help.getBoundingClientRect().bottom, bar: document.querySelector('.hud.bottombar').getBoundingClientRect().top,
+        scrolls: help.scrollHeight > help.clientHeight + 1, mouse: getComputedStyle(help).pointerEvents };
+    });
+    await expect.poll(async () => { const r = await read(); return r.end <= r.bar; }).toBe(true);
+    const result = await read();
+    expect(errors).toEqual([]);
+    await context.close();
+    return result;
+  };
+  expect(await look(1024, 640)).toMatchObject({ scrolls: true, mouse: 'auto' });
+  expect(await look(1366, 768)).toMatchObject({ scrolls: false, mouse: 'none' });
+});

@@ -80,6 +80,18 @@
     if (desk?.matches && bar) {
       const top = `${Math.max(84, Math.round(bar.getBoundingClientRect().bottom + 8))}px`;
       for (const side of [panel, document.querySelector('.hud.help')]) if (side && side.style.top !== top) side.style.top = top;
+      // Low screens (a 1024×640 laptop): the side panels end above the bottom
+      // bar and scroll instead of running under it. Only a panel that has to
+      // scroll takes the mouse; otherwise clicks pass through to the map.
+      const floor = document.querySelector('.hud.bottombar');
+      const bottom = floor && floor.getClientRects().length ? floor.getBoundingClientRect().top : root.innerHeight;
+      const max = `${Math.max(48, Math.floor(bottom - parseInt(top, 10) - 8))}px`;
+      for (const side of [panel, document.querySelector('.hud.help')]) {
+        if (!side) continue;
+        if (side.style.maxHeight !== max) { side.style.maxHeight = max; side.style.overflowY = 'auto'; }
+        const scrolls = side.scrollHeight > side.clientHeight + 1 ? 'auto' : '';
+        if (side.style.pointerEvents !== scrolls) side.style.pointerEvents = scrolls;
+      }
     }
     // A fixed panel has no offsetParent: look at its box and style instead.
     const visible = panel && panel.getClientRects().length > 0 && getComputedStyle(panel).visibility !== 'hidden';
@@ -98,13 +110,19 @@
       const room = (floor && floor.getClientRects().length ? floor.getBoundingClientRect().top : root.innerHeight) - top - 8;
       const max = `${Math.max(48, Math.floor(room))}px`;
       if (panel.style.maxHeight !== max) { panel.style.maxHeight = max; panel.style.overflowY = 'auto'; }
-    } else if (panel?.style.maxHeight) { panel.style.maxHeight = ''; panel.style.overflowY = ''; }
+    } else if (!desk?.matches && panel?.style.maxHeight) { panel.style.maxHeight = ''; panel.style.overflowY = ''; panel.style.pointerEvents = ''; }
+    const help = document.querySelector('.hud.help');
+    if (!desk?.matches && help?.style.maxHeight) { help.style.maxHeight = ''; help.style.overflowY = ''; help.style.pointerEvents = ''; }
     state.overviewTop = button.style.top;
   }
   function watchOverview() {
     placeOverview();
     const panel = document.querySelector('.hud.objective');
-    if (panel && root.ResizeObserver) new ResizeObserver(placeOverview).observe(panel);
+    if (root.ResizeObserver) {
+      // The bottom bar grows when a selection brings more buttons.
+      const watch = new ResizeObserver(placeOverview);
+      for (const el of [panel, document.querySelector('.hud.bottombar')]) if (el) watch.observe(el);
+    }
     root.addEventListener('resize', placeOverview);
     desk?.addEventListener?.('change', placeOverview);
   }
