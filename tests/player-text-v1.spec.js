@@ -148,3 +148,26 @@ test('a refused building spot says why: a building, the road, the edge', async (
   expect(r).toMatchObject({ wood: 1100, barracks: 0, gateway: true });
   expect(errors).toEqual([]);
 });
+
+test('a phone says tap, a computer says click: gathering and the rally point', async ({ browser, page }) => {
+  const read = (p) => p.evaluate(() => {
+    const w = units.filter(u => u.side === 'france' && u.type === 'worker' && !u.dead);
+    selectedBuilding = null; selectedUnits.clear(); w.forEach(u => selectedUnits.add(u));
+    updateHud(true);
+    const gather = document.getElementById('selectionDetails').textContent;
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
+    selectedUnits.clear(); selectedBuilding = tc; updateHud(true);
+    const rally = document.querySelector('[data-action="set-rally"]')?.innerText.replace(/\s+/g, ' ').trim();
+    return { gather, rally };
+  });
+  const errors = await start(page);
+  expect(await read(page)).toEqual({ gather: expect.stringMatching(/^\d+ boeren · rechtsklik op grondstof om te verzamelen$/), rally: '🚩 Verzamelpunt volgende klik' });
+  expect(errors).toEqual([]);
+
+  const context = await browser.newContext({ ...devices['Pixel 7'] });
+  const phone = await context.newPage();
+  const phoneErrors = await start(phone);
+  expect(await read(phone)).toEqual({ gather: expect.stringMatching(/^\d+ boeren · tik op een grondstof om te verzamelen$/), rally: '🚩 Verzamelpunt volgende tik' });
+  expect(phoneErrors).toEqual([]);
+  await context.close();
+});
