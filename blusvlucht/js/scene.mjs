@@ -1,39 +1,53 @@
-// The island in three.js: ground, sea, sky, trees and buildings.
-// One small texture (the fire map) colours the ground and chars the trees, so
-// a spreading fire costs no work per tree.
+// The island in three.js: ground, sea, sky, woods and buildings. Colour, light
+// and shade of the ground come from Blender. One small texture (the fire map)
+// chars the ground and the trees, so a spreading fire costs no work per tree.
 import * as THREE from '../vendor/three.module.min.mjs';
-import { SIZE, HALF, GRID, STEP, CELLS, CELL, LAKE, RUNWAY, VILLAGE, clamp, mix, smooth, fbm, rng } from './world.mjs';
+import { SIZE, HALF, GRID, STEP, CELLS, LAKE, RUNWAY, VILLAGE, clamp } from './world.mjs';
+import { mesh } from './assets.mjs';
+import { createTrees } from './trees.mjs';
+import BUILDINGS from '../assets/buildings.mjs';
 
 export const SUN = new THREE.Vector3(-0.62, 0.42, 0.66).normalize();
-const HAZE = new THREE.Color('#e9c9a0'), ZENITH = new THREE.Color('#2f7fb5'), FOG = 0.000135;
+const HAZE = new THREE.Color('#e3c4a0'), FOG = 0.000125;
+const SUNLIGHT = new THREE.Color('#ffe0b4'), SUNPOWER = 5.2, SKYLIGHT = new THREE.Color('#bcd2e4'), BOUNCE = new THREE.Color('#80755c'), SKYPOWER = 2.3;
+const lit = (c, power) => { const v = c.clone().multiplyScalar(power / Math.PI); return new THREE.Vector3(v.r, v.g, v.b); };
 
 // Sky colour in a direction, shared by the dome and the water's reflection.
+// The clouds are a Blender render of a real volume, wrapped round the horizon.
 const SKY = /* glsl */`
-  uniform vec3 uSun;
+  uniform vec3 uSun; uniform sampler2D uClouds;
   vec3 skyColor(vec3 d) {
     float up = clamp(d.y, 0.0, 1.0), s = max(dot(d, uSun), 0.0);
-    vec3 c = mix(vec3(0.83, 0.62, 0.40), vec3(0.42, 0.63, 0.72), smoothstep(0.0, 0.22, up));
-    c = mix(c, vec3(0.055, 0.235, 0.46), smoothstep(0.12, 0.85, up));
-    c += vec3(1.0, 0.55, 0.22) * (pow(s, 6.0) * 0.28 + pow(s, 60.0) * 0.5);
-    return c;
+    vec3 c = mix(vec3(0.80, 0.60, 0.41), vec3(0.40, 0.60, 0.72), smoothstep(0.0, 0.20, up));
+    c = mix(c, vec3(0.045, 0.205, 0.44), smoothstep(0.10, 0.80, up));
+    return c + vec3(1.0, 0.55, 0.22) * (pow(s, 6.0) * 0.26 + pow(s, 60.0) * 0.5);
+  }
+  vec3 cloudy(vec3 d, float lod) {
+    vec3 c = skyColor(d); float el = asin(clamp(d.y, 0.0, 1.0)) / 1.0821;
+    vec4 t = textureLod(uClouds, vec2(0.5 + atan(d.x, -d.z) / 6.2831853, 1.0 - el), lod);
+    float s = max(dot(d, uSun), 0.0);
+    vec3 body = vec3(1.22, 1.0, 0.76) * t.r * t.r * (1.0 + 0.8 * pow(s, 8.0)) + vec3(0.30, 0.36, 0.45) * (0.35 + 0.75 * t.g * t.g);
+    body = mix(body, c, 0.75 * smoothstep(0.30, 0.0, el));
+    return mix(c, body, t.a * smoothstep(1.0, 0.86, el) * smoothstep(0.0, 0.06, el));
   }`;
 const NOISE = /* glsl */`
   float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`;
+const GLSL = v => v.toFixed(1);
 
-export function createScene(world, { trees = 15000, detail = true } = {}) {
+export function createScene(world, art, { share = 1, detail = true } = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(HAZE, FOG);
-  const hemi = new THREE.HemisphereLight('#dfe6ea', '#8a7448', 1.9);
-  const sun = new THREE.DirectionalLight('#ffd9a0', 3.2);
+  const hemi = new THREE.HemisphereLight(SKYLIGHT, BOUNCE, SKYPOWER);
+  const sun = new THREE.DirectionalLight(SUNLIGHT, SUNPOWER);
   scene.add(hemi, sun, sun.target);
 
   const time = { value: 0 };
   // r = burnt, g = heat, b = wet; one pixel per forest cell.
   const fireData = new Uint8Array(CELLS * CELLS * 4), fireMap = new THREE.DataTexture(fireData, CELLS, CELLS);
   fireMap.magFilter = fireMap.minFilter = THREE.LinearFilter; fireMap.needsUpdate = true;
-  const shared = { uFire: { value: fireMap }, uTime: time };
+  const shared = { uFire: { value: fireMap }, uTime: time, uLight: { value: art.light }, uSun: { value: SUN }, uSunCol: { value: lit(SUNLIGHT, SUNPOWER) }, uSkyCol: { value: lit(SKYLIGHT, SKYPOWER) }, uGroundCol: { value: lit(BOUNCE, SKYPOWER) } };
   let seen = null, seenVersion = -1;
   function updateFire(fire) {
     if (fire === seen && fire.version === seenVersion) return;
@@ -45,21 +59,16 @@ export function createScene(world, { trees = 15000, detail = true } = {}) {
   }
 
   // --- sky
+  const skyUniforms = { uSun: { value: SUN }, uClouds: { value: art.clouds } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(20000, 32, 20), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN }, uTime: time },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 vD; uniform float uTime; ${SKY} ${NOISE}
-      float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.07 + 9.1; a *= 0.5; } return s; }
+    fragmentShader: `varying vec3 vD; ${SKY}
       void main(){
-        vec3 d = normalize(vD), c = skyColor(d);
-        if (d.y > 0.02) {
-          vec2 p = d.xz / (d.y + 0.14) * 1.7 + uTime * 0.004;
-          float n = fbm(p), m = smoothstep(0.52, 0.8, n) * smoothstep(0.02, 0.2, d.y);
-          float lit = clamp((n - fbm(p + uSun.xz * 0.16)) * 3.5 + 0.62, 0.0, 1.0);
-          c = mix(c, mix(vec3(0.60, 0.56, 0.58), vec3(1.0, 0.90, 0.76), lit), m * 0.85);
-        }
-        float s = dot(d, uSun);
+        vec3 d = normalize(vD), c = cloudy(d, 0.0); float s = dot(d, uSun);
         c += vec3(1.0, 0.86, 0.6) * smoothstep(0.9992, 0.9997, s) * 3.0;
+        // Below the horizon only the reflections on the plane see this: sunlit land.
+        c = mix(c, vec3(0.20, 0.17, 0.11), smoothstep(-0.02, -0.25, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -68,40 +77,41 @@ export function createScene(world, { trees = 15000, detail = true } = {}) {
   sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
 
   // --- ground
-  const n = GRID + 1, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), index = [];
-  const C = c => new THREE.Color(c), sand = C('#d9c08a'), dry = C('#b39a55'), grass = C('#8a8f45'), wood = C('#3a4c22'), rock = C('#9a8a78'), high = C('#b9aa97'), bed = C('#5f8f86'), field = C('#c9a94f'), t = new THREE.Color();
+  const n = GRID + 1, pos = new Float32Array(n * n * 3), index = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const k = j * n + i, x = i * STEP - HALF, z = j * STEP - HALF, h = world.H[k], s = world.slope(x, z), v = fbm(x / 160, z / 160, 3);
-    pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
-    t.copy(dry).lerp(grass, smooth(0.35, 0.65, v));
-    const c = world.cellAt(x, z), f = c >= 0 ? world.forest[c] : 0;
-    t.lerp(wood, f * 0.85);
-    if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r + 60 && f < 0.2) t.lerp(field, 0.5 * smooth(0.5, 0.6, v));
-    t.lerp(rock, smooth(0.42, 0.85, s)); t.lerp(high, smooth(330, 460, h) * 0.8);
-    const shore = h - world.waterLevel(x, z);
-    t.lerp(sand, smooth(7, 2, shore)); t.lerp(bed, smooth(0, -6, shore));
-    t.multiplyScalar(0.9 + v * 0.2);
-    col[k * 3] = t.r; col[k * 3 + 1] = t.g; col[k * 3 + 2] = t.b;
+    const k = j * n + i;
+    pos[k * 3] = i * STEP - HALF; pos[k * 3 + 1] = world.H[k]; pos[k * 3 + 2] = j * STEP - HALF;
     if (i < GRID && j < GRID) index.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
   }
   const ground = new THREE.BufferGeometry();
-  ground.setAttribute('position', new THREE.BufferAttribute(pos, 3)); ground.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  ground.setIndex(index); ground.computeVertexNormals();
-  const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  ground.setAttribute('position', new THREE.BufferAttribute(pos, 3)); ground.setIndex(index); ground.computeVertexNormals();
+  const groundMat = new THREE.MeshLambertMaterial();
   groundMat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, shared);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D uFire; uniform float uTime; ${NOISE}`)
+    Object.assign(s.uniforms, shared, { uGround: { value: art.ground }, uDetail: { value: art.detail } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vWn = normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW, vWn; uniform sampler2D uFire, uGround, uLight, uDetail; uniform float uTime; uniform vec3 uSun; ${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float g1 = vnoise(vW.xz * 0.35), g2 = vnoise(vW.xz * 0.045), g3 = vnoise(vW.xz * 1.7);
-        diffuseColor.rgb *= 0.78 + 0.22 * g1 + 0.2 * g2 + ${detail ? '0.12 * g3' : '0.06'};
-        vec3 fm = texture2D(uFire, (vW.xz + (vec2(g1, g2) - 0.5) * 46.0 + ${HALF.toFixed(1)}) / ${SIZE.toFixed(1)}).rgb;
+        vec2 at = (vW.xz + ${GLSL(HALF)}) / ${GLSL(SIZE)}; vec3 lightHere = texture2D(uLight, at).rgb, base = texture2D(uGround, at).rgb;
+        float far = distance(cameraPosition, vW), g1 = vnoise(vW.xz * 0.35), g2 = vnoise(vW.xz * 0.045), g3 = vnoise(vW.xz * 1.7), steep = 1.0 - normalize(vWn).y;
+        // Close-up grain at three sizes: grass and litter, rock on the slopes, sand by the water.
+        vec2 q = vW.xz, side = vec2(abs(vWn.x) > abs(vWn.z) ? vW.z : vW.x, vW.y);
+        float grass = texture2D(uDetail, q / 9.0).r${detail ? ' * 0.5 + texture2D(uDetail, q.yx / 41.0).r * 0.5' : ''};
+        float crag = mix(texture2D(uDetail, q / 74.0).g, texture2D(uDetail, side / 74.0).g, smoothstep(0.12, 0.3, steep))${detail ? ' * 0.6 + texture2D(uDetail, side / 17.0).g * 0.4' : ''};
+        float pale = smoothstep(0.42, 0.62, dot(base, vec3(0.333))) * smoothstep(0.1, 0.03, steep);
+        float stone = smoothstep(0.07, 0.2, steep), grain = mix(mix(grass, crag, stone), mix(0.5, texture2D(uDetail, q / 23.0).b, 0.4), pale);
+        diffuseColor.rgb = base * (0.45 + 1.1 * mix(0.5, grain, mix(1.15, 0.6, smoothstep(200.0, 2200.0, far)) * (1.0 + 0.55 * stone))) * (0.9 + 0.2 * g2);
+        vec3 fm = texture2D(uFire, at + (vec2(g1, g2) - 0.5) * 46.0 / ${GLSL(SIZE)}).rgb;
         float ash = smoothstep(0.05, 0.45, fm.r);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.04, 0.04) + 0.09 * g3 * g1, ash * 0.93);
-        diffuseColor.rgb *= 1.0 - 0.4 * fm.b * (1.0 - ash);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.032, 0.029, 0.029) + 0.11 * grain * g3 * g1 + 0.05 * smoothstep(0.55, 0.8, g2), ash * 0.93);
+        diffuseColor.rgb *= 1.0 - 0.4 * fm.b * (1.0 - ash);
+        float sunHere = mix(lightHere.r, lightHere.b, ash * 0.7), skyHere = mix(lightHere.g, 1.0, ash * 0.6);`)
+      // The slope is already in the baked light: aim the surface at the sun and
+      // let three.js only add the shadow of the plane.
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= sunHere * 1.9; reflectedLight.indirectDiffuse *= skyHere * skyHere * 0.85;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float flick = 0.7 + 0.3 * sin(uTime * 5.0 + g1 * 20.0);
-        totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * smoothstep(0.1, 0.7, fm.g) * smoothstep(0.35, 0.8, vnoise(vW.xz * 0.16 + uTime * 0.12)) * flick * 1.6;`);
+        float flick = 0.7 + 0.3 * sin(uTime * 5.0 + g1 * 20.0), embers = smoothstep(0.45, 0.8, vnoise(vW.xz * 0.16 + uTime * 0.12)) + 0.8 * smoothstep(0.62, 0.8, grass) * g3;
+        totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * smoothstep(0.1, 0.7, fm.g) * embers * flick * 1.7 + vec3(0.5, 0.13, 0.02) * fm.g * 0.35;`);
   };
   const groundMesh = new THREE.Mesh(ground, groundMat); groundMesh.receiveShadow = true; scene.add(groundMesh);
 
@@ -112,26 +122,33 @@ export function createScene(world, { trees = 15000, detail = true } = {}) {
   depthMap.magFilter = depthMap.minFilter = THREE.LinearFilter; depthMap.unpackAlignment = 1; depthMap.needsUpdate = true;
   const shadow = { value: new THREE.Vector4(0, 0, 0, 0) };   // x, z, heading, strength
   const waterMat = new THREE.ShaderMaterial({
-    uniforms: { uSun: { value: SUN }, uTime: time, uDepth: { value: depthMap }, uFog: { value: HAZE }, uShadow: shadow },
+    uniforms: { ...skyUniforms, uTime: time, uWaves: { value: art.waves }, uDepth: { value: depthMap }, uFog: { value: HAZE }, uShadow: shadow },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vW; uniform float uTime; uniform sampler2D uDepth; uniform vec3 uFog; uniform vec4 uShadow; ${SKY} ${NOISE}
-      float wave(vec2 p){ return vnoise(p * 0.11 + uTime * vec2(0.35, 0.2)) + 0.5 * vnoise(p * 0.27 - uTime * vec2(0.3, 0.5)) + 0.25 * vnoise(p * 0.8 + uTime * vec2(0.9, -0.6)); }
+    fragmentShader: `varying vec3 vW; uniform float uTime; uniform sampler2D uDepth, uWaves; uniform vec3 uFog; uniform vec4 uShadow; ${SKY} ${NOISE}
       void main(){
         vec3 V = cameraPosition - vW; float dist = length(V); V /= dist;
-        float e = 1.2, k = 1.0 / (1.0 + dist * 0.0022), w = wave(vW.xz);
-        vec3 N = normalize(vec3((w - wave(vW.xz + vec2(e, 0.0))) * k, 1.6, (w - wave(vW.xz + vec2(0.0, e))) * k));
-        vec2 uv = ((vW.xz + ${HALF.toFixed(1)}) / ${SIZE.toFixed(1)} * ${GRID.toFixed(1)} + 0.5) / ${n.toFixed(1)};
-        float inside = step(abs(vW.x), ${HALF.toFixed(1)}) * step(abs(vW.z), ${HALF.toFixed(1)});
+        // Four layers of the same sea, each with its own size, course and speed.
+        vec2 p = vW.xz; vec3 a = texture2D(uWaves, p / 61.0 + uTime * vec2(0.021, 0.013)).rgb - 0.5, b = texture2D(uWaves, p.yx / 23.0 + uTime * vec2(-0.03, 0.041)).rgb - 0.5,
+          c1 = texture2D(uWaves, p / 9.0 + uTime * vec2(0.07, -0.05)).rgb - 0.5, d1 = texture2D(uWaves, p.yx / 311.0 - uTime * vec2(0.004, 0.006)).rgb - 0.5;
+        float calm = 0.55 + 0.9 * vnoise(p * 0.004 + uTime * 0.01), rough = calm / (1.0 + dist * 0.0009);
+        vec2 slope = (a.xy * 0.42 + b.yx * 0.34 + c1.xy * 0.26 / (1.0 + dist * 0.004) + d1.yx * 0.30) * rough; float w = 0.5 + (a.z + b.z * 0.6 + d1.z) * 0.9;
+        vec3 N = normalize(vec3(slope.x, 1.0, slope.y));
+        vec2 uv = ((p + ${GLSL(HALF)}) / ${GLSL(SIZE)} * ${GLSL(GRID)} + 0.5) / ${GLSL(n)};
+        float inside = step(abs(vW.x), ${GLSL(HALF)}) * step(abs(vW.z), ${GLSL(HALF)});
         float d = mix(1.0, clamp((texture2D(uDepth, uv).r * 255.0 - 55.0) / 200.0, 0.0, 1.0), inside);
-        vec3 deep = mix(vec3(0.10, 0.44, 0.43), vec3(0.012, 0.13, 0.22), smoothstep(0.04, 0.75, d));
-        vec3 R = reflect(-V, N); R.y = abs(R.y);
-        float fres = 0.03 + 0.75 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
-        vec3 c = mix(deep * (0.75 + 0.35 * w), skyColor(R), fres);
-        c += vec3(1.0, 0.72, 0.4) * pow(max(dot(R, uSun), 0.0), 180.0) * 2.2;
-        float foam = smoothstep(0.10, 0.0, d + 0.05 * sin(uTime * 0.8 + w * 5.0)) * smoothstep(0.45, 0.95, w);
-        c = mix(c, vec3(0.92, 0.90, 0.84), foam * 0.8);
+        vec3 deep = mix(vec3(0.105, 0.40, 0.37), vec3(0.010, 0.105, 0.17), smoothstep(0.02, 0.62, d)); deep = mix(vec3(0.42, 0.42, 0.29), deep, smoothstep(0.0, 0.09, d));
+        vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02; R = normalize(R);
+        float fres = 0.025 + 0.80 * pow(1.0 - max(dot(N, V), 0.0), 4.2);
+        vec3 c = mix(deep * (0.62 + 0.55 * w), cloudy(R, 2.5), fres);
+        c += vec3(0.02, 0.17, 0.14) * smoothstep(0.62, 1.1, w) * (0.4 + 0.6 * max(dot(-V.xz, uSun.xz), 0.0));
+        float g = max(dot(R, uSun), 0.0); c += vec3(1.0, 0.72, 0.4) * (pow(g, 420.0) * 7.0 + pow(g, 60.0) * 0.35);
+        // Surf that rolls in, and a few white caps.
+        float roll = sin(uTime * 0.7 - d * 95.0 + vnoise(p * 0.03) * 6.0), lace = texture2D(uWaves, p / 14.0 + uTime * 0.012).b;
+        float foam = smoothstep(0.09, 0.0, d) * inside * smoothstep(0.35, 0.72, lace * 0.8 + 0.22 * roll + 0.14 * smoothstep(0.05, 0.0, d));
+        foam = max(foam, smoothstep(1.08, 1.32, w * calm + lace * 0.22) * 0.55 / (1.0 + dist * 0.001));
+        c = mix(c, vec3(0.93, 0.89, 0.82), foam * 0.85);
         // The plane's shadow, drawn as two bars: fuselage and wing.
-        vec2 q = vW.xz - uShadow.xy; float a = uShadow.z; q = vec2(q.x * cos(a) + q.y * sin(a), -q.x * sin(a) + q.y * cos(a));
+        vec2 q = p - uShadow.xy; float t = uShadow.z; q = vec2(q.x * cos(t) + q.y * sin(t), -q.x * sin(t) + q.y * cos(t)) + slope * 3.0;
         float sh = max(smoothstep(1.0, 0.7, max(abs(q.x) / 15.0, abs(q.y + 1.5) / 2.2)), smoothstep(1.0, 0.7, max(abs(q.x) / 1.8, abs(q.y) / 10.5)));
         c *= 1.0 - 0.6 * sh * uShadow.w;
         float f = 1.0 - exp(-dist * dist * ${(FOG * FOG).toExponential(6)});
@@ -144,126 +161,51 @@ export function createScene(world, { trees = 15000, detail = true } = {}) {
   const lake = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), waterMat);
   lake.scale.set(LAKE.a * 1.11, 1, LAKE.b * 1.11); lake.position.set(LAKE.x, LAKE.level, LAKE.z); scene.add(lake);
 
-  // --- trees: umbrella pines, cypresses and oaks, in chunks that are culled
-  const TREES = [tree([[0, 0.9, 0.5, 0.06, 0]], [[0.62, 0.0, 0.3], [0.78, 0.5, 0.13]]), tree([[0, 0.3, 0.3, 0.05, 0]], [[0.12, 0.14, 0.9]]), tree([[0, 0.5, 0.3, 0.07, 0]], [[0.32, 0.36, 0.62]])];
-  const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  treeMat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, shared);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFire; varying float vBurn; varying float vHeat;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vec3 at = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
-        vec3 fm = texture2D(uFire, (at.xz + ${HALF.toFixed(1)}) / ${SIZE.toFixed(1)}).rgb;
-        vBurn = smoothstep(0.1, 0.55, fm.r); vHeat = fm.g;
-        float leaf = step(0.05, length(position.xz) - 0.02);
-        transformed.xz *= 1.0 - 0.72 * vBurn * leaf; transformed.y -= 0.12 * vBurn * leaf * transformed.y;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBurn; varying float vHeat;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.026, 0.025), vBurn * 0.95);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.9, 0.22, 0.03) * vHeat * 0.35;');
-  };
-  const SPLIT = 9, rand = rng(5), chunks = Array.from({ length: SPLIT * SPLIT * 3 }, () => []);
-  let total = 0; for (const f of world.forest) total += f;
-  for (let k = 0; k < CELLS * CELLS; k++) {
-    const f = world.forest[k]; if (!f) continue;
-    let count = f / total * trees; count = Math.floor(count) + (rand() < count % 1 ? 1 : 0);
-    const c = world.cellPos(k);
-    for (; count > 0; count--) {
-      const x = c.x + (rand() - 0.5) * CELL * 1.1, z = c.z + (rand() - 0.5) * CELL * 1.1;
-      if (world.surface(x, z).water) continue;
-      const kind = rand() < 0.14 ? 1 : rand() < (world.height(x, z) < 130 ? 0.6 : 0.25) ? 0 : 2;
-      chunks[(Math.floor((z + HALF) / SIZE * SPLIT) * SPLIT + Math.floor((x + HALF) / SIZE * SPLIT)) * 3 + kind].push([x, world.height(x, z) - 0.6, z, 16 + rand() * 9, rand()]);
-    }
-  }
-  const groves = [], m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3();
-  chunks.forEach((list, i) => {
-    if (!list.length) return;
-    const mesh = new THREE.InstancedMesh(TREES[i % 3], treeMat, list.length);
-    list.forEach(([x, y, z, h, r], k) => {
-      mesh.setMatrixAt(k, m4.compose(P.set(x, y, z), quat.setFromAxisAngle(Y, r * 6.28), S.set(h * (0.85 + r * 0.3), h, h * (0.85 + r * 0.3))));
-      mesh.setColorAt(k, t.setHSL(0.2 + r * 0.06, 0.32 + r * 0.14, 0.62 + ((r * 7.3) % 1) * 0.28));
-    });
-    mesh.computeBoundingSphere(); scene.add(mesh); groves.push({ mesh, all: list.length });
-  });
-
-  buildings(scene, world);
+  const woods = createTrees(scene, world, art, shared, { share, near: detail ? 300 : 170 });
+  buildings(scene, world, art, shared);
 
   return {
-    scene, sun, shared, time, updateFire, shadow,
-    // Far groves are thinned out; you cannot count trees at three kilometres.
+    scene, sun, hemi, sky, shared, time, updateFire, shadow,
     update(camera, plane) {
-      sky.position.copy(camera.position);
-      for (const g of groves) {
-        const d = g.mesh.boundingSphere.center.distanceTo(camera.position);
-        g.mesh.count = Math.ceil(g.all * clamp(1.25 - d / 6000, 0.35, 1));
-      }
+      sky.position.copy(camera.position); woods.update(camera, seen);
       sun.target.position.copy(plane); sun.position.copy(plane).addScaledVector(SUN, 500);
       sun.target.updateMatrixWorld();
     }
   };
 }
 
-// Trunk plus crowns; unit height. Crowns: [bottom, _, radius] or stacked domes.
-function tree(trunk, crowns) {
-  const parts = [];
-  for (const [y, h, , r] of trunk) parts.push([new THREE.CylinderGeometry(r * 0.45, r * 0.6, h, 4, 1, true).translate(0, y + h / 2, 0), '#6b4a34']);
-  if (crowns.length === 2) {                                   // umbrella pine: a flat, wide crown
-    parts.push([new THREE.SphereGeometry(0.36, 7, 4).scale(1, 0.42, 1).translate(0, 0.86, 0), '#6f8a3c']);
-  } else {
-    const [b, r, h] = crowns[0];
-    parts.push(r < 0.2 ? [new THREE.ConeGeometry(r, h, 5, 2).translate(0, b + h / 2, 0), '#4f6b34'] : [new THREE.IcosahedronGeometry(r, 0).scale(1, 0.95, 1).translate(0, b + r, 0), '#7d8f3f']);
-  }
-  return merge(parts);
-}
+function buildings(scene, world, art, shared) {
+  const mat = new THREE.MeshLambertMaterial({ map: art.buildings }), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+  // Mountain shade from the baked light, and soot on what stands in the fire.
+  mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, shared);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFire, uLight; varying vec2 vSpot;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 base = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); vec2 at = (base.xz + ${GLSL(HALF)}) / ${GLSL(SIZE)};
+        vSpot = vec2(smoothstep(0.02, 0.25, textureLod(uLight, at, 3.0).b), texture2D(uFire, at).r);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05), 0.6 * smoothstep(0.2, 0.8, vSpot.y));')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vSpot.x;');
+  };
+  const put = (name, list) => {                                // [x, y, z, turn, width, height, depth]
+    const g = mesh(BUILDINGS[name]), m = new THREE.InstancedMesh(g, mat, list.length);
+    list.forEach(([x, y, z, turn, w, h, d], i) => m.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), quat.setFromAxisAngle(Y, turn), new THREE.Vector3(w, h, d))));
+    m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; scene.add(m); return m;
+  };
+  const types = [[], [], [], []];
+  for (const h of world.houses) types[Math.min(3, Math.floor(h.tone * 4))].push([h.x, h.y, h.z, h.rot, h.w / 14, h.h / 8, h.d / 11]);
+  types.forEach((list, i) => { if (list.length) put('house' + i, list); });
+  put('church', [[VILLAGE.x, world.height(VILLAGE.x, VILLAGE.z), VILLAGE.z, 0.3, 1, 1, 1]]);
 
-// Joins geometries into one, each with its own flat colour.
-export function merge(parts) {
-  const pos = [], nor = [], col = [], c = new THREE.Color();
-  for (const [geo, color] of parts) {
-    const g = geo.index ? geo.toNonIndexed() : geo; c.set(color);
-    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
-    for (let i = 0; i < g.attributes.position.count; i++) col.push(c.r, c.g, c.b);
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return out;
-}
-
-function roof(w, d, h) {
-  const a = w / 2 + 0.7, b = d / 2 + 0.7, g = new THREE.BufferGeometry();
-  const v = [[-a, 0, -b], [a, 0, -b], [a, 0, b], [-a, 0, b], [-a, h, 0], [a, h, 0]], f = [3, 2, 5, 3, 5, 4, 1, 0, 4, 1, 4, 5, 0, 3, 4, 2, 1, 5];
-  g.setAttribute('position', new THREE.Float32BufferAttribute(f.flatMap(i => v[i]), 3)); g.computeVertexNormals(); return g;
-}
-const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
-
-function buildings(scene, world) {
-  const parts = [], walls = ['#efdcb8', '#e8c793', '#f3e6cf', '#dca878'];
-  const put = (geo, color, x, y, z, rot = 0) => parts.push([geo.rotateY(rot).translate(x, y, z), color]);
-  for (const h of world.houses) {
-    const wall = walls[Math.floor(h.tone * 4)];
-    put(box(h.w, h.h + 3, h.d, 0, -3), wall, h.x, h.y, h.z, h.rot);
-    put(roof(h.w, h.d, 3.2).translate(0, h.h, 0), h.tone > 0.5 ? '#b5532f' : '#c4683c', h.x, h.y, h.z, h.rot);
-    for (const s of [-1, 1]) for (const o of [-0.28, 0.28]) put(box(1.3, 1.9, 0.2, h.w * o, h.h * 0.45, s * (h.d / 2 + 0.05)), '#3d5a63', h.x, h.y, h.z, h.rot);
-    put(box(1.2, 2.6, 1.2, h.w * 0.3, h.h + 1.4, h.d * 0.15), '#d9c2a0', h.x, h.y, h.z, h.rot);
-  }
-  // The church on the square.
-  const cy = world.height(VILLAGE.x, VILLAGE.z);
-  put(box(13, 13, 26, 0, -2), '#f1e3c8', VILLAGE.x, cy, VILLAGE.z, 0.3);
-  put(roof(26, 13, 5).rotateY(Math.PI / 2).translate(0, 11, 0), '#a94c2c', VILLAGE.x, cy, VILLAGE.z, 0.3);
-  put(box(7, 28, 7, 0, -2, -16), '#ead7b4', VILLAGE.x, cy, VILLAGE.z, 0.3);
-  put(new THREE.ConeGeometry(5.6, 9, 4).rotateY(Math.PI / 4).translate(0, 30.4, -16), '#a94c2c', VILLAGE.x, cy, VILLAGE.z, 0.3);
-
-  // Airfield: runway, markings, apron, hangar, tower, windsock pole.
-  const { x, z, h, len, wid } = RUNWAY, flat = (w, d, dx, dz, up, color) => put(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), color, x + dx, h + up, z + dz);
-  flat(len, wid, 0, 0, 0.12, '#55555a'); flat(190, 90, 330, -85, 0.1, '#6a6966');
-  for (let i = -12; i <= 12; i++) flat(24, 1.4, i * 48, 0, 0.2, '#f2efe6');
-  for (const e of [-1, 1]) { for (let i = -4; i <= 4; i++) if (i) flat(34, 2.4, e * (len / 2 - 26), i * 4.2, 0.2, '#f2efe6'); flat(len, 0.7, 0, e * (wid / 2 - 1.5), 0.2, '#f2efe6'); }
-  for (const dx of [290, 372]) {
-    put(box(58, 12, 40), '#d8d3c5', x + dx, h, z - 150);
-    put(new THREE.CylinderGeometry(20.5, 20.5, 60, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2 + Math.PI / 2).scale(1, 0.45, 1).translate(0, 12, 0), '#c8362a', x + dx, h, z - 150);
-    put(box(42, 10, 0.6, 0, 0, 20.2), '#46545c', x + dx, h, z - 150);
-  }
-  put(box(9, 19, 9), '#efe9da', x + 210, h, z - 120); put(box(13, 5, 13, 0, 19), '#2f5c70', x + 210, h, z - 120); put(box(14.5, 1, 14.5, 0, 24), '#c8362a', x + 210, h, z - 120);
-  const mesh = new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-  mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+  const { x, z, h, len, wid } = RUNWAY;
+  put('hangar', [290, 372].map(dx => [x + dx, h, z - 150, 0, 1, 1, 1])); put('tower', [[x + 210, h, z - 120, 0, 1.1, 1.15, 1.1]]);
+  const asphalt = new THREE.MeshLambertMaterial({ map: art.runway });
+  asphalt.onBeforeCompile = s => {
+    s.uniforms.uDetail = { value: art.detail }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform sampler2D uDetail;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.55 + 0.9 * (0.6 * texture2D(uDetail, vAt / 2.3).r + 0.4 * texture2D(uDetail, vAt / 13.0).g);');
+  };
+  const flat = (w, d, dx, dz, up, m) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), m); p.position.set(x + dx, h + up, z + dz); p.receiveShadow = true; scene.add(p); return p; };
+  const strip = flat(len, wid, 0, 0, 0.12, asphalt), uv = strip.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+  // The apron borrows a clean piece of the runway's asphalt.
+  for (const [w, d, dx, dz] of [[210, 82, 320, -88], [40, 30, 330, -36]]) { const p = flat(w, d, dx, dz, 0.1, strip.material), a = p.geometry.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, 0.55 + a.getX(i) * 0.02, 0.62 + a.getY(i) * 0.1); }
 }

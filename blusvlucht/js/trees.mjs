@@ -1,0 +1,133 @@
+// The woods. Far trees are pictures of a Blender tree from 24 sides, lit here;
+// near ones are meshes. Both swap at the same distance, tree by tree.
+import * as THREE from '../vendor/three.module.min.mjs';
+import { SIZE, HALF } from './world.mjs';
+import { plant, DEAD, SHRUB, KINDS } from './foliage.mjs';
+import { mesh } from './assets.mjs';
+import MODELS from '../assets/trees.mjs';
+
+const SPLIT = 10, BUCKET = 90, NB = Math.ceil(SIZE / BUCKET);
+const COMMON = /* glsl */`
+  uniform sampler2D uFire, uLight; uniform vec4 uNear; uniform float uTime;
+  uniform vec3 uSun, uSunCol, uSkyCol, uGroundCol;
+  // No two trees are quite the same green.
+  vec3 leafTint(float r) { return (0.68 + 0.46 * fract(r * 5.3)) * mix(vec3(1.16, 1.02, 0.84), vec3(0.80, 0.96, 1.05), fract(r * 9.7)); }
+  vec2 mapUv(vec2 p) { return (p + ${HALF.toFixed(1)}) / ${SIZE.toFixed(1)}; }`;
+const LIGHT = /* glsl */`
+  varying vec3 vSpot;   // sun here, heat, burnt
+  varying vec3 vTint;
+  vec3 shade(vec3 albedo, vec3 n, vec3 toEye) {
+    float wrap = clamp((dot(n, uSun) + 0.25) / 1.25, 0.0, 1.0), through = pow(max(dot(-toEye, uSun), 0.0), 3.0) * 0.5;
+    vec3 c = albedo * (uSunCol * (wrap * 1.25 + through) * min(1.0, vSpot.x * 2.6) + mix(uGroundCol, uSkyCol, n.y * 0.5 + 0.5));
+    return c + vec3(1.0, 0.24, 0.03) * vSpot.y * (0.12 + 0.3 * clamp(-n.y + 0.3, 0.0, 1.0));
+  }`;
+const FOG = '#include <fog_fragment>\n#include <tonemapping_fragment>\n#include <colorspace_fragment>';
+
+export function createTrees(scene, world, art, shared, { share = 1, near = 300 } = {}) {
+  const all = plant(world), list = all.slice(0, Math.floor(all.length * share)), group = new THREE.Group(); scene.add(group);
+  const uNear = { value: new THREE.Vector4(0, -1e5, 0, 0) };
+  const uniforms = { ...shared, uNear, uTrees: { value: art.trees }, uNormals: { value: art['trees-n'] }, uLeaves: { value: art.leaves }, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) };
+
+  // --- far: one camera-facing quad per tree
+  const far = new THREE.ShaderMaterial({
+    fog: true, uniforms,
+    vertexShader: `attribute vec2 corner; attribute vec4 at; attribute vec2 kind; varying vec2 vUv, vCell; varying vec3 vRight, vUp, vEye; varying float vTurn; varying vec3 vSpot; varying vec3 vTint;
+      ${COMMON}
+      #include <fog_pars_vertex>
+      void main(){
+        float h = at.w, r = kind.x, k = kind.y, turn = r * 6.2832;
+        vec3 fm = texture2D(uFire, mapUv(at.xz)).rgb, lm = texture2D(uLight, mapUv(at.xz)).rgb;
+        float burnt = smoothstep(0.12, 0.3, fm.r - fract(r * 13.7) * 0.3);
+        vec3 mid = at.xyz + vec3(0.0, h * 0.5, 0.0), eye = normalize(cameraPosition - mid);
+        bool gone = distance(at.xyz, uNear.xyz) < uNear.w - fract(r * 31.7) * 40.0;
+        if (k > ${SHRUB - 0.5}) h *= 1.0 - 0.75 * burnt; else if (burnt > 0.5) k = ${DEAD}.0;
+        float az = (atan(eye.x, eye.z) - turn) / 6.2832 * 8.0 + (fract(r * 17.3) - 0.5) * 0.9, el = degrees(asin(clamp(eye.y, -1.0, 1.0))) + (fract(r * 23.9) - 0.5) * 9.0;
+        vec2 cell = vec2(mod(floor(az + 0.5), 8.0) + mod(k, 2.0) * 8.0, floor(k * 0.5 + 0.01) * 3.0 + (el < 20.0 ? 0.0 : el < 47.0 ? 1.0 : 2.0));
+        vRight = normalize(cross(vec3(0.0, 1.0, 0.0), eye) + vec3(1e-5, 0.0, 0.0)); vUp = cross(eye, vRight); vEye = eye;
+        vec3 p = mid + (vRight * corner.x + vUp * corner.y) * h * 0.62;
+        vUv = vec2(corner.x, -corner.y) * 0.5 + 0.5; vCell = cell; vTurn = turn;
+        vSpot = vec3(lm.b, fm.g, burnt); vTint = leafTint(r);
+        vec4 mvPosition = viewMatrix * vec4(p, 1.0); gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `varying vec2 vUv, vCell; varying vec3 vRight, vUp, vEye; varying float vTurn; uniform sampler2D uTrees, uNormals;
+      ${COMMON} ${LIGHT}
+      #include <fog_pars_fragment>
+      void main(){
+        vec2 px = fwidth(vUv) * 128.0; float lod = clamp(log2(max(px.x, px.y)) - 0.4, 0.0, 4.0), m = 0.5 * exp2(lod) / 128.0;
+        vec2 uv = (vCell + clamp(vUv, m, 1.0 - m)) / vec2(16.0, 9.0); vec4 t = textureLod(uTrees, uv, lod);
+        if (t.a * (1.0 + lod * 0.32) < 0.5) discard;
+        vec3 b = textureLod(uNormals, uv, lod).rgb * 2.0 - 1.0, n = vec3(b.x, b.z, -b.y); float c = cos(vTurn), s = sin(vTurn);
+        n = normalize(vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c));
+        vec3 a = t.rgb * vTint; a = mix(a, vec3(0.03, 0.027, 0.025), vSpot.z * 0.9);
+        gl_FragColor = vec4(shade(a, n, vEye), 1.0);
+        ${FOG}
+      }`
+  });
+  const quad = new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), cells = Array.from({ length: SPLIT * SPLIT }, () => []), buckets = Array.from({ length: NB * NB }, () => []);
+  for (const t of list) {
+    cells[Math.floor((t[2] + HALF) / SIZE * SPLIT) * SPLIT + Math.floor((t[0] + HALF) / SIZE * SPLIT)]?.push(t);
+    buckets[Math.floor((t[2] + HALF) / BUCKET) * NB + Math.floor((t[0] + HALF) / BUCKET)]?.push(t);
+  }
+  const chunks = [];
+  for (const c of cells) {
+    if (!c.length) continue;
+    const g = new THREE.InstancedBufferGeometry(), at = new Float32Array(c.length * 4), kind = new Float32Array(c.length * 2), box = new THREE.Box3();
+    c.forEach((t, i) => { at.set(t.slice(0, 4), i * 4); kind.set([t[4], t[5]], i * 2); box.expandByPoint(new THREE.Vector3(t[0], t[1] + 10, t[2])); });
+    g.setAttribute('corner', new THREE.BufferAttribute(quad, 2)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3));
+    g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 2));
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += 25; g.instanceCount = c.length;
+    const m = new THREE.Mesh(g, far); group.add(m); chunks.push({ g, n: c.length, s: g.boundingSphere });
+  }
+
+  // --- near: meshes, gathered again whenever the camera has moved a bit
+  const close = new THREE.ShaderMaterial({
+    fog: true, side: THREE.DoubleSide, uniforms,
+    vertexShader: `attribute vec4 at; attribute float turn; attribute vec4 color; varying vec2 vUv; varying vec3 vN, vEye; varying vec4 vC; varying vec3 vSpot; varying vec3 vTint;
+      ${COMMON}
+      #include <fog_pars_vertex>
+      void main(){
+        float a = turn * 6.2832, c = cos(a), s = sin(a); mat3 R = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
+        vec3 fm = texture2D(uFire, mapUv(at.xz)).rgb, lm = texture2D(uLight, mapUv(at.xz)).rgb; float burnt = smoothstep(0.12, 0.3, fm.r - fract(turn * 13.7) * 0.3);
+        vec3 p = at.xyz + R * position * at.w; float sway = position.y * position.y * at.w * 0.012; p.xz += sway * vec2(sin(uTime * 1.7 + at.x), cos(uTime * 1.3 + at.z));
+        vN = R * normal; vUv = uv; vC = color; vEye = normalize(cameraPosition - p); vSpot = vec3(lm.b, fm.g, burnt); vTint = leafTint(turn);
+        vec4 mvPosition = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vN, vEye; varying vec4 vC; uniform sampler2D uLeaves;
+      ${COMMON} ${LIGHT}
+      #include <fog_pars_fragment>
+      void main(){
+        vec3 a = vC.rgb; if (vC.a > 0.5) { vec4 t = texture2D(uLeaves, vUv); if (t.a < 0.42) discard; a = t.rgb * vC.rgb; }
+        a = mix(a * vTint, vec3(0.03, 0.027, 0.025), vSpot.z * 0.9);
+        gl_FragColor = vec4(shade(a, normalize(vN), vEye), 1.0);
+        ${FOG}
+      }`
+  });
+  const MAX = 900, meshes = KINDS.map(k => {
+    const base = mesh(MODELS[k]), g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const a of ['position', 'normal', 'uv', 'color']) g.setAttribute(a, base.attributes[a]);
+    const at = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), turn = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1); at.setUsage(THREE.DynamicDrawUsage); turn.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('at', at); g.setAttribute('turn', turn); g.instanceCount = 0;
+    const m = new THREE.Mesh(g, close); m.frustumCulled = false; group.add(m); return { g, at, turn, m, n: 0 };
+  });
+  let version = -1; const spot = new THREE.Vector3(0, 1e6, 0);
+  function gather(p, fire) {
+    if (p.distanceTo(spot) < 12 && version === (fire?.version ?? 0)) return;
+    spot.copy(p); version = fire?.version ?? 0; uNear.value.set(p.x, p.y, p.z, near); for (const m of meshes) m.n = 0;
+    const a = v => Math.max(0, Math.min(NB - 1, Math.floor((v + HALF) / BUCKET)));
+    for (let j = a(p.z - near); j <= a(p.z + near); j++) for (let i = a(p.x - near); i <= a(p.x + near); i++) for (const t of buckets[j * NB + i]) {
+      if (Math.hypot(t[0] - p.x, t[1] - p.y, t[2] - p.z) >= near - (t[4] * 31.7 % 1) * 40) continue;
+      const k = world.cellAt(t[0], t[2]), b = k >= 0 && fire ? fire.burnt[k] - (t[4] * 13.7 % 1) * 0.3 : 0, m = meshes[b > 0.21 && t[5] !== SHRUB ? DEAD : t[5]];
+      if (m.n < MAX) { m.at.setXYZW(m.n, t[0], t[1], t[2], t[3] * (t[5] === SHRUB && b > 0.21 ? 0.3 : 1)); m.turn.setX(m.n++, t[4]); }
+    }
+    for (const m of meshes) { m.g.instanceCount = m.n; m.m.visible = m.n > 0; m.at.needsUpdate = m.turn.needsUpdate = true; }
+  }
+  return {
+    count: list.length,
+    update(camera, fire) {
+      gather(camera.position, fire);
+      // Far woods are thinned out; you cannot count trees at four kilometres.
+      for (const c of chunks) { const d = c.s.center.distanceTo(camera.position) - c.s.radius; c.g.instanceCount = Math.ceil(c.n * Math.max(0.4, Math.min(1, 1.3 - d / 6000))); }
+    }
+  };
+}

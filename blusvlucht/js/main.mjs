@@ -1,9 +1,10 @@
 // Blusvlucht: the page. Menu, loop and camera; the rules live in game.mjs.
 import * as THREE from '../vendor/three.module.min.mjs';
 import { createWorld, clamp } from './world.mjs';
+import { loadArt } from './assets.mjs';
 import { createGame, MISSIONS } from './game.mjs';
 import { createBot } from './bot.mjs';
-import { createScene } from './scene.mjs';
+import { createScene, SUN } from './scene.mjs';
 import { createPlaneModel } from './plane-model.mjs';
 import { createEffects } from './effects.mjs';
 import { createHud, num } from './hud.mjs';
@@ -25,12 +26,13 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 let ratio = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2);
 
 const world = createWorld();
-const view = createScene(world, { trees: touch ? 13000 : 27000, detail: !touch });
+const art = loadArt(p => { $('loading').textContent = `Het eiland wordt opgebouwd… ${Math.round(p * 100)}%`; });
+const view = createScene(world, art.tex, { share: touch ? 0.45 : 1, detail: !touch });
 const { scene, sun } = view;
 sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 2600 });
-const model = createPlaneModel(); scene.add(model.root);
-const fx = createEffects(scene, view.time, touch ? { smoke: 320, flames: 420, pool: 500 } : {});
+const model = createPlaneModel(art.tex); scene.add(model.root);
+const fx = createEffects(scene, view.time, art.tex, touch ? { smoke: 320, flames: 420, pool: 500 } : {});
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 30000);
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.85, depthTest: false, side: THREE.DoubleSide, fog: false }));
 ring.renderOrder = 8; scene.add(ring);
@@ -181,7 +183,7 @@ function frame(now) {
   fx.fire(game.fire, world, game.houses, camera.position); view.updateFire(game.fire);
   const alt = s.p[1] - (s.surface?.y || 0), sh = view.shadow.value, S = sun.position;
   if (s.surface?.water && !s.crashed) { const f = 0.42; sh.set(s.p[0] + 0.62 / f * alt, s.p[2] - 0.66 / f * alt, s.heading, clamp(1.1 - alt / 260, 0, 1)); } else sh.w = 0;
-  view.update(camera, model.root.position);
+  view.update(camera, model.root.position); camera.updateMatrixWorld(); fx.light(camera, SUN);
 
   const aim = mode === 'play' && s.water > 200 && !s.on && !s.crashed ? game.aim() : null;
   ring.visible = !!aim && !aim.water;
@@ -193,5 +195,11 @@ function frame(now) {
 
 const query = new URLSearchParams(location.search).get('missie');
 sync(); menu();
-requestAnimationFrame(t => { last = t; frame(t); $('loading').hidden = true; if (MISSIONS[query]) start(query); });
-window.__BLUS__ = { get game() { return game; }, get mode() { return mode; }, settings, input, world, renderer, camera, start, show, autopilot() { bot = createBot(game); }, setCamera(c) { cam = c; snap = true; } };
+// Start when the pictures are in; the sky then doubles as the reflection on the plane.
+art.done.then(() => requestAnimationFrame(t => {
+  const pmrem = new THREE.PMREMGenerator(renderer), studio = new THREE.Scene(), dome = view.sky.clone(); dome.position.set(0, 0, 0); dome.scale.setScalar(0.004); studio.add(dome);
+  scene.environment = pmrem.fromScene(studio, 0, 0.1, 100).texture; scene.environmentIntensity = 0.75; pmrem.dispose();
+  if (art.tex.ground.image?.width && art.tex.light.image?.width) hud.paint(art.tex.ground.image, art.tex.light.image);
+  last = t; frame(t); $('loading').hidden = true; if (MISSIONS[query]) start(query);
+}));
+window.__BLUS__ = { view, get game() { return game; }, get mode() { return mode; }, settings, input, world, renderer, camera, start, show, autopilot() { bot = createBot(game); }, setCamera(c) { cam = c; snap = true; } };

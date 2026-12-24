@@ -85,6 +85,13 @@ kan met `?missie=oefening`, `?missie=dorp` of `?missie=mistral`.
   `flight.mjs` (vliegmodel), `fire.mjs` (brand), `game.mjs` (missies, score) en
   `bot.mjs` (automatische piloot, ook de demo achter het menu). `scene.mjs`,
   `plane-model.mjs`, `effects.mjs`, `hud.mjs` en `main.mjs` tekenen het.
+- Beeld: `blusvlucht/assets/` is gemaakt met Blender door de scripts in
+  `blusvlucht/blender/` (bomen, grond met ingebakken zon en schaduw, vliegtuig,
+  gebouwen, wolken, rook, vlammen, golven). Opnieuw maken: `pip install
+  bpy==5.0.1 pillow fonttools brotli` in Python 3.11 en dan bijvoorbeeld `python
+  blender/trees.py`. `foliage.mjs` plant de bomen voor het spel en voor de
+  schaduwen; draai na een wijziging daarin of in het eiland `ground.py` opnieuw.
+- Telefoons tekenen 45% van de bomen en minder rook; dat regelt `main.mjs`.
 - three.js r170 staat in `blusvlucht/vendor/`; er is geen bouwstap.
 - Getest in `tests/headless/blusvlucht.test.js` en `tests/blusvlucht.spec.js`.
 

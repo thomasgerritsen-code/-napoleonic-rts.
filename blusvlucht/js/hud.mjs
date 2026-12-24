@@ -9,25 +9,31 @@ export const num = v => Math.round(v).toLocaleString('nl-NL');
 const WHY = { trees: 'De bomen geraakt.', ground: 'De grond geraakt.', water: 'Te hard op het water.' };
 
 export function createHud(world) {
-  const map = $('map'), ctx = map.getContext('2d'), N = 150, base = document.createElement('canvas');
-  base.width = base.height = N;
-  {
-    const c = base.getContext('2d'), img = c.createImageData(N, N);
+  const map = $('map'), ctx = map.getContext('2d'), N = 150, base = document.createElement('canvas'), FINE = 4;
+  base.width = base.height = N * FINE;
+  // The land is Blender's picture of the island, brightened; the rest is drawn on top.
+  function paint(picture, light) {
+    const small = document.createElement('canvas'); small.width = small.height = N;
+    const b = base.getContext('2d'), c = small.getContext('2d'), img = c.createImageData(N, N);
     for (let k = 0; k < N * N; k++) {
       const p = world.cellPos(k), s = world.surface(p.x, p.z), f = world.forest[k];
       const lit = clamp((world.height(p.x - 40, p.z + 40) - world.height(p.x + 40, p.z - 40)) / 80, -0.5, 0.5);
       const col = s.water ? (s.y ? [70, 160, 190] : [24, 92, 122]) : f > 0.3 ? [84, 112, 54] : s.y > 280 ? [178, 162, 140] : [204, 182, 118];
       for (let i = 0; i < 3; i++) img.data[k * 4 + i] = col[i] * (s.water ? 1 : 1 - lit * 0.5);
-      img.data[k * 4 + 3] = 255;
+      img.data[k * 4 + 3] = picture && !s.water ? 70 : 255;
     }
-    c.putImageData(img, 0, 0);
-    c.strokeStyle = '#fff'; c.lineWidth = 2.4; const at = v => (v + HALF) / SIZE * N;
-    c.beginPath(); c.moveTo(at(RUNWAY.x - RUNWAY.len / 2), at(RUNWAY.z)); c.lineTo(at(RUNWAY.x + RUNWAY.len / 2), at(RUNWAY.z)); c.stroke();
-    c.fillStyle = '#c4512c'; for (const h of world.houses) c.fillRect(at(h.x) - 0.8, at(h.z) - 0.8, 1.7, 1.7);
+    c.putImageData(img, 0, 0); b.save(); b.scale(FINE, FINE);
+    if (picture) { b.drawImage(picture, 0, 0, N, N); b.globalCompositeOperation = 'soft-light'; b.drawImage(light, 0, 0, N, N); b.globalCompositeOperation = 'screen'; b.drawImage(base, 0, 0, N, N); b.globalCompositeOperation = 'source-over'; }
+    b.drawImage(small, 0, 0, N, N);
+    b.strokeStyle = '#fff'; b.lineWidth = 2; const at = v => (v + HALF) / SIZE * N;
+    b.beginPath(); b.moveTo(at(RUNWAY.x - RUNWAY.len / 2), at(RUNWAY.z)); b.lineTo(at(RUNWAY.x + RUNWAY.len / 2), at(RUNWAY.z)); b.stroke();
+    b.fillStyle = '#d8502a'; for (const h of world.houses) b.fillRect(at(h.x) - 0.8, at(h.z) - 0.8, 1.7, 1.7);
+    b.restore();
   }
+  paint();
   function drawMap(g) {
     const s = map.width, k0 = SHOW / SIZE * N, o = (N - k0) / 2, k = s / k0, at = v => (v + SHOW / 2) / SHOW * s; ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(base, o, o, k0, k0, 0, 0, s, s);
+    ctx.drawImage(base, o * FINE, o * FINE, k0 * FINE, k0 * FINE, 0, 0, s, s);
     const f = g.fire;
     ctx.fillStyle = 'rgba(20,16,14,.8)'; for (let i = 0; i < CELLS * CELLS; i++) if (f.burnt[i] > 0.15) ctx.fillRect((i % CELLS - o) * k, (Math.floor(i / CELLS) - o) * k, k + 0.5, k + 0.5);
     ctx.fillStyle = Math.floor(g.time * 3) % 2 ? '#ff4a12' : '#ff8a1c'; for (const i of f.burning) ctx.fillRect((i % CELLS - o) * k - 1, (Math.floor(i / CELLS) - o) * k - 1, k + 2, k + 2);
@@ -52,6 +58,7 @@ export function createHud(world) {
   let slow = 0, note = '', noteUntil = 0, shownHint = '';
   const text = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
   return {
+    paint,
     note(t, s = 3.5) { note = t; noteUntil = performance.now() + s * 1000; },
     frame(g, dt, ctl, camera, touch) {
       const s = g.plane, w = innerWidth, h = innerHeight;

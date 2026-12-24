@@ -172,3 +172,29 @@ for (const [id, seed] of [['oefening', 11], ['dorp', 14]]) test(`the autopilot w
   assert.ok(g.result?.won, `after ${g.time} s: ${g.fire.burning.size} cells burning`);
   assert.equal(g.planes, k.PLANES); assert.equal(g.result.lostHouses, 0); assert.ok(g.scoops >= 1); assert.ok(g.hit > 0);
 });
+
+test('the woods are planted the same way every time, on dry land and off the runway', async () => {
+  const k = await ready, { plant, KINDS, SHRUB, DEAD } = await load('foliage.mjs'), a = plant(k.world), b = plant(k.world), R = k.RUNWAY;
+  assert.ok(a.length > 60000); assert.deepEqual(a.slice(0, 500), b.slice(0, 500));
+  for (const [x, , z, h, r, kind] of a) {
+    if (k.world.surface(x, z).water) assert.fail(`tree in the water at ${x}, ${z}`);
+    if (Math.abs(x - R.x) < R.len / 2 && Math.abs(z - R.z) < R.wid / 2 + 15) assert.fail(`tree on the runway at ${x}, ${z}`);
+    if (!(h > 1 && h < 30 && r >= 0 && r < 1 && KINDS[kind] && kind !== DEAD)) assert.fail(`odd tree ${[h, r, kind]}`);
+  }
+  // The first part of the list, which phones use, is the same mix of trees.
+  const shrubs = list => list.filter(t => t[5] === SHRUB).length / list.length;
+  assert.ok(Math.abs(shrubs(a) - shrubs(a.slice(0, a.length * 0.45))) < 0.02);
+});
+
+test('the Blender models are whole: every triangle points at a real vertex', async () => {
+  const read = (s, T) => { const b = Buffer.from(s, 'base64'); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+  for (const file of ['plane', 'buildings', 'trees']) {
+    const { default: models } = await load(`../assets/${file}.mjs`);
+    for (const [name, m] of Object.entries(models)) {
+      const n = read(m.p, Uint16Array).length / 4, index = read(m.i, n < 65536 ? Uint16Array : Uint32Array);
+      assert.ok(index.length && index.length % 3 === 0, `${file}/${name} has triangles`);
+      assert.ok(index.reduce((a, b) => Math.max(a, b), 0) < n, `${file}/${name} stays within its ${n} vertices`);
+      assert.equal(read(m.n, Int8Array).length, n * 4); assert.equal(read(m.u, Uint16Array).length, n * 2);
+    }
+  }
+});
