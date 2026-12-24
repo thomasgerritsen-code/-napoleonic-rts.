@@ -1052,7 +1052,7 @@
     for (let i = 0; i < n; i++) {
       const s = hash(u.id + i * 7, Math.floor(now * 10));
       view.smoke.push({ wx: u.x + Math.cos(a) * (reach + i * 0.6) * PPM, wy: u.y + Math.sin(a) * (reach + i * 0.6) * PPM,
-        h: height, born: now, facing:a, life: (gun ? 5 : 3) + s * 1.5, size: (gun ? 1.1 : 0.35) + s * (gun ? 0.8 : 0.25), seed: s });
+        h: height, born: now, facing:a, life: (gun ? 5 : 3) + s * 1.5, size: (gun ? 1.1 : 0.35) + s * (gun ? 0.8 : 0.25), seed: s, musket: !gun });
     }
     if (gun) view.gunFire.set(u.regimentId || u.id, now);
     if (view.smoke.length > SMOKE_MAX) view.smoke.splice(0, view.smoke.length - SMOKE_MAX);
@@ -1573,12 +1573,18 @@
     if (PUFFS[kind]) return PUFFS[kind];
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), dust = kind === 'dust' || kind === 'mud';
-    const color = kind === 'mud' ? '77,66,47' : dust ? '163,139,101' : '237,235,225';
+    // Powder smoke (p0..p2): three shapes so a volley is not a row of twins,
+    // a faint grey-blue tint, and lobes kept inside the canvas (no cut edge).
+    const powder = kind[0] === 'p' || kind === 'b', v = kind === 'b' ? 4 : powder ? +kind[1] + 1 : 0;
+    const color = kind === 'mud' ? '77,66,47' : dust ? '163,139,101' : kind === 'b' ? '208,208,201' : powder ? '222,223,219' : '237,235,225';
     // A few soft lobes are baked once instead of redrawn for every cloud.
-    for (let i = 0; i < 5; i++) {
-      const x = 20 + hash(i,3)*24, y = 20 + hash(i,8)*24, r = 17 + hash(i,9)*8;
+    for (let i = 0; i < (powder ? 7 : 5); i++) {
+      const x = powder ? 21 + hash(i,3+v*11)*22 : 20 + hash(i,3)*24, y = powder ? 23 + hash(i,8+v*11)*18 : 20 + hash(i,8)*24;
+      const r = powder ? Math.min(x, 64 - x, y, 64 - y, 11 + hash(i,9+v*11)*9) : 17 + hash(i,9)*8;
       const grad = g.createRadialGradient(x,y,1,x,y,r);
-      grad.addColorStop(0,`rgba(${color},${dust ? .42 : .48})`); grad.addColorStop(.5,`rgba(${color},.18)`); grad.addColorStop(1,`rgba(${color},0)`);
+      // The muzzle burst (b) is dense at its heart: it has to hide the sprite's bright disc.
+      const core = kind === 'b' ? .9 : dust ? .42 : .48, mid = kind === 'b' ? .42 : .18;
+      grad.addColorStop(0,`rgba(${color},${core})`); grad.addColorStop(.5,`rgba(${color},${mid})`); grad.addColorStop(1,`rgba(${color},0)`);
       g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);
     }
     return (PUFFS[kind] = c);
@@ -1586,7 +1592,8 @@
   function drawSmoke(now) {
     view.smoke = view.smoke.filter(s => now - s.born < s.life);
     if(view.smoke.length>SMOKE_MAX)view.smoke.splice(0,view.smoke.length-SMOKE_MAX);
-    const img = puff('m'), wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || {x:.72,y:-.28,strength:1};
+    const shapes = [puff('p0'), puff('p1'), puff('p2')], burst = puff('b'), wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || {x:.72,y:-.28,strength:1};
+    const thin = view.overview ? .52 : 1;
     let drawn = 0;
     for (const s of view.smoke) {
       atmosphere.advanceSmoke(s,now,wind);
@@ -1594,7 +1601,19 @@
       const p = atmosphere.smokeProfile(s,now), r = p.radius * PPM * z();
       const x = sx(p.x), y = gy(p.x,p.y) - p.height * LIFT * PPM * z();
       if(x+r<0||x-r>innerWidth||y+r<0||y-r>innerHeight)continue;
-      ctx.globalAlpha = p.opacity * (view.overview ? .52 : 1); ctx.drawImage(img,x-r*p.stretch,y-r,r*2*p.stretch,r*2); drawn++;
+      const img = shapes[Math.floor(s.seed * 3) % 3];
+      ctx.globalAlpha = p.opacity * thin; ctx.drawImage(img,x-r*p.stretch,y-r,r*2*p.stretch,r*2); drawn++;
+      // A musket shot first bursts out as a dense, woolly cloud at the muzzle
+      // (it swallows the sprite's bright muzzle disc), then opens and thins
+      // into the drifting powder smoke above within half a second.
+      const age = now - s.born;
+      if (s.musket && age < .8) {
+        // Dense while the fire frames show the disc (0.42 s), then it opens.
+        const k = age < .42 ? 1 - age * .35 : .85 * Math.exp(-(age - .42) * 7), R = (.6 + age * 1.2) * PPM * z();
+        const ahead = (.3 + age * 1.8) * PPM, fx = Math.cos(s.facing || 0), fy = Math.sin(s.facing || 0);
+        const bx = sx(s.wx + fx * ahead), by = gy(s.wx + fx * ahead, s.wy + fy * ahead) - (s.h + age * .5) * LIFT * PPM * z();
+        ctx.globalAlpha = .8 * k * thin; ctx.drawImage(burst, bx - R * 1.15, by - R, R * 2.3, R * 2);
+      }
     }
     ctx.globalAlpha = 1; view.stats.smoke = view.smoke.length; view.stats.smokeDraws = drawn;
   }
