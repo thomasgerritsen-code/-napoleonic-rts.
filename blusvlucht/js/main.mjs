@@ -4,7 +4,9 @@ import { createWorld, clamp } from './world.mjs';
 import { loadArt } from './assets.mjs';
 import { createGame, MISSIONS } from './game.mjs';
 import { createBot } from './bot.mjs';
-import { createScene, SUN } from './scene.mjs';
+import { createScene, SUN, HAZE } from './scene.mjs';
+import { createPost } from './post.mjs';
+import { chooseLook } from './quality.mjs';
 import { createPlaneModel } from './plane-model.mjs';
 import { createEffects } from './effects.mjs';
 import { createHud, num } from './hud.mjs';
@@ -13,26 +15,27 @@ import { createAudio } from './audio.mjs';
 
 const $ = id => document.getElementById(id), store = 'blusvlucht';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(store)) || {}; } catch { return {}; } })();
-const settings = { assist: true, invert: false, mouse: false, sens: 1, sound: true, ...saved.settings }, best = saved.best || {};
+const settings = { assist: true, invert: false, mouse: false, sens: 1, sound: true, look: 'auto', ...saved.settings }, best = saved.best || {};
 const save = () => { try { localStorage.setItem(store, JSON.stringify({ settings, best })); } catch { /* private window */ } };
 const touch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touch);
 
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !touch, powerPreference: 'high-performance' }); }
+try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: settings.look === 'laag' && !touch, powerPreference: 'high-performance' }); }
 catch { $('loading').textContent = 'Dit apparaat kan geen 3D (WebGL) tonen.'; throw new Error('WebGL is not available'); }
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.8;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 let ratio = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2);
 
-const world = createWorld();
-const art = loadArt(p => { $('loading').textContent = `Het eiland wordt opgebouwd… ${Math.round(p * 100)}%`; });
-const view = createScene(world, art.tex, { share: touch ? 0.45 : 1, detail: !touch });
+const world = createWorld(), look3d = chooseLook(settings.look, renderer, touch);
+const art = loadArt(p => { $('loading').textContent = `Het eiland wordt opgebouwd… ${Math.round(p * 100)}%`; }, look3d.fine);
+const view = createScene(world, art.tex, { ...look3d, models: look3d.fine ? (await import('../assets/trees-fine.mjs')).default : undefined });
 const { scene, sun } = view;
-sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+sun.castShadow = true; sun.shadow.mapSize.set(look3d.shadow, look3d.shadow); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 2600 });
-const model = createPlaneModel(art.tex); scene.add(model.root);
-const fx = createEffects(scene, view.time, art.tex, touch ? { smoke: 320, flames: 420, pool: 500 } : {});
+let post = look3d.post ? createPost(renderer, SUN, HAZE, { samples: look3d.samples }) : null, mirrored = look3d.mirror;
+const model = createPlaneModel(art.tex, post ? 0.74 : 1); scene.add(model.root);
+const fx = createEffects(scene, view.time, art.tex, { ...look3d.effects, glow: post ? 1.7 : 1 });
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 30000);
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.85, depthTest: false, side: THREE.DoubleSide, fog: false }));
 ring.renderOrder = 8; scene.add(ring);
@@ -73,12 +76,15 @@ function stars() {
 }
 function sync() {
   for (const e of document.querySelectorAll('[data-set]')) e.checked = settings[e.dataset.set];
+  $('look').value = settings.look;
   for (const e of document.querySelectorAll('[data-sens]')) e.value = settings.sens;
   document.body.classList.toggle('mouse', settings.mouse);
   audio.level(mode === 'menu' || mode === 'pause'); save();
 }
 for (const e of document.querySelectorAll('[data-set]')) e.addEventListener('change', () => { settings[e.dataset.set] = e.checked; sync(); });
 for (const e of document.querySelectorAll('[data-sens]')) e.addEventListener('input', () => { settings.sens = +e.value; sync(); });
+// Another look needs other pictures, so the page starts afresh.
+$('look').addEventListener('change', e => { settings.look = e.target.value; save(); location.reload(); });
 for (const b of document.querySelectorAll('[data-mission]')) b.addEventListener('click', () => start(b.dataset.mission));
 $('resume').addEventListener('click', () => show('play')); $('restart').addEventListener('click', () => start(chosen)); $('again').addEventListener('click', () => start(chosen));
 for (const id of ['toMenu', 'toMenu2']) $(id).addEventListener('click', menu);
@@ -152,12 +158,20 @@ function resize() {
 addEventListener('resize', resize);
 
 const idle = { pitch: 0, roll: 0, yaw: 0, throttle: 0.6, assist: true, drop: false };
-let last = 0, slowFrames = 0, frames = 0;
+let last = 0, slowFrames = 0, frames = 0, wet = 0;
+// A device that cannot keep up loses the dearest things first, never the speed of flying.
+const relief = [
+  () => mirrored && !(mirrored = false),
+  () => ratio > 1 && (ratio = Math.max(1, ratio * 0.75), true),
+  () => view.uOwn.value > 0 && !(view.uOwn.value = 0),
+  () => view.grass?.on && !(view.grass.on = false),
+  () => view.thin(),
+  () => ratio > 0.75 && (ratio = Math.max(0.75, ratio * 0.8), true)
+];
 function frame(now) {
   requestAnimationFrame(frame);
   const real = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
-  // A device that cannot keep up gets fewer pixels and far trees, never slower flying.
-  if (mode === 'play' && ++frames > 90) { slowFrames = slowFrames * 0.97 + (real > 0.027 ? 0.03 : 0); if (slowFrames > 0.55 && (view.thin() | ratio > 0.75)) { ratio = Math.max(0.75, ratio * 0.8); slowFrames = 0; frames = 0; resize(); } }
+  if (mode === 'play' && ++frames > 90) { slowFrames = slowFrames * 0.97 + (real > 0.027 ? 0.03 : 0); if (slowFrames > 0.55 && relief.some(step => step())) { slowFrames = 0; frames = 0; resize(); } }
   const run = mode === 'play' || mode === 'menu', dt = run ? real : 0;
   let ctl = idle;
   if (run) {
@@ -190,7 +204,11 @@ function frame(now) {
   if (ring.visible) { const k = world.cellAt(aim.x, aim.z), hot = k >= 0 && game.fire.heat[k] > 0.05; ring.position.set(aim.x, aim.y + 4, aim.z); ring.scale.setScalar(46 + aim.fall * 0.08); ring.material.color.set(hot ? '#ff3b14' : '#ffffff'); }
 
   if (mode === 'play') { hud.frame(game, dt, ctl, camera, touch); audio.frame(game, now2); }
-  renderer.render(scene, camera);
+  if (post) {
+    // Spray on the lens after scooping or flying through your own water.
+    wet = Math.max(0, Math.min(1, wet + (s.on === 'water' && s.speed > 25 ? real * 0.5 : -real * 0.22))); post.film.uWet.value = cam === 'top' || mode === 'menu' ? 0 : wet;
+    view.mirror(renderer, camera, mirrored); post.render(scene, camera, view.time.value, fx.hotspots);
+  } else renderer.render(scene, camera);
 }
 
 const query = new URLSearchParams(location.search).get('missie');
@@ -198,8 +216,8 @@ sync(); menu();
 // Start when the pictures are in; the sky then doubles as the reflection on the plane.
 art.done.then(() => requestAnimationFrame(t => {
   const pmrem = new THREE.PMREMGenerator(renderer), studio = new THREE.Scene(), dome = view.sky.clone(); dome.position.set(0, 0, 0); dome.scale.setScalar(0.004); studio.add(dome);
-  scene.environment = pmrem.fromScene(studio, 0, 0.1, 100).texture; scene.environmentIntensity = 1.05; pmrem.dispose();
+  scene.environment = pmrem.fromScene(studio, 0, 0.1, 100).texture; scene.environmentIntensity = post ? 0.8 : 1.05; pmrem.dispose();
   if (art.tex.ground.image?.width && art.tex.light.image?.width) hud.paint(art.tex.ground.image, art.tex.light.image);
   last = t; frame(t); $('loading').hidden = true; if (MISSIONS[query]) start(query);
 }));
-window.__BLUS__ = { view, get game() { return game; }, get mode() { return mode; }, settings, input, world, renderer, camera, start, show, autopilot() { bot = createBot(game); }, setCamera(c) { cam = c; snap = true; } };
+window.__BLUS__ = { view, post, fx, look: look3d.name, get game() { return game; }, get mode() { return mode; }, settings, input, world, renderer, camera, start, show, autopilot() { bot = createBot(game); }, setCamera(c) { cam = c; snap = true; } };

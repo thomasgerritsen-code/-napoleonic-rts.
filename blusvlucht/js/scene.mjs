@@ -5,10 +5,12 @@ import * as THREE from '../vendor/three.module.min.mjs';
 import { SIZE, HALF, GRID, STEP, CELLS, LAKE, RUNWAY, VILLAGE, clamp } from './world.mjs';
 import { mesh } from './assets.mjs';
 import { createTrees } from './trees.mjs';
+import { createGrass } from './ground-cover.mjs';
+import { NOISE, CLOUDSHADE } from './shade.mjs';
 import BUILDINGS from '../assets/buildings.mjs';
 
 export const SUN = new THREE.Vector3(-0.62, 0.42, 0.66).normalize();
-const HAZE = new THREE.Color(0.80, 0.60, 0.41), FOG = 0.000125;
+export const HAZE = new THREE.Color(0.80, 0.60, 0.41), FOG = 0.000125;
 const SUNLIGHT = new THREE.Color('#ffe0b4'), SUNPOWER = 5.2, SKYLIGHT = new THREE.Color('#bcd2e4'), BOUNCE = new THREE.Color('#80755c'), SKYPOWER = 2.3;
 const lit = (c, power) => { const v = c.clone().multiplyScalar(power / Math.PI); return new THREE.Vector3(v.r, v.g, v.b); };
 
@@ -30,13 +32,9 @@ const SKY = /* glsl */`
     body = mix(body, c, 0.75 * smoothstep(0.30, 0.0, el));
     return mix(c, body, t.a * smoothstep(1.0, 0.86, el) * smoothstep(0.0, 0.06, el));
   }`;
-const NOISE = /* glsl */`
-  float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-  float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`;
 const GLSL = v => v.toFixed(1);
 
-export function createScene(world, art, { share = 1, detail = true } = {}) {
+export function createScene(world, art, { share = 1, detail = true, fine = false, near = 300, grass: GRASS = 0, realShade = false, models, smooth = true } = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(HAZE, FOG);
   const hemi = new THREE.HemisphereLight(SKYLIGHT, BOUNCE, SKYPOWER);
@@ -47,13 +45,14 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
   // r = burnt, g = heat, b = wet; one pixel per forest cell.
   const fireData = new Uint8Array(CELLS * CELLS * 4), fireMap = new THREE.DataTexture(fireData, CELLS, CELLS);
   fireMap.magFilter = fireMap.minFilter = THREE.LinearFilter; fireMap.needsUpdate = true;
-  const shared = { uFire: { value: fireMap }, uTime: time, uLight: { value: art.light }, uSun: { value: SUN }, uSunCol: { value: lit(SUNLIGHT, SUNPOWER) }, uSkyCol: { value: lit(SKYLIGHT, SKYPOWER) }, uGroundCol: { value: lit(BOUNCE, SKYPOWER) } };
+  const shared = { uFire: { value: fireMap }, uTime: time, uNear: { value: new THREE.Vector4(0, -1e5, 0, 0) }, uOwn: { value: realShade ? 1 : 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uLight: { value: art.light }, uSun: { value: SUN }, uSunCol: { value: lit(SUNLIGHT, SUNPOWER) }, uSkyCol: { value: lit(SKYLIGHT, SKYPOWER) }, uGroundCol: { value: lit(BOUNCE, SKYPOWER) } };
   let seen = null, seenVersion = -1;
   function updateFire(fire) {
     if (fire === seen && fire.version === seenVersion) return;
     seen = fire; seenVersion = fire.version;
     for (let k = 0; k < CELLS * CELLS; k++) {
       fireData[k * 4] = fire.burnt[k] * 255; fireData[k * 4 + 1] = clamp(fire.heat[k], 0, 1) * 255; fireData[k * 4 + 2] = fire.wet[k] * 255;
+      fireData[k * 4 + 3] = clamp(0.5 + fire.age(k) / 120, 0, 1) * 255;      // how long ago the front passed, or how soon it comes; 0.5 = now
     }
     fireMap.needsUpdate = true;
   }
@@ -66,7 +65,7 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
     fragmentShader: `varying vec3 vD; ${SKY}
       void main(){
         vec3 d = normalize(vD), c = cloudy(d, 0.0); float s = dot(d, uSun);
-        c += vec3(1.0, 0.86, 0.6) * smoothstep(0.9992, 0.9997, s) * 3.0;
+        c += vec3(1.0, 0.86, 0.6) * smoothstep(0.9992, 0.9997, s) * 9.0;
         // Below the horizon only the reflections on the plane see this: sunlit land.
         c = mix(c, vec3(0.20, 0.17, 0.11), smoothstep(-0.02, -0.25, d.y));
         gl_FragColor = vec4(c, 1.0);
@@ -89,7 +88,7 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
   groundMat.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, { uGround: { value: art.ground }, uDetail: { value: art.detail } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vWn = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW, vWn; uniform sampler2D uFire, uGround, uLight, uDetail; uniform float uTime; uniform vec3 uSun; ${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW, vWn; uniform sampler2D uFire, uGround, uLight, uDetail; uniform float uTime, uOwn; uniform vec3 uSun; uniform vec4 uNear; ${NOISE} ${CLOUDSHADE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 at = (vW.xz + ${GLSL(HALF)}) / ${GLSL(SIZE)}; vec3 lightHere = texture2D(uLight, at).rgb, base = texture2D(uGround, at).rgb;
         float far = distance(cameraPosition, vW), g1 = vnoise(vW.xz * 0.35), g2 = vnoise(vW.xz * 0.045), g3 = vnoise(vW.xz * 1.7), steep = 1.0 - normalize(vWn).y;
@@ -100,18 +99,23 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
         float pale = smoothstep(0.42, 0.62, dot(base, vec3(0.333))) * smoothstep(0.1, 0.03, steep);
         float stone = smoothstep(0.07, 0.2, steep), grain = mix(mix(grass, crag, stone), mix(0.5, texture2D(uDetail, q / 23.0).b, 0.4), pale);
         diffuseColor.rgb = base * (0.45 + 1.1 * mix(0.5, grain, mix(1.15, 0.6, smoothstep(200.0, 2200.0, far)) * (1.0 + 0.55 * stone))) * (0.9 + 0.2 * g2);
-        vec3 fm = texture2D(uFire, at + (vec2(g1, g2) - 0.5) * 46.0 / ${GLSL(SIZE)}).rgb;
-        float ash = smoothstep(0.05, 0.45, fm.r);
+        vec4 fm = texture2D(uFire, at + (vec2(g1, g2) - 0.5) * 46.0 / ${GLSL(SIZE)});
+        // The front eats its way through the grass: seconds since it passed, ragged at the edge.
+        float past = (fm.a - 0.5) * 120.0 + (g1 - 0.5) * 9.0 + (g3 - 0.5) * 4.0, wood = smoothstep(0.0, 0.06, max(fm.r, fm.g)), line = wood * smoothstep(-1.5, 0.5, past) * smoothstep(13.0, 2.0, past);
+        float ash = max(smoothstep(0.05, 0.45, fm.r), wood * smoothstep(0.0, 6.0, past) * 0.92);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.12, 0.05) * (0.6 + 0.8 * grain), wood * smoothstep(-16.0, -1.0, past) * 0.75);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.032, 0.029, 0.029) + 0.11 * grain * g3 * g1 + 0.05 * smoothstep(0.55, 0.8, g2), ash * 0.93);
         diffuseColor.rgb *= 1.0 - 0.4 * fm.b * (1.0 - ash);
-        float sunHere = mix(lightHere.r, lightHere.b, ash * 0.7), skyHere = mix(lightHere.g, 1.0, ash * 0.6);`)
+        float sunHere = mix(lightHere.r, lightHere.b, ash * 0.7), skyHere = mix(lightHere.g * 0.72 + 0.28, 1.0, ash * 0.6);
+        // Where real tree shadows fall, the baked ones step aside.
+        sunHere = mix(sunHere, lightHere.b, uOwn * smoothstep(uNear.w - 80.0, uNear.w - 150.0, distance(uNear.xyz, vW))) * cloudShade(vW.xz);`)
       // The slope is already in the baked light: aim the surface at the sun and
       // let three.js only add the shadow of the plane.
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= sunHere * 1.9; reflectedLight.indirectDiffuse *= skyHere * skyHere * 0.85;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float flick = 0.7 + 0.3 * sin(uTime * 5.0 + g1 * 20.0), embers = smoothstep(0.45, 0.8, vnoise(vW.xz * 0.16 + uTime * 0.12)) + 0.8 * smoothstep(0.62, 0.8, grass) * g3;
-        totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * smoothstep(0.1, 0.7, fm.g) * embers * flick * 1.7 + vec3(0.5, 0.13, 0.02) * fm.g * 0.35;`);
+        totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * smoothstep(0.1, 0.7, fm.g) * embers * flick * 1.7 + vec3(0.5, 0.13, 0.02) * fm.g * 0.35 + vec3(1.0, 0.36, 0.06) * line * (1.2 + 2.2 * smoothstep(0.35, 0.75, vnoise(vW.xz * 0.9 - uTime * 0.8)));`);
   };
   const groundMesh = new THREE.Mesh(ground, groundMat); groundMesh.receiveShadow = true; groundMesh.renderOrder = 1; scene.add(groundMesh);
 
@@ -122,9 +126,9 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
   depthMap.magFilter = depthMap.minFilter = THREE.LinearFilter; depthMap.unpackAlignment = 1; depthMap.needsUpdate = true;
   const shadow = { value: new THREE.Vector4(0, 0, 0, 0) };   // x, z, heading, strength
   const waterMat = new THREE.ShaderMaterial({
-    uniforms: { ...skyUniforms, uTime: time, uWaves: { value: art.waves }, uDepth: { value: depthMap }, uFog: { value: HAZE }, uShadow: shadow },
+    uniforms: { ...skyUniforms, uTime: time, uWaves: { value: art.waves }, uDepth: { value: depthMap }, uFog: { value: HAZE }, uShadow: shadow, uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorY: { value: 1e6 } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vW; uniform float uTime; uniform sampler2D uDepth, uWaves; uniform vec3 uFog; uniform vec4 uShadow; ${SKY} ${NOISE}
+    fragmentShader: `varying vec3 vW; uniform float uTime; uniform sampler2D uDepth, uWaves; uniform vec3 uFog; uniform vec4 uShadow; uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrorY; ${SKY} ${NOISE} ${CLOUDSHADE}
       void main(){
         vec3 V = cameraPosition - vW; float dist = length(V); V /= dist;
         // Four layers of the same sea, each with its own size, course and speed.
@@ -139,9 +143,12 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
         vec3 deep = mix(vec3(0.105, 0.40, 0.37), vec3(0.010, 0.105, 0.17), smoothstep(0.02, 0.62, d)); deep = mix(vec3(0.42, 0.42, 0.29), deep, smoothstep(0.0, 0.09, d));
         vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02; R = normalize(R);
         float fres = 0.025 + 0.80 * pow(1.0 - max(dot(N, V), 0.0), 4.2);
-        vec3 c = mix(deep * (0.62 + 0.55 * w), cloudy(R, 2.5), fres);
+        vec3 back = cloudy(R, 2.5); float shade = cloudShade(p);
+        // Land, trees, smoke and the plane itself, drawn upside down in a second picture.
+        if (abs(vW.y - uMirrorY) < 1.0) { vec4 q = uMirrorM * vec4(vW, 1.0); vec2 m = q.xy / q.w + N.xz * vec2(0.16, 0.10) / (1.0 + dist * 0.0012); vec4 r = texture2D(uMirror, clamp(m, 0.002, 0.998)); back = back * (1.0 - r.a) + r.rgb; }
+        vec3 c = mix(deep * (0.62 + 0.55 * w) * mix(0.72, 1.0, shade), back, fres);
         c += vec3(0.02, 0.17, 0.14) * smoothstep(0.62, 1.1, w) * (0.4 + 0.6 * max(dot(-V.xz, uSun.xz), 0.0));
-        float g = max(dot(R, uSun), 0.0); c += vec3(1.0, 0.72, 0.4) * (pow(g, 420.0) * 7.0 + pow(g, 60.0) * 0.35);
+        float g = max(dot(R, uSun), 0.0); c += vec3(1.0, 0.72, 0.4) * (pow(g, 420.0) * 7.0 + pow(g, 60.0) * 0.35) * shade;
         // Surf that rolls in, and a few white caps.
         float roll = sin(uTime * 0.7 - d * 95.0 + vnoise(p * 0.03) * 6.0), lace = texture2D(uWaves, p / 14.0 + uTime * 0.012).b;
         float foam = smoothstep(0.09, 0.0, d) * inside * smoothstep(0.35, 0.72, lace * 0.8 + 0.22 * roll + 0.14 * smoothstep(0.05, 0.0, d));
@@ -162,15 +169,42 @@ export function createScene(world, art, { share = 1, detail = true } = {}) {
   lake.scale.set(LAKE.a * 1.11, 1, LAKE.b * 1.11); lake.position.set(LAKE.x, LAKE.level, LAKE.z); scene.add(lake);
   sea.renderOrder = lake.renderOrder = 2;
 
-  const woods = createTrees(scene, world, art, shared, { share, near: detail ? 300 : 170 });
+  const woods = createTrees(scene, world, art, shared, { share, near, fine, models, smooth });
+  const grass = GRASS ? createGrass(scene, world, art, shared, { count: GRASS }) : null;
   buildings(scene, world, art, shared);
 
+  // --- the island upside down, for the water
+  let glass = null; const eye2 = new THREE.PerspectiveCamera(), plane4 = new THREE.Vector4(), q4 = new THREE.Vector4(), look = new THREE.Vector3(), cut = new THREE.Plane(), W = waterMat.uniforms;
+  const spot = new THREE.Vector3(), ahead = new THREE.Vector3(), RIGHT = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), UP = SUN.clone().cross(RIGHT).normalize();
+  function mirror(renderer, camera, on) {
+    const p = camera.position, y = Math.hypot((p.x - LAKE.x) / LAKE.a, (p.z - LAKE.z) / LAKE.b) < 2.1 ? LAKE.level : 0;
+    if (!on || p.y - y > 420 || p.y < y + 0.3) { W.uMirrorY.value = 1e6; return; }
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), w = size.x >> 1, h = size.y >> 1;
+    if (!glass || glass.width !== w || glass.height !== h) { glass?.dispose(); glass = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); }
+    camera.getWorldDirection(look); eye2.position.set(p.x, 2 * y - p.y, p.z); eye2.up.set(camera.matrixWorld.elements[4], -camera.matrixWorld.elements[5], camera.matrixWorld.elements[6]);
+    look.y *= -1; look.add(eye2.position); eye2.lookAt(look); eye2.far = camera.far; eye2.updateMatrixWorld(); eye2.projectionMatrix.copy(camera.projectionMatrix);
+    W.uMirrorM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(eye2.projectionMatrix).multiply(eye2.matrixWorldInverse);
+    // Cut off what lies under water (E. Lengyel's oblique near plane).
+    cut.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, y - 0.4, 0)).applyMatrix4(eye2.matrixWorldInverse); plane4.set(cut.normal.x, cut.normal.y, cut.normal.z, cut.constant);
+    const e = eye2.projectionMatrix.elements; q4.set((Math.sign(plane4.x) + e[8]) / e[0], (Math.sign(plane4.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); plane4.multiplyScalar(2 / plane4.dot(q4));
+    e[2] = plane4.x; e[6] = plane4.y; e[10] = plane4.z + 1; e[14] = plane4.w; eye2.projectionMatrixInverse.copy(eye2.projectionMatrix).invert();
+    const hide = [sea, lake, sky, grass?.mesh].filter(m => m?.visible), alpha = renderer.getClearAlpha(), auto = renderer.shadowMap.autoUpdate; for (const m of hide) m.visible = false;
+    renderer.shadowMap.autoUpdate = false; renderer.setClearAlpha(0); renderer.setRenderTarget(glass); renderer.clear(); renderer.render(scene, eye2); renderer.setRenderTarget(null); renderer.setClearAlpha(alpha); renderer.shadowMap.autoUpdate = auto;
+    for (const m of hide) m.visible = true; W.uMirror.value = glass.texture; W.uMirrorY.value = y;
+  }
+
   return {
-    scene, sun, hemi, sky, shared, time, updateFire, shadow, thin: woods.thin,
+    scene, sun, hemi, sky, shared, time, updateFire, shadow, thin: woods.thin, grass, uOwn: shared.uOwn, mirror,
     update(camera, plane) {
-      sky.position.copy(camera.position); woods.update(camera, seen);
-      sun.target.position.copy(plane); sun.position.copy(plane).addScaledVector(SUN, 500);
-      sun.target.updateMatrixWorld();
+      sky.position.copy(camera.position); woods.update(camera, seen); grass?.update(camera);
+      // The shadow map covers the plane, or, when trees cast real shadows, the land ahead of the camera as well.
+      const box = sun.shadow.camera, wide = shared.uOwn.value > 0 && camera.position.y - world.surface(camera.position.x, camera.position.z).y < near;
+      const half = wide ? near * 0.8 : 45; if (box.right !== half) { box.left = box.bottom = -half; box.right = box.top = half; box.updateProjectionMatrix(); sun.shadow.normalBias = wide ? 0.16 : 0.05; }
+      const at = spot.copy(plane); if (wide) { camera.getWorldDirection(ahead).setY(0).normalize(); at.copy(camera.position).addScaledVector(ahead, near * 0.42);
+        // Whole texels only, or the edges crawl while you fly.
+        const t = half * 2 / sun.shadow.mapSize.x, a = at.dot(RIGHT), b = at.dot(UP); at.addScaledVector(RIGHT, Math.round(a / t) * t - a).addScaledVector(UP, Math.round(b / t) * t - b); }
+      sun.target.position.copy(at); sun.position.copy(at).addScaledVector(SUN, 700); sun.target.updateMatrixWorld();
+      shared.uShadowMap.value = sun.shadow.map?.texture || null; shared.uShadowMatrix.value = sun.shadow.matrix; shared.uShadowOn.value = shared.uOwn.value && sun.shadow.map ? 1 : 0;
     }
   };
 }

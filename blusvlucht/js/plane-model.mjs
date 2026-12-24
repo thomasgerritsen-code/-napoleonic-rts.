@@ -8,9 +8,9 @@ import PARTS from '../assets/plane.mjs';
 // The same hinges as in blender/plane.py.
 const HINGE = { flapL: [-5.6, 2.12, 1.42], flapR: [5.6, 2.12, 1.42], aileronL: [-11.4, 2.18, 1.42], aileronR: [11.4, 2.18, 1.42], elevator: [0, 4.12, 9.5], rudder: [0, 3.4, 9.55] };
 
-export function createPlaneModel(art) {
+export function createPlaneModel(art, tone = 1) {
   const root = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ map: art.plane, roughness: 0.42, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1 });
+  const skin = new THREE.MeshStandardMaterial({ map: art.plane, roughness: 0.42, metalness: 0, side: THREE.DoubleSide, color: new THREE.Color(tone, tone, tone) });
   // The picture's alpha says how glassy a spot is: 1 for windows, 0 for rubber.
   skin.onBeforeCompile = s => {
     s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float gloss = texture2D(map, vMapUv).a, roughnessFactor = mix(0.62, 0.30, smoothstep(0.0, 0.3, gloss)); roughnessFactor = mix(roughnessFactor, 0.04, smoothstep(0.5, 0.95, gloss));');

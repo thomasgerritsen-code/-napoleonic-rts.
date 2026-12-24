@@ -2,7 +2,7 @@
 
 assets/clouds.webp  the sky dome from above the horizon: r = sunlight, g = own brightness, alpha = cover
 assets/puffs.webp   4 x 4 clouds of smoke: r/g/b = lit from right, above, front, alpha = cover
-assets/flames.webp  8 x 4 frames of one burning flame that repeats
+assets/flames.webp  8 x 8 frames: two flames of 32 frames that repeat, a tall one and a broad, torn one
 assets/waves.webp   direction of the water surface, a patch that repeats
 """
 from common import *
@@ -61,19 +61,21 @@ def puffs(px=256, n=4):
     k = np.percentile(sheet[..., :3][sheet[..., 3] > 0.6], 98); sheet[..., :3] /= k; edge = np.minimum(np.arange(px), np.arange(px)[::-1]) / 10; e = np.minimum(np.minimum.outer(edge, edge), 1); sheet[..., 3] *= np.tile(e, (n, n)); save('puffs.webp', bleed(sheet, 12), 84)
 
 
-def flames(px=192, cols=8, rows=4):
+def flames(px=256, cols=8, rows=4):
     """A volume of fire that rises through itself; the noise runs in a circle, so the last frame meets the first."""
-    n = cols * rows; sheet = np.zeros((px * rows, px * cols, 3)); s = reset(12, (px, px), False, True); cam = camera(s, 2.5); aim(cam, (0, 0, 1.12), 0, 0); m, t, out, pos = volume('fire')
+    n = cols * rows; sheet = np.zeros((px * rows * 2, px * cols, 3)); s = reset(6, (px, px), False, True); cam = camera(s, 2.5); aim(cam, (0, 0, 1.12), 0, 0); m, t, out, pos = volume('fire')
     up = [node(t, 'CombineXYZ') for _ in range(2)]; val = []; sep = node(t, 'SeparateXYZ', {0: pos}); x, y, z = sep.outputs
     for q in range(2):            # two copies half a period apart that fade into each other
         shift = node(t, 'VectorMath', {0: pos, 1: up[q].outputs[0]}, operation='ADD').outputs[0]; sq = node(t, 'VectorMath', {0: shift, 1: (1.5, 1.5, 0.72)}, operation='MULTIPLY').outputs[0]; warp = node(t, 'TexNoise', {'Vector': sq, 'Scale': 1.1, 'Detail': 2.0}).outputs[1]
-        val.append(node(t, 'TexNoise', {'Vector': node(t, 'VectorMath', {0: sq, 1: warp}, operation='ADD').outputs[0], 'Scale': 1.9, 'Detail': 4.0, 'Roughness': 0.55}).outputs[0])
-    fade = node(t, 'Mix', {0: 0.0, 2: val[0], 3: val[1]}); tongue = fade.outputs[0]; rad = mul(t, mul(t, mul(t, x, x), mul(t, y, y), 'ADD'), 0.5, 'POWER'); width = node(t, 'MapRange', {0: z, 1: 0.0, 2: 2.2, 3: 0.82, 4: 0.16}).outputs[0]
-    core = mul(t, mul(t, width, rad, 'SUBTRACT'), mul(t, mul(t, tongue, 0.5, 'SUBTRACT'), 2.5), 'ADD'); core = mul(t, core, mul(t, z, 0.24), 'SUBTRACT'); f = mul(t, ramp(t, core, 0.02, 0.42), ramp(t, z, 0.0, 0.22)); hot = mul(t, ramp(t, core, 0.1, 0.75), node(t, 'MapRange', {0: z, 1: 0.0, 2: 1.9, 3: 1.0, 4: 0.35}).outputs[0])
+        val.append(node(t, 'TexNoise', {'Vector': node(t, 'VectorMath', {0: sq, 1: warp}, operation='ADD').outputs[0], 'Scale': 1.9, 'Detail': 6.0, 'Roughness': 0.60}).outputs[0])
+    fade = node(t, 'Mix', {0: 0.0, 2: val[0], 3: val[1]}); tongue = fade.outputs[0]; rad = mul(t, mul(t, mul(t, x, x), mul(t, y, y), 'ADD'), 0.5, 'POWER'); taper = node(t, 'MapRange', {0: z, 1: 0.0, 2: 2.2, 3: 0.82, 4: 0.16}); width = taper.outputs[0]; torn = node(t, 'Math', {0: 0.0, 1: 2.5}, operation='ADD')
+    core = mul(t, mul(t, width, rad, 'SUBTRACT'), mul(t, mul(t, tongue, 0.5, 'SUBTRACT'), torn.outputs[0]), 'ADD'); core = mul(t, core, mul(t, z, 0.24), 'SUBTRACT'); f = mul(t, ramp(t, core, 0.02, 0.42), ramp(t, z, 0.0, 0.22)); hot = mul(t, ramp(t, core, 0.1, 0.75), node(t, 'MapRange', {0: z, 1: 0.0, 2: 1.9, 3: 1.0, 4: 0.35}).outputs[0])
     col = node(t, 'ValToRGB', {0: hot}); el = col.color_ramp.elements; el[0].color = (0.85, 0.06, 0.004, 1); el[1].color = (1, 0.72, 0.26, 1); e = el.new(0.45); e.color = (1, 0.24, 0.018, 1)
-    t.links.new(node(t, 'Emission', {0: col.outputs[0], 1: mul(t, f, 3.4)}).outputs[0], out.inputs['Volume']); bpy.ops.mesh.primitive_cube_add(size=2.4, location=(0, 0, 1.2)); o = bpy.context.object; bpy.ops.object.transform_apply(location=True); o.data.materials.append(m); s.cycles.volume_step_rate = 1.5; s.cycles.volume_max_steps = 64
-    for i in range(n):
-        u = i / n; up[0].inputs[2].default_value = -u * 4.0; up[1].inputs[2].default_value = -(u - 1) * 4.0; w = max(0, (u - 0.5) * 2); fade.inputs[0].default_value = w * w * (3 - 2 * w); a = render(s, 'flame'); y0, x0 = i // cols * px, i % cols * px; sheet[y0:y0 + px, x0:x0 + px] = a[..., :3]
+    t.links.new(node(t, 'Emission', {0: col.outputs[0], 1: mul(t, f, 3.4)}).outputs[0], out.inputs['Volume']); bpy.ops.mesh.primitive_cube_add(size=2.4, location=(0, 0, 1.2)); o = bpy.context.object; bpy.ops.object.transform_apply(location=True); o.data.materials.append(m); s.cycles.volume_step_rate = 2.2; s.cycles.volume_max_steps = 40
+    for i in [int(v) for v in os.environ.get('FRAMES', '').split(',') if v] or range(n * 2):
+        u = i % n / n; kind = i // n; taper.inputs[3].default_value = (0.74, 1.02)[kind]; taper.inputs[4].default_value = (0.20, 0.02)[kind]; torn.inputs[1].default_value = (2.7, 3.6)[kind]
+        for q in (0, 1): up[q].inputs[0].default_value = kind * 9.0; up[q].inputs[1].default_value = kind * 5.0
+        up[0].inputs[2].default_value = -u * 4.0; up[1].inputs[2].default_value = -(u - 1) * 4.0; w = max(0, (u - 0.5) * 2); fade.inputs[0].default_value = w * w * (3 - 2 * w); a = render(s, 'flame' + os.environ.get('PART', '')); y0, x0 = i // cols * px, i % cols * px; sheet[y0:y0 + px, x0:x0 + px] = a[..., :3]
     save('flames.webp', srgb(sheet), 86)
 
 

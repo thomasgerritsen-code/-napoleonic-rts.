@@ -5,19 +5,21 @@ import * as THREE from '../vendor/three.module.min.mjs';
 // name: [colour?, repeats?]
 const FILES = {
   ground: [1, 0], light: [0, 0], detail: [0, 1], waves: [0, 1], clouds: [0, 0], trees: [1, 0], 'trees-n': [0, 0], leaves: [1, 0],
-  buildings: [1, 0], runway: [1, 0], plane: [1, 0], puffs: [0, 0], flames: [1, 0]
+  buildings: [1, 0], runway: [1, 0], plane: [1, 0], puffs: [0, 0], flames: [1, 0], grass: [1, 0]
 };
+// These also exist at double size, for computers that can take it.
+const FINE = ['ground', 'trees', 'trees-n', 'leaves'];
 
 // Every texture exists at once and fills in when its file arrives; `done`
 // resolves when all have been tried, so one lost file never blocks the game.
-export function loadArt(progress = () => {}) {
+export function loadArt(progress = () => {}, fine = false) {
   const tex = {}, names = Object.keys(FILES); let n = 0;
   const done = Promise.all(names.map(name => new Promise(resolve => {
     const end = () => { progress(++n / names.length); resolve(); };
-    const t = tex[name] = new THREE.TextureLoader().load(new URL(`../assets/${name}.webp`, import.meta.url).href, end, undefined, end), [colour, repeat] = FILES[name];
+    const t = tex[name] = new THREE.TextureLoader().load(new URL(`../assets/${name}${fine && FINE.includes(name) ? '-fine' : ''}.webp`, import.meta.url).href, end, undefined, end), [colour, repeat] = FILES[name];
     if (colour) t.colorSpace = THREE.SRGBColorSpace;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.flipY = false; t.anisotropy = name === 'ground' || name === 'runway' ? 4 : name === 'detail' ? 2 : 1;
+    t.flipY = false; t.anisotropy = name === 'ground' || name === 'runway' ? fine ? 8 : 4 : name === 'detail' ? fine ? 6 : 2 : 1;
   })));
   tex.clouds.wrapS = THREE.RepeatWrapping;
   return { tex, done };

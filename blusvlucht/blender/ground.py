@@ -3,12 +3,14 @@
 assets/ground.webp    colour
 assets/light.webp     r = sunlight on the slopes with tree shade, g = open sky,
                       b = sunlight without the trees, for burnt land
+`python ground.py fine` makes the picture of the land at double size for computers (ground-fine).
 assets/detail.webp    close-up grain that repeats: r = grass and litter, g = rock, b = sand
 """
 from common import *
 import json, subprocess
 
-N = 2048
+FINE = 'fine' in sys.argv; NAME = '-fine' if FINE else ''
+N = 4096 if FINE else 2048
 node_out = os.path.join(TMP, 'world.json')
 subprocess.run(['node', os.path.join(HERE, 'world.mjs'), node_out], check=True)
 W = json.load(open(node_out)); SIZE, GRID, CELLS = W['SIZE'], W['GRID'], W['CELLS']
@@ -56,8 +58,8 @@ def to_line(x, z, pts):
     return d
 
 
-def land(n):
-    c = (np.arange(n) + 0.5) / n * SIZE; x, z = np.meshgrid(c, c); u, v = x / SIZE * GRID, z / SIZE * GRID; x, z = x - SIZE / 2, z - SIZE / 2
+def land(n, rows=slice(None)):
+    c = (np.arange(n) + 0.5) / n * SIZE; x, z = np.meshgrid(c, c[rows]); u, v = x / SIZE * GRID, z / SIZE * GRID; x, z = x - SIZE / 2, z - SIZE / 2
     h = cubic(H, u, v); e = SIZE / GRID / 2 / (SIZE / GRID); slope = np.hypot(cubic(H, u + e, v) - cubic(H, u - e, v), cubic(H, u, v + e) - cubic(H, u, v - e)) / 40
     warp = 46 * (fbm(x / 70, z / 70, 3, 3) - 0.5); f = soft(F, (x + warp + SIZE / 2) / SIZE * CELLS - 0.5, (z - warp + SIZE / 2) / SIZE * CELLS - 0.5)
     L, R, V = W['LAKE'], W['RUNWAY'], W['VILLAGE']
@@ -96,7 +98,7 @@ def colour(g):
 
 def bake(g, n):
     """Sun and sky on the island: trees and houses throw shade but stay out of sight."""
-    s = reset(48, (n, n), False, True); cam = camera(s, SIZE); cam.location = (0, 0, 3000); cam.rotation_euler = (0, 0, 0)
+    s = reset(16 if FINE else 48, (n, n), False, True); cam = camera(s, SIZE); cam.location = (0, 0, 3000); cam.rotation_euler = (0, 0, 0)
     s.cycles.max_bounces = 2; s.cycles.pixel_filter_type = 'BOX' if hasattr(s.cycles, 'pixel_filter_type') else None
     k = g['x'].shape[0]; X = g['x'] * (k / (k - 1)); Z = g['z'] * (k / (k - 1)); V = np.column_stack([X.ravel(), -Z.ravel(), (g['h'] + g['relief']).ravel()])
     i = np.arange(k * k).reshape(k, k); Fq = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
@@ -146,8 +148,8 @@ def grain(n=512):
 
 
 if __name__ == '__main__':
-    what = sys.argv[1:] or ['colour', 'light', 'grain']; g = land(N)
+    what = [w for w in sys.argv[1:] if w != 'fine'] or ['colour', 'light', 'grain']
     if 'colour' in what:
-        save('ground.webp', srgb(colour(g)), 84)
-    if 'light' in what: save('light.webp', bake(land(1024), N), 84)
+        save(f'ground{NAME}.webp', np.vstack([srgb(colour(land(N, slice(a, a + 512)))) for a in range(0, N, 512)]), 82)   # in strips, for the memory
+    if 'light' in what: save(f'light{NAME}.webp', bake(land(1024), N), 80)
     if 'grain' in what: grain()

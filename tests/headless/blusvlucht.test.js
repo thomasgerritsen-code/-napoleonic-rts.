@@ -139,6 +139,18 @@ test('fire runs with the wind and water stops it', async () => {
   assert.ok(f.douse(p.x, p.z, 1500, 60) > 0); assert.equal(f.burning.size, 0); assert.ok(f.wet[c] > 0.5);
 });
 
+test('the front of the fire creeps on between the cells instead of jumping', async () => {
+  const k = await ready, { createFire } = await load('fire.mjs'), fire = createFire(k.world, { wind: { x: -5, z: 0 }, spread: 1, seed: 3 });
+  fire.start(-1250, -350, 6); const spots = []; let moved = 0;
+  for (let x = -1500; x <= -1000; x += 12) for (let z = -600; z <= -100; z += 12) if (k.world.forest[k.world.cellAt(x, z)] > 0) spots.push([x, z]);
+  let before = spots.map(p => fire.ageAt(...p)); const passed = () => before.filter(a => a > 0).length, first = passed();
+  for (let t = 0; t < 240; t++) {
+    fire.step(0.5); const now = spots.map(p => fire.ageAt(...p)), fresh = now.filter((a, i) => a > 0 && before[i] <= 0).length;
+    assert.ok(fresh < spots.length * 0.06, `${fresh} of ${spots.length} spots caught fire within half a second`); if (fresh) moved++; before = now;
+  }
+  assert.ok(passed() > first * 1.5, 'the front moved on'); assert.ok(moved > 100, `the front moved in only ${moved} of 240 steps`);
+});
+
 test('no fire goes out by itself: without water every mission stays unsolved', async () => {
   const k = await ready;
   for (const [id, m] of Object.entries(k.MISSIONS)) for (const seed of [11, 14]) {
@@ -188,7 +200,7 @@ test('the woods are planted the same way every time, on dry land and off the run
 
 test('the Blender models are whole: every triangle points at a real vertex', async () => {
   const read = (s, T) => { const b = Buffer.from(s, 'base64'); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
-  for (const file of ['plane', 'buildings', 'trees']) {
+  for (const file of ['plane', 'buildings', 'trees', 'trees-fine']) {
     const { default: models } = await load(`../assets/${file}.mjs`);
     for (const [name, m] of Object.entries(models)) {
       const n = read(m.p, Uint16Array).length / 4, index = read(m.i, n < 65536 ? Uint16Array : Uint32Array);
@@ -197,4 +209,15 @@ test('the Blender models are whole: every triangle points at a real vertex', asy
       assert.equal(read(m.n, Int8Array).length, n * 4); assert.equal(read(m.u, Uint16Array).length, n * 2);
     }
   }
+});
+
+test('the look follows the graphics chip, and the player has the last word', async () => {
+  const { chooseLook } = await load('quality.mjs');
+  const chip = (name, float = true, size = 16384) => ({ capabilities: { maxTextureSize: size }, getContext: () => ({ getExtension: e => e.startsWith('WEBGL_debug') ? { UNMASKED_RENDERER_WEBGL: 1 } : float ? {} : null, getParameter: () => name }) });
+  const pick = (want, r, touch = false) => chooseLook(want, r, touch).name, nvidia = chip('ANGLE (NVIDIA, GeForce RTX 3060)');
+  assert.equal(pick('auto', nvidia), 'max'); assert.equal(pick('auto', chip('ANGLE (Intel, UHD Graphics 620)')), 'hoog');
+  assert.equal(pick('auto', chip('Apple GPU'), true), 'laag'); assert.equal(pick('auto', chip('Google SwiftShader')), 'laag');
+  assert.equal(pick('laag', nvidia), 'laag'); assert.equal(pick('max', chip('Apple GPU'), true), 'max');
+  // What the chip cannot draw is not offered, whatever was asked.
+  assert.equal(pick('max', chip('old', false)), 'laag'); assert.equal(pick('max', chip('old', true, 2048)), 'hoog');
 });

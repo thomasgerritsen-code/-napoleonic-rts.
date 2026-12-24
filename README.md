@@ -91,7 +91,16 @@ kan met `?missie=oefening`, `?missie=dorp` of `?missie=mistral`.
   bpy==5.0.1 pillow fonttools brotli` in Python 3.11 en dan bijvoorbeeld `python
   blender/trees.py`. `foliage.mjs` plant de bomen voor het spel en voor de
   schaduwen; draai na een wijziging daarin of in het eiland `ground.py` opnieuw.
-- Telefoons tekenen 45% van de bomen en minder rook; dat regelt `main.mjs`.
+- `quality.mjs` kiest het beeld naar de grafische chip: *zuinig* (telefoons, geen
+  nabewerking), *mooi* of *maximaal*; de speler kan het in het menu vastzetten.
+  Wie het niet bijhoudt, verliest onder het vliegen eerst spiegeling, scherpte,
+  schaduw en gras (`relief` in `main.mjs`). Alleen *maximaal* laadt de `-fine`-bestanden.
+- De brand loopt als een front door het bos: `ageAt(x, z)` in `fire.mjs` zegt voor
+  elke plek hoe lang geleden het vuur er langskwam of hoe snel het komt. Vlammen,
+  rook, vonken, gras en bomen (`effects.mjs`, `scene.mjs`, `trees.mjs`) lezen dat allemaal.
+- `post.mjs` is de lens (gloed, zonnestralen, trillende lucht, druppels, kleur),
+  `ground-cover.mjs` het gras, `shade.mjs` gedeelde stukken shader. De bomen
+  groeien in `trees.py` naar het licht; `python blender/trees.py look` geeft een proefvel.
 - three.js r170 staat in `blusvlucht/vendor/`; er is geen bouwstap.
 - Getest in `tests/headless/blusvlucht.test.js` en `tests/blusvlucht.spec.js`.
 
