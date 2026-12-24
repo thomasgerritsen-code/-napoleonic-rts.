@@ -62,6 +62,10 @@ export function createHud(world) {
       $('warn').hidden = !(s.stalled || g.pullUp) || !!s.crashed; text('warn', s.stalled ? 'Te langzaam: gas erbij' : 'Trek op');
       $('dropBtn').classList.toggle('ready', s.water > 300 && !s.on);
 
+      // The point the plane is really flying to, wind and slip included.
+      v.set(...s.p).addScaledVector(new THREE.Vector3(...s.v), 6).project(camera);
+      $('path').hidden = !!s.on || !!s.crashed || v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.9;
+      $('path').style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px)`;
       const near = g.fire.nearest(s.p[0], s.p[2]), dry = s.water < 600;
       marker($('mFire'), camera, near && { x: near.x, y: world.height(near.x, near.z) + 45, z: near.z }, s, w, h);
       marker($('mWater'), camera, dry && g.fireOutAt === null ? { x: LAKE.x, y: LAKE.level + 20, z: LAKE.z } : null, s, w, h);

@@ -74,7 +74,11 @@ kan met `?missie=oefening`, `?missie=dorp` of `?missie=mistral`.
 - Schep water door laag over het meer (of de zee) te scheren, vlieg naar de rook
   en los de lading als de ring op de vlammen ligt.
 - Besturing: pijltjes sturen, W/S gas, spatie blust, C camera, P pauze. Zonder
-  vlieghulp ook A/D roer, F kleppen, B rem. Gamepad en telefoon werken ook.
+  vlieghulp ook A/D roer, F kleppen, B rem. Gamepad en telefoon werken ook. Sturen met
+  de muis en de gevoeligheid stel je in (menu of pauze).
+- Het vliegmodel rekent met krachten en momenten: twee vleugelhelften, staart in
+  de schroefwind, overtrek, grondeffect, veren onder wielen en romp. De
+  vlieghulp stuurt via dezelfde roeren als de speler.
 - De regels staan los van het beeld en van three.js: `world.mjs` (eiland),
   `flight.mjs` (vliegmodel), `fire.mjs` (brand), `game.mjs` (missies, score) en
   `bot.mjs` (automatische piloot, ook de demo achter het menu). `scene.mjs`,

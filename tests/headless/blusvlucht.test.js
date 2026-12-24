@@ -23,8 +23,8 @@ function fly(k, s, ctl, seconds, until) {
 test('hands off, the plane keeps flying level, with and without flight assist', async () => {
   const k = await ready;
   for (const assist of [true, false]) {
-    const s = k.createPlane({ x: 4000, y: 300, z: 0, heading: 0, speed: 75, throttle: 0.7, water: 3000 });
-    fly(k, s, { ...HANDS_OFF, assist }, 30);
+    const s = k.createPlane({ x: 4000, y: 300, z: 0, heading: 0, speed: 75, throttle: 0.6, water: 3000 });
+    fly(k, s, { ...HANDS_OFF, throttle: 0.6, assist }, 30);
     assert.equal(s.crashed, null);
     assert.ok(Math.abs(s.p[1] - 300) < 70, `assist ${assist}: height ${s.p[1]}`);
     assert.ok(Math.abs(s.bank) < 0.1);
@@ -64,6 +64,41 @@ test('hitting the sea steeply or flying into a mountain costs a plane', async ()
   assert.ok(g.plane.crashed); assert.equal(g.planes, k.PLANES - 1);
   for (let i = 0; i < 60 * 4; i++) g.step(1 / 60, HANDS_OFF);
   assert.equal(g.plane.crashed, null, 'a fresh plane takes over');
+});
+
+test('flown by hand: a stall drops the nose, and easing off brings the plane back', async () => {
+  const k = await ready, s = k.createPlane({ x: 4300, y: 900, z: 0, heading: 0, speed: 72, throttle: 0 });
+  assert.ok(fly(k, s, { ...HANDS_OFF, assist: false, throttle: 0, pitch: 0.6 }, 20, p => p.stalled && p.pitch < 0.05), 'the nose falls through in the stall');
+  const top = s.p[1];
+  assert.ok(fly(k, s, p => ({ ...HANDS_OFF, assist: false, throttle: 1, pitch: p.v[1] < 0 && p.speed > 52 && !p.stalled ? 0.35 : 0 }), 25, p => p.v[1] > 0 && !p.stalled), 'recovers');
+  assert.ok(top - s.p[1] < 350, `lost ${top - s.p[1]} m`);
+});
+
+test('by hand a bank stays in when the stick is released; with assist the wings level', async () => {
+  const k = await ready, end = {};
+  for (const assist of [true, false]) {
+    const s = k.createPlane({ x: 4300, y: 900, z: 0, heading: 0, speed: 75 });
+    fly(k, s, { ...HANDS_OFF, assist, roll: 0.6 }, 1.5); assert.ok(s.bank > 0.4, `banked ${s.bank}`);
+    fly(k, s, { ...HANDS_OFF, assist }, 3); end[assist] = s.bank;
+  }
+  assert.ok(Math.abs(end.true) < 0.05); assert.ok(end.false > 0.3);
+});
+
+test('dropping six tonnes makes the plane surge up', async () => {
+  const k = await ready, rise = drop => {
+    const s = k.createPlane({ x: 4300, y: 500, z: 0, heading: 0, speed: 72, throttle: 0.75, water: k.TANK }), c = { ...HANDS_OFF, assist: false, throttle: 0.75 };
+    for (let i = 0; i < 60 * 7; i++) { if (drop && i > 60) s.water = Math.max(0, s.water - k.TANK / 168); k.stepPlane(s, c, 1 / 60, k.world, calm); }
+    return s.p[1];
+  };
+  assert.ok(rise(true) > rise(false) + 8);
+});
+
+test('a parked plane rests on its wheels and a full bank after lift-off keeps the wingtip clear', async () => {
+  const k = await ready, s = k.createGame('dorp', { world: k.world }).plane, x = s.p[0];
+  fly(k, s, { ...HANDS_OFF, throttle: 0 }, 5);
+  assert.equal(s.on, 'land'); assert.ok(Math.abs(s.p[0] - x) < 0.5); assert.ok(Math.abs(s.pitch) < 0.03);
+  fly(k, s, p => ({ ...HANDS_OFF, throttle: 1, pitch: p.speed > 45 ? 0.6 : 0, roll: p.on ? 0 : 1 }), 24);
+  assert.equal(s.crashed, null); assert.ok(s.agl > 15);
 });
 
 test('fire runs with the wind and water stops it', async () => {

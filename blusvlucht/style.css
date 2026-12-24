@@ -35,7 +35,7 @@ kbd{font:inherit;font-weight:700;background:var(--ink);color:var(--yellow);borde
 
 /* In flight */
 #hud{position:fixed;inset:0;pointer-events:none;color:var(--paper)}
-#hud button,#hud input,#stick{pointer-events:auto}
+#hud button,#hud input,.touch #stickZone{pointer-events:auto}
 #status{position:absolute;top:calc(16px + var(--t));left:calc(16px + var(--l));display:flex;background:var(--ink);border-radius:6px;padding:7px 4px}
 #status p{padding:0 14px;display:grid;line-height:1.1}#status b{font-size:28px;font-variant-numeric:tabular-nums}#status span{font-size:15px}
 #burning{color:#ff9a4d}.alarm{color:#ff7a5c;animation:blink .8s steps(2) infinite}
@@ -63,6 +63,13 @@ kbd{font:inherit;font-weight:700;background:var(--ink);color:var(--yellow);borde
 #tools{position:absolute;right:calc(16px + var(--r));bottom:calc(16px + var(--b));display:flex;gap:8px}
 #tools button{background:var(--ink);color:var(--paper);font-size:17px;padding:6px 14px}
 #stick,#gasBox,#dropBtn{display:none}
+.touch .desk{display:none}
+.sens input{width:150px;accent-color:var(--red);height:32px}
+#path{position:absolute;left:0;top:0}
+#path i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border:2.5px solid var(--yellow);border-radius:50%;box-shadow:0 0 0 1px #0007,inset 0 0 0 1px #0007}
+#path i::before,#path i::after{content:"";position:absolute;top:5px;width:9px;height:3px;background:var(--yellow)}#path i::before{right:15px}#path i::after{left:15px}
+#centre{display:none;position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2px dashed #fffaf0aa;border-radius:50%}
+.mouse:not(.touch) #centre{display:block}.mouse:not(.touch)[data-mode=play] #view{cursor:crosshair}
 .marker{position:absolute;left:0;top:0;display:grid;justify-items:center;width:0;white-space:nowrap;font-size:16px;line-height:1.1;text-shadow:0 0 4px #000,0 1px 2px #000}
 .marker i{width:15px;height:15px;transform:rotate(45deg);border:3px solid #fff;margin:-8px 0 8px;flex:none;box-shadow:0 0 0 1.5px #0008}
 #mFire i{background:#ff4a12}#mWater i{background:#1c9fd0}#mHome i{background:var(--yellow)}
@@ -78,8 +85,10 @@ kbd{font:inherit;font-weight:700;background:var(--ink);color:var(--yellow);borde
 #overRows{display:grid;grid-template-columns:1fr auto;gap:3px 16px;font-size:19px}#overRows dd{font-weight:700;text-align:right}
 
 /* Fingers: stick left, water and power right, instruments along the top. */
+.touch #stickZone{position:absolute;left:0;bottom:0;width:44%;height:62%;touch-action:none}
 .touch #stick{display:block;position:absolute;left:calc(22px + var(--l));bottom:calc(26px + var(--b));width:136px;height:136px;border-radius:50%;background:#10222b88;border:3px solid #fffaf0bb;touch-action:none}
 #knob{position:absolute;inset:38px;border-radius:50%;background:var(--yellow);border:4px solid var(--red)}
+.touch #tools{z-index:1}
 .touch #dropBtn{display:block;position:absolute;right:calc(78px + var(--r));bottom:calc(30px + var(--b));width:104px;height:104px;border-radius:50%;padding:0;font-size:26px;font-weight:700;background:#10222baa;color:#fffaf0;border:4px solid #fffaf0bb;touch-action:none}
 .touch #dropBtn.ready{background:var(--red);border-color:var(--yellow);color:#fff}
 .touch #gasBox{display:block;position:absolute;right:calc(14px + var(--r));bottom:calc(26px + var(--b));width:48px;height:170px;text-align:center;font-size:16px;text-shadow:0 0 4px #000}

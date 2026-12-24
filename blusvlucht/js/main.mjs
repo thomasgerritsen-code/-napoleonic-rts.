@@ -12,7 +12,7 @@ import { createAudio } from './audio.mjs';
 
 const $ = id => document.getElementById(id), store = 'blusvlucht';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(store)) || {}; } catch { return {}; } })();
-const settings = { assist: true, invert: false, sound: true, ...saved.settings }, best = saved.best || {};
+const settings = { assist: true, invert: false, mouse: false, sens: 1, sound: true, ...saved.settings }, best = saved.best || {};
 const save = () => { try { localStorage.setItem(store, JSON.stringify({ settings, best })); } catch { /* private window */ } };
 const touch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touch);
@@ -71,17 +71,21 @@ function stars() {
 }
 function sync() {
   for (const e of document.querySelectorAll('[data-set]')) e.checked = settings[e.dataset.set];
+  for (const e of document.querySelectorAll('[data-sens]')) e.value = settings.sens;
+  document.body.classList.toggle('mouse', settings.mouse);
   audio.level(mode === 'menu' || mode === 'pause'); save();
 }
 for (const e of document.querySelectorAll('[data-set]')) e.addEventListener('change', () => { settings[e.dataset.set] = e.checked; sync(); });
+for (const e of document.querySelectorAll('[data-sens]')) e.addEventListener('input', () => { settings.sens = +e.value; sync(); });
 for (const b of document.querySelectorAll('[data-mission]')) b.addEventListener('click', () => start(b.dataset.mission));
 $('resume').addEventListener('click', () => show('play')); $('restart').addEventListener('click', () => start(chosen)); $('again').addEventListener('click', () => start(chosen));
 for (const id of ['toMenu', 'toMenu2']) $(id).addEventListener('click', menu);
 $('pauseBtn').addEventListener('click', () => run('pause')); $('camBtn').addEventListener('click', () => run('camera')); $('finishBtn').addEventListener('click', () => run('finish'));
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') show('pause'); });
-// Drag the view to look around.
+// Drag the view to look around (with the right button when the mouse steers).
+$('view').addEventListener('contextmenu', e => e.preventDefault());
 let drag = null;
-$('view').addEventListener('pointerdown', e => { if (mode === 'play') { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('view').setPointerCapture(e.pointerId); } });
+$('view').addEventListener('pointerdown', e => { if (mode === 'play' && (!settings.mouse || e.button === 2 || e.pointerType !== 'mouse')) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('view').setPointerCapture(e.pointerId); } });
 $('view').addEventListener('pointermove', e => { if (drag?.id === e.pointerId) { look.x = clamp(look.x - (e.clientX - drag.x) * 0.005, -3.1, 3.1); look.y = clamp(look.y + (e.clientY - drag.y) * 0.004, -0.5, 1.1); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const t of ['pointerup', 'pointercancel']) $('view').addEventListener(t, () => { drag = null; });
 
@@ -113,7 +117,8 @@ function events() {
 function moveCamera(dt) {
   const s = game.plane, P = eye.set(...s.p).clone(), q = new THREE.Quaternion(...s.q), nose = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
   const k = snap ? 1 : 1 - Math.exp(-dt * 3.2);
-  if (!s.crashed) { const want = nose.clone(); want.y = want.y * 0.6 + clamp(s.v[1] / Math.max(20, s.speed), -0.5, 0.5) * 0.3; dir.lerp(want, k).normalize(); lateral += (s.bank - lateral) * k; }
+  if (!s.crashed) { // Follow the flight path more than the nose, so you see the plane pitch and slip.
+    const fast = Math.hypot(...s.v), want = fast > 15 ? new THREE.Vector3(...s.v).divideScalar(fast).lerp(nose, 0.35) : nose.clone(); want.y *= 0.8; dir.lerp(want, k).normalize(); lateral += (s.bank - lateral) * k; }
   up.set(0, 1, 0); const wide = innerWidth < innerHeight;
   if (mode === 'menu') {
     orbit += dt * 0.07; const a = Math.atan2(dir.x, -dir.z) + 2.6 + Math.sin(orbit) * 0.7, r = wide ? 40 : 34;
@@ -127,7 +132,7 @@ function moveCamera(dt) {
   } else {
     const back = dir.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), look.x), d = (wide ? 44 : 33) + s.speed * 0.05;
     camera.position.copy(P).addScaledVector(back, d); camera.position.y += 11.5 + look.y * 30; aimAt.copy(P).addScaledVector(back, -16); aimAt.y -= 1.5;
-    up.applyAxisAngle(dir, lateral * 0.16);
+    up.applyAxisAngle(dir, lateral * 0.28);
   }
   if (!drag) { const f = Math.exp(-dt * 1.3); look.x *= f; look.y *= f; }
   const ground = world.surface(camera.position.x, camera.position.z).y + 2.5; if (camera.position.y < ground) camera.position.y = ground;
@@ -167,7 +172,7 @@ function frame(now) {
   if (!s.on && !s.crashed) for (let t = 1; t <= 4.5; t += 0.5) { const f = world.surface(s.p[0] + s.v[0] * t, s.p[2] + s.v[2] * t); if (!f.water && !world.onRunway(s.p[0] + s.v[0] * t, s.p[2] + s.v[2] * t, 100) && s.p[1] + s.v[1] * t < f.y + 14) game.pullUp = true; }
 
   moveCamera(real);
-  model.update(real, s, ctl, cam === 'cockpit' && mode !== 'menu');
+  model.update(real, s, cam === 'cockpit' && mode !== 'menu');
   if (dt) {
     if (game.dropping) fx.water(s, dt);
     if (s.on === 'water' && s.speed > 5) fx.wake(s, s.surface.y);

@@ -30,9 +30,9 @@ export function createAudio(settings) {
     level(quiet = false) { if (ac) set(out.gain, settings.sound && !quiet ? 0.55 : 0, 0.08); },
     frame(g, now) {
       if (!ac) return;
-      const s = g.plane, alive = s.crashed ? 0 : 1, rpm = 52 + s.throttle * 34 + s.speed * 0.12;
+      const s = g.plane, alive = s.crashed ? 0 : 1, rpm = 52 + s.power * 34 + s.speed * 0.12;
       for (const [o, m] of engine) set(o.frequency, rpm * m);
-      set(hum.frequency, 260 + s.throttle * 520); set(engineGain.gain, alive * (0.10 + s.throttle * 0.16));
+      set(hum.frequency, 260 + s.power * 520); set(engineGain.gain, alive * (0.10 + s.power * 0.16));
       set(air.gain, alive * Math.min(0.2, (s.speed / 100) ** 2 * 0.14)); set(airFilter.frequency, 350 + s.speed * 9);
       set(water.gain, alive * (g.dropping ? 0.3 : s.on === 'water' ? Math.min(0.28, s.speed / 180) : 0), 0.07);
       const d = g.fire.nearest(s.p[0], s.p[2]); set(crackle.gain, d ? Math.max(0, 1 - Math.hypot(d.d, s.agl) / 700) * 0.45 : 0, 0.3);

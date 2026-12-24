@@ -45,6 +45,20 @@ test('the keyboard flies: gas on the runway, banking, dropping, camera and pause
   expect(errors).toEqual([]);
 });
 
+test('the mouse can steer: its place is the stick, the button drops, the wheel is the gas', async ({ page }) => {
+  const errors = await open(page);
+  await page.getByLabel('Sturen met muis').first().check();
+  await page.getByRole('button', { name: /Oefenvlucht/ }).click();
+  await page.evaluate(() => { const s = window.__BLUS__.game.plane; s.p[1] = 450; s.water = 6000; });
+  const { width, height } = page.viewportSize(), before = await page.evaluate(() => window.__BLUS__.input.ctl.throttle);
+  await page.mouse.move(width / 2 - height * 0.35, height / 2);
+  await page.waitForFunction(() => window.__BLUS__.game.plane.bank < -0.3, null, { timeout: 40000 });
+  await page.mouse.down(); await page.waitForFunction(() => window.__BLUS__.game.dropped > 200, null, { timeout: 40000 }); await page.mouse.up();
+  await page.mouse.wheel(0, -100);
+  await page.waitForFunction(t => window.__BLUS__.input.ctl.throttle > t, before);
+  expect(errors).toEqual([]);
+});
+
 test('with the fire out you can finish, see your stars and find them in the menu', async ({ page }) => {
   const errors = await open(page, '?missie=oefening');
   await page.evaluate(() => { const g = window.__BLUS__.game; g.fire.burning.clear(); g.fire.heat.fill(0); });

@@ -27,12 +27,12 @@ export function createBot(g) {
           let px = x, pz = z, h = s.heading, low = 0;
           const rate = 9.81 * 0.65 / V;
           for (let t = 1; t <= 22; t++) {
-            h += clamp(wrap(bearing + o - h), -rate, rate);
+            h += clamp(wrap(bearing + o - h), -rate, rate) * Math.min(1, t / 3);
             px += Math.sin(h) * V; pz -= Math.cos(h) * V;
             if (Math.hypot(px - tx, pz - tz) < 150) break;
-            low = Math.max(low, w.surface(px, pz).y + 35 - (y + t * V * 0.1));
+            low = Math.max(low, w.surface(px, pz).y + 45 - (y + t * V * 0.1));
           }
-          const cost = Math.abs(o) + low * 0.05 + Math.abs(o - aside) * 0.15;
+          const cost = Math.abs(o) + low * 0.08 + Math.abs(o - aside) * 0.35;
           if (cost < best) { best = cost; turn = o; }
         }
         aside = turn;

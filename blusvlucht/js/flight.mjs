@@ -1,5 +1,7 @@
 // Flight model of a twin-engined water bomber (sizes and power of a CL-415).
-// Lift, drag, thrust and weight act on the plane; the controls turn it.
+// A rigid body: each half of the wing, the tail, the propellers, the wheels and
+// the hull push and turn it. Pilot and flight assist both work the same
+// ailerons, elevator and rudder, so neither can do what the plane cannot.
 // Body axes: x right, y up, -z forward. Pure logic.
 import { clamp, mix } from './world.mjs';
 
@@ -25,111 +27,170 @@ export function attitude(heading, pitch = 0, bank = 0) {
   return mul(mul([0, s(-heading / 2), 0, c(heading / 2)], [s(pitch / 2), 0, 0, c(pitch / 2)]), [0, 0, s(-bank / 2), c(bank / 2)]);
 }
 
+const SPAN = 28.6, CHORD = 3.5, ARM = 6;       // ARM: where half a wing's lift acts
+// Turning effect of attitude, rotation and full rudder deflection (per radian).
+const AERO = { rollBeta: -0.08, aileron: 0.085, pitchAlpha: -1.1, pitchRate: -18, elevator: 0.3, yawBeta: 0.11, yawRate: -0.2, rudder: 0.075, adverse: -0.012, side: -0.85 };
+// Where the plane touches: [x, y, z, share of the weight].
+const WHEELS = [[-1.7, -GEAR, 0.6, 0.46], [1.7, -GEAR, 0.6, 0.46], [0, -GEAR, -7.2, 0.08]];
+const HULLS = [[0, -1.5, -6, 0.3], [-0.9, -1.5, 0.3, 0.3], [0.9, -1.5, 0.3, 0.3], [0, -1.1, 6, 0.1], [-12, 0, -0.2, 0.07], [12, 0, -0.2, 0.07]];
+const FRAGILE = [[-14.3, 2.2, 0], [14.3, 2.2, 0], [0, -0.3, -9.9], [0, 1, 9.9]];
+
 export function createPlane({ x, y, z, heading, speed = 0, throttle = 0.6, water = 0 }) {
   return {
     p: [x, y, z], v: [Math.sin(heading) * speed, 0, -Math.cos(heading) * speed], q: attitude(heading),
-    w: [0, 0, 0], throttle, water, flaps: 0, flapsWanted: 0, on: null, crashed: null, stalled: false,
-    speed, bank: 0, pitch: 0, heading, alpha: 0, load: 1, agl: 0, surface: null
+    w: [0, 0, 0], throttle, power: throttle, water, flaps: 0, flapsWanted: 0, trim: speed > 20 ? clamp(((EMPTY + water) * G / (0.5 * RHO * WING * speed * speed) - CL0) / CLA, -0.08, 0.17) : 0.03, on: null, contact: 9, crashed: null, stalled: false,
+    ail: 0, el: 0, rud: 0, speed, bank: 0, pitch: 0, heading, alpha: 0, beta: 0, load: 1, pace: speed, agl: 0, surface: null, stallSpeed: 37
   };
 }
 
+// Lift of a wing at an angle: a straight line, a rounded top, then the stall.
 function lift(alpha, flaps) {
-  const base = CL0 + FLAP_LIFT * flaps, top = base + CLA * STALL;
-  if (alpha > STALL) return Math.max(0.6, top - (alpha - STALL) * 6);
-  if (alpha < -0.2) return base - 1;
-  return base + CLA * alpha;
+  const base = CL0 + FLAP_LIFT * flaps;
+  if (alpha < -0.2) return Math.max(-0.7, base - 1 + (alpha + 0.2) * 2);
+  if (alpha <= STALL - 0.05) return base + CLA * alpha;
+  const top = base + CLA * (STALL - 0.03), over = alpha - STALL + 0.05;
+  return over < 0.05 ? top - 0.1 * (1 - over / 0.05) ** 2 : Math.max(0.7, top - (over - 0.05) * 3.5);
 }
 
 // ctl: pitch (+ = climb), roll (+ = right), yaw (+ = right), throttle 0..1,
-// assist (hands off = level flight), brake. Returns nothing; changes s.
+// assist (hands off = level flight), brake. wind may carry a fourth number: a
+// rolling gust. Returns nothing; changes s.
 export function stepPlane(s, ctl, dt, world, wind) {
-  if (s.crashed) return;
-  const mass = EMPTY + s.water;
-  const R = rotate(s.q, [1, 0, 0]), U = rotate(s.q, [0, 1, 0]), F = rotate(s.q, [0, 0, -1]);
-  const air = [s.v[0] - wind[0], s.v[1] - wind[1], s.v[2] - wind[2]];
-  if (s.on) { air[0] = s.v[0]; air[2] = s.v[2]; }             // no weathercocking while rolling
-  const V = Math.max(1, Math.hypot(...air)), dyn = 0.5 * RHO * V * V * WING;
-  const vf = dot(air, F), alpha = Math.atan2(-dot(air, U), Math.max(vf, 0.5)), beta = Math.atan2(dot(air, R), Math.max(vf, 0.5));
-  const bank = Math.atan2(-R[1], U[1]), pitch = Math.asin(clamp(F[1], -1, 1));
+  const n = Math.max(1, Math.ceil(dt * 119));
+  for (let i = 0; i < n && !s.crashed; i++) step(s, ctl, dt / n, world, wind);
+}
 
-  s.throttle += clamp(ctl.throttle - s.throttle, -dt * 0.6, dt * 0.6);
-  const clean = Math.sqrt(mass * G / (0.5 * RHO * WING * (CL0 + CLA * STALL)));
+function step(s, ctl, dt, world, wind) {
+  const mass = EMPTY + s.water, weight = mass * G;
+  const R = rotate(s.q, [1, 0, 0]), U = rotate(s.q, [0, 1, 0]), B = rotate(s.q, [0, 0, 1]);
+  const inBody = v => [dot(v, R), dot(v, U), dot(v, B)];
+  const air = [s.v[0] - wind[0], s.v[1] - wind[1], s.v[2] - wind[2]], [ax, ay, az] = inBody(air);
+  const V = Math.max(1, Math.hypot(ax, ay, az)), pressure = 0.5 * RHO * V * V, dyn = pressure * WING, vf = Math.max(-az, 0.5);
+  const alpha = Math.atan2(-ay, vf), beta = Math.atan2(ax, vf);
+  const bank = Math.atan2(-R[1], U[1]), pitch = Math.asin(clamp(-B[1], -1, 1));
+  const p = -s.w[2], q = s.w[0], r = -s.w[1];               // roll right, nose up, nose right
+  const below = world.surface(s.p[0], s.p[2]), agl = s.p[1] - below.y - (below.water ? HULL : GEAR);
+
+  s.throttle += clamp(ctl.throttle - s.throttle, -dt * 1.5, dt * 1.5);
+  s.pace += (V - s.pace) * dt / 1.2;                        // airspeed without the gusts
+  s.power += (s.throttle - s.power) * dt * 1.1;             // propellers need a second to spool up
+  const clean = Math.sqrt(weight / (0.5 * RHO * WING * (CL0 + CLA * (STALL - 0.03))));
   if (ctl.assist) s.flapsWanted = V < clean * (s.flapsWanted ? 1.45 : 1.3) ? 1 : 0;
-  s.flaps += clamp(s.flapsWanted - s.flaps, -dt * 0.35, dt * 0.35);
+  s.flaps += clamp(s.flapsWanted - s.flaps, -dt * 0.3, dt * 0.3);
 
-  const below = world.surface(s.p[0], s.p[2]), clear = below.water ? HULL : GEAR;
-  const agl = s.p[1] - below.y - clear;
-  const auth = clamp(V / 45, 0, 1);
+  // --- air: each half of the wing meets the air at its own angle, so rolling is
+  // damped, and one half can stall before the other.
+  const cl0 = CL0 + FLAP_LIFT * s.flaps, sweep = (p - (wind[3] || 0)) * ARM / V;
+  const near = Math.max(0.03, (agl + 3.5) / SPAN) * 16, cushion = near * near / (1 + near * near);   // ground effect
+  const float = 1 + 0.09 * (1 - cushion);
+  const wing = a => { const l = lift(a, s.flaps) * float; return [l, l * l / 21 * cushion + (a > STALL - 0.02 ? Math.min(0.6, (a - STALL + 0.02) * 3.5) : 0)]; };
+  const [lL, dL] = wing(alpha - sweep), [lR, dR] = wing(alpha + sweep), cl = (lL + lR) / 2;
+  const cd = 0.046 + 0.022 * s.flaps + 0.014 * (1 - s.power) + (dL + dR) / 2 + 0.5 * beta * beta;
+  const thrust = s.power * Math.min(62000, 3.7e6 / V);
+  const wash = pressure + thrust / 25 * 0.45;               // the propellers blow over the tail
+  const up = cross(R, air.map(c => c / V)), force = [0, 1, 2].map(i => up[i] * dyn * cl - air[i] / V * dyn * cd - B[i] * thrust + R[i] * dyn * AERO.side * clamp(beta, -0.4, 0.4));
+  force[1] -= weight;
 
-  // --- controls -> wanted turning rates (p roll right, q pitch up, r yaw right)
-  let p, q, r;
-  const levelLoad = mass * G / dyn, cl0 = CL0 + FLAP_LIFT * s.flaps;
+  // Turning moments [nose up, nose right, right wing down] with the rudders neutral.
+  const levelAlpha = clamp((weight / dyn - cl0) / CLA, -0.08, 0.17);
+  if (!s.on && alpha < STALL * 0.7 && Math.abs(ctl.pitch) < 0.1) s.trim += (levelAlpha - s.trim) * dt / 3.5;     // the trim wheel follows slowly
+  const qSc = dyn * CHORD, qSb = dyn * SPAN, sb = clamp(beta, -0.5, 0.5);
+  const M = [
+    qSc * (AERO.pitchAlpha * (alpha - (s.on ? 0.03 : s.trim)) + AERO.pitchRate * q * CHORD / (2 * V) - 0.9 * Math.max(0, alpha - STALL + 0.02)) - (s.power - 0.6) * 9000,
+    qSb * (AERO.yawBeta * sb + AERO.yawRate * r * SPAN / (2 * V)) + dyn / 2 * ARM * (dR - dL),
+    qSb * (AERO.rollBeta * sb + cl * 0.12 * r * SPAN / (2 * V)) + dyn / 2 * ARM * (lL - lR)
+  ];
+  const E = wash * WING * CHORD * AERO.elevator, Y = wash * WING * SPAN * AERO.rudder, A = qSb * AERO.aileron;
+  const I = [mass * 14 + s.water * 2, mass * 22 + s.water * 2, mass * 12.8 + s.water];
+
+  // --- the hands on the controls
+  let el, ail, rud;
   if (ctl.assist) {
+    // Wanted flight path -> wanted rotation -> the rudder angles that give it.
     const vv = Math.max(10, Math.hypot(...s.v)), gamma = Math.asin(clamp(s.v[1] / vv, -1, 1)), cb = Math.max(0.35, Math.cos(bank));
     let want = ctl.pitch * (ctl.pitch > 0 ? 0.3 : 0.32);
-    // Too slow to climb: the assistant lowers the nose before the wing stalls.
-    if (!s.on) want = Math.min(want, clamp((V / clean - 1.12) * 0.75, -0.16, 0.3));
-    // Over water and the runway the assistant rounds out the descent.
-    if (below.water || world.nearField(s.p[0], s.p[2])) want = Math.max(want, -(1.4 + Math.max(0, agl) * 0.28) / vv);
-    let rate = clamp(1.5 * (want - gamma), -0.35, 0.35);
-    let n = clamp((Math.cos(gamma) + vv * rate / G) / cb, 0, 3);
-    if (s.on && ctl.pitch < 0.1) n = 0.72;                    // stay on the water while scooping
-    const a = clamp((n * levelLoad - cl0) / CLA, -0.12, STALL * 0.87);
-    q = clamp(G * (n - Math.cos(gamma) * Math.cos(bank)) / vv, -0.4, 0.5) * (s.on ? 0 : 1) + 3 * (a - alpha);
-    p = clamp(2.4 * (ctl.roll * 1.02 - bank), -0.95, 0.95) * auth;
-    r = G * Math.sin(bank) / V + beta * 1.6 + ctl.yaw * 0.22;
+    // Too slow to climb: lower the nose before the wing stalls.
+    if (!s.on) want = Math.min(want, clamp((s.pace / clean - 1.12) * 0.75, -0.16, 0.3));
+    // Over water and the airfield, round out the descent.
+    if (below.water || world.nearField(s.p[0], s.p[2])) want = Math.max(want, -(1.3 + Math.max(0, agl) * 0.26) / vv);
+    let load = clamp((Math.cos(gamma) + vv * clamp(1.2 * (want - gamma), -0.3, 0.3) / G) / cb, 0, 3);
+    const lifting = s.on && ctl.pitch > 0.1;
+    if (s.on && !lifting) load = 0.72;                       // stay on the water while scooping
+    let a = clamp((load * weight / dyn - cl0) / CLA, s.on && !lifting ? 0 : -0.12, s.on && !lifting ? 0.09 : STALL * 0.82);
+    if (ctl.pitch > 0 && agl < 7) a = Math.min(a, alpha + 0.15 - pitch);        // rotate gently, the tail is near the ground
+    const turn = clamp(G * (load - Math.cos(gamma) * Math.cos(bank)) / vv, -0.4, 0.5);
+    // Never steeper than the wing can carry at this speed, nor so steep near
+    // the ground that a wingtip touches.
+    const most = Math.min(Math.acos(clamp(1.25 * (s.stallSpeed / V) ** 2, 0.5, 0.95)), 0.1 + Math.max(0, agl) * 0.035);
+    const wq = (s.on ? 0 : turn) + 2.6 * (a - alpha);
+    const wp = s.on ? -bank * 3 : clamp(2.2 * (ctl.roll * most - bank), -1, 1);
+    const wr = s.on ? clamp(ctl.yaw + ctl.roll, -1, 1) * 0.12 : G * Math.sin(bank) * Math.cos(gamma) / V + beta * 2 + ctl.yaw * 0.3;
+    el = (I[0] * 5 * (wq - q) - M[0]) / Math.max(E, 2e4); rud = (I[1] * 5 * (wr - r) - M[1]) / Math.max(Y, 2e4); ail = (I[2] * 6 * (wp - p) - M[2]) / Math.max(A, 2e4);
+    if (s.on === 'land' && !lifting) el = 0;
   } else {
-    const trim = clamp((levelLoad - cl0) / CLA, -0.1, 0.2);
-    q = ctl.pitch * 0.62 * auth + 1.1 * (trim - alpha);
-    p = ctl.roll * 1.25 * auth + bank * 0.02;
-    r = ctl.yaw * 0.35 * auth + beta * 1.4;
-    if (alpha > STALL) { p += Math.sin(s.p[0] * 0.05) * 0.5; q -= 0.5; }
+    // By hand. Air loads make the controls heavier as the speed rises.
+    const heavy = Math.min(1, (78 / V) ** 2);
+    el = ctl.pitch * heavy; ail = ctl.roll * heavy; rud = ctl.yaw * heavy + (s.on ? ctl.roll * 0.5 : 0);
   }
-  if (s.on) {
-    const steer = clamp(ctl.yaw + ctl.roll, -1, 1) * 0.35 * clamp(V / 12, 0, 1) / (1 + V / 45);
-    p = -bank * 4; r = steer;
-    if (V < 25) q = -pitch * 2;
+  const move = (now, to) => now + clamp(clamp(to, -1, 1) - now, -dt * 5, dt * 5);
+  s.el = move(s.el, el); s.ail = move(s.ail, ail); s.rud = move(s.rud, rud);
+  M[0] += E * s.el; M[1] += Y * s.rud + qSb * AERO.adverse * s.ail * Math.max(0, cl); M[2] += A * s.ail * (alpha > STALL ? 0.45 : 1);
+
+  // --- ground and water: springs under the wheels and the hull
+  const omega = R.map((_, i) => R[i] * s.w[0] + U[i] * s.w[1] + B[i] * s.w[2]);
+  const T = [M[0], -M[1], -M[2]];                            // about the body's x, y and z
+  const push = (arm, f) => { for (let i = 0; i < 3; i++) force[i] += f[i]; const t = cross(arm, inBody(f)); for (let i = 0; i < 3; i++) T[i] += t[i]; };
+  const place = b => R.map((_, i) => s.p[i] + R[i] * b[0] + U[i] * b[1] + B[i] * b[2]);
+  const Fh = Math.hypot(B[0], B[2]) || 1, ahead = [-B[0] / Fh, -B[2] / Fh], aside = [-ahead[1], ahead[0]];
+  let touched = null;
+  if (agl < 9) {
+    const vh = Math.hypot(s.v[0], s.v[2]), steer = clamp(ctl.yaw + ctl.roll, -1, 1), slope = below.water ? 0 : world.slope(s.p[0], s.p[2]);
+    const runway = world.onRunway(s.p[0], s.p[2], 25), braking = ctl.brake || ctl.throttle < 0.05;
+    for (const b of below.water ? HULLS : WHEELS) {
+      const at = place(b), g = world.surface(at[0], at[2]), deep = g.y - at[1];
+      if (deep <= 0) continue;
+      const turnV = cross(omega, at.map((c, i) => c - s.p[i])), v = s.v.map((c, i) => c + turnV[i]), sink = -v[1];
+      if (!s.on && !touched) {
+        if (slope > 0.16 || -s.v[1] > (g.water ? 7 : 5.5) || Math.abs(bank) > 0.42 || pitch < -0.2) { s.crashed = g.water ? 'water' : 'ground'; break; }
+      } else if (slope > 0.16 || (s.on && s.on !== (g.water ? 'water' : 'land') && vh > 14)) { s.crashed = 'ground'; break; }
+      touched = g.water ? 'water' : 'land';
+      // At speed the hull rides up on the water; at rest it sinks in.
+      const stiff = weight * b[3] / (g.water ? 0.45 : 0.22) * (g.water ? 1 + (vh / 28) ** 2 : 1);
+      const N = clamp(stiff * deep + sink * mass * b[3] * (g.water ? 9 : 8), 0, weight * b[3] * 5);
+      const along = v[0] * ahead[0] + v[2] * ahead[1], side = v[0] * aside[0] + v[2] * aside[1];
+      let fa, fs;
+      if (g.water) {
+        // Most drag while ploughing at some 12 m/s, least while planing.
+        const mu = 0.06 + 0.09 * Math.exp(-(((vh - 12) / 9) ** 2)) + clamp((vh - 48) / 200, 0, 0.12);
+        fa = -clamp(along / 2, -1, 1) * mu * N; fs = -clamp(side / 3, -1, 1) * 0.45 * N;
+      } else {
+        const lead = b[2] < -5 ? Math.tan(steer * 0.55 / (1 + vh / 14)) : 0, mu = braking ? 0.34 : runway ? 0.018 : 0.045;
+        fa = -clamp(along / 0.4, -1, 1) * mu * N; fs = -clamp((side - along * lead) / 0.6, -1, 1) * 0.75 * N;
+      }
+      push(b, [ahead[0] * fa + aside[0] * fs, N, ahead[1] * fa + aside[1] * fs]);
+    }
+    if (below.water && touched) T[1] -= steer * weight * 0.35 * clamp(vh / 8, 0.15, 1) / (1 + vh / 25) + s.w[1] * mass * 25;   // water rudder
+    for (const b of FRAGILE) {
+      const at = place(b), g = world.surface(at[0], at[2]);
+      if (at[1] < g.y - (g.water ? 0.4 : 0) && (!g.water || vh > 15)) s.crashed ||= g.water ? 'water' : 'ground';
+    }
   }
-  const lag = Math.min(1, dt * 6);
-  s.w[0] += (q - s.w[0]) * lag; s.w[1] += (-r - s.w[1]) * lag; s.w[2] += (-p - s.w[2]) * lag;
-  const d = mul(s.q, [s.w[0] * dt / 2, s.w[1] * dt / 2, s.w[2] * dt / 2, 0]);
-  s.q = s.q.map((c, i) => c + d[i]);
-  const len = Math.hypot(...s.q); s.q = s.q.map(c => c / len);
 
-  // --- forces
-  const cl = lift(alpha, s.flaps);
-  const cd = 0.046 + 0.022 * s.flaps + cl * cl / 21 + (alpha > STALL ? 0.25 : 0) + 0.5 * beta * beta;
-  const along = air.map(c => c / V), upDir = cross(R, along);
-  const thrust = s.throttle * Math.min(62000, 3.7e6 / V), side = -dyn * 0.9 * clamp(beta, -0.4, 0.4);
-  const acc = [0, 1, 2].map(i => (upDir[i] * dyn * cl - along[i] * dyn * cd + F[i] * thrust + R[i] * side) / mass);
-  acc[1] -= G;
-  if (s.on) {
-    const vh = Math.hypot(s.v[0], s.v[2]);
-    const mu = s.on === 'water' ? 0.07 + 0.05 * clamp(1 - vh / 30, 0, 1) + clamp((vh - 48) / 200, 0, 0.12) : (ctl.brake || ctl.throttle < 0.05) ? 0.32 : 0.02;
-    const f = Math.min(mu * G, vh / dt);
-    if (vh > 0.01) { acc[0] -= s.v[0] / vh * f; acc[2] -= s.v[2] / vh * f; }
-    // Keel and wheels: no sliding sideways.
-    const sl = dot(s.v, R) * Math.min(1, dt * 4); s.v[0] -= R[0] * sl; s.v[2] -= R[2] * sl;
-  }
-  for (let i = 0; i < 3; i++) { s.v[i] += acc[i] * dt; s.p[i] += s.v[i] * dt; }
+  // --- motion
+  const w = s.w, spin = cross(w, [I[0] * w[0], I[1] * w[1], I[2] * w[2]]);
+  for (let i = 0; i < 3; i++) { w[i] = clamp(w[i] + (T[i] - spin[i]) / I[i] * dt, -3, 3); s.v[i] += force[i] / mass * dt; s.p[i] += s.v[i] * dt; }
+  const d = mul(s.q, [w[0] * dt / 2, w[1] * dt / 2, w[2] * dt / 2, 0]), sum = s.q.map((c, i) => c + d[i]), len = Math.hypot(...sum);
+  s.q = sum.map(c => c / len);
 
-  // --- ground and water
-  const g = world.surface(s.p[0], s.p[2]), h = s.p[1] - g.y - (g.water ? HULL : GEAR);
-  const runway = world.onRunway(s.p[0], s.p[2], 25);
-  const cell = world.cellAt(s.p[0], s.p[2]);
-  if (!g.water && cell >= 0 && world.forest[cell] > 0.3 && h < 7 && !runway) s.crashed = 'trees';
-  if (h <= 0) {
-    const sink = -s.v[1], steep = !g.water && world.slope(s.p[0], s.p[2]) > 0.16;
-    if (steep) s.crashed = 'ground';
-    else if (!s.on && (sink > (g.water ? 7 : 5.5) || Math.abs(bank) > 0.42 || pitch < -0.2)) s.crashed = g.water ? 'water' : 'ground';
-    else if (s.on && s.on !== (g.water ? 'water' : 'land') && Math.hypot(...s.v) > 14) s.crashed = 'ground';
-    s.p[1] -= h; s.v[1] = Math.max(0, s.v[1]); s.on = g.water ? 'water' : 'land';
-  } else if (h > (s.on ? 0.6 : 0)) s.on = null;
-  else if (s.on && !g.water && s.v[1] < 1) { s.p[1] -= Math.min(h, dt * 2); }
+  const g = world.surface(s.p[0], s.p[2]), h = s.p[1] - g.y - (g.water ? HULL : GEAR), cell = world.cellAt(s.p[0], s.p[2]);
+  if (!g.water && cell >= 0 && world.forest[cell] > 0.3 && h < 7 && !world.onRunway(s.p[0], s.p[2], 25)) s.crashed ||= 'trees';
+  if (h < -1.2) s.crashed ||= g.water ? 'water' : 'ground';
+  s.contact = touched ? 0 : s.contact + dt;                  // skipping over a wave is not a take-off
+  if (touched) s.on = touched; else if (s.contact > 0.3 || h > 1) s.on = null;
 
-  s.speed = V; s.alpha = alpha; s.bank = bank; s.pitch = pitch; s.agl = Math.max(0, h); s.surface = g;
-  s.heading = (Math.atan2(F[0], -F[2]) + Math.PI * 2) % (Math.PI * 2);
-  s.load = mix(s.load, dyn * cl / (mass * G), Math.min(1, dt * 5));
-  s.stallSpeed = Math.sqrt(mass * G / (0.5 * RHO * WING * (CL0 + FLAP_LIFT * s.flaps + CLA * STALL)));
-  s.stalled = !s.on && (alpha > STALL * 0.95 || V < s.stallSpeed * 1.06);
+  s.speed = V; s.alpha = alpha; s.beta = beta; s.bank = bank; s.pitch = pitch; s.agl = Math.max(0, h); s.surface = g;
+  s.heading = (Math.atan2(-B[0], B[2]) + Math.PI * 2) % (Math.PI * 2);
+  s.load = mix(s.load, dyn * cl / weight, Math.min(1, dt * 5));
+  s.stallSpeed = Math.sqrt(weight / (0.5 * RHO * WING * (cl0 + CLA * (STALL - 0.03))));
+  s.stalled = !s.on && (alpha > STALL * 0.93 || V < s.stallSpeed * 1.05);
 }

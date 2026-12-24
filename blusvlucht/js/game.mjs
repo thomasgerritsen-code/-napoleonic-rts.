@@ -11,11 +11,11 @@ export const MISSIONS = {
   },
   dorp: {
     name: 'Het dorp', brief: 'Stijg op en houd het vuur weg bij de huizen.', air: false,
-    wind: { x: -5, z: -0.4 }, spread: 0.9, spotting: 0, fires: [[-1480, 1050, 9]], limit: [0.007, 0.025], bumps: 0.7
+    wind: { x: -5, z: -0.4 }, spread: 0.8, spotting: 0, fires: [[-1480, 1050, 9]], limit: [0.007, 0.025], bumps: 0.7
   },
   mistral: {
     name: 'Mistral', brief: 'Harde wind, drie branden en vonken die overslaan.', air: false,
-    wind: { x: -4.5, z: 6 }, spread: 0.62, spotting: 0.0001, fires: [[-1500, -500, 8], [900, -900, 8], [1700, 900, 6]], limit: [0.015, 0.04], bumps: 1.3
+    wind: { x: -4.5, z: 6 }, spread: 0.56, spotting: 0.0001, fires: [[-1500, -500, 8], [900, -900, 8], [1700, 900, 6]], limit: [0.015, 0.04], bumps: 1.3
   }
 };
 export const PLANES = 3;
@@ -27,7 +27,7 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
   for (const [x, z, n] of m.fires) fire.start(x, z, n);
   const events = [];
   const houses = world.houses.map(h => ({ ...h, damage: 0, lost: false }));
-  const gust = [0, 0, 0], gustTo = [0, 0, 0];
+  const gust = [0, 0, 0, 0], gustTo = [0, 0, 0, 0];     // the fourth rolls the plane
   let gustClock = 0, houseClock = 0, pour = 0;
 
   const spawnAir = () => createPlane({ x: 1500, y: 230, z: 420, heading: Math.PI * 1.5, speed: 75, throttle: 0.6 });
@@ -107,9 +107,10 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
 
     // Bumpy air: a slow random breeze, and hot rising air above the fire.
     gustClock -= dt;
-    if (gustClock <= 0) { gustClock = 0.5 + rand() * 0.9; for (let i = 0; i < 3; i++) gustTo[i] = (rand() - 0.5) * 5 * m.bumps * (i === 1 ? 0.8 : 1); }
+    if (gustClock <= 0) { gustClock = 0.5 + rand() * 0.9; for (let i = 0; i < 3; i++) gustTo[i] = (rand() - 0.5) * 5 * m.bumps * (i === 1 ? 0.8 : 1); gustTo[3] = (rand() - 0.5) * 0.2 * m.bumps; }
     const hot = s.agl < 260 ? Math.min(5, fire.heatNear(s.p[0], s.p[2], 170)) * (1 - s.agl / 260) : 0;
     for (let i = 0; i < 3; i++) gust[i] += (gustTo[i] + (i === 1 ? hot * 1.1 : 0) - gust[i]) * Math.min(1, dt * 1.8);
+    gust[3] += (gustTo[3] * (1 + hot * 0.5) - gust[3]) * Math.min(1, dt * 2.5);
     g.hot = hot;
 
     if (s.crashed) {
@@ -128,13 +129,13 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
         c = { ...ctl, assist: true, roll: clamp(off * 1.5, -0.8, 0.8), pitch: s.p[1] < 200 ? 0.3 : 0 };
       }
       const was = s.on;
-      stepPlane(s, c, dt, world, [m.wind.x + gust[0], gust[1], m.wind.z + gust[2]]);
+      stepPlane(s, c, dt, world, [m.wind.x + gust[0], gust[1], m.wind.z + gust[2], gust[3]]);
       if (s.crashed) { g.planes--; g.dropping = g.scooping = false; g.downFor = 0; say('crash', { why: s.crashed }); }
       else {
         if (s.on && !was) say('touch', { on: s.on });
         const scoop = s.on === 'water' && s.speed > 26 && s.water < TANK;
         if (scoop && !g.scooping) say('scoop');
-        if (scoop) { s.water = Math.min(TANK, s.water + FILL * dt); if (s.water >= TANK) { g.scoops++; say('full'); } }
+        if (scoop) { s.water = Math.min(TANK, s.water + FILL * clamp(s.speed / 55, 0.5, 1.2) * dt); if (s.water >= TANK) { g.scoops++; say('full'); } }
         g.scooping = scoop;
         stepDrop(dt, ctl.drop);
       }

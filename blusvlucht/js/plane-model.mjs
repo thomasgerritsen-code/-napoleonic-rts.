@@ -101,13 +101,13 @@ export function createPlaneModel() {
 
   return {
     root,
-    update(dt, s, ctl, inside) {
+    update(dt, s, inside) {
       root.position.set(...s.p); root.quaternion.set(...s.q);
-      const spin = 8 + s.throttle * 30;
+      const spin = 8 + s.power * 30;
       for (const p of props) { p.blades.rotation.z -= dt * spin; p.disc.visible = p.rim.visible = spin > 14; p.blades.visible = spin < 24; }
-      flaps.forEach(f => { f.rotation.x = -s.flaps * 0.6; });
-      ailerons[0].rotation.x = ctl.roll * 0.35; ailerons[1].rotation.x = -ctl.roll * 0.35;
-      elevator.rotation.x = ctl.pitch * 0.35; rudder.rotation.y = ctl.yaw * 0.4;
+      flaps.forEach(f => { f.rotation.x = s.flaps * 0.6; });
+      ailerons[0].rotation.x = s.ail * 0.4; ailerons[1].rotation.x = -s.ail * 0.4;
+      elevator.rotation.x = -s.el * 0.45; rudder.rotation.y = s.rud * 0.45;
       root.visible = !s.crashed; for (const o of outer) o.visible = !inside; office.visible = inside;
       if (!inside) wheels.visible = s.on === 'land' || (!s.surface?.water && s.agl < 60 && s.nearRunway);
     }

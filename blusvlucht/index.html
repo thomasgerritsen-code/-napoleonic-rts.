@@ -22,6 +22,7 @@
     </div>
     <div class="settings">
       <label><input type="checkbox" id="setAssist" data-set="assist"> Vlieghulp</label>
+      <label class="desk"><input type="checkbox" id="setMouse" data-set="mouse"> Sturen met muis</label>
       <label><input type="checkbox" id="setInvert" data-set="invert"> Stick omgekeerd</label>
       <label><input type="checkbox" id="setSound" data-set="sound"> Geluid</label>
     </div>
@@ -34,6 +35,7 @@
   </main>
 
   <section id="hud" hidden aria-label="Instrumenten">
+    <div id="path"><i></i></div><div id="centre"></div>
     <div class="marker" id="mFire"><i></i><b>Brand</b><span></span></div>
     <div class="marker" id="mWater"><i></i><b>Water</b><span></span></div>
     <div class="marker" id="mHome"><i></i><b>Vliegveld</b><span></span></div>
@@ -55,7 +57,7 @@
       <div id="power"><span>Gas</span><div class="bar"><div id="gasFill"></div></div></div>
     </div>
     <div id="tools"><button id="camBtn">Camera</button><button id="pauseBtn">Pauze</button></div>
-    <div id="stick" aria-label="Stuurknuppel"><div id="knob"></div></div>
+    <div id="stickZone"><div id="stick" aria-label="Stuurknuppel"><div id="knob"></div></div></div>
     <label id="gasBox"><span>Gas</span><input id="gas" type="range" min="0" max="100" value="60" aria-label="Gas"></label>
     <button id="dropBtn">Blus</button>
   </section>
@@ -64,10 +66,13 @@
     <h2>Pauze</h2>
     <div class="settings">
       <label><input type="checkbox" id="setAssist2" data-set="assist"> Vlieghulp</label>
+      <label class="desk"><input type="checkbox" id="setMouse2" data-set="mouse"> Sturen met muis</label>
       <label><input type="checkbox" id="setInvert2" data-set="invert"> Stick omgekeerd</label>
       <label><input type="checkbox" id="setSound2" data-set="sound"> Geluid</label>
+      <label class="sens">Gevoeligheid <input type="range" id="setSens" data-sens min="0.6" max="1.6" step="0.1"></label>
     </div>
-    <p>Met vlieghulp vliegt het toestel recht door als je de stick loslaat. Zonder vlieghulp stuur je alles zelf: roer met A en D, kleppen met F, remmen met B.</p>
+    <p>Met vlieghulp vliegt het toestel recht door als je de stick loslaat. Zonder vlieghulp stuur je de roeren zelf: roer met A en D, kleppen met F, remmen met B. Het toestel houdt dan zijn helling vast en kan overtrekken.</p>
+    <p class="desk">Sturen met muis: de afstand tot het midden is je stuuruitslag, de linkerknop blust, het wieltje geeft gas en met de rechterknop kijk je rond.</p>
     <div class="row"><button id="resume" class="main">Verder vliegen</button><button id="restart">Opnieuw</button><button id="toMenu">Menu</button></div>
   </section>
   <section id="over" class="card" hidden role="dialog" aria-labelledby="overTitle">
