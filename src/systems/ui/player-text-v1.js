@@ -85,6 +85,20 @@
     const visible = panel && panel.getClientRects().length > 0 && getComputedStyle(panel).visibility !== 'hidden';
     if (desk?.matches && visible) button.style.top = `${Math.round(panel.getBoundingClientRect().bottom + 8)}px`;
     else button.style.top = '58px';
+    // Tablets and phones held sideways show the enemy panel too, but there
+    // Overzicht and Gebieden keep their place at the top right: the panel goes
+    // under them, and scrolls if the screen is too low for all of it.
+    if (!desk?.matches && visible) {
+      const above = [button, document.getElementById('territoriesButton')]
+        .filter(e => e && e.getClientRects().length)
+        .reduce((low, e) => Math.max(low, e.getBoundingClientRect().bottom), 76);
+      const top = Math.round(above + 8);
+      if (panel.style.top !== `${top}px`) panel.style.top = `${top}px`;
+      const floor = document.querySelector('.hud.bottombar');
+      const room = (floor && floor.getClientRects().length ? floor.getBoundingClientRect().top : root.innerHeight) - top - 8;
+      const max = `${Math.max(48, Math.floor(room))}px`;
+      if (panel.style.maxHeight !== max) { panel.style.maxHeight = max; panel.style.overflowY = 'auto'; }
+    } else if (panel?.style.maxHeight) { panel.style.maxHeight = ''; panel.style.overflowY = ''; }
     state.overviewTop = button.style.top;
   }
   function watchOverview() {
