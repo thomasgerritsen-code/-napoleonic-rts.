@@ -18,7 +18,7 @@ function sprites(max, attrs, material) {
 // Light on a cloud of smoke: Blender lit every puff from the right, from above
 // and from the front (r, g, b), so any sun can be mixed from those three.
 const PUFF = /* glsl */`
-  uniform sampler2D uPuffs; uniform vec3 uSunView;
+  uniform sampler2D uPuffs; uniform vec3 uSunView, uTint;
   varying vec2 vC; varying vec4 vCell;   // cell x, y, sine and cosine of the turn
   vec2 puffUv() { vec2 u = vec2(vC.x, -vC.y) * 0.5 + 0.5; return (vCell.xy + clamp(u, 0.01, 0.99)) / 4.0; }
   float puffLight(vec3 t) {
@@ -27,8 +27,8 @@ const PUFF = /* glsl */`
     return right * l.x * l.x + top * l.y * l.y + (uSunView.z > 0.0 ? t.b : 0.35 * (1.0 - t.b) + 0.15) * uSunView.z * uSunView.z;
   }`;
 
-export function createEffects(scene, time, art, { smoke: SMOKE = 700, flames: FLAMES = 900, pool: POOL = 900, embers: EMBERS = 500, glow = 1 } = {}) {
-  const wind = { value: new THREE.Vector2() }, sunView = { value: new THREE.Vector3(0, 0, 1) }, puffs4 = { uPuffs: { value: art.puffs }, uSunView: sunView };
+export function createEffects(scene, time, art, { smoke: SMOKE = 700, flames: FLAMES = 900, pool: POOL = 900, embers: EMBERS = 500, glow = 1, tint = { value: new THREE.Vector3(1, 1, 1) } } = {}) {
+  const wind = { value: new THREE.Vector2() }, sunView = { value: new THREE.Vector3(0, 0, 1) }, puffs4 = { uPuffs: { value: art.puffs }, uSunView: sunView, uTint: tint };
   const smoke = sprites(SMOKE, { base: 4, seed: 3 }, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { uTime: time, uWind: wind, ...puffs4 },
     vertexShader: `attribute vec2 corner; attribute vec4 base; attribute vec3 seed; uniform float uTime; uniform vec2 uWind; varying vec2 vC; varying vec4 vCell; varying float vAge, vH, vFar, vFresh;
@@ -49,7 +49,7 @@ export function createEffects(scene, time, art, { smoke: SMOKE = 700, flames: FL
         vec4 t = texture2D(uPuffs, puffUv()); float a = t.a * smoothstep(0.0, 0.05, vAge) * pow(1.0 - vAge, 1.15) * 0.95 * min(1.0, vH * 1.6) * smoothstep(12.0, 90.0, vFar);
         if (a < 0.004) discard;
         float l = puffLight(t.rgb); l = l * l * 2.1; float young = smoothstep(0.35, 0.0, vAge);
-        vec3 body = mix(vec3(0.62, 0.55, 0.49), mix(vec3(0.50, 0.47, 0.44), vec3(0.125, 0.10, 0.09), vFresh), young), c = body * (l * vec3(1.25, 0.98, 0.72) + vec3(0.17, 0.20, 0.25));
+        vec3 body = mix(vec3(0.62, 0.55, 0.49), mix(vec3(0.50, 0.47, 0.44), vec3(0.125, 0.10, 0.09), vFresh), young), c = body * (l * vec3(1.25, 0.98, 0.72) + vec3(0.17, 0.20, 0.25)) * uTint;
         // The fire lights its own smoke from below.
         c += vec3(1.0, 0.27, 0.04) * vFresh * (smoothstep(0.15, 0.0, vAge) * 1.1 + smoothstep(0.34, 0.05, vAge) * 0.28) * (0.15 + 0.85 * (1.0 - t.g) * (1.0 - t.g));
         gl_FragColor = vec4(c, a);
@@ -104,7 +104,7 @@ export function createEffects(scene, time, art, { smoke: SMOKE = 700, flames: FL
         vec4 v = viewMatrix * vec4(base.xyz, 1.0); vFar = -v.z; v.xy += vec2(corner.x * vCell.w - corner.y * vCell.z, corner.x * vCell.z + corner.y * vCell.w) * base.w * 1.15; gl_Position = projectionMatrix * v; }`,
     fragmentShader: `varying vec4 vT; varying float vFar; ${PUFF}
       void main(){ vec4 t = texture2D(uPuffs, puffUv()); float a = vT.a * t.a * smoothstep(2.0, 10.0, vFar); if (a < 0.004) discard; bool hot = vT.r > 0.97 && vT.b < 0.4;
-        vec3 c = hot ? vT.rgb * (0.7 + t.b) : vT.rgb * (0.38 + 0.85 * puffLight(t.rgb) * vec3(1.12, 1.0, 0.86));
+        vec3 c = hot ? vT.rgb * (0.7 + t.b) : vT.rgb * (0.38 + 0.85 * puffLight(t.rgb) * vec3(1.12, 1.0, 0.86)) * uTint;
         gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
       }`
@@ -114,12 +114,12 @@ export function createEffects(scene, time, art, { smoke: SMOKE = 700, flames: FL
   for (let i = 0; i < ROAD - 1; i++) ri.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
   road.setAttribute('position', rp); road.setAttribute('info', ra); road.setIndex(ri); road.setDrawRange(0, 0);
   const roadMesh = new THREE.Mesh(road, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: { uWaves: { value: art.waves }, uTime: time },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: { uWaves: { value: art.waves }, uTime: time, uTint: tint },
     vertexShader: 'attribute vec3 info; varying vec3 vI; varying vec2 vP; void main(){ vI = info; vP = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vI; varying vec2 vP; uniform sampler2D uWaves; uniform float uTime;
+    fragmentShader: `varying vec3 vI; varying vec2 vP; uniform sampler2D uWaves; uniform float uTime; uniform vec3 uTint;
       void main(){ float lace = texture2D(uWaves, vP / 7.0 + uTime * 0.02).b * 0.6 + texture2D(uWaves, vP.yx / 2.9 - uTime * 0.03).b * 0.4, side = abs(vI.x);
         float edge = smoothstep(1.0, 0.8, side) * (0.45 + 0.75 * smoothstep(0.35, 0.8, side)), a = smoothstep(vI.y * 0.45 + 0.28, vI.y * 0.5 + 0.62, lace + 0.25 * edge) * edge * (1.0 - vI.y) * vI.z;
-        gl_FragColor = vec4(vec3(0.90, 0.92, 0.90), a);
+        gl_FragColor = vec4(vec3(0.90, 0.92, 0.90) * uTint, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));

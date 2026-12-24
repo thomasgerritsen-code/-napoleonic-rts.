@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Blusvlucht</title>
-  <meta name="claude:search" content="Dutch 3D flight simulator game in the browser. You fly a yellow and red amphibious water bomber over a Mediterranean island, scoop water from a lake and drop it on spreading forest fires before they reach the village. Firefighting plane, Canadair style, three missions, keyboard, gamepad and touch.">
+  <meta name="claude:search" content="Dutch 3D flight simulator game in the browser. You fly a yellow and red amphibious water bomber over a Mediterranean island, scoop water from a lake and drop it on spreading forest fires before they reach the village. Firefighting plane, Canadair style, eight missions, keyboard, gamepad and touch.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffc907'/%3E%3Cpath d='M16 4C11 12 8 15 8 20a8 8 0 0 0 16 0c0-5-3-8-8-16Z' fill='%23cf2118'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -15,11 +15,7 @@
   <main id="menu" hidden>
     <h1>Blusvlucht</h1>
     <p class="intro">Schep water uit het meer, vlieg naar de rook en los je lading op de vlammen.</p>
-    <div class="missions">
-      <button data-mission="oefening" id="go-oefening"><b>Oefenvlucht</b><span>Klein brandje bij het meer. Je hangt al in de lucht.</span><small class="best"></small></button>
-      <button data-mission="dorp" id="go-dorp"><b>Het dorp</b><span>Stijg op en houd het vuur weg bij de huizen.</span><small class="best"></small></button>
-      <button data-mission="mistral" id="go-mistral"><b>Mistral</b><span>Harde wind, drie branden en vonken die overslaan.</span><small class="best"></small></button>
-    </div>
+    <div class="missions" id="missions"></div>
     <div class="settings">
       <label><input type="checkbox" id="setAssist" data-set="assist"> Vlieghulp</label>
       <label class="desk"><input type="checkbox" id="setMouse" data-set="mouse"> Sturen met muis</label>
@@ -44,6 +40,7 @@
       <p><b id="burning">0</b><span>ha brandt</span></p>
       <p><b id="houses">0</b><span>huizen</span></p>
       <p><b id="planes">3</b><span>toestellen</span></p>
+      <p id="clock" hidden><b id="left">0:00</b><span>over</span></p>
     </div>
     <div id="chart">
       <canvas id="map" width="300" height="300" aria-label="Kaart van het eiland, noord boven"></canvas>

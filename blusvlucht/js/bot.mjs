@@ -1,13 +1,15 @@
 // A simple autopilot: scoop from the lake, fly to the fire, drop, repeat.
 // It flies the demo behind the menu and proves in the tests that every
 // mission can be won with the player's own controls.
-import { LAKE, clamp } from './world.mjs';
+import { LAKE as HOME, clamp } from './world.mjs';
+import { SEA } from './game.mjs';
 import { TANK } from './flight.mjs';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const ASIDE = [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.4, -2.4];
 
 export function createBot(g) {
+  const LAKE = g.mission.sea ? SEA : HOME;
   let phase = 'scoop', side = 0, target = null, away = 0, final = false, think = 0, turn = 0, aside = 0, plane = null;
   return function control() {
     const s = g.plane, [x, y, z] = s.p, w = g.world, V = Math.max(40, s.speed);

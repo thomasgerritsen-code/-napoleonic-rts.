@@ -8,7 +8,7 @@ import PARTS from '../assets/plane.mjs';
 // The same hinges as in blender/plane.py.
 const HINGE = { flapL: [-5.6, 2.12, 1.42], flapR: [5.6, 2.12, 1.42], aileronL: [-11.4, 2.18, 1.42], aileronR: [11.4, 2.18, 1.42], elevator: [0, 4.12, 9.5], rudder: [0, 3.4, 9.55] };
 
-export function createPlaneModel(art, tone = 1) {
+export function createPlaneModel(art, tone = 1, tint = { value: new THREE.Vector3(1, 1, 1) }) {
   const root = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ map: art.plane, roughness: 0.42, metalness: 0, side: THREE.DoubleSide, color: new THREE.Color(tone, tone, tone) });
   // The picture's alpha says how glassy a spot is: 1 for windows, 0 for rubber.
@@ -22,12 +22,12 @@ export function createPlaneModel(art, tone = 1) {
   add('body'); const wheels = add('wheels'), hinge = {};
   for (const [k, p] of Object.entries(HINGE)) { const g = hinge[k] = new THREE.Group(); g.position.set(...p); add(k, g); root.add(g); }
   const blur = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uSpin: { value: 0 } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uSpin: { value: 0 }, uTint: tint },
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xy / 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vP; uniform float uSpin;
+    fragmentShader: `varying vec2 vP; uniform float uSpin; uniform vec3 uTint;
       void main(){ float r = length(vP), a = atan(vP.y, vP.x); if (r > 1.0) discard;
         float ghost = pow(0.5 + 0.5 * cos(a * 4.0 + uSpin), 3.0), tip = smoothstep(0.84, 0.87, r);
-        gl_FragColor = vec4(mix(vec3(0.05, 0.055, 0.06), vec3(0.85, 0.62, 0.12), tip), (0.10 + 0.20 * ghost + 0.10 * tip) * smoothstep(1.0, 0.985, r) * smoothstep(0.1, 0.2, r));
+        gl_FragColor = vec4(mix(vec3(0.05, 0.055, 0.06), vec3(0.85, 0.62, 0.12), tip) * uTint, (0.10 + 0.20 * ghost + 0.10 * tip) * smoothstep(1.0, 0.985, r) * smoothstep(0.1, 0.2, r));
         #include <colorspace_fragment>
       }`
   });

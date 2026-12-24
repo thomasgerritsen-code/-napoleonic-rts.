@@ -178,7 +178,7 @@ test('with the fire out, stopping on the runway ends the mission with a bonus', 
 });
 
 // The autopilot has only the player's controls, so a mission it wins is winnable.
-for (const [id, seed] of [['oefening', 11], ['dorp', 14]]) test(`the autopilot wins ${id} without losing a plane or a house`, async () => {
+for (const [id, seed] of [['oefening', 11], ['dorp', 14], ['nacht', 11], ['zee', 14]]) test(`the autopilot wins ${id} without losing a plane or a house`, async () => {
   const k = await ready, g = k.createGame(id, { world: k.world, seed }), bot = k.createBot(g);
   for (let i = 0; i < 60 * 840 && g.state !== 'over'; i++) { g.step(1 / 60, bot()); if (g.fireOutAt !== null) g.finish(); }
   assert.ok(g.result?.won, `after ${g.time} s: ${g.fire.burning.size} cells burning`);
@@ -220,4 +220,14 @@ test('the look follows the graphics chip, and the player has the last word', asy
   assert.equal(pick('laag', nvidia), 'laag'); assert.equal(pick('max', chip('Apple GPU'), true), 'max');
   // What the chip cannot draw is not offered, whatever was asked.
   assert.equal(pick('max', chip('old', false)), 'laag'); assert.equal(pick('max', chip('old', true, 2048)), 'hoog');
+});
+
+test('every mission has its own rules: a clock, a closed lake, a fire-raiser, one plane', async () => {
+  const k = await ready, idle = (g, s) => { for (let i = 0; i < s * 10 && g.state !== 'over'; i++) g.step(0.1, HANDS_OFF); }, make = id => { const g = k.createGame(id, { world: k.world }); Object.assign(g.plane, { on: null }); return g; };
+  const clock = make('klok'); clock.left = 3; clock.step(1, HANDS_OFF); assert.equal(clock.state, 'fly'); clock.step(2.5, HANDS_OFF); assert.equal(clock.result.why, 'tijd');
+  const arson = make('stichter'); arson.fire.burning.clear(); arson.step(1 / 60, HANDS_OFF);
+  assert.ok(arson.events.some(e => e.type === 'new')); assert.ok(arson.fire.burning.size); assert.equal(arson.fireOutAt, null, 'not over while more is to come');
+  const last = k.createGame('storm', { world: k.world }); assert.equal(last.planes, 1); last.plane.crashed = 'ground'; last.planes = 0; idle(last, 6); assert.equal(last.result.why, 'planes');
+  const scoop = id => { const g = k.createGame(id, { world: k.world }), L = k.LAKE; Object.assign(g.plane, { p: [L.x + 400, L.level + 1.6, L.z], v: [-40, 0, 0], q: k.attitude(Math.PI * 1.5), on: null, water: 0, throttle: 0.6 }); for (let i = 0; i < 180; i++) g.step(1 / 60, { ...HANDS_OFF, throttle: 0.7 }); return g; };
+  assert.ok(scoop('oefening').plane.water > 500); const shut = scoop('zee'); assert.equal(shut.plane.water, 0); assert.ok(shut.events.some(e => e.type === 'closed'));
 });

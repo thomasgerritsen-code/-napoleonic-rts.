@@ -24,10 +24,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--red);margin:0}
 #menu>:first-child{margin-top:auto}#menu>:last-child{margin-bottom:auto}
 h1{font-size:clamp(46px,5.6vw,72px);line-height:.95;letter-spacing:-.01em}
 .intro{font-size:20px;line-height:1.3}
-.missions{display:grid;gap:8px}
-.missions button{display:grid;grid-template-columns:1fr auto;gap:0 12px;text-align:left;padding:9px 14px 10px;transition:background .15s,color .15s}
-.missions b{font-size:24px;line-height:1.2}.missions span{grid-column:1/-1;line-height:1.25;font-size:17px}
-.missions small{font-size:15px;align-self:center;white-space:nowrap}
+.missions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.missions button{display:grid;align-content:start;gap:0 12px;text-align:left;padding:9px 14px 10px;transition:background .15s,color .15s}
+.missions b{font-size:21px;line-height:1.2}.missions span{line-height:1.2;font-size:16px}
+.missions small{font-size:15px;margin-top:2px;white-space:nowrap}
 .missions button:hover,.missions button:focus-visible{background:var(--ink);color:var(--paper)}
 .keys{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:16px}
 .keys dd{display:flex;gap:4px;margin-top:3px}
@@ -104,8 +104,9 @@ kbd{font:inherit;font-weight:700;background:var(--ink);color:var(--yellow);borde
 
 @media(max-width:820px){
   #menu{inset:auto 0 0 0;width:auto;max-height:68dvh;justify-content:flex-start;gap:12px;padding:58px calc(20px + var(--r)) calc(16px + var(--b)) calc(20px + var(--l));background:linear-gradient(176deg,transparent 0 24px,var(--paper) 24.5px 30px,var(--red) 30.5px 44px,var(--yellow) 44.5px)}
-  h1{font-size:44px}.intro{font-size:18px;max-width:none}.missions b{font-size:21px}
+  h1{font-size:44px}.intro{font-size:18px;max-width:none}.missions b{font-size:20px}
 }
+@media(max-width:430px){.missions{grid-template-columns:1fr}}
 @media(max-height:560px) and (min-width:560px){
   #menu{inset:0 auto 0 0;width:min(560px,64vw);max-height:none;border:0;gap:9px;padding:calc(12px + var(--t)) 100px calc(12px + var(--b)) calc(22px + var(--l));background:linear-gradient(100deg,var(--yellow) 0 88%,var(--red) 88.2% 95%,transparent 95.2%)}
   h1{font-size:38px}.intro{display:none}.missions{gap:5px}.missions button{padding:5px 12px 6px}.missions b{font-size:19px}.missions span{font-size:15px}

@@ -33,15 +33,19 @@ const view = createScene(world, art.tex, { ...look3d, models: look3d.fine ? (awa
 const { scene, sun } = view;
 sun.castShadow = true; sun.shadow.mapSize.set(look3d.shadow, look3d.shadow); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 2600 });
-let post = look3d.post ? createPost(renderer, SUN, HAZE, { samples: look3d.samples }) : null, mirrored = look3d.mirror;
-const model = createPlaneModel(art.tex, post ? 0.74 : 1); scene.add(model.root);
-const fx = createEffects(scene, view.time, art.tex, { ...look3d.effects, glow: post ? 1.7 : 1 });
+let post = look3d.post ? createPost(renderer, SUN, HAZE, view.shared.uTint, { samples: look3d.samples }) : null, mirrored = look3d.mirror;
+const model = createPlaneModel(art.tex, post ? 0.74 : 1, view.shared.uTint); scene.add(model.root);
+const fx = createEffects(scene, view.time, art.tex, { tint: view.shared.uTint, ...look3d.effects, glow: post ? 1.7 : 1 });
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 30000);
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.85, depthTest: false, side: THREE.DoubleSide, fog: false }));
 ring.renderOrder = 8; scene.add(ring);
 
+for (const [id, m] of Object.entries(MISSIONS)) {
+  const b = document.createElement('button'), part = (tag, t = '') => Object.assign(document.createElement(tag), { textContent: t }), stars = part('small'); stars.className = 'best';
+  b.id = `go-${id}`; b.dataset.mission = id; b.append(part('b', m.name), part('span', m.brief), stars); $('missions').append(b);
+}
 const hud = createHud(world), audio = createAudio(settings);
-let game, bot = null, mode = 'menu', cam = 'chase', look = { x: 0, y: 0 }, chosen = 'oefening', orbit = 0, snap = true, lateral = 0;
+let envPower = 0; let game, bot = null, mode = 'menu', cam = 'chase', look = { x: 0, y: 0 }, chosen = 'oefening', orbit = 0, snap = true, lateral = 0;
 const dir = new THREE.Vector3(0, 0, -1), eye = new THREE.Vector3(), aimAt = new THREE.Vector3(), up = new THREE.Vector3(), shake = { v: 0 };
 
 const input = createInput(settings, { playing: () => mode === 'play' || mode === 'pause', run });
@@ -56,7 +60,7 @@ function run(name) {
 }
 function load(id, demo) {
   game = createGame(id, { world, seed: demo ? 11 : 1 + Math.floor(Math.random() * 1e6) });
-  bot = demo ? createBot(game) : null; fx.clear(); fx.setWind(game.mission.wind); input.reset(game.plane.throttle || (game.mission.air ? 0.6 : 0));
+  bot = demo ? createBot(game) : null; fx.clear(); fx.setWind(game.mission.wind); mood(game.mission.sky); input.reset(game.plane.throttle || (game.mission.air ? 0.6 : 0));
   cam = 'chase'; look = { x: 0, y: 0 }; snap = true;
 }
 function show(next) {
@@ -64,6 +68,11 @@ function show(next) {
   $('menu').hidden = next !== 'menu'; $('hud').hidden = next === 'menu' || next === 'over'; $('pause').hidden = next !== 'pause'; $('over').hidden = next !== 'over';
   audio.level(next === 'menu' || next === 'pause'); resize();
   if (next === 'pause') $('resume').focus();
+}
+// Day, dusk, night or storm: the same island in another light.
+function mood(name) {
+  const m = view.setMood(name); scene.environmentIntensity = envPower * m.env; renderer.toneMappingExposure = 0.8 * m.exposure;
+  if (post) post.film.uExposure.value = 0.62 * m.exposure;
 }
 function start(id) { chosen = id; audio.unlock(); load(id, false); show('play'); document.activeElement?.blur(); }
 function menu() { load('oefening', true); show('menu'); stars(); }
@@ -97,7 +106,7 @@ $('view').addEventListener('pointerdown', e => { if (mode === 'play' && (!settin
 $('view').addEventListener('pointermove', e => { if (drag?.id === e.pointerId) { look.x = clamp(look.x - (e.clientX - drag.x) * 0.005, -3.1, 3.1); look.y = clamp(look.y + (e.clientY - drag.y) * 0.004, -0.5, 1.1); drag.x = e.clientX; drag.y = e.clientY; } });
 for (const t of ['pointerup', 'pointercancel']) $('view').addEventListener(t, () => { drag = null; });
 
-const ENDS = { uit: 'Brand meester', geland: 'Brand meester en veilig geland', planes: 'Alle toestellen verloren', dorp: 'Het dorp is verloren', bos: 'Het bos is verloren' };
+const ENDS = { uit: 'Brand meester', geland: 'Brand meester en veilig geland', planes: 'Alle toestellen verloren', dorp: 'Het dorp is verloren', tijd: 'De tijd is om', bos: 'Het bos is verloren' };
 function finished() {
   const r = game.result, old = best[game.id];
   const record = r.won && (!old || r.score > old.score);
@@ -117,6 +126,8 @@ function events() {
     if (e.type === 'crash') { fx.crash(game.plane); shake.v = 1; }
     if (e.type === 'respawn') { snap = true; input.ctl.throttle = 0.6; look = { x: 0, y: 0 }; }
     if (e.type === 'full') hud.note('Tank vol: 6.000 liter. Trek op.');
+    if (e.type === 'new') hud.note('Nieuwe brand gemeld! Kijk op de kaart.', 5);
+    if (e.type === 'closed') hud.note('Dit meer is gesloten. Schep op zee.');
     if (e.type === 'house') hud.note('Een huis is afgebrand. Bescherm het dorp.');
     if (e.type === 'over' && mode === 'play') setTimeout(() => { if (game.result && mode === 'play') finished(); }, game.result.won ? 500 : 1200);
   }
@@ -216,7 +227,7 @@ sync(); menu();
 // Start when the pictures are in; the sky then doubles as the reflection on the plane.
 art.done.then(() => requestAnimationFrame(t => {
   const pmrem = new THREE.PMREMGenerator(renderer), studio = new THREE.Scene(), dome = view.sky.clone(); dome.position.set(0, 0, 0); dome.scale.setScalar(0.004); studio.add(dome);
-  scene.environment = pmrem.fromScene(studio, 0, 0.1, 100).texture; scene.environmentIntensity = post ? 0.8 : 1.05; pmrem.dispose();
+  scene.environment = pmrem.fromScene(studio, 0, 0.1, 100).texture; envPower = post ? 0.8 : 1.05; mood(game.mission.sky); pmrem.dispose();
   if (art.tex.ground.image?.width && art.tex.light.image?.width) hud.paint(art.tex.ground.image, art.tex.light.image);
   last = t; frame(t); $('loading').hidden = true; if (MISSIONS[query]) start(query);
 }));

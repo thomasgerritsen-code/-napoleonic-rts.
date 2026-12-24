@@ -69,7 +69,9 @@ Blender-sprites uit `graphics-lab/assets/`.
 
 Een los spel naast de RTS: een 3D-vluchtsimulator waarin je met een
 blusvliegtuig bosbranden blust. Open `/blusvlucht/index.html`; direct starten
-kan met `?missie=oefening`, `?missie=dorp` of `?missie=mistral`.
+kan met `?missie=` en `oefening`, `klok`, `dorp`, `nacht`, `zee`, `stichter`,
+`mistral` of `storm`. Missies staan als gegevens in `MISSIONS` (`game.mjs`); het
+menu maakt zijn knoppen daaruit en `MOODS` in `scene.mjs` geeft het licht.
 
 - Schep water door laag over het meer (of de zee) te scheren, vlieg naar de rook
   en los de lading als de ring op de vlammen ligt.

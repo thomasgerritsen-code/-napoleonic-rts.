@@ -4,25 +4,51 @@ import { createWorld, LAKE, RUNWAY, HALF, clamp, rng } from './world.mjs';
 import { createFire } from './fire.mjs';
 import { createPlane, stepPlane, attitude, TANK, scoopRate } from './flight.mjs';
 
+// Where to scoop when the lake is closed: open sea, south of the airfield.
+export const SEA = { x: -300, z: 3700, level: 0 };
+// Besides wind and fires a mission can have:
+//   later: [[seconds, x, z, cells]]  fires that start on the way
+//   clock: seconds to get everything out     sea: the lake is closed
+//   planes: fewer than three                 sky: a mood from scene.mjs
 export const MISSIONS = {
   oefening: {
-    name: 'Oefenvlucht', brief: 'Een klein brandje bij het meer. Je hangt al in de lucht.', air: true,
+    name: 'Oefenvlucht', brief: 'Klein brandje bij het meer. Je hangt al in de lucht.', air: true,
     wind: { x: -1.5, z: 1 }, spread: 0.75, spotting: 0, fires: [[-1250, -350, 7]], limit: [0.003, 0.01], bumps: 0.3
+  },
+  klok: {
+    name: 'Tegen de klok', brief: 'Twee brandjes bij zonsondergang. Je hebt acht minuten.', air: true, sky: 'avond', clock: 480,
+    wind: { x: 2, z: -1.5 }, spread: 0.6, spotting: 0, fires: [[1150, 900, 4], [-1250, -350, 4]], limit: [0.0025, 0.006], bumps: 0.4
   },
   dorp: {
     name: 'Het dorp', brief: 'Stijg op en houd het vuur weg bij de huizen.', air: false,
     wind: { x: -5, z: -0.4 }, spread: 0.72, spotting: 0, fires: [[-1480, 1050, 9]], limit: [0.007, 0.025], bumps: 0.7
   },
+  nacht: {
+    name: 'Nachtvlucht', brief: 'Alleen de maan en de gloed van het vuur wijzen de weg.', air: true, sky: 'nacht',
+    wind: { x: -2.5, z: 2 }, spread: 0.65, spotting: 0, fires: [[1100, 1100, 8]], limit: [0.003, 0.015], bumps: 0.4
+  },
+  zee: {
+    name: 'Zout water', brief: 'Het meer is gesloten: schep op zee, tussen de golven.', air: false, sea: true,
+    wind: { x: 2.5, z: -3 }, spread: 0.6, spotting: 0, fires: [[-900, 2000, 8]], limit: [0.0035, 0.015], bumps: 0.6
+  },
+  stichter: {
+    name: 'De brandstichter', brief: 'Net geblust en er brandt weer iets. Waar slaat hij nu toe?', air: true,
+    wind: { x: -2, z: -2 }, spread: 0.6, spotting: 0, fires: [[-1250, -350, 4]], later: [[80, 1100, 1000, 4], [180, 900, -900, 4], [300, -1300, 1500, 4]], limit: [0.004, 0.02], bumps: 0.5
+  },
   mistral: {
     name: 'Mistral', brief: 'Harde wind, drie branden en vonken die overslaan.', air: false,
     wind: { x: -4.5, z: 6 }, spread: 0.48, spotting: 0.0001, fires: [[-1500, -500, 8], [900, -900, 8], [1700, 900, 6]], limit: [0.015, 0.04], bumps: 1.3
+  },
+  storm: {
+    name: 'Het laatste toestel', brief: 'Storm op komst en nog maar één vliegtuig. Niet neerstorten.', air: false, sky: 'storm', planes: 1,
+    wind: { x: 6, z: -5 }, spread: 0.45, spotting: 0.00008, fires: [[-1250, -350, 7], [900, 1000, 7]], limit: [0.005, 0.025], bumps: 1.7
   }
 };
 export const PLANES = 3;
 const DROP = TANK / 2.4;               // some 120 m of forest at drop speed
 
 export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
-  const m = MISSIONS[id], rand = rng(seed + 99);
+  const m = MISSIONS[id], rand = rng(seed + 99), fleet = m.planes || PLANES, later = [...(m.later || [])];
   const fire = createFire(world, { wind: m.wind, spread: m.spread, spotting: m.spotting, seed });
   for (const [x, z, n] of m.fires) fire.start(x, z, n);
   const events = [];
@@ -35,7 +61,7 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
 
   const g = {
     id, mission: m, world, fire, houses, events, plane: m.air ? spawnAir() : spawnRunway(), parcels: [],
-    time: 0, state: 'fly', planes: PLANES, downFor: 0, dropped: 0, hit: 0, drops: 0, scoops: 0, scooping: false, dropping: false,
+    time: 0, state: 'fly', planes: fleet, left: m.clock ?? null, downFor: 0, dropped: 0, hit: 0, drops: 0, scoops: 0, scooping: false, dropping: false,
     landed: false, fireOutAt: null, outside: false, gust, result: null
   };
   const say = (type, data = {}) => events.push({ type, ...data });
@@ -88,11 +114,17 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
     }
   }
 
+  // Somebody lights the next one; at once when there is nothing left to put out.
+  function arson() {
+    if (!later.length || later[0][0] > g.time && fire.burning.size) return;
+    const [, x, z, n] = later.shift(); fire.start(x, z, n); say('new', { x, z });
+  }
+
   function finish(won, why) {
     if (g.result) return;
     const lostShare = fire.lostTrees() / fire.trees, lostHouses = houses.filter(h => h.lost).length;
     let stars = 0;
-    if (won) stars = 1 + (lostHouses === 0 && lostShare < m.limit[1] ? 1 : 0) + (lostHouses === 0 && lostShare < m.limit[0] && g.planes === PLANES ? 1 : 0);
+    if (won) stars = 1 + (lostHouses === 0 && lostShare < m.limit[1] ? 1 : 0) + (lostHouses === 0 && lostShare < m.limit[0] && g.planes === fleet ? 1 : 0);
     const aim = g.dropped ? g.hit / g.dropped : 0;
     const score = won ? Math.round(5000 * (1 - clamp(lostShare / m.limit[1] / 1.5, 0, 1)) + 100 * (houses.length - lostHouses) + 2500 * aim + 500 * (g.planes - 1) + (g.landed ? 1000 : 0)) : 0;
     g.result = { won, why, stars, score, lostShare, lostHouses, houses: houses.length, aim, time: g.time, drops: g.drops, scoops: g.scoops, landed: g.landed, planes: g.planes };
@@ -133,7 +165,8 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
       if (s.crashed) { g.planes--; g.dropping = g.scooping = false; g.downFor = 0; say('crash', { why: s.crashed }); }
       else {
         if (s.on && !was) say('touch', { on: s.on });
-        const rate = scoopRate(s), scoop = rate > 0;
+        const rate = scoopRate(s), closed = m.sea && s.surface?.y > 1, scoop = rate > 0 && !closed;
+        if (rate > 0 && closed && !g.closed) say('closed'); g.closed = rate > 0 && closed;
         if (scoop && !g.scooping) say('scoop');
         if (scoop) { s.water = Math.min(TANK, s.water + rate * dt); if (s.water >= TANK) { g.scoops++; say('full'); } }
         g.scooping = scoop;
@@ -141,11 +174,12 @@ export function createGame(id, { world = createWorld(), seed = 11 } = {}) {
       }
     }
     stepParcels(dt);
-    fire.step(dt);
+    fire.step(dt); arson();
     houseClock += dt;
     if (houseClock > 0.5) { houseClock -= 0.5; stepHouses(); }
 
-    if (!fire.burning.size && g.fireOutAt === null) { g.fireOutAt = g.time; say('out'); }
+    if (g.left !== null && g.fireOutAt === null) { g.left = Math.max(0, g.left - dt); if (!g.left && fire.burning.size) return finish(false, 'tijd'); }
+    if (!fire.burning.size && !later.length && g.fireOutAt === null) { g.fireOutAt = g.time; say('out'); }
     if (g.fireOutAt !== null && s.on === 'land' && s.speed < 4 && world.onRunway(s.p[0], s.p[2], 30)) { g.landed = true; finish(true, 'geland'); }
     if (houses.every(h => h.lost)) finish(false, 'dorp');
     else if (fire.lostTrees() / fire.trees > 0.4) finish(false, 'bos');

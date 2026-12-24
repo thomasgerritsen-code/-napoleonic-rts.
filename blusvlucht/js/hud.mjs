@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.mjs';
 import { SIZE, HALF, CELLS, LAKE, RUNWAY, VILLAGE, clamp } from './world.mjs';
 import { TANK } from './flight.mjs';
+import { SEA } from './game.mjs';
 
 const SHOW = 7200;                      // metres of the chart in view
 const $ = id => document.getElementById(id);
@@ -75,13 +76,14 @@ export function createHud(world) {
       $('path').style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px)`;
       const near = g.fire.nearest(s.p[0], s.p[2]), dry = s.water < 600;
       marker($('mFire'), camera, near && { x: near.x, y: world.height(near.x, near.z) + 45, z: near.z }, s, w, h);
-      marker($('mWater'), camera, dry && g.fireOutAt === null ? { x: LAKE.x, y: LAKE.level + 20, z: LAKE.z } : null, s, w, h);
+      const W = g.mission.sea ? SEA : LAKE; marker($('mWater'), camera, dry && g.fireOutAt === null ? { x: W.x, y: W.level + 20, z: W.z } : null, s, w, h);
       marker($('mHome'), camera, g.fireOutAt !== null ? { x: RUNWAY.x, y: RUNWAY.h + 20, z: RUNWAY.z } : null, s, w, h);
       $('finishBtn').hidden = g.fireOutAt === null;
 
       slow -= dt; if (slow > 0) return; slow = 0.2;
       drawMap(g);
       text('burning', num(g.fire.burning.size * 0.36)); text('houses', `${g.houses.filter(x => !x.lost).length}/${g.houses.length}`); text('planes', String(g.planes));
+      $('clock').hidden = g.left === null; if (g.left !== null) { text('left', `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`); $('left').classList.toggle('alarm', g.left < 60 && g.fireOutAt === null); }
       const threatened = g.houses.some(x => !x.lost && x.damage > 0.05); $('houses').classList.toggle('alarm', threatened);
       const wind = g.mission.wind, sp = Math.hypot(wind.x, wind.z); $('windArrow').style.transform = `rotate(${Math.atan2(wind.x, -wind.z)}rad)`; text('windSpeed', `${num(sp * 3.6)} km/u`);
 
@@ -93,7 +95,7 @@ export function createHud(world) {
       else if (g.fireOutAt !== null) t = `Brand meester. Land op het vliegveld voor een bonus, of ${K.end}.`;
       else if (s.on === 'land') t = s.speed < 40 ? `${K.gas} en rol rechtdoor.` : `Snel genoeg: ${K.up}.`;
       else if (s.on === 'water') t = s.water >= TANK ? `Tank vol. ${K.gas} en ${K.up}.` : s.speed < 27 ? `Te langzaam om te scheppen. ${K.gas}.` : s.speed > 46 ? 'Water scheppen. Neem gas terug, dit remt hard.' : s.speed < 34 ? 'Water scheppen. Geef gas bij, de tank wordt zwaar.' : 'Water scheppen: blijf op het water.';
-      else if (dry) t = s.surface?.water && s.agl < 90 ? s.speed > 50 ? 'Neem gas terug tot ongeveer 150 km/u en zak naar het water.' : 'Zak rustig door tot je romp het water raakt.' : 'Haal water: vlieg laag over het meer.';
+      else if (dry) t = s.surface?.water && s.agl < 90 ? s.speed > 50 ? 'Neem gas terug tot ongeveer 150 km/u en zak naar het water.' : 'Zak rustig door tot je romp het water raakt.' : g.mission.sea ? 'Het meer is gesloten. Haal water uit zee: vlieg laag over de golven.' : 'Haal water: vlieg laag over het meer.';
       else if (near && near.d < 1100) t = s.agl > 75 ? 'Zak tot ongeveer 40 meter. Van hoger verwaait het water.' : `${K.drop} als de ring op de vlammen ligt.`;
       else t = 'Vlieg naar de rook en zak tot ongeveer 40 meter hoogte.';
       if (t !== shownHint) { shownHint = t; $('hint').textContent = t; }

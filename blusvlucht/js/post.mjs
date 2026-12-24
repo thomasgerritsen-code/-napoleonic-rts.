@@ -5,7 +5,7 @@ import * as THREE from '../vendor/three.module.min.mjs';
 const VERT = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const LEVELS = 6, HEATS = 6;
 
-export function createPost(renderer, sunDir, haze, { samples = 4 } = {}) {
+export function createPost(renderer, sunDir, haze, tint, { samples = 4 } = {}) {
   const target = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...o });
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene(), tri = new THREE.BufferGeometry();
   tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -28,9 +28,9 @@ export function createPost(renderer, sunDir, haze, { samples = 4 } = {}) {
       gl_FragColor = vec4(vec3(sum / 40.0), 1.0); }`);
   const heat = Array.from({ length: HEATS }, () => new THREE.Vector4());
   const film = pass({
-    tScene: { value: null }, tDepth: { value: null }, tGlow: { value: null }, tShafts: { value: null }, uSunAt: { value: new THREE.Vector3() }, uSun: { value: sunDir }, uHaze: { value: haze }, uInv: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() },
+    tScene: { value: null }, tDepth: { value: null }, tGlow: { value: null }, tShafts: { value: null }, uSunAt: { value: new THREE.Vector3() }, uSun: { value: sunDir }, uHaze: { value: haze }, uTint: tint, uInv: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() },
     uHeat: { value: heat }, uTime: { value: 0 }, uAspect: { value: 1 }, uExposure: { value: 0.62 }, uWet: { value: 0 }
-  }, /* glsl */`uniform sampler2D tScene, tDepth, tGlow, tShafts; uniform vec3 uSunAt, uSun, uHaze, uEye; uniform mat4 uInv; uniform vec4 uHeat[${HEATS}]; uniform float uTime, uAspect, uExposure, uWet;
+  }, /* glsl */`uniform sampler2D tScene, tDepth, tGlow, tShafts; uniform vec3 uSunAt, uSun, uHaze, uEye, uTint; uniform mat4 uInv; uniform vec4 uHeat[${HEATS}]; uniform float uTime, uAspect, uExposure, uWet;
     float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     // Filmic curve (after K. Narkowicz, with a softer toe), on a slightly shared channel mix so that fire turns yellow, not white-red.
     vec3 curve(vec3 c) { c = mat3(0.95, 0.03, 0.02, 0.03, 0.94, 0.03, 0.02, 0.03, 0.95) * c; return clamp(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.46) + 0.14), 0.0, 1.0); }
@@ -46,8 +46,8 @@ export function createPost(renderer, sunDir, haze, { samples = 4 } = {}) {
       vec4 w = uInv * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); vec3 ray = w.xyz / w.w - uEye; float dist = length(ray); ray /= dist; if (z > 0.99999) dist = 9000.0;
       // Haze that glows towards the sun and lies thicker in the valleys.
       float low = exp(-max(uEye.y + ray.y * min(dist, 4000.0) * 0.6, 0.0) / 210.0), air = 1.0 - exp(-dist * 0.000085 * (0.35 + low)), s = max(dot(ray, uSun), 0.0);
-      c += vec3(1.0, 0.62, 0.30) * air * (pow(s, 6.0) * 0.26 + pow(s, 24.0) * 0.30);
-      c = mix(c, vec3(0.50, 0.57, 0.64), z > 0.99999 ? 0.0 : air * 0.20);
+      c += uTint * vec3(1.0, 0.62, 0.30) * air * (pow(s, 6.0) * 0.26 + pow(s, 24.0) * 0.30);
+      c = mix(c, vec3(0.50, 0.57, 0.64) * uTint, z > 0.99999 ? 0.0 : air * 0.20);
       c += texture2D(tGlow, uv).rgb * 0.16 + vec3(1.0, 0.74, 0.42) * texture2D(tShafts, uv).r * uSunAt.z * 0.62;
       c = curve(c * uExposure); c = pow(c, vec3(0.93));
       // Grade: cool shade, warm light, a little more colour, soft corners, grain against banding.

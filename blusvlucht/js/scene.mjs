@@ -17,21 +17,29 @@ const lit = (c, power) => { const v = c.clone().multiplyScalar(power / Math.PI);
 // Sky colour in a direction, shared by the dome and the water's reflection.
 // The clouds are a Blender render of a real volume, wrapped round the horizon.
 const SKY = /* glsl */`
-  uniform vec3 uSun; uniform sampler2D uClouds;
+  uniform vec3 uSun, uTint; uniform float uNight, uGrey; uniform sampler2D uClouds;
   vec3 skyColor(vec3 d) {
     float up = clamp(d.y, 0.0, 1.0), s = max(dot(d, uSun), 0.0);
     vec3 c = mix(vec3(0.80, 0.60, 0.41), vec3(0.40, 0.60, 0.72), smoothstep(0.0, 0.20, up));
     c = mix(c, vec3(0.045, 0.205, 0.44), smoothstep(0.10, 0.80, up));
-    return c + vec3(1.0, 0.55, 0.22) * (pow(s, 6.0) * 0.26 + pow(s, 60.0) * 0.5);
+    c = mix(c, vec3(0.52, 0.53, 0.52) * (0.75 + 0.35 * up), uGrey);
+    return (c + (1.0 - uGrey) * mix(vec3(1.0, 0.55, 0.22), vec3(0.8, 0.9, 1.0), uNight) * (pow(s, 6.0) * 0.26 + pow(s, 60.0) * 0.5)) * uTint;
   }
   vec3 cloudy(vec3 d, float lod) {
     vec3 c = skyColor(d); float el = asin(clamp(d.y, 0.0, 1.0)) / 1.0821;
     vec4 t = textureLod(uClouds, vec2(0.5 + atan(d.x, -d.z) / 6.2831853, 1.0 - el), lod);
     float s = max(dot(d, uSun), 0.0);
     vec3 body = vec3(1.22, 1.0, 0.76) * t.r * t.r * (1.0 + 0.8 * pow(s, 8.0)) + vec3(0.30, 0.36, 0.45) * (0.35 + 0.75 * t.g * t.g);
-    body = mix(body, c, 0.75 * smoothstep(0.30, 0.0, el));
+    body = mix(body, vec3(0.30, 0.32, 0.34) * (0.5 + t.r), uGrey * 0.8); body = mix(body * uTint, c, 0.75 * smoothstep(0.30, 0.0, el));
     return mix(c, body, t.a * smoothstep(1.0, 0.86, el) * smoothstep(0.0, 0.06, el));
   }`;
+// The light of a mission. tint: sky, clouds, smoke and haze; sun and sky: strength on the land.
+const MOODS = {
+  dag: { tint: [1, 1, 1], haze: [0.80, 0.60, 0.41], sun: [1, 1, 1], sky: 1, env: 1, exposure: 1, night: 0 },
+  avond: { tint: [1.0, 0.70, 0.58], haze: [0.92, 0.46, 0.24], sun: [1.02, 0.66, 0.40], sky: 0.78, env: 0.8, exposure: 1.08, night: 0 },
+  nacht: { tint: [0.040, 0.056, 0.105], haze: [0.030, 0.034, 0.050], sun: [0.095, 0.145, 0.25], sky: 0.17, hue: [0.62, 0.95, 1.7], env: 0.11, exposure: 1.8, night: 1 },
+  storm: { tint: [0.50, 0.55, 0.60], haze: [0.36, 0.36, 0.35], sun: [0.34, 0.37, 0.41], sky: 0.72, env: 0.6, exposure: 1.12, night: 0, grey: 0.85 }
+};
 const GLSL = v => v.toFixed(1);
 
 export function createScene(world, art, { share = 1, detail = true, fine = false, near = 300, grass: GRASS = 0, realShade = false, models, smooth = true } = {}) {
@@ -41,11 +49,22 @@ export function createScene(world, art, { share = 1, detail = true, fine = false
   const sun = new THREE.DirectionalLight(SUNLIGHT, SUNPOWER);
   scene.add(hemi, sun, sun.target);
 
+  // Lights along the runway and in the village, for the night.
+  const spots = []; for (let x = -RUNWAY.len / 2; x <= RUNWAY.len / 2; x += 50) for (const s of [-1, 1]) spots.push([RUNWAY.x + x, RUNWAY.h + 0.8, RUNWAY.z + s * (RUNWAY.wid / 2 + 1.5), 1, 0.85, 0.55]);
+  for (const s of [-15, -9, -3, 3, 9, 15]) spots.push([RUNWAY.x - RUNWAY.len / 2 - 6, RUNWAY.h + 0.8, RUNWAY.z + s, 1, 0.1, 0.05], [RUNWAY.x + RUNWAY.len / 2 + 6, RUNWAY.h + 0.8, RUNWAY.z + s, 0.1, 1, 0.3]);
+  for (const h of world.houses) spots.push([h.x + 5, h.y + 4, h.z + 5, 1, 0.6, 0.22]);
+  const bulbs = new THREE.BufferGeometry(); bulbs.setAttribute('position', new THREE.Float32BufferAttribute(spots.flatMap(s => s.slice(0, 3)), 3)); bulbs.setAttribute('color', new THREE.Float32BufferAttribute(spots.flatMap(s => s.slice(3)), 3));
+  const lamps = new THREE.Points(bulbs, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute vec3 color; varying vec3 vC; void main(){ vC = color; vec4 v = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(1400.0 / -v.z, 2.5, 26.0); gl_Position = projectionMatrix * v; gl_Position.z -= 0.02; }',
+    fragmentShader: 'varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC * 1.6, smoothstep(1.0, 0.0, d) * smoothstep(1.0, 0.0, d)); }' }));
+  lamps.frustumCulled = false; lamps.renderOrder = 5; lamps.visible = false; scene.add(lamps);
+
   const time = { value: 0 };
   // r = burnt, g = heat, b = wet; one pixel per forest cell.
   const fireData = new Uint8Array(CELLS * CELLS * 4), fireMap = new THREE.DataTexture(fireData, CELLS, CELLS);
   fireMap.magFilter = fireMap.minFilter = THREE.LinearFilter; fireMap.needsUpdate = true;
-  const shared = { uFire: { value: fireMap }, uTime: time, uNear: { value: new THREE.Vector4(0, -1e5, 0, 0) }, uOwn: { value: realShade ? 1 : 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uLight: { value: art.light }, uSun: { value: SUN }, uSunCol: { value: lit(SUNLIGHT, SUNPOWER) }, uSkyCol: { value: lit(SKYLIGHT, SKYPOWER) }, uGroundCol: { value: lit(BOUNCE, SKYPOWER) } };
+  const uTint = { value: new THREE.Vector3(1, 1, 1) }, uNight = { value: 0 }, uGrey = { value: 0 };
+  const shared = { uTint, uNight, uFire: { value: fireMap }, uTime: time, uNear: { value: new THREE.Vector4(0, -1e5, 0, 0) }, uOwn: { value: realShade ? 1 : 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uLight: { value: art.light }, uSun: { value: SUN }, uSunCol: { value: lit(SUNLIGHT, SUNPOWER) }, uSkyCol: { value: lit(SKYLIGHT, SKYPOWER) }, uGroundCol: { value: lit(BOUNCE, SKYPOWER) } };
   let seen = null, seenVersion = -1;
   function updateFire(fire) {
     if (fire === seen && fire.version === seenVersion) return;
@@ -58,16 +77,19 @@ export function createScene(world, art, { share = 1, detail = true, fine = false
   }
 
   // --- sky
-  const skyUniforms = { uSun: { value: SUN }, uClouds: { value: art.clouds } };
+  const skyUniforms = { uTint, uNight, uGrey, uSun: { value: SUN }, uClouds: { value: art.clouds } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(20000, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 vD; ${SKY}
+    fragmentShader: `varying vec3 vD; ${SKY} ${NOISE}
       void main(){
         vec3 d = normalize(vD), c = cloudy(d, 0.0); float s = dot(d, uSun);
-        c += vec3(1.0, 0.86, 0.6) * smoothstep(0.9992, 0.9997, s) * 9.0;
+        c += vec3(1.0, 0.86, 0.6) * smoothstep(0.9992, 0.9997, s) * mix(9.0, 1.6, uNight) * mix(vec3(1.0), vec3(0.9, 1.05, 1.4), uNight);
+        // Stars, where no cloud hides them.
+        if (uNight > 0.0 && d.y > 0.0) { vec2 q = vec2(atan(d.x, d.z) * 95.0, asin(d.y) * 110.0), id = floor(q); float h = hash(id), size = 0.10 + 0.12 * fract(h * 31.0); vec2 o = fract(q) - 0.5 - (vec2(fract(h * 57.0), fract(h * 91.0)) - 0.5) * 0.6; o.x *= max(d.y * -0.5 + 1.0, 0.4);
+          float cloud = textureLod(uClouds, vec2(0.5 + atan(d.x, -d.z) / 6.2831853, 1.0 - asin(d.y) / 1.0821), 1.0).a; c += uNight * step(0.92, h) * smoothstep(size, 0.0, length(o)) * (0.15 + 0.85 * fract(h * 13.0)) * 0.55 * smoothstep(0.02, 0.25, d.y) * (1.0 - cloud); }
         // Below the horizon only the reflections on the plane see this: sunlit land.
-        c = mix(c, vec3(0.20, 0.17, 0.11), smoothstep(-0.02, -0.25, d.y));
+        c = mix(c, vec3(0.20, 0.17, 0.11) * uTint, smoothstep(-0.02, -0.25, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -146,14 +168,14 @@ export function createScene(world, art, { share = 1, detail = true, fine = false
         vec3 back = cloudy(R, 2.5); float shade = cloudShade(p);
         // Land, trees, smoke and the plane itself, drawn upside down in a second picture.
         if (abs(vW.y - uMirrorY) < 1.0) { vec4 q = uMirrorM * vec4(vW, 1.0); vec2 m = q.xy / q.w + N.xz * vec2(0.16, 0.10) / (1.0 + dist * 0.0012); vec4 r = texture2D(uMirror, clamp(m, 0.002, 0.998)); back = back * (1.0 - r.a) + r.rgb; }
-        vec3 c = mix(deep * (0.62 + 0.55 * w) * mix(0.72, 1.0, shade), back, fres);
-        c += vec3(0.02, 0.17, 0.14) * smoothstep(0.62, 1.1, w) * (0.4 + 0.6 * max(dot(-V.xz, uSun.xz), 0.0));
-        float g = max(dot(R, uSun), 0.0); c += vec3(1.0, 0.72, 0.4) * (pow(g, 420.0) * 7.0 + pow(g, 60.0) * 0.35) * shade;
+        deep *= uTint; vec3 c = mix(deep * (0.62 + 0.55 * w) * mix(0.72, 1.0, shade), back, fres);
+        c += uTint * vec3(0.02, 0.17, 0.14) * smoothstep(0.62, 1.1, w) * (0.4 + 0.6 * max(dot(-V.xz, uSun.xz), 0.0));
+        float g = max(dot(R, uSun), 0.0); c += uTint * vec3(1.0, 0.72, 0.4) * (pow(g, 420.0) * 7.0 + pow(g, 60.0) * 0.35) * shade;
         // Surf that rolls in, and a few white caps.
         float roll = sin(uTime * 0.7 - d * 95.0 + vnoise(p * 0.03) * 6.0), lace = texture2D(uWaves, p / 14.0 + uTime * 0.012).b;
         float foam = smoothstep(0.09, 0.0, d) * inside * smoothstep(0.35, 0.72, lace * 0.8 + 0.22 * roll + 0.14 * smoothstep(0.05, 0.0, d));
         foam = max(foam, smoothstep(1.14, 1.5, w * calm + lace * 0.3) * 0.5 / (1.0 + dist * 0.001));
-        c = mix(c, vec3(0.93, 0.89, 0.82), foam * 0.85);
+        c = mix(c, vec3(0.93, 0.89, 0.82) * uTint, foam * 0.85);
         // The plane's shadow, drawn as two bars: fuselage and wing.
         vec2 q = p - uShadow.xy; float t = uShadow.z; q = vec2(q.x * cos(t) + q.y * sin(t), -q.x * sin(t) + q.y * cos(t)) + slope * 3.0;
         float sh = max(smoothstep(1.0, 0.7, max(abs(q.x) / 15.0, abs(q.y + 1.5) / 2.2)), smoothstep(1.0, 0.7, max(abs(q.x) / 1.8, abs(q.y) / 10.5)));
@@ -194,6 +216,14 @@ export function createScene(world, art, { share = 1, detail = true, fine = false
   }
 
   return {
+    // Hangs the mission's light over the island and says how to expose for it.
+    setMood(name) {
+      const m = MOODS[name] || MOODS.dag, set = (v, c, power, by) => { const q = lit(c, power); v.set(q.x * by[0], q.y * by[1], q.z * by[2]); };
+      uTint.value.set(...m.tint); uNight.value = m.night; uGrey.value = m.grey || 0; HAZE.setRGB(...m.haze); scene.fog.color.copy(HAZE);
+      sun.color.copy(SUNLIGHT); sun.color.r *= m.sun[0]; sun.color.g *= m.sun[1]; sun.color.b *= m.sun[2]; hemi.intensity = SKYPOWER * m.sky; const hue = m.hue || [1, 1, 1], air = hue.map(v => v * m.sky); hemi.color.copy(SKYLIGHT); hemi.color.r *= hue[0]; hemi.color.g *= hue[1]; hemi.color.b *= hue[2];
+      set(shared.uSunCol.value, SUNLIGHT, SUNPOWER, m.sun); set(shared.uSkyCol.value, SKYLIGHT, SKYPOWER, air); set(shared.uGroundCol.value, BOUNCE, SKYPOWER, air);
+      lamps.visible = m.night > 0; return m;
+    },
     scene, sun, hemi, sky, shared, time, updateFire, shadow, thin: woods.thin, grass, uOwn: shared.uOwn, mirror,
     update(camera, plane) {
       sky.position.copy(camera.position); woods.update(camera, seen); grass?.update(camera);
