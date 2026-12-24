@@ -1617,8 +1617,18 @@
     for (const p of projectiles) {
       if (p.dead) continue;
       if (!p.artillery) {
-        ctx.fillStyle = 'rgba(30,28,24,.9)';
-        ctx.beginPath(); ctx.arc(sx(p.x), gy(p.x, p.y) - 1.2 * LIFT * PPM * z(), Math.max(1, 1.4 * z()), 0, 7); ctx.fill();
+        // A musket ball is far too fast to see: a short, faint streak along
+        // its flight reads as a passing shot (no black "flies" between lines).
+        const lift = 1.2 * LIFT * PPM * z(), X = sx(p.x), Y = gy(p.x, p.y) - lift;
+        const tx = p.target?.x ?? p.x, ty = p.target?.y ?? p.y, d = Math.hypot(tx - p.x, ty - p.y);
+        if (d < 1) continue;
+        const back = 0.85 * PPM / d, bx = p.x - (tx - p.x) * back, by = p.y - (ty - p.y) * back;
+        const BX = sx(bx), BY = gy(bx, by) - lift;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(70,64,52,.14)'; ctx.lineWidth = Math.max(1, 0.8 * z());
+        ctx.beginPath(); ctx.moveTo(BX, BY); ctx.lineTo(X, Y); ctx.stroke();
+        ctx.strokeStyle = 'rgba(48,44,36,.38)'; ctx.lineWidth = Math.max(.8, 0.45 * z());
+        ctx.beginPath(); ctx.moveTo((X * 2 + BX) / 3, (Y * 2 + BY) / 3); ctx.lineTo(X, Y); ctx.stroke();
         continue;
       }
       let from = shotFrom.get(p);
@@ -1630,6 +1640,7 @@
       ctx.fillStyle = '#1d1c1a'; ctx.beginPath(); ctx.arc(X, Y - h, r, 0, 7); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(X - r * 0.35, Y - h - r * 0.35, r * 0.35, 0, 7); ctx.fill();
     }
+    ctx.lineCap = 'butt';
   }
   // Where round shot fell (battle-depth-v1): a scorched crater that fades over
   // a minute and a half; fresh, a spray of earth and the ball skipping on.
