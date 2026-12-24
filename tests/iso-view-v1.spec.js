@@ -1435,3 +1435,27 @@ test('iso view: deer and rabbits graze and wander, and bolt from men and gunfire
   await page.waitForFunction(() => { camera.x = __C[0]; camera.y = __C[1]; camera.zoom = 2; return window.__ISO_VIEW_V1__.stats().wildlife >= 1; }, null, { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
+
+test('a musket ball in flight is drawn as a short faint streak, not a black dot', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-streak&view=iso');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(async () => {
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
+    const target = createUnit('britain', 'infantry', tc.x + 330, tc.y + 140);
+    const ball = { x: tc.x + 230, y: tc.y + 140, target, side: 'france', damage: 0, speed: 0, artillery: false, dead: false };
+    camera.x = ball.x; camera.y = ball.y; camera.zoom = 2.4;
+    const X = () => window.__ISO_VIEW_V1__.screenOf(ball.x, ball.y).x;
+    const proto = CanvasRenderingContext2D.prototype, arc = proto.arc, lineTo = proto.lineTo;
+    const near = { arcs: 0, lines: 0 };
+    proto.arc = function (x, ...rest) { if (Math.abs(x - X()) < 0.5) near.arcs++; return arc.call(this, x, ...rest); };
+    proto.lineTo = function (x, ...rest) { if (Math.abs(x - X()) < 0.5) near.lines++; return lineTo.call(this, x, ...rest); };
+    projectiles.push(ball);
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    proto.arc = arc; proto.lineTo = lineTo;
+    ball.dead = true;
+    return near;
+  });
+  expect(r.lines).toBeGreaterThan(0);
+  expect(r.arcs).toBe(0);
+  expect(errors).toEqual([]);
+});
