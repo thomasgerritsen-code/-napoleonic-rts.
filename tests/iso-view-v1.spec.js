@@ -1459,3 +1459,35 @@ test('a musket ball in flight is drawn as a short faint streak, not a black dot'
   expect(r.arcs).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('a musket shot bursts out as a dense powder cloud that opens and thins within a second', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-powder&view=iso');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
+    const u = createUnit('france', 'infantry', tc.x + 300, tc.y + 150), e = createUnit('britain', 'infantry', tc.x + 400, tc.y + 150);
+    for (const a of [u, e]) { a.hp = a.maxHp = 10000; a.reload = 100; a.targetX = a.x; a.targetY = a.y; }
+    camera.x = u.x; camera.y = u.y; camera.zoom = 2.4;
+    let clock = performance.now();
+    const frame = (ms = 1000 / 60) => { clock += ms; renderStableFrameV1(() => {}, clock); };
+    const proto = CanvasRenderingContext2D.prototype, drawImage = proto.drawImage;
+    let densest = 0;
+    proto.drawImage = function (img, ...rest) {
+      if (img?.tagName === 'CANVAS' && img.width === 64 && img.height === 64) densest = Math.max(densest, this.globalAlpha);
+      return drawImage.call(this, img, ...rest);
+    };
+    frame(); u.reload = 0; fire(u, e); u.reload = 100;
+    densest = 0; for (let i = 0; i < 6; i++) frame();
+    const early = densest, shot = __ISO_VIEW_V1__.atmosphere().smoke.some(s => s.musket);
+    for (let i = 0; i < 75; i++) frame();
+    densest = 0; frame();
+    proto.drawImage = drawImage;
+    return { shot, early, late: densest };
+  });
+  expect(r.shot).toBe(true);
+  // Thicker than the drifting smoke (at most 0.4) while the shot is fresh...
+  expect(r.early).toBeGreaterThan(.55);
+  // ...and only the drifting smoke a second later.
+  expect(r.late).toBeLessThanOrEqual(.4);
+  expect(errors).toEqual([]);
+});
