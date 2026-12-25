@@ -1617,6 +1617,47 @@
     }
     ctx.globalAlpha = 1; view.stats.smoke = view.smoke.length; view.stats.smokeDraws = drawn;
   }
+  // ---- birds: now and then a small flock crosses the field, its shadow on the ground ----
+  // Drawing only: three flocks on their own slow cycles, each crossing the view
+  // once per cycle on a heading of its own, then gone for a while. A few strokes
+  // per bird, nothing cached, nothing read from the game but the camera.
+  const flocks = [0, 1, 2].map(i => ({ i, cycle: -1, x: 0, y: 0, dx: 1, dy: 0 }));
+  function drawBirds(now) {
+    view.stats.birds = 0;
+    if (view.overview || z() < .55) return;
+    // Fixed on the map, whatever the zoom: 30 s from one side of a wide view to the other.
+    const speed = 7 * PPM, fly = 30, reach = speed * fly / 2, s = Math.max(3, .5 * PPM * z());
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const f of flocks) {
+      const clock = now + f.i * 37, period = fly + 40 + f.i * 29, cyc = Math.floor(clock / period), age = clock - cyc * period;
+      if (age > fly) continue;
+      if (f.cycle !== cyc) {
+        const a = hash(cyc, 40 + f.i) * Math.PI * 2, side = (hash(cyc, 41 + f.i) - .5) * 50 * PPM;
+        f.cycle = cyc; f.dx = Math.cos(a); f.dy = Math.sin(a);
+        // From just outside the view, across it; the path then stays put on the map.
+        f.x = camera.x - f.dx * reach - f.dy * side; f.y = camera.y - f.dy * reach + f.dx * side;
+      }
+      const go = speed * age, cx = f.x + f.dx * go, cy = f.y + f.dy * go;
+      const n = 5 + Math.floor(hash(cyc, 50 + f.i) * 4), alt = 14 + hash(cyc, 51 + f.i) * 8;
+      for (let k = 0; k < n; k++) {
+        const back = (k * .9 + hash(k, 70 + f.i) * 4) * PPM, aside = (hash(k, 71 + f.i) - .5) * 7 * PPM;
+        const bx = cx - f.dx * back - f.dy * aside, by = cy - f.dy * back + f.dx * aside;
+        const X = sx(bx), G = gy(bx, by), lift = (alt + hash(k, 72 + f.i) * 3 + Math.sin(now * 1.1 + k) * .5) * LIFT * PPM * z(), Y = G - lift;
+        if (X < -40 || X > innerWidth + 40 || Y < -40 || G > innerHeight + 40) continue;
+        // Its shadow, cast a little down-sun on the ground below.
+        ctx.globalAlpha = .16; ctx.fillStyle = "#1c2116";
+        ctx.beginPath(); ctx.ellipse(X + lift * .22, G, s * .7, s * .22, 0, 0, Math.PI * 2); ctx.fill();
+        // Wings: a beat now and then a glide.
+        const glide = Math.sin(now * .6 + k * 1.7) > .35, beat = glide ? .15 : Math.sin(now * (8 + hash(k, 73 + f.i) * 3) + k * 2.1);
+        ctx.globalAlpha = .85; ctx.strokeStyle = "#262522"; ctx.lineWidth = Math.max(1.2, .09 * PPM * z());
+        ctx.beginPath(); ctx.moveTo(X - s, Y - beat * s * .5);
+        ctx.quadraticCurveTo(X - s * .45, Y - s * .3 - beat * s * .2, X, Y);
+        ctx.quadraticCurveTo(X + s * .45, Y - s * .3 - beat * s * .2, X + s, Y - beat * s * .5);
+        ctx.stroke(); view.stats.birds++;
+      }
+    }
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  }
   function drawHitDust(now) {
     view.impacts = view.impacts.filter(p=>now-p.born<(p.wet ? .45 : .65));
     let drawn = 0;
@@ -2346,6 +2387,7 @@
     if (detailed() && !LIGHT) drawChimneySmoke(t);
     drawSmoke(t);
     drawHitDust(t);
+    drawBirds(t);
     // Back to the game canvas for what lies over the scene.
     glFrame.mode = ''; ctx = mainCtx;
     drawFog();
