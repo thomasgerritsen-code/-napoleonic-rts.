@@ -1520,3 +1520,31 @@ test('now and then a small flock of birds crosses the field, drawn only, and not
   expect(r.same).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('light catches the river current: pale ripples drift downstream, only on the water and not in Overzicht', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-glints&view=iso');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const c = WATER_CROSSINGS_V067[0], R = __RIVER_GEOMETRY_V296__;
+    camera.x = c.x; camera.y = c.y + 200; camera.zoom = 1.8;
+    const proto = CanvasRenderingContext2D.prototype, quad = proto.quadraticCurveTo;
+    let bows = [];
+    proto.quadraticCurveTo = function (cx, cy, x, y) { bows.push([cx, cy]); return quad.apply(this, arguments); };
+    const frame = s => { bows = []; renderStableFrameV1(() => {}, s * 1000); return { n: __ISO_VIEW_V1__.stats().riverGlints || 0, bows: bows.slice() }; };
+    const a = frame(100), b = frame(100.5);
+    // The ripples lie within the river's open water (a passing bird's wings are curves too).
+    const toWorld = (px, py) => ({ x: (px - innerWidth / 2) / camera.zoom + camera.x, y: (py - innerHeight / 2) / (camera.zoom * .5) + camera.y });
+    const wide = a.bows.map(([x, y]) => { const w = toWorld(x, y); return Math.abs(w.x - R.centerAt(w.y)) / RIVER_NAV_HALF_WIDTH_V067; });
+    camera.x = c.x + 2500; const far = frame(100).n;
+    camera.x = c.x; document.querySelector('#isoOverviewToggle').click(); const over = frame(100).n;
+    proto.quadraticCurveTo = quad;
+    return { first: a.n, moved: JSON.stringify(a.bows) !== JSON.stringify(b.bows), onWater: wide.filter(d => d < .6).length, far, over, overviewOn: !!__ISO_VIEW_V1__.stats().overview };
+  });
+  expect(r.first).toBeGreaterThan(10);
+  expect(r.moved).toBe(true);
+  expect(r.onWater).toBeGreaterThanOrEqual(r.first);
+  expect(r.far).toBe(0);
+  expect(r.overviewOn).toBe(true);
+  expect(r.over).toBe(0);
+  expect(errors).toEqual([]);
+});
