@@ -1548,3 +1548,27 @@ test('light catches the river current: pale ripples drift downstream, only on th
   expect(r.over).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('riders going fast over dry ground kick up dust; standing horses and wet ground do not', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-hoofdust&view=iso');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
+    const x0 = tc.x + 160, y0 = tc.y + 260;
+    const riders = [0, 1, 2, 3].map(i => createUnit('france', 'cavalry', x0 + i * 26, y0));
+    camera.x = x0 + 200; camera.y = y0; camera.zoom = 1.6;
+    let clock = 50;
+    // The game is paused in this test: the riders are moved by hand, 100 px a second.
+    const run = (seconds, speed) => { let most = 0; for (let i = 0; i < seconds * 30; i++) { clock += 1 / 30; for (const u of riders) { u.x += speed / 30; u.targetX = u.x; u.targetY = u.y; } renderStableFrameV1(() => {}, clock * 1000); most = Math.max(most, __ISO_VIEW_V1__.stats().hoofDust || 0); } return most; };
+    __WEATHER_V1__?.setWetness?.(0);
+    const standing = run(1.5, 0), galloping = run(1.5, 100);
+    run(1.5, 0); const settled = __ISO_VIEW_V1__.stats().hoofDust || 0;
+    __WEATHER_V1__?.setWetness?.(1); const wet = run(1.5, 100);
+    return { standing, galloping, settled, wet };
+  });
+  expect(r.standing).toBe(0);
+  expect(r.galloping).toBeGreaterThan(4);
+  expect(r.settled).toBe(0);
+  expect(r.wet).toBe(0);
+  expect(errors).toEqual([]);
+});
