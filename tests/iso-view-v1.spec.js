@@ -1491,3 +1491,32 @@ test('a musket shot bursts out as a dense powder cloud that opens and thins with
   expect(r.late).toBeLessThanOrEqual(.4);
   expect(errors).toEqual([]);
 });
+
+test('now and then a small flock of birds crosses the field, drawn only, and not in Overzicht', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-birds&view=iso');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
+    camera.x = tc.x + 150; camera.y = tc.y + 40; camera.zoom = 1.4;
+    const before = JSON.stringify(units.map(u => [u.x, u.y, u.hp]));
+    // The flocks follow the frame clock: step it through a few minutes.
+    let seen = 0, most = 0, frames = 0;
+    for (let c = 5; c < 400; c += .5) {
+      renderStableFrameV1(() => {}, c * 1000); frames++;
+      const n = __ISO_VIEW_V1__.stats().birds || 0;
+      if (n) seen++; most = Math.max(most, n);
+    }
+    document.querySelector('#isoOverviewToggle').click();
+    let overview = 0;
+    if (__ISO_VIEW_V1__.stats().overview) for (let c = 5; c < 400; c += 2) { renderStableFrameV1(() => {}, c * 1000); overview += __ISO_VIEW_V1__.stats().birds || 0; }
+    return { seen, most, frames, overview, overviewOn: !!__ISO_VIEW_V1__.stats().overview, same: before === JSON.stringify(units.map(u => [u.x, u.y, u.hp])) };
+  });
+  // Seen now and then, never all the time, and only a handful at once.
+  expect(r.seen).toBeGreaterThan(0);
+  expect(r.seen).toBeLessThan(r.frames * .6);
+  expect(r.most).toBeLessThanOrEqual(8);
+  expect(r.overviewOn).toBe(true);
+  expect(r.overview).toBe(0);
+  expect(r.same).toBe(true);
+  expect(errors).toEqual([]);
+});
