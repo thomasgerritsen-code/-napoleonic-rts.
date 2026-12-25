@@ -1576,14 +1576,14 @@
     // Powder smoke (p0..p2): three shapes so a volley is not a row of twins,
     // a faint grey-blue tint, and lobes kept inside the canvas (no cut edge).
     const powder = kind[0] === 'p' || kind === 'b', v = kind === 'b' ? 4 : powder ? +kind[1] + 1 : 0;
-    const color = kind === 'mud' ? '77,66,47' : kind === 'hoof' ? '206,190,158' : dust ? '163,139,101' : kind === 'b' ? '208,208,201' : powder ? '222,223,219' : '237,235,225';
+    const color = kind === 'soot' ? '92,88,84' : kind === 'flame' ? '255,158,52' : kind === 'mud' ? '77,66,47' : kind === 'hoof' ? '206,190,158' : dust ? '163,139,101' : kind === 'b' ? '208,208,201' : powder ? '222,223,219' : '237,235,225';
     // A few soft lobes are baked once instead of redrawn for every cloud.
     for (let i = 0; i < (powder ? 7 : 5); i++) {
       const x = powder ? 21 + hash(i,3+v*11)*22 : 20 + hash(i,3)*24, y = powder ? 23 + hash(i,8+v*11)*18 : 20 + hash(i,8)*24;
       const r = powder ? Math.min(x, 64 - x, y, 64 - y, 11 + hash(i,9+v*11)*9) : 17 + hash(i,9)*8;
       const grad = g.createRadialGradient(x,y,1,x,y,r);
       // The muzzle burst (b) is dense at its heart: it has to hide the sprite's bright disc.
-      const core = kind === 'b' ? .9 : kind === 'hoof' ? .62 : dust ? .42 : .48, mid = kind === 'b' ? .42 : .18;
+      const core = kind === 'b' || kind === 'flame' ? .9 : kind === 'soot' ? .72 : kind === 'hoof' ? .62 : dust ? .42 : .48, mid = kind === 'b' ? .42 : .18;
       grad.addColorStop(0,`rgba(${color},${core})`); grad.addColorStop(.5,`rgba(${color},${mid})`); grad.addColorStop(1,`rgba(${color},0)`);
       g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);
     }
@@ -1693,6 +1693,57 @@
       }
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  }
+  // ---- a building badly knocked about smokes, and near its end it burns ----
+  // Drawing only, from the building's own hit points: below 60% a column of
+  // dark smoke rises from the roof and drifts downwind, thicker the worse it
+  // is; below 30% small flames flicker at the eaves. A fixed set of puffs a
+  // building moved by the clock (no state); buildings still going up, out of
+  // sight of the French, or off screen draw nothing.
+  function drawBuildingDamage(now) {
+    view.stats.damageSmoke = view.stats.damageFlames = 0;
+    if (z() < .45) return;
+    const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 }, soot = puff('soot'), flame = puff('flame');
+    const thin = view.overview ? .5 : 1, wx = Math.max(-1, Math.min(1, wind.x)), wy = Math.max(-1, Math.min(1, wind.y));
+    for (const b of buildings) {
+      if (b.dead || b.complete === false || !(b.maxHp > 0)) continue;
+      const health = b.hp / b.maxHp; if (!(health < .6)) continue;
+      if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) continue;
+      const X = sx(b.x), G = gy(b.x, b.y), roof = Math.max(b.w || 40, b.h || 40) * z() * .55;
+      if (X < -200 || X > innerWidth + 200 || G < -60 || G - roof > innerHeight + 60) continue;
+      const bad = Math.min(1, (.6 - health) / .45), n = 5 + Math.round(bad * 6), seed = hash(b.id || 0, 77);
+      for (let i = 0; i < n; i++) {
+        const age = (now * (.22 + seed * .06) + i / n + seed) % 1, rise = age * (5 + bad * 4) * PPM;
+        const ox = (hash(i, 78) - .5) * (b.w || 40) * .3;
+        const px = b.x + ox + wx * rise * .9, py = b.y + wy * rise * .9;
+        const r = (.9 + age * 3) * PPM * z() * (.8 + bad * .4);
+        const Y = gy(px, py) - roof - rise * LIFT * z() * .5;
+        ctx.globalAlpha = Math.min(1, .55 + bad * .4) * Math.sin(Math.min(1, age * 5) * Math.PI / 2) * (1 - age * .85) * thin;
+        ctx.drawImage(soot, sx(px) - r, Y - r * .8, r * 2, r * 1.6); view.stats.damageSmoke++;
+      }
+      if (health < .3 && !view.overview) {
+        // Tongues of flame: a glow, then pointed licks that flicker.
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 4; i++) {
+          const f = .6 + .4 * Math.sin(now * (8 + i * 2.7) + seed * 20 + i * 2), ox = (hash(i, 79 + (b.id || 0)) - .5) * (b.w || 40) * .5 * z();
+          const fx = X + ox, fy = G - roof * (.55 + hash(i, 80) * .25), hgt = (.7 + f * .7 + hash(i, 81) * .6) * PPM * z(), wid = (.16 + hash(i, 82) * .1) * PPM * z();
+          ctx.globalAlpha = .3 * f; ctx.drawImage(flame, fx - wid * 3, fy - hgt * .7, wid * 6, hgt * 1.2);
+          const lean = Math.sin(now * 3.3 + i) * wid * .9 + wx * wid * 1.5;
+          const tongue = (w, h, c0, c1) => {
+            const grad = ctx.createLinearGradient(fx, fy, fx, fy - h);
+            grad.addColorStop(0, c0); grad.addColorStop(.5, c1); grad.addColorStop(1, 'rgba(200,50,10,0)');
+            ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(fx - w, fy + w * .4);
+            ctx.bezierCurveTo(fx - w * 1.2, fy - h * .35, fx + lean * .4 - w * .5, fy - h * .7, fx + lean, fy - h);
+            ctx.bezierCurveTo(fx + lean * .4 + w * .5, fy - h * .7, fx + w * 1.2, fy - h * .35, fx + w, fy + w * .4); ctx.closePath(); ctx.fill();
+          };
+          ctx.globalAlpha = .85; tongue(wid, hgt, 'rgba(255,150,40,.9)', 'rgba(235,80,20,.65)');
+          ctx.globalAlpha = .9; tongue(wid * .5, hgt * .6, 'rgba(255,245,200,.95)', 'rgba(255,200,80,.7)');
+          view.stats.damageFlames++;
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+    ctx.globalAlpha = 1;
   }
   // ---- dust behind riders: a horse going fast over dry ground kicks up a trail ----
   // Drawing only. Each rider's pace is read from where it was a moment ago (a
@@ -2464,6 +2515,7 @@
     if (detailed() && !LIGHT) drawChimneySmoke(t);
     drawSmoke(t);
     drawHitDust(t);
+    drawBuildingDamage(t);
     drawHoofDust(t);
     drawBirds(t);
     // Back to the game canvas for what lies over the scene.
