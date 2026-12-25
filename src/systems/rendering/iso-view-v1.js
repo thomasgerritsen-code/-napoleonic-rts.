@@ -1617,6 +1617,42 @@
     }
     ctx.globalAlpha = 1; view.stats.smoke = view.smoke.length; view.stats.smokeDraws = drawn;
   }
+  // ---- the river: light catching the current, drifting downstream ----
+  // Short pale glints on the open water (the blue middle of the river, inside
+  // the shallows), fastest midstream and slower by the banks, each one
+  // brightening and fading as it goes. They lie on the ground under the
+  // bridges, boats and men. A fixed grid moved by the clock: no state kept.
+  const GLINT_LANES = [-.38, -.25, -.12, 0, .12, .25, .38], GLINT_GAP = 40;
+  function drawRiverGlints(now) {
+    view.stats.riverGlints = 0;
+    const R = global.__RIVER_GEOMETRY_V296__, half = typeof RIVER_NAV_HALF_WIDTH_V067 === 'number' ? RIVER_NAV_HALF_WIDTH_V067 : 0;
+    if (!R || !half || view.overview || z() < .5) return;
+    const W = frameWidth || innerWidth, H = frameHeight || innerHeight, zz = z();
+    const ya = camera.y + (-80 - H / 2) / (zz * SQ), yb = camera.y + (H + 160 - H / 2) / (zz * SQ);
+    const mid = R.centerAt(camera.y), reachX = (W / 2 + 200) / zz + Math.abs(R.centerAt(ya) - R.centerAt(yb));
+    if (Math.abs(mid - camera.x) > reachX) return;
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#e4f0f4'; ctx.lineWidth = Math.max(1, .06 * PPM * zz);
+    GLINT_LANES.forEach((u, lane) => {
+      const speed = 13 + 20 * Math.pow(1 - Math.abs(u) / .45, 1.4), run = now * speed;
+      const off = hash(lane, 90) * GLINT_GAP;
+      for (let k = Math.floor((ya - run - off) / GLINT_GAP); ; k++) {
+        const y = k * GLINT_GAP + off + run; if (y > yb) break;
+        // A glint keeps its k as it drifts, so it keeps its look.
+        const h = hash(k, 91 + lane), h2 = hash(k, 92 + lane);
+        if (h < .35) continue;
+        const x = R.centerAt(y) + (u + (h2 - .5) * .1) * half, t = R.tangentAt(y);
+        const X = sx(x), Y = gy(x, y); if (X < -30 || X > W + 30 || Y < -30 || Y > H + 30) continue;
+        const a = .26 * Math.max(0, Math.sin(now * (1.1 + h * 1.3) + h2 * 9));
+        if (a < .03) continue;
+        // A small ripple across the flow, bowed downstream.
+        const w = (.18 + h2 * .26) * PPM, bow = .1 * PPM, nx = -t.y, ny = t.x;
+        const ax = x - nx * w, ay = y - ny * w, bx = x + nx * w, by = y + ny * w, cx = x + t.x * bow, cy = y + t.y * bow;
+        ctx.globalAlpha = a; ctx.beginPath(); ctx.moveTo(sx(ax), gy(ax, ay)); ctx.quadraticCurveTo(sx(cx), gy(cx, cy), sx(bx), gy(bx, by)); ctx.stroke();
+        view.stats.riverGlints++;
+      }
+    });
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  }
   // ---- birds: now and then a small flock crosses the field, its shadow on the ground ----
   // Drawing only: three flocks on their own slow cycles, each crossing the view
   // once per cycle on a heading of its own, then gone for a while. A few strokes
@@ -2220,6 +2256,7 @@
     if (!LIGHT) drawWetGround(t);
     drawTrenchBeds(t);
     drawCraters();
+    drawRiverGlints(t);
     const k = spriteK(), seen = new Set(), list = [], trackWetness = Math.max(weather()?.wetness || 0,(seasonState()?.snow || 0)*.8);
     // The faint rings in the side's colour under every man, horse and gun lie on
     // the ground under everything: gathered into one path a side, filled once.
