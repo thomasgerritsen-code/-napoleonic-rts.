@@ -1572,18 +1572,18 @@
   function puff(kind) {
     if (PUFFS[kind]) return PUFFS[kind];
     const c = document.createElement('canvas'); c.width = c.height = 64;
-    const g = c.getContext('2d'), dust = kind === 'dust' || kind === 'mud';
+    const g = c.getContext('2d'), dust = kind === 'dust' || kind === 'mud' || kind === 'hoof';
     // Powder smoke (p0..p2): three shapes so a volley is not a row of twins,
     // a faint grey-blue tint, and lobes kept inside the canvas (no cut edge).
     const powder = kind[0] === 'p' || kind === 'b', v = kind === 'b' ? 4 : powder ? +kind[1] + 1 : 0;
-    const color = kind === 'mud' ? '77,66,47' : dust ? '163,139,101' : kind === 'b' ? '208,208,201' : powder ? '222,223,219' : '237,235,225';
+    const color = kind === 'mud' ? '77,66,47' : kind === 'hoof' ? '206,190,158' : dust ? '163,139,101' : kind === 'b' ? '208,208,201' : powder ? '222,223,219' : '237,235,225';
     // A few soft lobes are baked once instead of redrawn for every cloud.
     for (let i = 0; i < (powder ? 7 : 5); i++) {
       const x = powder ? 21 + hash(i,3+v*11)*22 : 20 + hash(i,3)*24, y = powder ? 23 + hash(i,8+v*11)*18 : 20 + hash(i,8)*24;
       const r = powder ? Math.min(x, 64 - x, y, 64 - y, 11 + hash(i,9+v*11)*9) : 17 + hash(i,9)*8;
       const grad = g.createRadialGradient(x,y,1,x,y,r);
       // The muzzle burst (b) is dense at its heart: it has to hide the sprite's bright disc.
-      const core = kind === 'b' ? .9 : dust ? .42 : .48, mid = kind === 'b' ? .42 : .18;
+      const core = kind === 'b' ? .9 : kind === 'hoof' ? .62 : dust ? .42 : .48, mid = kind === 'b' ? .42 : .18;
       grad.addColorStop(0,`rgba(${color},${core})`); grad.addColorStop(.5,`rgba(${color},${mid})`); grad.addColorStop(1,`rgba(${color},0)`);
       g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);
     }
@@ -1693,6 +1693,46 @@
       }
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  }
+  // ---- dust behind riders: a horse going fast over dry ground kicks up a trail ----
+  // Drawing only. Each rider's pace is read from where it was a moment ago (a
+  // sample every quarter second), and a moving rider leaves a soft puff of dry
+  // earth behind it every so often; the puffs swell, lift a little and fade.
+  // None on wet or snowy ground (that leaves hoof prints instead), on water,
+  // or in Overzicht; a fixed ring of puffs, fewer in light mode.
+  const hoofDust = { at: new Map(), puffs: [], next: new Map() };
+  const HOOF_DUST_LIFE = 1.1;
+  function drawHoofDust(now) {
+    const D = hoofDust, cap = LIGHT ? 48 : 110, w = weather(), wet = Math.max(w?.wetness || 0, (seasonState()?.snow || 0) * 1.5);
+    const dry = wet < .3 && !view.overview && z() >= .5;
+    if (dry) for (const u of units) {
+      if (u.dead || u.type !== 'cavalry') continue;
+      if (u.side !== 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(u)) continue;
+      const X = sx(u.x); if (X < -60 || X > innerWidth + 60) continue;
+      const Y = gy(u.x, u.y); if (Y < -60 || Y > innerHeight + 80) continue;
+      let a = D.at.get(u.id);
+      if (!a || now - a.t > .6 || now < a.t) { D.at.set(u.id, { x: u.x, y: u.y, t: now, v: 0, hx: 0, hy: 0 }); continue; }
+      if (now - a.t >= .25) { const dx = u.x - a.x, dy = u.y - a.y, d = Math.hypot(dx, dy); a.v = d / (now - a.t); if (d > 1) { a.hx = dx / d; a.hy = dy / d; } a.x = u.x; a.y = u.y; a.t = now; }
+      if (a.v < 45) continue;
+      if (typeof riverHitV067 === 'function' && typeof RIVER_NAV_HALF_WIDTH_V067 === 'number') { const h = riverHitV067(u.x, u.y); if (h && h.distance < RIVER_NAV_HALF_WIDTH_V067) continue; }
+      if (now < (D.next.get(u.id) || 0)) continue;
+      // Faster riders raise more: a puff every 0.32 s at a trot, 0.16 s at a gallop.
+      const pace = Math.min(1, (a.v - 45) / 60), seed = hash(u.id, Math.floor(now * 7));
+      D.next.set(u.id, now + .32 - pace * .16 + seed * .05);
+      D.puffs.push({ x: u.x - a.hx * .9 * PPM + (seed - .5) * .5 * PPM, y: u.y - a.hy * .9 * PPM, born: now, seed, k: .55 + pace * .45 });
+      if (D.puffs.length > cap) D.puffs.splice(0, D.puffs.length - cap);
+    }
+    if (D.at.size > 400) D.at.clear();
+    D.puffs = D.puffs.filter(p => now - p.born < HOOF_DUST_LIFE && now >= p.born);
+    let drawn = 0; const img = puff('hoof');
+    for (const p of D.puffs) {
+      const age = (now - p.born) / HOOF_DUST_LIFE, r = (.6 + age * 1.4) * PPM * z() * (.85 + p.seed * .3);
+      const X = sx(p.x), Y = gy(p.x, p.y) - (.15 + age * .5) * LIFT * PPM * z();
+      if (X + r < 0 || X - r > innerWidth || Y + r < 0 || Y - r > innerHeight) continue;
+      ctx.globalAlpha = Math.min(1, .95 * p.k) * Math.sin(Math.min(1, age * 4) * Math.PI / 2) * (1 - age);
+      ctx.drawImage(img, X - r, Y - r * .6, r * 2, r * 1.2); drawn++;
+    }
+    ctx.globalAlpha = 1; view.stats.hoofDust = drawn;
   }
   function drawHitDust(now) {
     view.impacts = view.impacts.filter(p=>now-p.born<(p.wet ? .45 : .65));
@@ -2424,6 +2464,7 @@
     if (detailed() && !LIGHT) drawChimneySmoke(t);
     drawSmoke(t);
     drawHitDust(t);
+    drawHoofDust(t);
     drawBirds(t);
     // Back to the game canvas for what lies over the scene.
     glFrame.mode = ''; ctx = mainCtx;
