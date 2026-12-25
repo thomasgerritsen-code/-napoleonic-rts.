@@ -1572,3 +1572,25 @@ test('riders going fast over dry ground kick up dust; standing horses and wet gr
   expect(r.wet).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('a badly damaged building smokes and near its end burns; a whole one and a site going up do not', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-burning&view=iso');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
+    camera.x = tc.x; camera.y = tc.y; camera.zoom = 1.6;
+    let clock = 40;
+    const look = hp => { tc.hp = tc.maxHp * hp; clock += .5; renderStableFrameV1(() => {}, clock * 1000); const s = __ISO_VIEW_V1__.stats(); return { smoke: s.damageSmoke, flames: s.damageFlames }; };
+    const whole = look(1), hurt = look(.45), burning = look(.15);
+    const complete = tc.complete; tc.complete = false; const site = look(.15); tc.complete = complete;
+    tc.hp = tc.maxHp;
+    return { whole, hurt, burning, site };
+  });
+  expect(r.whole).toEqual({ smoke: 0, flames: 0 });
+  expect(r.hurt.smoke).toBeGreaterThan(0);
+  expect(r.hurt.flames).toBe(0);
+  expect(r.burning.smoke).toBeGreaterThan(r.hurt.smoke);
+  expect(r.burning.flames).toBeGreaterThan(0);
+  expect(r.site).toEqual({ smoke: 0, flames: 0 });
+  expect(errors).toEqual([]);
+});
