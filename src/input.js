@@ -151,13 +151,22 @@
   const ISO_VIEW_PENDING = () => /(?:^|[?&])view=iso(?:&|$)/.test(location.search) && !window.__ISO_VIEW_V1__;
   // Lichte modus on a phone: 30 frames a second (half the drawing, cooler and
   // longer on the battery; the simulation keeps its own clock). ?fps=60 lifts it.
+  // On a computer it draws 30 a second too while the view stands still, and at
+  // full rate while the camera moves (and 0.4 s after), where smoothness shows:
+  // half the work for the graphics chip most of the time, panning as before.
   const FRAME_CAP_MS = window.__LIGHT_MODE__?.on && new URLSearchParams(location.search).get('fps') !== '60' ? 1000 / 30 : 0;
-  let lastFrameAt = 0;
-  window.__NRTS_FRAME_CAP__ = () => FRAME_CAP_MS && window.__MOBILE_RENDER_BUDGET_V1__?.state?.()?.mobile ? Math.round(1000 / FRAME_CAP_MS) : 0;
+  let lastFrameAt = 0, cameraSeen = '', cameraMovingUntil = 0;
+  const cameraMoving = now => {
+    const key = `${camera.x.toFixed(1)},${camera.y.toFixed(1)},${camera.zoom.toFixed(3)}`;
+    if (key !== cameraSeen) { cameraSeen = key; cameraMovingUntil = now + 400; }
+    return now < cameraMovingUntil;
+  };
+  const frameCapped = now => FRAME_CAP_MS > 0 && (window.__MOBILE_RENDER_BUDGET_V1__?.state?.()?.mobile || !cameraMoving(now));
+  window.__NRTS_FRAME_CAP__ = () => frameCapped(performance.now()) ? Math.round(1000 / FRAME_CAP_MS) : 0;
   function frame(now) {
     // The dedicated simulation is stepped by its server clock and never draws.
     if (window.__NRTS_SERVER__) return;
-    if (FRAME_CAP_MS && window.__MOBILE_RENDER_BUDGET_V1__?.state?.()?.mobile && now - lastFrameAt < FRAME_CAP_MS - 4) { requestAnimationFrame(frame); return; }
+    if (frameCapped(now) && now - lastFrameAt < FRAME_CAP_MS - 4) { requestAnimationFrame(frame); return; }
     lastFrameAt = now;
     window.__NRTS_FRAMES__ = (window.__NRTS_FRAMES__ || 0) + 1;   // frames drawn (tests)
     const frameStartedAt = performance.now();
