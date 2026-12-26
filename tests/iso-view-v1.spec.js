@@ -1594,3 +1594,25 @@ test('a badly damaged building smokes and near its end burns; a whole one and a 
   expect(r.site).toEqual({ smoke: 0, flames: 0 });
   expect(errors).toEqual([]);
 });
+
+test('in autumn leaves come down from the broadleaf trees; not in spring, not in Overzicht', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-leaves&view=iso');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter'), was = elapsed, season = __SEASONS_V1__.config.seasonSeconds;
+    camera.x = tc.x + 200; camera.y = tc.y - 120; camera.zoom = 2;
+    const look = (at, clock) => { elapsed = at; renderStableFrameV1(() => {}, clock * 1000); return { key: __SEASONS_V1__.state().key, leaves: __ISO_VIEW_V1__.stats().leaves || 0 }; };
+    const spring = look(season * .3, 10), autumn = look(season * 2.3, 11), later = look(season * 2.3, 11.5);
+    document.querySelector('#isoOverviewToggle').click(); const overview = look(season * 2.3, 12);
+    document.querySelector('#isoOverviewToggle').click(); elapsed = was;
+    return { spring, autumn, later, overview };
+  });
+  expect(r.spring.key).toBe('spring');
+  expect(r.spring.leaves).toBe(0);
+  expect(r.autumn.key).toBe('autumn');
+  expect(r.autumn.leaves).toBeGreaterThan(10);
+  expect(r.autumn.leaves).toBeLessThanOrEqual(80);
+  expect(r.later.leaves).toBeGreaterThan(10);
+  expect(r.overview.leaves).toBe(0);
+  expect(errors).toEqual([]);
+});

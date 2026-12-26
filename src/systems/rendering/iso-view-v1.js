@@ -1694,6 +1694,51 @@
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   }
+  // ---- autumn: leaves come down from the broadleaf trees ----
+  // Drawing only. In autumn (fading in and out with the season's blend) two in
+  // five broadleaf trees in view lets a few leaves go: each falls from the
+  // crown over a few seconds, swinging and turning, carried a little downwind,
+  // in a russet, ochre or yellow of its own. A fixed cycle per leaf moved by
+  // the clock: no state; capped, and none in Overzicht or far zoomed out.
+  const LEAF_TREES = new Set(['oak', 'beech', 'birch', 'poplar', 'willow', 'hazel']);
+  const LEAF_COLOURS = ['#f0c23c', '#e39a2c', '#d65a28', '#f5d860', '#c2402a'];
+  function drawFallingLeaves(now) {
+    view.stats.leaves = 0;
+    const S = seasonState(); if (!S || view.overview || z() < .8) return;
+    const autumn = S.key === 'autumn' ? 1 - S.blend : S.next === 'autumn' ? S.blend : 0;
+    if (autumn < .05) return;
+    const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 };
+    const wx = Math.max(-1, Math.min(1, wind.x)), wy = Math.max(-1, Math.min(1, wind.y)), cap = LIGHT ? 40 : 80, zz = z();
+    const size = Math.max(1.4, .12 * PPM * zz);
+    const fall = (x, y, kind, scale) => {
+      if (view.stats.leaves >= cap || !LEAF_TREES.has(kind)) return;
+      const th = hash(Math.round(x), Math.round(y));
+      if (th > .4 * autumn) return;
+      // The trees stand in miniature (spriteK): their crowns are 3 to 5 m up on screen.
+      const crown = (2.6 + th * 2.2) * (scale || .6) / .6;
+      for (let j = 0; j < 3; j++) {
+        const period = 4 + hash(j, Math.round(x) + 5) * 3, age = ((now + th * 40 + j * period * .5) % period) / period;
+        const drift = age * crown * 1.3 * PPM, swing = Math.sin(age * 9 + j * 2 + th * 20) * .5 * PPM;
+        const lx = x + (hash(j, Math.round(y)) - .5) * 1.6 * PPM + wx * drift + wy * swing, ly = y + wy * drift * .5 - wx * swing * .3;
+        const X = sx(lx), Y = gy(lx, ly) - (1 - age) * crown * LIFT * PPM * zz;
+        if (X < -10 || X > innerWidth + 10 || Y < -10 || Y > innerHeight + 10) continue;
+        const turn = Math.sin(now * (3 + j) + th * 30);
+        ctx.globalAlpha = Math.min(1, (1 - age) * 4) * Math.min(1, age * 8) * .95;
+        ctx.fillStyle = LEAF_COLOURS[Math.floor(th * 97 + j) % LEAF_COLOURS.length];
+        ctx.beginPath(); ctx.ellipse(X, Y, size, size * (.25 + .45 * Math.abs(turn)), turn * 1.2, 0, Math.PI * 2); ctx.fill();
+        view.stats.leaves++;
+      }
+    };
+    // The woods, and the trees standing as wood to be cut.
+    for (const tr of treesInView()) if (!felled.has(tr)) fall(tr.x, tr.y, tr.kind, tr.scale);
+    for (const r of (typeof resources !== 'undefined' ? resources : [])) {
+      if (r.type !== 'wood' || r.dead || r.amount <= 0 || r.deposit) continue;
+      const X = sx(r.x); if (X < -150 || X > innerWidth + 150) continue;
+      const Y = gy(r.x, r.y); if (Y < -30 || Y > innerHeight + 260) continue;
+      fall(r.x, r.y, tree(['oak', 'beech', 'birch', 'pine', 'spruce', 'oak', 'poplar'][Math.floor(hash(r.id, 3) * 7)]), .55 + hash(r.id, 5) * .25);
+    }
+    ctx.globalAlpha = 1;
+  }
   // ---- a building badly knocked about smokes, and near its end it burns ----
   // Drawing only, from the building's own hit points: below 60% a column of
   // dark smoke rises from the roof and drifts downwind, thicker the worse it
@@ -2515,6 +2560,7 @@
     if (detailed() && !LIGHT) drawChimneySmoke(t);
     drawSmoke(t);
     drawHitDust(t);
+    drawFallingLeaves(t);
     drawBuildingDamage(t);
     drawHoofDust(t);
     drawBirds(t);
