@@ -107,3 +107,30 @@ test('light mode on a phone: 1.25 pixels a point and 30 frames a second (?fps=60
     await context.close();
   }
 });
+
+test('light mode on a computer: 30 frames a second while the view stands still, full rate while the camera moves', async ({ browser }) => {
+  for (const [query, capped] of [['licht=1', true], ['licht=1&fps=60', false], ['licht=0', false]]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = await context.newPage();
+    await page.goto('/play.html?view=iso&mode=singleplayer&' + query);
+    await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().assets.ready);
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(async () => {
+      const rate = async (ms, step) => {
+        const f0 = window.__NRTS_FRAMES__, t0 = performance.now();
+        while (performance.now() - t0 < ms) { if (step) step(); await new Promise(res => requestAnimationFrame(res)); }
+        return (window.__NRTS_FRAMES__ - f0) / ((performance.now() - t0) / 1000);
+      };
+      const still = await rate(1500), capStill = window.__NRTS_FRAME_CAP__();
+      let dx = 0; const moving = await rate(1500, () => { camera.x += (dx = -dx || 2); });
+      return { still, moving, capStill, mobile: window.__MOBILE_RENDER_BUDGET_V1__.state().mobile };
+    });
+    expect(r.mobile).toBe(false);
+    expect(r.capStill).toBe(capped ? 30 : 0);
+    if (capped) {
+      expect(r.still).toBeLessThan(34);
+      expect(r.moving).toBeGreaterThan(r.still * 1.4);
+    }
+    await context.close();
+  }
+});
