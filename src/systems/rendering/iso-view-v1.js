@@ -1653,6 +1653,53 @@
     });
     ctx.globalAlpha = 1; ctx.lineCap = 'butt';
   }
+  // ---- rain on water: rings spread where the drops land on the river and puddles ----
+  // Drawing only, in light mode too (the falling streaks are not drawn there,
+  // so this is how rain shows on the ground). Each ring slot lands somewhere new
+  // every cycle (a hash of slot and cycle), spreads and fades within a second.
+  // On the open water of the river in view and in the puddles of soaked ground
+  // (the same fixed scatter the ground picture bakes); none in snow, in
+  // Overzicht or far zoomed out.
+  function drawRainRings(now) {
+    view.stats.rainRings = 0;
+    const w = weather(), snow = seasonState()?.snow || 0, rain = (w?.rain || 0) * (1 - snow);
+    if (rain < .05 || view.overview || z() < .6) return;
+    const zz = z(), W = frameWidth || innerWidth, H = frameHeight || innerHeight, cap = Math.round((LIGHT ? 40 : 80) * Math.min(1, rain * 1.4));
+    ctx.strokeStyle = '#dfe9ef'; ctx.lineWidth = Math.max(.8, .05 * PPM * zz);
+    const ring = (x, y, i, salt) => {
+      const period = .8 + hash(i, salt) * .5, clock = now + hash(i, salt + 1) * period, k = Math.floor(clock / period), age = clock / period - k;
+      const px = x(k), py = y(k); if (px === null) return;
+      const X = sx(px), Y = gy(px, py); if (X < -20 || X > W + 20 || Y < -20 || Y > H + 20) return;
+      const r = (.06 + age * .34) * PPM * zz;
+      ctx.globalAlpha = .55 * (1 - age); ctx.beginPath(); ctx.ellipse(X, Y, r, r * SQ, 0, 0, Math.PI * 2); ctx.stroke();
+      view.stats.rainRings++;
+    };
+    // The river's open water in view.
+    const R = global.__RIVER_GEOMETRY_V296__, half = typeof RIVER_NAV_HALF_WIDTH_V067 === 'number' ? RIVER_NAV_HALF_WIDTH_V067 : 0;
+    if (R && half) {
+      const ya = camera.y + (-40 - H / 2) / (zz * SQ), yb = camera.y + (H + 40 - H / 2) / (zz * SQ), mid = R.centerAt(camera.y);
+      if (Math.abs(mid - camera.x) < (W / 2 + 200) / zz + Math.abs(R.centerAt(ya) - R.centerAt(yb))) {
+        const n = Math.min(cap, Math.round(cap * .7));
+        for (let i = 0; i < n; i++) {
+          let ry = 0;
+          ring(k => { ry = ya + hash(i * 7 + 1, k) * (yb - ya); return R.centerAt(ry) + (hash(i * 7 + 2, k) - .5) * .8 * half; }, () => ry, i, 200);
+        }
+      }
+    }
+    // Puddles on soaked ground (as drawWetTint lays them out).
+    const surfaceWet = (w.wetness || 0) * (1 - snow);
+    if (surfaceWet > .35) {
+      const cell = 150, a = flatScreenToWorld(-40, -40), b = flatScreenToWorld(W + 40, H + 40), grow = Math.min(1, (surfaceWet - .35) * 2.5);
+      let slot = 0;
+      for (let gx = Math.floor(a.x / cell); gx <= Math.ceil(b.x / cell) && view.stats.rainRings < cap; gx++) for (let gyy = Math.floor(a.y / cell); gyy <= Math.ceil(b.y / cell); gyy++) {
+        if (hash(gx * 92821 + gyy, 7) > .22) continue;
+        const cx = (gx + hash(gx, gyy)) * cell, cy = (gyy + hash(gyy, gx + 3)) * cell, pr = (8 + hash(gx + 5, gyy) * 16) * grow;
+        if (pr < 4) continue;
+        for (let j = 0; j < 2; j++, slot++) ring(k => cx + (hash(slot, k) - .5) * pr * 1.6, k => cy + (hash(slot + 1, k) - .5) * pr * .5, slot, 300);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
   // ---- birds: now and then a small flock crosses the field, its shadow on the ground ----
   // Drawing only: three flocks on their own slow cycles, each crossing the view
   // once per cycle on a heading of its own, then gone for a while. A few strokes
@@ -2393,6 +2440,7 @@
     drawTrenchBeds(t);
     drawCraters();
     drawRiverGlints(t);
+    drawRainRings(t);
     const k = spriteK(), seen = new Set(), list = [], trackWetness = Math.max(weather()?.wetness || 0,(seasonState()?.snow || 0)*.8);
     // The faint rings in the side's colour under every man, horse and gun lie on
     // the ground under everything: gathered into one path a side, filled once.
