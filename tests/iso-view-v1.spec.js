@@ -1616,3 +1616,28 @@ test('in autumn leaves come down from the broadleaf trees; not in spring, not in
   expect(r.overview.leaves).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('rain rings spread on the river and puddles; none when dry, in snow or in Overzicht', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-rainrings&view=iso');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const c = WATER_CROSSINGS_V067[0], was = elapsed, season = __SEASONS_V1__.config.seasonSeconds;
+    camera.x = c.x + 60; camera.y = c.y + 160; camera.zoom = 1.9;
+    const sky = (kind, wetness) => __WEATHER_V1__.receive({ kind, from: kind, blend: 1, wetness, until: 1e9, nextRainAt: 1e9 });
+    const look = clock => { renderStableFrameV1(() => {}, clock * 1000); return __ISO_VIEW_V1__.stats().rainRings || 0; };
+    elapsed = season * .3; sky('clear', 0); const dry = look(20);
+    sky('rain', .8); const rain = look(21), later = look(21.4);
+    document.querySelector('#isoOverviewToggle').click(); const overview = look(22); document.querySelector('#isoOverviewToggle').click();
+    elapsed = season * 3.3; const snow = look(23);
+    elapsed = was; sky('clear', 0);
+    return { dry, rain, later, overview, snow, kinds: __WEATHER_V1__.kinds };
+  });
+  expect(r.kinds).toContain('rain');
+  expect(r.dry).toBe(0);
+  expect(r.rain).toBeGreaterThan(10);
+  expect(r.rain).toBeLessThanOrEqual(80);
+  expect(r.later).toBeGreaterThan(10);
+  expect(r.overview).toBe(0);
+  expect(r.snow).toBe(0);
+  expect(errors).toEqual([]);
+});
