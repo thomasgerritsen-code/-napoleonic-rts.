@@ -1700,6 +1700,49 @@
     }
     ctx.globalAlpha = 1;
   }
+  // ---- cloud shadows: on a fair day the shadows of a few clouds drift over the field ----
+  // Drawing only. One soft, lumpy blob is baked once; each frame draws at most
+  // a few of it, stretched over the ground (a fixed field of clouds that repeats
+  // every CLOUD_TILE world units, carried downwind by the frame clock: no state).
+  // They thin out as the sky clouds over and are gone in rain, fog, Overzicht or
+  // far zoomed out.
+  const CLOUD_TILE = 2600, CLOUDS = [[.1, .2, 1], [.55, .05, .8], [.35, .6, 1.15], [.85, .7, .9], [.7, .4, .7]];
+  let cloudBlob = null;
+  function cloudShadowBlob() {
+    if (cloudBlob) return cloudBlob;
+    const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * Math.PI * 2 + hash(i, 61) * .6, d = i ? N * (.14 + hash(i, 62) * .1) : 0;
+      const x = N / 2 + Math.cos(a) * d, y = N / 2 + Math.sin(a) * d * .8, r = N * (i ? .2 + hash(i, 63) * .08 : .3);
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(26,36,58,.5)'); gr.addColorStop(.6, 'rgba(26,36,58,.32)'); gr.addColorStop(1, 'rgba(26,36,58,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+    return (cloudBlob = c);
+  }
+  function drawCloudShadows(now) {
+    view.stats.cloudShadows = 0;
+    const w = weather(); if (!w || view.overview || z() < .5) return;
+    const strength = Math.max(0, Math.min(1, 1 - w.dark * 6 - w.rain * 2 - w.fog * 3));
+    if (strength < .05) return;
+    const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 };
+    const speed = 9 * PPM, ox = Math.max(-1, Math.min(1, wind.x)) * speed * now, oy = Math.max(-1, Math.min(1, wind.y)) * speed * now;
+    const W = frameWidth || innerWidth, H = frameHeight || innerHeight, a = flatScreenToWorld(0, 0), b = flatScreenToWorld(W, H), zz = z(), blob = cloudShadowBlob();
+    ctx.globalAlpha = .45 * strength;
+    for (const [u, v, k] of CLOUDS) {
+      const R = 620 * k;
+      const cx0 = u * CLOUD_TILE + ox, cy0 = v * CLOUD_TILE + oy;
+      for (let tx = Math.floor((a.x - R - cx0) / CLOUD_TILE); tx * CLOUD_TILE + cx0 <= b.x + R; tx++)
+        for (let ty = Math.floor((a.y - R - cy0) / CLOUD_TILE); ty * CLOUD_TILE + cy0 <= b.y + R; ty++) {
+          const x = cx0 + tx * CLOUD_TILE, y = cy0 + ty * CLOUD_TILE, X = sx(x), Y = gy(x, y), rw = R * zz, rh = rw * SQ;
+          if (X + rw < 0 || X - rw > W || Y + rh < 0 || Y - rh > H) continue;
+          ctx.drawImage(blob, X - rw, Y - rh, rw * 2, rh * 2);
+          view.stats.cloudShadows++;
+        }
+    }
+    ctx.globalAlpha = 1;
+  }
   // ---- birds: now and then a small flock crosses the field, its shadow on the ground ----
   // Drawing only: three flocks on their own slow cycles, each crossing the view
   // once per cycle on a heading of its own, then gone for a while. A few strokes
@@ -2602,6 +2645,7 @@
     st.readabilityOverlays=covered.size;
     for(const man of men)if(covered.has(man)){if(!glOn){if(man.gpu)gpu?.begin(ctx);else gpu?.end();man.draw();}else{glFrame.current=man;glFrame.hand=!man.gpu;try{man.draw();}finally{glFrame.hand=false;}if(glFrame.dirty)glInsert(man);}}
     if (glOn) { S.flush(); glFrame.mode = 'fx'; ctx = S.fxCtx; } else gpu?.end();
+    drawCloudShadows(t);
     drawProjectiles();
     drawGrenades();
     drawStances();

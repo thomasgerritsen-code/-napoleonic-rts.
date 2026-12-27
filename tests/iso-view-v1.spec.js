@@ -1641,3 +1641,24 @@ test('rain rings spread on the river and puddles; none when dry, in snow or in O
   expect(r.snow).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('on a fair day cloud shadows drift over the field; none in rain or in Overzicht', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-cloudshadows&view=iso');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const c = WATER_CROSSINGS_V067[1];
+    camera.x = c.x; camera.y = c.y; camera.zoom = .9;
+    const sky = kind => __WEATHER_V1__.receive({ kind, from: kind, blend: 1, wetness: 0, until: 1e9, nextRainAt: 1e9 });
+    const look = clock => { renderStableFrameV1(() => {}, clock * 1000); return __ISO_VIEW_V1__.stats().cloudShadows || 0; };
+    // The field repeats every 2600 world units, so over a minute of wind every view sees some.
+    sky('clear'); let fair = 0; for (let s = 0; s < 600; s += 20) fair = Math.max(fair, look(s));
+    sky('rain'); const rain = look(40);
+    sky('clear'); document.querySelector('#isoOverviewToggle').click(); const overview = look(41); document.querySelector('#isoOverviewToggle').click();
+    return { fair, rain, overview };
+  });
+  expect(r.fair).toBeGreaterThan(0);
+  expect(r.fair).toBeLessThanOrEqual(12);
+  expect(r.rain).toBe(0);
+  expect(r.overview).toBe(0);
+  expect(errors).toEqual([]);
+});
