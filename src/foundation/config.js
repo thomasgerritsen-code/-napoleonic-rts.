@@ -233,6 +233,9 @@
       walk:Object.freeze({ label:'Weergang', cost:Object.freeze({ wood:8 }), hp:220, depth:36, offset:24, height:0.65, range:1.2 }),
       battery:Object.freeze({ label:'Kanonplatform', cost:Object.freeze({ wood:70, iron:10 }), hp:400, depth:58, offset:35, height:0.5, range:1.15 }),
       tower:Object.freeze({ label:'Muurtoren', cost:Object.freeze({ wood:110, iron:30 }), hp:950, size:52, spacing:90, range:250, reload:2.6, shots:3, damage:18, vision:380 }),
+      // Dry ditch before the wall (fort-ditch-v1): from and to (px out from the wall), depth in metres, digging
+      // speed against building, bridge width, and the pace of foot soldiers and of horses and guns in it.
+      ditch:Object.freeze({ label:'Droge gracht', cost:Object.freeze({ wood:5 }), hp:200, from:17, to:53, depth:0.62, pace:0.45, bridge:46, foot:0.3, heavy:0.12 }),
       coverRaised:Object.freeze({ damage:0.35, shock:0.3 }),
       // Behind his own wall a man takes this share of a shot that must cross it; an enemy on top takes more.
       coverDepth:56, cover:Object.freeze({ damage:0.45, shock:0.45 }), exposed:1.3,
@@ -240,7 +243,7 @@
       pace:Object.freeze({ own:0.35, enemy:0.2, heavy:0.12 }),
       // Own troops go through an opening (fort-gates-v1): points before it and round corners, the longest way
       // round worth it, clearance from the wall, and seconds between looks.
-      gates:Object.freeze({ before:46, corner:58, clear:20, detour:1400, look:0.4 }),
+      gates:Object.freeze({ before:46, corner:58, ditchBefore:74, ditchCorner:98, clear:20, detour:1400, look:0.4 }),
       shellDamage:45, shellReach:30 }) : null,
     // Buildable musketry tower (open map only): range and vision in game px.
     towers: OPEN_MAP ? Object.freeze({ cost:Object.freeze({ wood:260 }), hp:1100, range:240, reload:2.6, shots:2, damage:18,

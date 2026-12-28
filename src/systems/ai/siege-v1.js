@@ -25,7 +25,7 @@
   const alive = u => !u.dead && !u.routing;
   const men = reg => regimentMembers(reg).filter(alive);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const barriers = () => F.works().filter(s => s.side === 'france' && s.type !== 'fieldwalk' && F.stands(s));
+  const barriers = () => F.works().filter(s => s.side === 'france' && F.barrier(s) && F.stands(s));
   // The first standing piece on the straight way from a to b.
   function wallBetween(a, b, list = barriers()) {
     let best = null, bd = Infinity;

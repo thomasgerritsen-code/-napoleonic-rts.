@@ -85,7 +85,7 @@ voordat er iets op gebaseerd wordt.
 - [x] Muur, poort, weergang, muurtoren, kanonplatform
 - [x] Britse belegering: kanonnen, bres, bestorming
 - [x] Eigen troepen lopen door de poort of een bres
-- [ ] **Droge gracht** voor de muur: vertraagt en laat de aanvaller langer in het vuur; brug bij de poort
+- [x] Droge gracht voor de muur: vertraagt en laat de aanvaller langer in het vuur; brug bij de poort; puin van een bres vult hem
 - [ ] **Hindernissen:** verhakking (infanterie), spaanse ruiters (ruiterij; ook om een bres of poort te sluiten)
 - [ ] **Bres verdedigen:** boeren en soldaten versperren de bres; reserve sluit er vanzelf achter aan
 - [ ] **Bestorming:** ladders en takkenbossen voor de Britten, vrijwilligers voorop

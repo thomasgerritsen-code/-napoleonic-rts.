@@ -20,11 +20,11 @@
   const works = [];
   const stats = { placed: 0, gates: 0, covered: 0, climbing: 0, chargesBroken: 0, shellHits: 0, ruined: 0, repairs: 0 };
   // The builders' own code reads a site's label here.
-  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower };
+  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch };
   for (const [type, k] of Object.entries(KINDS)) BUILDINGS[type] = { w: 32, h: 32, hp: k.hp, label: k.label, cost: { ...k.cost } };
   const kindOf = s => KINDS[s.type];
-  // A walkway lies behind the wall: it stops nobody and is no part of its line.
-  const barrier = s => s.type !== 'fieldwalk', round = s => s.type === 'forttower';
+  // A walkway lies behind the wall and a ditch before it: neither is part of its line.
+  const barrier = s => s.type !== 'fieldwalk' && s.type !== 'fieldditch', round = s => s.type === 'forttower';
   // Filled in by fort-posts-v1: is this man up on a walkway or platform of his own?
   const ext = { raised: () => false };
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
@@ -249,7 +249,7 @@
       const heavy = root.NRTS_CONFIG?.troops?.kinds?.[p.troop]?.works || 1, d = Math.hypot(tx - x0, ty - y0) || 1;
       // The ball strikes the wall it has to pass, or one close by where it lands.
       const bx = tx - (tx - x0) / d * cfg.coverDepth, by = ty - (ty - y0) / d * cfg.coverDepth;
-      const hit = works.filter(s => s.side !== p.side && !s.ruin && (distanceTo(s, tx, ty) < cfg.shellReach || crosses(s, bx, by, tx, ty)))
+      const hit = works.filter(s => s.side !== p.side && !s.ruin && s.type !== 'fieldditch' && (distanceTo(s, tx, ty) < cfg.shellReach || crosses(s, bx, by, tx, ty)))
         .sort((s, q) => distanceTo(s, tx, ty) + (barrier(s) ? 0 : 30) - distanceTo(q, tx, ty) - (barrier(q) ? 0 : 30))[0];
       if (hit) { stats.shellHits++; batter(hit, cfg.shellDamage * heavy); }
     }
@@ -342,7 +342,7 @@
   }
   refreshButtons();
   const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, corners, preview, planLine, buildWall, buildGate, repair, batter, coverFor, crosses,
-    make, distanceTo, gateSpot, takeOut, assign, chosenWorkers, costText, times, online, ext, addTool: (name, t) => { tools.set(name, t); refreshButtons(); }, mode: () => mode, stats: () => ({ ...stats, pieces: works.length, standing: works.filter(stands).length }) });
+    make, distanceTo, barrier, blocked: spotBlocked, gateSpot, takeOut, assign, chosenWorkers, costText, times, online, ext, addTool: (name, t) => { tools.set(name, t); refreshButtons(); }, mode: () => mode, stats: () => ({ ...stats, pieces: works.length, standing: works.filter(stands).length }) });
   // Where the wall turns or stops stands a pier: {x, y, angle}, worked out
   // again only when a piece is added, finished or battered down.
   let cornerKey = '', cornerList = [];
