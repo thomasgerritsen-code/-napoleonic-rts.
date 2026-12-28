@@ -61,9 +61,45 @@ test('the WebGL scene draws the battlefield as the canvas does, laying in hand d
   expect(errors).toEqual([]);
 });
 
-test('without ?gl=1 the WebGL scene stays off and its layers hidden', async ({ page }) => {
+test('without a graphics chip a computer keeps the canvas: the WebGL scene stays off and its layers hidden', async ({ page }) => {
   const errors = await open(page, '');
   const r = await page.evaluate(() => ({ scene: glFrame().glScene, display: getComputedStyle(document.getElementById('iso-gl')).display, active: window.__ISO_GL_SCENE_V1__.active() }));
   expect(r).toEqual({ scene: false, display: 'none', active: false });
   expect(errors).toEqual([]);
+});
+
+test('on a phone wounded men, a trench and a whole fort stay a handful of copies to the chip a frame', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const measure = page => page.evaluate(async () => {
+    const wait = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); };
+    paused = true; await wait(60);
+    const S = __ISO_GL_SCENE_V1__, a = S.stats(); await wait(10); const b = S.stats(), n = b.frames - a.frames;
+    return { active: b.active, copies: (b.inserts - a.inserts) / n, uploads: b.uploads - a.uploads, fallbacks: b.fallbacks - a.fallbacks, sprites: (b.sprites - a.sprites) / n, bytes: b.bytes, budget: b.budget };
+  });
+  // Ten wounded and a regiment in its trench. (Each man used to be a copy of the whole screen.)
+  const field = await context.newPage();
+  await field.goto('/play.html?view=iso&test=gl-cost&licht=1');
+  await field.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 90_000 });
+  const lying = await field.evaluate(() => {
+    const O = __REGIMENT_ORDERS_V1__, X = 3700, Y = 2300, us = [];
+    for (let i = 0; i < 14; i++) us.push(createUnit('france', 'infantry', X + (i % 7) * 20, Y + (i < 7 ? 0 : 18)));
+    us.push(createUnit('france', 'officer', X - 20, Y)); us.push(createUnit('france', 'drummer', X - 20, Y + 10));
+    const reg = createRegiment('france', us); arrangeFacingRegimentV146(reg, X, Y, 'line', Math.PI / 2); selectWholeRegiment(reg); O.toggleDefend();
+    for (let k = 0; k < 45; k++) __RTS_DEBUG__.tick(1);
+    for (let i = 0; i < 10; i++) __MEDICS_V1__.wounded().push({ id: 9000 + i, u: us[0], side: 'france', x: X - 120 + i * 24, y: Y + 110, state: 'lying', since: elapsed, t: 0 });
+    camera.x = X; camera.y = Y; camera.zoom = .7; return O.trenches().length;
+  });
+  expect(lying).toBe(1);
+  const f = await measure(field); expect(f.active).toBe(true);
+  expect(await field.evaluate(() => __ISO_VIEW_V1__.stats().wounded)).toBeGreaterThanOrEqual(10); expect(f.copies).toBeLessThanOrEqual(6); await field.close();
+  // A fort is a hundred little pieces: they share the chip's memory and stay in it.
+  const fort = await context.newPage();
+  await fort.goto('/play.html?view=iso&test=gl-fort&scenario=verdedig&licht=1');
+  await fort.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__FORT_SCENARIO_V1__, null, { timeout: 90_000 });
+  await fort.waitForTimeout(1500);
+  await fort.evaluate(() => { camera.x = 4900; camera.y = 2350; camera.zoom = .45; });
+  const v = await measure(fort);
+  expect(v.sprites).toBeGreaterThan(80); expect(v.fallbacks).toBe(0); expect(v.uploads).toBe(0); expect(v.copies).toBeLessThanOrEqual(3); expect(v.bytes).toBeLessThan(v.budget);
+  await context.close();
 });

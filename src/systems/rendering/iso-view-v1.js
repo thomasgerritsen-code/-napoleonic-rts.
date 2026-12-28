@@ -55,22 +55,38 @@
   // drawable that is drawn by hand altogether (clipped, procedural); its 2D
   // drawing, like any 2D drawing in the scene, lands on the scratch canvas
   // ('dirty'), and that is laid into the WebGL layer before the next sprite.
-  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null };
+  // Each time that is a copy to the graphics chip, so hand drawings that follow
+  // each other go together ('area': the part of the screen they cover).
+  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null };
   function glSprite(image, args) {
-    if (glFrame.dirty) glInsert(glFrame.current);
-    return glFrame.scene.draw(image, args, ctx.globalAlpha);
+    if (glFrame.dirty) glNote(glFrame.current);
+    if (glFrame.scene.draw(image, args, ctx.globalAlpha, glBefore)) return true;
+    // Not in the chip's memory (yet): by hand, and only the part it covers is copied.
+    const m = ctx.getTransform(); if (m.b || m.c || m.e || m.f) return false;
+    const [x, y, w, h] = args.slice(-4); glCover([x - 2, y - 2, x + w + 2, y + h + 2]);
+    ctx.drawImage(image, ...args); glFrame.dirty = false;
+    return true;
   }
-  function glInsert(d) {
-    const S = glFrame.scene, c = S.scratch, k = c.width / Math.max(1, innerWidth);
+  const glBefore = () => { if (glFrame.area) glInsert(); };
+  function glCover(r) {
+    const a = glFrame.area;
+    glFrame.area = a ? [Math.min(a[0], r[0]), Math.min(a[1], r[1]), Math.max(a[2], r[2]), Math.max(a[3], r[3])] : r;
+  }
+  // What this drawable drew by hand waits on the scratch canvas for the next copy.
+  function glNote(d) {
     let r;
     const area = d?.area || d?.box;
     if (area) { const [x0, y0, x1, y1] = area; r = [x0 - 24, y0 - 24, x1 + 24, y1 + 24]; }
     else if (d?.unit) { const e = 170 * Math.max(0.5, z()); r = [d.unit.x - e, d.unit.y - e * 1.4, d.unit.x + e, d.unit.y + e * 0.7]; }
-    else r = [0, 0, innerWidth, innerHeight];
+    else { r = [0, 0, innerWidth, innerHeight]; view.stats.glWhole = (view.stats.glWhole || 0) + 1; }
+    glCover(r); glFrame.dirty = false;
+  }
+  function glInsert() {
+    const S = glFrame.scene, c = S.scratch, k = c.width / Math.max(1, innerWidth), r = glFrame.area;
     S.insert(c, r[0] * k, r[1] * k, r[2] * k, r[3] * k);
     // A clean slate for the next hand drawing.
     const g = S.scratchCtx; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore();
-    glFrame.dirty = false;
+    glFrame.area = null; glFrame.dirty = false;
   }
   // Any 2D drawing on the scratch canvas marks it for laying in.
   function watchScratch(g) {
@@ -1289,10 +1305,19 @@
   // ---- the wounded and the stretcher teams (medics-v1) ----
   // A wounded man lies as he fell, bleeding, with a small white mark so he is told
   // from the dead; the bearers carry him off between them on a canvas stretcher.
+  // Drawn once and copied: a hand drawing for every wounded man would be a copy to the chip each.
+  let woundStamp = null;
+  function woundMark() {
+    if (woundStamp) return woundStamp;
+    const c = woundStamp = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 32;
+    g.fillStyle = 'rgb(250,248,240)'; g.beginPath(); g.arc(16, 16, 15.5, 0, 7); g.fill();
+    g.fillStyle = 'rgb(150,20,20)'; g.fillRect(13, 6, 6, 20); g.fillRect(6, 13, 20, 6);
+    return c;
+  }
   function medicsDrawables(list, t, k) {
     const M = global.__MEDICS_V1__; if (!M) return;
     const seen = w => w.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance({ side: w.side, x: w.x, y: w.y });
-    let lying = 0, teams = 0;
+    let lying = 0, teams = 0; const k0 = Math.max(0.6, z());
     for (const w of M.wounded()) {
       if (!w.iso) w.iso = { ...(fallOf(w.u, 'e') || { key: '', anim: '' }), t0: t - 1 };
       if (w.state === 'dead' && !w.corpse) { w.corpse = true; if (w.iso.key) pushCorpse(w.x, w.y, w.iso, w.iso.t0); continue; }
@@ -1300,13 +1325,12 @@
       const X = sx(w.x), Y = gy(w.x, w.y);
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
       lying++;
-      list.push({ y: w.y - 0.5, draw: () => {
+      list.push({ gpu: true, y: w.y - 0.5, area: [X - 60 * k0, Y - 60 * k0, X + 60 * k0, Y + 30 * k0], draw: () => {
         bloodPool(X, Y, t - w.iso.t0, hash(w.id, 7));
         drawSprite(view.atlases[w.iso.key], w.iso.anim, Math.min(3, Math.floor((t - w.iso.t0) / DIE_FRAME)), X, Y, k);
         // Alive: a small white mark over him, slowly fading in and out.
         const a = 0.55 + 0.35 * Math.sin(t * 2.4 + w.id), mr = Math.max(2.2, 3 * z()), my = Y - 0.7 * LIFT * PPM * z();
-        ctx.fillStyle = `rgba(250,248,240,${a})`; ctx.beginPath(); ctx.arc(X, my, mr, 0, 7); ctx.fill();
-        ctx.fillStyle = `rgba(150,20,20,${a})`; ctx.fillRect(X - mr * 0.18, my - mr * 0.6, mr * 0.36, mr * 1.2); ctx.fillRect(X - mr * 0.6, my - mr * 0.18, mr * 1.2, mr * 0.36);
+        const old = ctx.globalAlpha; ctx.globalAlpha = old * a; drawImage(woundMark(), X - mr, my - mr, mr * 2, mr * 2); ctx.globalAlpha = old;
       } });
     }
     for (const tm of M.teams()) {
@@ -1316,7 +1340,7 @@
       teams++;
       const carried = tm.state === 'carry' && tm.target, c = Math.cos(tm.facing), sn = Math.sin(tm.facing), half = 0.95 * PPM;
       const ends = [[tm.x - c * half, tm.y - sn * half], [tm.x + c * half, tm.y + sn * half]].sort((a, b) => a[1] - b[1]);
-      list.push({ y: tm.y, draw: () => {
+      list.push({ y: tm.y, area: [X - 70 * k0, Y - 80 * k0, X + 70 * k0, Y + 40 * k0], draw: () => {
         const p = (tm.nativeSide || tm.side) === 'france' ? 'fr' : 'br', d = DIRS[dirOf(tm.facing)], atlas = view.atlases[p + 'w'];
         const anim = (tm.moving ? 'march_' : 'idle_') + d, f = tm.moving ? Math.floor((t * 4 + tm.id) % 6) : Math.floor(t / 0.7 + tm.id) % 2;
         drawSprite(atlas, anim, f, sx(ends[0][0]), gy(ends[0][0], ends[0][1]), k);
@@ -1480,7 +1504,7 @@
     if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) return null;
     const margin=Math.max(180,b.w*z()*2,b.h*z()*3),cx=sx(b.x),cy=gy(b.x,b.y);
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
-    if (b.type === 'farm') return { y: b.y, draw: () => drawFarm(b) };
+    if (b.type === 'farm') return { y: b.y, area: [cx - margin, cy - margin, cx + margin, cy + margin], draw: () => drawFarm(b) };
     const siteArt=b.type==='mine'?global.__MINING_ART_V1__:b.type==='lumbercamp'?global.__LUMBER_ART_V1__:null;
     if (siteArt) {
       const image=siteArt.sprite(b.type,b.nativeSide||b.side),base={image,w:256,h:224,pivot:{x:128,y:144}},prop=z()>=.85&&!view.overview?buildingPresentation?.decorate(b.type,b.nativeSide||b.side,base)||base:base,k=b.w*z()*1.5/256;
@@ -1827,15 +1851,30 @@
     }
     return (cloudBlob = c);
   }
+  // They are so soft that an eighth of the sharpness will do: a small canvas the
+  // page stretches over the scene. (Drawn full size they covered the screen two
+  // or three times over, every frame.)
+  const CLOUD_S = 1 / 8, sky = document.createElement('canvas'), skyCtx = sky.getContext('2d');
+  sky.id = 'iso-sky'; sky.dataset.overlay = 'iso'; sky.setAttribute('aria-hidden', 'true');
+  sky.style.cssText = 'position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none';
+  (global.__ISO_GL_SCENE_V1__?.fx || canvas).insertAdjacentElement('afterend', sky);
   function drawCloudShadows(now) {
     view.stats.cloudShadows = 0;
+    paintCloudShadows(now);
+    const display = view.stats.cloudShadows ? 'block' : 'none';
+    if (sky.style.display !== display) sky.style.display = display;
+  }
+  function paintCloudShadows(now) {
     const w = weather(); if (!w || view.overview || z() < .5) return;
     const strength = Math.max(0, Math.min(1, 1 - w.dark * 6 - w.rain * 2 - w.fog * 3));
     if (strength < .05) return;
     const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 };
     const speed = 9 * PPM, ox = Math.max(-1, Math.min(1, wind.x)) * speed * now, oy = Math.max(-1, Math.min(1, wind.y)) * speed * now;
     const W = frameWidth || innerWidth, H = frameHeight || innerHeight, a = flatScreenToWorld(0, 0), b = flatScreenToWorld(W, H), zz = z(), blob = cloudShadowBlob();
-    ctx.globalAlpha = .45 * strength;
+    const pw = Math.ceil(W * CLOUD_S), ph = Math.ceil(H * CLOUD_S);
+    if (sky.width !== pw || sky.height !== ph) { sky.width = pw; sky.height = ph; sky.style.width = `${pw / CLOUD_S}px`; sky.style.height = `${ph / CLOUD_S}px`; }
+    skyCtx.setTransform(1, 0, 0, 1, 0, 0); skyCtx.globalAlpha = 1; skyCtx.clearRect(0, 0, pw, ph);
+    skyCtx.setTransform(CLOUD_S, 0, 0, CLOUD_S, 0, 0); skyCtx.globalAlpha = .45 * strength;
     for (const [u, v, k] of CLOUDS) {
       const R = 620 * k;
       const cx0 = u * CLOUD_TILE + ox, cy0 = v * CLOUD_TILE + oy;
@@ -1843,11 +1882,10 @@
         for (let ty = Math.floor((a.y - R - cy0) / CLOUD_TILE); ty * CLOUD_TILE + cy0 <= b.y + R; ty++) {
           const x = cx0 + tx * CLOUD_TILE, y = cy0 + ty * CLOUD_TILE, X = sx(x), Y = gy(x, y), rw = R * zz, rh = rw * SQ;
           if (X + rw < 0 || X - rw > W || Y + rh < 0 || Y - rh > H) continue;
-          ctx.drawImage(blob, X - rw, Y - rh, rw * 2, rh * 2);
+          skyCtx.drawImage(blob, X - rw, Y - rh, rw * 2, rh * 2);
           view.stats.cloudShadows++;
         }
     }
-    ctx.globalAlpha = 1;
   }
   // ---- birds: now and then a small flock crosses the field, its shadow on the ground ----
   // Drawing only: three flocks on their own slow cycles, each crossing the view
@@ -2769,15 +2807,15 @@
       if (!glOn) { if (d.gpu) gpu?.begin(ctx); else gpu?.end(); drawOne(d); return; }
       glFrame.current = d; glFrame.hand = !d.gpu;
       try { drawOne(d); } finally { glFrame.hand = false; }
-      if (glFrame.dirty) glInsert(d);
+      if (glFrame.dirty) glNote(d);
     };
     for (const d of list) drawInOrder(d);
     // Several faded crowns can still hide a soldier. Reuse only the covered
     // visible unit drawables in depth order, including their trench clipping.
     // This adds no textures, world scans or information from outside vision.
     st.readabilityOverlays=covered.size;
-    for(const man of men)if(covered.has(man)){if(!glOn){if(man.gpu)gpu?.begin(ctx);else gpu?.end();man.draw();}else{glFrame.current=man;glFrame.hand=!man.gpu;try{man.draw();}finally{glFrame.hand=false;}if(glFrame.dirty)glInsert(man);}}
-    if (glOn) { S.flush(); glFrame.mode = 'fx'; ctx = S.fxCtx; } else gpu?.end();
+    for(const man of men)if(covered.has(man)){if(!glOn){if(man.gpu)gpu?.begin(ctx);else gpu?.end();man.draw();}else{glFrame.current=man;glFrame.hand=!man.gpu;try{man.draw();}finally{glFrame.hand=false;}if(glFrame.dirty)glNote(man);}}
+    if (glOn) { if (glFrame.area) glInsert(); S.flush(); glFrame.mode = 'fx'; ctx = S.fxCtx; } else gpu?.end();
     drawCloudShadows(t);
     drawProjectiles();
     drawGrenades();
@@ -2810,7 +2848,7 @@
   let inner = global.renderStableFrameV1;
   function stableFrame(drawGame, now) {
     if (!assetState.ready) return;
-    if (!view.on) { grade.hide(); hideFog(); topLayer.hide(); global.__ISO_GL_SCENE_V1__?.show(false); return typeof inner === 'function' ? inner(drawGame, now) : drawGame(); }
+    if (!view.on) { grade.hide(); hideFog(); sky.style.display = 'none'; topLayer.hide(); global.__ISO_GL_SCENE_V1__?.show(false); return typeof inner === 'function' ? inner(drawGame, now) : drawGame(); }
     // The game is drawn in the iso view only: the 2D renderer does not run at all
     // (its effect lists are capped where they are filled; exploring is simulation).
     const t0 = performance.now();
@@ -3204,6 +3242,8 @@
     const lipV = u => Math.max(across(u), 2);
     return { n, us, lift, lipV };
   }
+  // Screen box round a trench with its bank and baskets.
+  const trenchArea = (X, Y, half, w) => { const e = (half + w + 90) * z(); return [X - e, Y - e, X + e, Y + e]; };
   function parapetDrawable(t) {
     const X = sx(t.x), Y = gy(t.x, t.y);
     if (X < -400 || X > innerWidth + 400 || Y < -200 || Y > innerHeight + 200) return null;
@@ -3212,7 +3252,7 @@
     // A rounded bank of thrown-up earth: a short steep face to the trench, a
     // long gentle slope out towards the enemy that greens over at its foot,
     // tapering off round the ends of the cut.
-    return { y: ridgeY, draw: () => {
+    return { y: ridgeY, area: trenchArea(X, Y, half, w), draw: () => {
       const { n, us, lift, lipV } = parapetShape(t, f);
       const inner = us.map(u => at(u, lipV(u))), ridge = us.map(u => at(u, lipV(u) + 7, lift(u)));
       const outer = us.map((u, i) => at(u * 1.05, lipV(u) + 30 + 8 * hash(t.id + i, 4)));
@@ -3262,7 +3302,7 @@
     const near = Math.sin(t.facing) > 0, ridge = t.y + Math.sin(t.facing) * (w + 7);
     const step = GABION_GAP * PPM, n = Math.max(1, Math.floor((2 * half - w * 1.2) / step));
     const k = spriteK(), out = [];
-    out.push({ y: ridge + (near ? 1 : 0.2), draw: () => {
+    out.push({ y: ridge + (near ? 1 : 0.2), area: trenchArea(X, Y, half, w), draw: () => {
       // Back to front on screen, so nearer baskets overlap farther ones.
       const spots = [];
       for (let i = 0; i <= n; i++) {
