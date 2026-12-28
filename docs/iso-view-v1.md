@@ -151,7 +151,7 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   verdeelt zich langs de borstwering, ook de hoek om; bereik × 1,2 en 35% schade van
   schoten over de muur. *Kanonplatform* vervangt twee stukken muur door een schietgat met
   dek voor één bemand kanon (bereik × 1,15). *Muurtoren* komt op een hoek, einde of naad
-  en vuurt vanzelf. Een post vervalt zodra het regiment een ander bevel krijgt.
+  en vuurt vanzelf. Een door vuur verjaagd garnizoen hergroepeert en keert terug. Een post vervalt zodra het regiment een ander bevel krijgt.
 - **Belegering** (`siege-v1.js`, `NRTS_CONFIG.ai.siege`): staat het doel van de Britten
   achter een muur, dan wacht hun infanterie buiten schootsafstand terwijl bemande kanonnen
   vanaf 275 px twee stukken muur of de poort kapotschieten, liefst niet onder een toren.
