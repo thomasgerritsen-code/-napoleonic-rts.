@@ -215,3 +215,24 @@ def bush(root, seed, clumps, colors, density=130, size=.17, narrow=.6, stems=Non
             o /= np.linalg.norm(o)
             more.append((np.array(c) + o * r * .85, tuple(np.array(r) * rng.uniform(.4, .6))))
     leaves(root, rng, [*clumps, *more], density, size, colors, narrow=narrow)
+
+
+def stalks(root, rng, base, height, colors, lean=.12, width=.028, ear=0.0):
+    """Upright blades (young corn, ripe wheat, straw): base = (n, 3) foot points,
+    darker at the foot, bright at the top; ear > 0 widens the top into an ear."""
+    foot, top = (_lin(c) for c in colors)
+    n = len(base)
+    h = height * rng.uniform(.75, 1.15, n)[:, None]
+    wind = np.array([.5, -.2, 0]) * lean + rng.normal(0, lean, (n, 3)) * (1, 1, 0)
+    tip = base + np.array([0, 0, 1]) * h + wind * h
+    a = rng.uniform(0, math.pi, n)
+    s = np.stack([np.cos(a), np.sin(a) * .4, np.zeros(n)], 1) * width
+    mid = base + (tip - base) * .68
+    k = 1 + ear * 2
+    v = np.stack([base - s, base + s, mid + s * .7, mid - s * .7, tip + s * .5 * k, tip - s * .5 * k,
+                  mid + (tip - mid) * .5 + s * k, mid + (tip - mid) * .5 - s * k], 1)
+    tone = rng.uniform(.75, 1.25, (n, 1)) * (1 + rng.normal(0, .05, (n, 3)))
+    c = np.stack([foot * tone] * 2 + [(foot * .35 + top * .65) * tone] * 2 + [top * tone * 1.08] * 4, 1)
+    i = np.arange(n)[:, None] * 8
+    f = np.concatenate([i + [0, 1, 2, 3], i + [3, 2, 6, 7], i + [7, 6, 4, 5]])
+    _obj("stalks", v.reshape(-1, 3), f.tolist(), root, leaf_material(.25), np.clip(c, 0, 1).reshape(-1, 3))

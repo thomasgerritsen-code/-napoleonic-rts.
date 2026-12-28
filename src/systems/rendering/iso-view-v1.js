@@ -127,6 +127,10 @@
   // on a grid in game metres, stored as cm). A point h metres up shows h*LIFT
   // higher on screen, so everything standing on the ground is lifted by it.
   function heightPx(wx, wy) {
+    const h = naturalPx(wx, wy), fort = global.__FORTRESS_V1__;
+    return fort && view.relief ? fort.level(wx, wy, h, naturalPx) : h;
+  }
+  function naturalPx(wx, wy) {
     const R = view.relief; if (!R) return 0;
     const fj = (wx / PPM - R.x0) / R.cell, fi = (wy / PPM - R.y0) / R.cell;
     const j = Math.min(Math.max(Math.floor(fj), 0), R.cols - 2), i = Math.min(Math.max(Math.floor(fi), 0), R.rows - 2);
@@ -256,10 +260,12 @@
   async function loadAll() {
     const panel = document.createElement('section'); panel.id = 'isoLoading';
     panel.setAttribute('role', 'status'); panel.setAttribute('aria-live', 'polite');
-    panel.style.cssText = 'position:fixed;inset:0;z-index:100;display:grid;place-content:center;gap:12px;text-align:center;background:#18201b;color:#f5f1e8;font:600 16px system-ui;padding:24px';
     const label = document.createElement('div'), progress = document.createElement('progress');
-    label.textContent = 'Slagveld voorbereiden…'; progress.style.width = 'min(320px,80vw)';
-    panel.append(label, progress); document.body.appendChild(panel); canvas.setAttribute('aria-busy', 'true');
+    label.textContent = 'Slagveld voorbereiden…'; label.className = 'loading-label';
+    // Something to read meanwhile: what one kind of soldier is good and bad at.
+    const tip = document.createElement('p'), kinds = Object.values(global.NRTS_CONFIG?.troops?.kinds || {}).filter(k => k.pro && k.con), kind = kinds[Math.floor(performance.now()) % (kinds.length || 1)];
+    if (kind) { const b = document.createElement('b'); b.textContent = kind.label; tip.className = 'loading-tip'; tip.append(b, `Sterk: ${kind.pro}.`, document.createElement('br'), `Zwak: ${kind.con}.`); }
+    panel.append(label, progress, tip); document.body.appendChild(panel); canvas.setAttribute('aria-busy', 'true');
     const first = [() => load('fr', INFANTRY), () => load('br', INFANTRY)];
     for (const p of ['fr', 'br']) first.push(() => load(p + 'o', ['officer']), () => load(p + 'd', ['drummer']),
       () => load(p + 'c', ['cavalry', 'cavfight']), () => load(p + 'g', ['gun']), () => load(p + 'a', ['gunner', 'gunner2']));
@@ -272,7 +278,7 @@
       }));
       assetState.ready = true; global.__ISO_ASSETS_READY__ = true;
       global.RTS_VERSION_INFO?.finalizeBoot();
-      canvas.setAttribute('aria-busy', 'false'); panel.remove(); frameStartingForce();
+      canvas.setAttribute('aria-busy', 'false'); panel.remove(); frameStartingForce(); global.__PLAYER_TEXT__?.placeOverview();
     } catch (error) {
       assetState.failed++; label.textContent = 'Het slagveld kon niet volledig laden. Controleer je verbinding en probeer opnieuw.';
       progress.remove(); const retry = document.createElement('button'); retry.textContent = 'Opnieuw laden';
@@ -2352,7 +2358,7 @@
       if(p.claim){g.globalAlpha=.9;g.strokeStyle='#efb24f';g.lineWidth=3;g.beginPath();g.ellipse(X,Y,r,r*SQ,0,-Math.PI/2,-Math.PI/2+Math.PI*2*p.progress);g.stroke();}
       g.globalAlpha=1;g.strokeStyle='#ddd3b8';g.lineWidth=2;g.beginPath();g.moveTo(X,Y);g.lineTo(X,Y-h);g.stroke();
       g.fillStyle=color;g.beginPath();g.moveTo(X,Y-h);g.lineTo(X+15,Y-h+3);g.lineTo(X+13,Y-h+12);g.lineTo(X,Y-h+9);g.closePath();g.fill();
-      g.font='bold 11px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#172019';g.strokeText(p.label,X,Y-h-6);g.fillStyle='#f7edcf';g.fillText(p.label,X,Y-h-6);g.restore();
+      g.font='600 13px "NRTS Icons","Palatino Linotype",Palatino,Georgia,serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#172019';g.strokeText(p.label,X,Y-h-6);g.fillStyle='#f7edcf';g.fillText(p.label,X,Y-h-6);g.restore();
       view.stats.territories++;
     }
   }
@@ -2526,7 +2532,10 @@
     view.stats.trenches = 0;
     if (!LIGHT) drawWetGround(t);
     drawTrenchBeds(t);
-    const ditch = global.__FORT_DITCH_V1__, ditchRuns = ditch?.stats().pieces ? ditch.runs() : [];
+    const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts() || [];
+    if (forts.length) global.__FORTRESS_ART_V1__.load(ASSETS + 'iso/fortress/', loadImage);
+    for (const f of forts) global.__FORTRESS_ART_V1__.ground(ctx, f, artView(), innerWidth, innerHeight);
+    const ditch = global.__FORT_DITCH_V1__, ditchRuns = ditch?.stats().pieces ? ditch.runs().filter(r => !r.pieces[0].fortress) : [];
     if (ditchRuns.length) global.__FIELDWORKS_ART_V1__?.ditches(ctx, ditchRuns, ditch.config, artView(), innerWidth, innerHeight);
     drawCraters();
     drawRiverGlints(t);
@@ -2593,8 +2602,8 @@
       const step = m.parapet ? (Math.sin(sunk.facing) > 0.3 ? FIRE_STEP_NEAR : FIRE_STEP) : TRENCH_SINK;
       const X = sx(wx), depth = sunk ? step * Math.min(1, sunk.progress) : 0;
       // Up on the walkway of a fort, or on a gun platform: a step up, not a jump.
-      const inDitch = ditchRuns.length && !deck && !sunk ? ditch.ditchAt(u.x, u.y) : null;
-      m.stand = (m.stand || 0) + ((inDitch ? -ditch.config.depth * PPM * inDitch.construction : global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
+      const inDitch = (ditchRuns.length || forts.length) && !deck && !sunk ? ditch.ditchAt(u.x, u.y) : null;
+      m.stand = (m.stand || 0) + ((inDitch && !inDitch.fortress ? -ditch.config.depth * PPM * inDitch.construction : global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
       if (m.stand > 1) st.onWalls++;
       const up = deck ? deck.h * LIFT * z() : sunk ? -depth * PPM * LIFT * z() : m.stand * LIFT * z(), Y = gy(wx, wy) - up;
       const lift = (u.type === 'cavalry' ? 1.6 : u.type === 'artillery' ? 0.5 : 0.9) * LIFT * PPM * z();
@@ -2653,15 +2662,17 @@
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
       const art = global.__FIELDWORKS_ART_V1__, seen = [];
       art?.load(ASSETS + 'iso/fieldworks/', loadImage);
-      for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch'), ...(ditchRuns.length ? ditch.bridges() : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_POSTS_V1__?.platforms() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
+      for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch' && (!s.fortress || s.slice === undefined && s.type !== 'fieldwalk')), ...(ditchRuns.length ? ditch.bridges().filter(b => !b.fortress) : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_POSTS_V1__?.platforms() || []).filter(p => !p.battery.fortress)]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
       art?.shadows(ctx, seen, artView());
+      for (const f of forts) list.push(...global.__FORTRESS_ART_V1__.parts(f, artView(), drawScenery, global.__FORTRESS_V1__.gate, innerWidth, innerHeight));
     }
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing();
-    for (const it of view.dressing || []) { const d = dressingDrawable(it); if (d) list.push(d); }
+    for (const it of view.dressing || []) { const d = forts.length && global.__FORTRESS_V1__.covers(it.x, it.y) ? null : dressingDrawable(it); if (d) list.push(d); }
     if (view.props.oak && !view.woodTrees) view.woodTrees = buildWoodTrees();
     linkWoodTrees();
-    for (const tr of treesInView()) { const d = woodTreeDrawable(tr); if (d) list.push(d); }
+    const cleared = forts.length ? global.__FORTRESS_V1__.covers : null;
+    for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }
     for (const r of resources) {
       const X = sx(r.x), Y = gy(r.x, r.y);
       if (X < -120 || X > innerWidth + 120 || Y < -30 || Y > innerHeight + 260) continue;
@@ -3245,17 +3256,17 @@
       ctx.fillStyle = 'rgba(15,13,10,.75)'; ctx.fillRect(X - w / 2 - 1.5, Y - 1.5, w + 3, h + 3);
       ctx.fillStyle = `hsl(${Math.round(f * 115)},70%,${42 + f * 8}%)`; ctx.fillRect(X - w / 2, Y, w * f, h);
       ctx.strokeStyle = reg.side === 'france' ? 'rgba(120,150,235,.9)' : 'rgba(230,110,100,.9)'; ctx.lineWidth = 1; ctx.strokeRect(X - w / 2 - 1.5, Y - 1.5, w + 3, h + 3);
-      ctx.font = '600 10px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.font = '600 13px "NRTS Icons",Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       if (info.routing >= 0.5) { ctx.fillStyle = '#fff'; ctx.fillText('🏳', X, Y - 2); }
-      else if (info.wavering) { ctx.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ff5a45' : '#ffd0c8'; ctx.font = '800 12px system-ui,sans-serif'; ctx.fillText('!', X, Y - 1); }
+      else if (info.wavering) { ctx.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ff5a45' : '#ffd0c8'; ctx.font = '700 14px Georgia,serif'; ctx.fillText('!', X, Y - 1); }
       const cohesionLabel = global.__BATTLE_COHESION_V1__?.label(reg);
       if (cohesionLabel) {
-        ctx.font = '700 9px system-ui,sans-serif';ctx.fillStyle = reg.cohesionPhase === 'ready' ? '#b8e4a7' : '#ffe0a1';
+        ctx.font = '600 11px "Palatino Linotype",Palatino,Georgia,serif';ctx.fillStyle = reg.cohesionPhase === 'ready' ? '#b8e4a7' : '#ffe0a1';
         ctx.fillText(cohesionLabel, X, Y - 15);
         ctx.fillStyle = 'rgba(15,13,10,.75)';ctx.fillRect(X - w / 2, Y + h + 3, w, 3);
         ctx.fillStyle = '#d7ad64';ctx.fillRect(X - w / 2, Y + h + 3, w * Math.max(0,Math.min(1,(reg.cohesion ?? 100)/100)), 3);
       }
-      ctx.font = '9px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      ctx.font = '11px "NRTS Icons",Georgia,serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       ctx.fillText((info.officer ? '⚔' : '') + (info.drummer ? '🥁' : ''), X + w / 2 + 4, Y + h / 2);
       ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
       n++;

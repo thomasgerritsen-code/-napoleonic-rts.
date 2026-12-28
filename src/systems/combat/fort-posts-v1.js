@@ -43,7 +43,8 @@
     return null;
   }
   const kind = d => d.type === 'platform' ? cfg.battery : cfg.walk;
-  const heightAt = (x, y) => { const d = deckAt(x, y); return d ? kind(d).height * PPM : 0; };
+  // The ramparts and slopes of a fortress have heights of their own (fortress-v1).
+  const heightAt = (x, y) => { const up = root.__FORTRESS_V1__?.heightAt(x, y); if (up) return up; const d = deckAt(x, y); return d && !d.height ? kind(d).height * PPM : 0; };
   F.ext.raised = u => { const d = deckAt(u.x, u.y); return !!d && d.side === u.side; };
 
   // ---- which side is the inside? ----

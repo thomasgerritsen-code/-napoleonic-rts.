@@ -41,5 +41,5 @@ json.dump(light, open(os.path.join(DIR, 'village-light.json'), 'w'), indent=1, s
 
 GAME = os.path.join(os.path.dirname(__file__), '..', 'graphics-lab', 'assets', 'iso', 'game')
 ground = json.load(open(os.path.join(GAME, 'ground.json')))
-Image.open(os.path.join(GAME, ground['image'])).convert('RGB').save(os.path.join(GAME, 'ground-light.webp'), 'WEBP', quality=80, method=6)
+Image.open(os.path.join(GAME, ground['image'])).convert('RGB').save(os.path.join(GAME, 'ground-light.webp'), 'WEBP', quality=62, method=6)
 print('ground', os.path.getsize(os.path.join(GAME, 'ground-light.webp')) // 1024, 'KB')

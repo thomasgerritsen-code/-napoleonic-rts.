@@ -131,5 +131,17 @@
     try{return baseDraw(u);}finally{ctx.restore();}
   };
   root.NRTS.events.on('game:reset',()=>{memory=new WeakMap();strike=null;for(const k of Object.keys(stats))stats[k]=0;});
-  root.__MELEE_REALISM_V1__=Object.freeze({reacting:reaction,stats:()=>({...stats})});
+  // For blows from afar (troop-physics-v1): thrown aside, or a step back from a ball.
+  function shove(e,angle,speed){
+    if(!alive(e)||crossing(e)||!(speed>1))return false;
+    const s=state(e);if(elapsed<(s.pushedUntil||0))return false;
+    s.push={x:Math.cos(angle)*speed,y:Math.sin(angle)*speed,until:elapsed+.3};s.pushedUntil=elapsed+.9;
+    if(e.slotFollowerV071)e.slotFollowerV071.vx=e.slotFollowerV071.vy=0;
+    return true;
+  }
+  function stagger(e,from){
+    if(!alive(e)||down(e)||e.meleeActionUntil>elapsed)return false;
+    e.meleeAction='recoil';e.meleeActionAt=elapsed;e.meleeActionUntil=elapsed+.34;e.meleeActionFacing=from;return true;
+  }
+  root.__MELEE_REALISM_V1__=Object.freeze({reacting:reaction,shove,stagger,stats:()=>({...stats})});
 })(window);

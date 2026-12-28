@@ -367,7 +367,7 @@
     let key = ''; for (const s of works) key += s.id + (s.ruin ? 'r' : s.complete ? 'c' : 'b') + (s.palisade ? 'p' : s.level || '');
     if (key === cornerKey) return cornerList;
     cornerKey = key; const spots = [];
-    for (const s of works) if (barrier(s) && !round(s)) for (const e of ends(s)) {
+    for (const s of works) if (barrier(s) && !round(s) && !s.fortress) for (const e of ends(s)) {
       let spot = spots.find(q => q.side === s.side && Math.hypot(q.x - e.x, q.y - e.y) < 10);
       if (!spot) spots.push(spot = { side: s.side, x: e.x, y: e.y, of: [] });
       spot.of.push(s);

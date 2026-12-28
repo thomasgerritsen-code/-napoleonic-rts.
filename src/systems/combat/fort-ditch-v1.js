@@ -76,7 +76,7 @@
   function refresh() {
     const works = F.works(); let k = '';
     for (const s of works) if (s.type === 'fieldditch' || lined(s)) k += s.id + s.side[0] + (s.ruin ? 'r' : s.complete ? 'c' : 'b');
-    if (k === key) return; key = k;
+    if (k === key) return; key = k; bends.clear();
     list = ditches(); cells.clear(); bridgeList = [];
     const byId = new Map(works.map(s => [s.id, s]));
     for (const d of list) {
@@ -88,7 +88,7 @@
     for (const g of works) if (g.type === 'fieldgate') {
       const d = list.find(q => q.front === g.id); if (!d) continue;
       const out = d.outer * (Math.cos(d.angle - g.angle) < 0 ? -1 : 1);
-      bridgeList.push({ id: g.id + 0.25, type: 'ditchbridge', side: g.side, ...at(g, 0, out * MID), angle: g.angle, length: cfg.bridge, depth: cfg.to - cfg.from + 10, complete: d.complete, ruin: false, construction: 1, hp: 1, maxHp: 1 });
+      bridgeList.push({ id: g.id + 0.25, type: 'ditchbridge', fortress: g.fortress, side: g.side, ...at(g, 0, out * MID), angle: g.angle, length: cfg.bridge, depth: cfg.to - cfg.from + 10, complete: d.complete, ruin: false, construction: 1, hp: 1, maxHp: 1 });
     }
     runs = trace();
   }
@@ -125,8 +125,13 @@
     }
     return null;
   }
-  // Does the line bend back behind this end (an outer corner)?
+  // Does the line bend back behind this end (an outer corner)? Looked up once per change.
+  const bends = new Map();
   function turnsAway(d, far) {
+    let known = bends.get(d); if (!known) bends.set(d, known = []);
+    return known[far ? 1 : 0] ??= bendsBack(d, far);
+  }
+  function bendsBack(d, far) {
     const m = { ...axis(d), angle: d.angle, length: d.length }, e = F.ends(m)[far ? 1 : 0];
     const next = list.find(q => q !== d && F.ends({ ...axis(q), angle: q.angle, length: q.length }).some(f => dist(f, e) < 14));
     return !!next && across(m, axis(next)) * d.outer < -4;

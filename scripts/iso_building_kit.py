@@ -432,3 +432,79 @@ def clutter(root, x, y, kind="barrel"):
                 part("box", (.3, .07, .08), (x - .1 + math.cos(a) * .55, y + s * .62, .6 + math.sin(a) * .55), wood, root, rot=(0, -math.degrees(a) + 90, 0), name="rim")
                 if k % 2 == 0:
                     part("box", (.52, .04, .05), (x - .1 + math.cos(a) * .27, y + s * .62, .6 + math.sin(a) * .27), wood, root, rot=(0, -math.degrees(a), 0), name="spoke")
+
+
+def pyramid(root, side, z, rise, kind, color, at=(0, 0), seed=21):
+    """A four-sided roof over a square."""
+    ax, ay = at
+    r = side / 2
+    run = math.hypot(r, rise)
+    poly(root, [(ax - r, ay - r, z), (ax + r, ay - r, z), (ax + r, ay + r, z), (ax - r, ay + r, z), (ax, ay, z + rise)],
+         [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], material("#3a3029", .95, pattern="plain"), "deck")
+    for i, (nx, ny) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+        tx, ty = -ny, nx
+        slope(root, (ax + nx * r - tx * r, ay + ny * r - ty * r, z + .03), (tx, ty, 0), (-nx * r / run, -ny * r / run, rise / run),
+              lambda v: run if v is None else (r * v / run, side - r * v / run), kind, color, seed + i)
+    mat = material(color, .8, pattern="plain")
+    top = np.array((ax, ay, z + rise))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            _rod(root, np.array((ax + sx * r, ay + sy * r, z)), top, .07, mat)
+
+
+def cone_roof(root, r, z, rise, kind, color, at=(0, 0), sides=16, tip=.12, seed=31):
+    """A round roof laid in narrow bays."""
+    ax, ay = at
+    part("cyl", (r * .97, rise, tip * .9), (ax, ay, z + rise / 2), material("#4a4030", .95, pattern="plain"), root, name="deck", segments=sides)
+    half = r * math.tan(math.pi / sides)
+    run = math.hypot(r - tip, rise)
+    for i in range(sides):
+        a = (i + .5) / sides * math.tau
+        n, t = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+        q = lambda v: half * (1 - v / run * (1 - tip / r))
+        slope(root, (ax + n[0] * r - t[0] * half, ay + n[1] * r - t[1] * half, z), (t[0], t[1], 0),
+              (-n[0] * (r - tip) / run, -n[1] * (r - tip) / run, rise / run),
+              lambda v: run if v is None else (half - q(v), half + q(v)), kind, color, seed + i)
+
+
+def yard(root, rx, ry, at=(0, 0), color="#7d6849"):
+    """Trodden earth that frays out into the grass, with straw and wheel dust."""
+    m = bpy.data.materials.new("yard")
+    m.use_nodes = True
+    t = m.node_tree
+    N, L = t.nodes.new, t.links.new
+    b = t.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = 1
+    uv = N("ShaderNodeTexCoord").outputs["Object"]
+    n = N("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 1.7
+    n.inputs["Detail"].default_value = 6
+    L(uv, n.inputs["Vector"])
+    ln = N("ShaderNodeVectorMath")
+    ln.operation = "LENGTH"
+    sc = N("ShaderNodeVectorMath")
+    sc.operation = "MULTIPLY"
+    sc.inputs[1].default_value = (1 / rx, 1 / ry, 0)
+    L(uv, sc.inputs[0])
+    L(sc.outputs[0], ln.inputs[0])
+    add = N("ShaderNodeMath")
+    add.operation = "ADD"
+    L(ln.outputs["Value"], add.inputs[0])
+    L(n.outputs["Factor"], add.inputs[1])
+    r = N("ShaderNodeMapRange")
+    r.inputs["From Min"].default_value = 1.5
+    r.inputs["From Max"].default_value = 1.05
+    L(add.outputs[0], r.inputs["Value"])
+    L(r.outputs["Result"], b.inputs["Alpha"])
+    mix = N("ShaderNodeMixRGB")
+    mix.inputs[1].default_value = (*_lin(color) * .75, 1)
+    mix.inputs[2].default_value = (*np.clip(_lin(color) * 1.25, 0, 1), 1)
+    f = N("ShaderNodeTexNoise")
+    f.inputs["Scale"].default_value = 7
+    f.inputs["Detail"].default_value = 8
+    L(uv, f.inputs["Vector"])
+    L(f.outputs["Factor"], mix.inputs[0])
+    L(mix.outputs[0], b.inputs["Base Color"])
+    k = 1.15
+    o = poly(root, [(-rx * k, -ry * k, 0), (rx * k, -ry * k, 0), (rx * k, ry * k, 0), (-rx * k, ry * k, 0)], [(0, 1, 2, 3)], m, "yard")
+    o.location = (*at, .012)

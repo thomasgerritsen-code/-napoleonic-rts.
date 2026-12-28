@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 
+import bmesh
 import bpy
 from mathutils import Euler, Vector
 
@@ -194,30 +195,28 @@ def empty(name, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)):
 
 def part(kind, size, loc, mat, parent=None, rot=(0, 0, 0), name="part", smooth=True, segments=16):
     """kind: box (x,y,z), cyl (r, depth[, r_top]), ball (r[, sx, sy, sz]), ico (r)."""
+    # Built in memory rather than with bpy.ops, whose cost grows with the scene.
+    bm = bmesh.new()
+    scale = size if kind == "box" else size[1:] if kind in ("ico", "ball") and len(size) == 4 else (1, 1, 1)
     if kind == "box":
-        bpy.ops.mesh.primitive_cube_add(size=1)
-        obj = bpy.context.object
-        obj.scale = size
+        bmesh.ops.create_cube(bm, size=1)
         smooth = False
     elif kind == "cyl":
-        r, depth = size[0], size[1]
-        top = size[2] if len(size) > 2 else r
-        bpy.ops.mesh.primitive_cone_add(vertices=segments, radius1=r, radius2=top, depth=depth)
-        obj = bpy.context.object
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segments, radius1=size[0],
+                              radius2=size[2] if len(size) > 2 else size[0], depth=size[1])
     elif kind == "ico":
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=size[0])
-        obj = bpy.context.object
-        if len(size) == 4:
-            obj.scale = size[1:]
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=size[0])
     else:
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=max(8, segments // 2 + 2), radius=size[0])
-        obj = bpy.context.object
-        if len(size) == 4:
-            obj.scale = size[1:]
-    # Bake scale so procedural textures are measured in real metres.
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=max(8, segments // 2 + 2), radius=size[0])
+    # Scale goes into the mesh so procedural textures are measured in real metres.
+    bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
     if smooth:
-        bpy.ops.object.shade_smooth()
+        mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
     obj.name = name
     obj.data.materials.append(mat)
     obj.parent = parent

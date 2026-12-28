@@ -620,7 +620,7 @@ test('iso view: a trench covers only against fire from its front, horses cross i
     for (let k = 0; k < 16; k++) {
       const x = c.x, y = c.y; window.__RTS_DEBUG__.tick(0.25);
       const v = Math.hypot(c.x - x, c.y - y) / 0.25;
-      if (O.obstacleAt(c.x, c.y)) ditch = Math.max(ditch, v); else if (!open) open = v;
+      if (O.obstacleAt(c.x, c.y)) ditch = Math.max(ditch, v); else open = Math.max(open, v);   // a horse gets up to speed first
     }
     // Revetted and fortified for resources (levels 2 and 3) so the field-work kit shows.
     a.trenchId = t.id; economies.france.wood = 2000; economies.france.iron = 500;

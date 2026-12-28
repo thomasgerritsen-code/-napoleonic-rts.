@@ -8,15 +8,15 @@ if (versionBadge) versionBadge.textContent = 'v0.5';
 // New economy/building branches.
 TRAINING.cavalry = { cost: { food: 150, wood: 50 }, time: 10 };
 TRAINING.artillery = { cost: { food: 120, wood: 140, iron: 160 }, time: 24 };
-BUILDINGS.stable = { w: 84, h: 62, hp: 820, label: 'Stable', cost: { wood: 360 } };
-BUILDINGS.foundry = { w: 88, h: 64, hp: 900, label: 'Artillery Foundry', cost: { wood: 420, iron: 90 } };
+BUILDINGS.stable = { w: 84, h: 62, hp: 820, label: 'Stal', cost: { wood: 360 } };
+BUILDINGS.foundry = { w: 88, h: 64, hp: 900, label: 'Geschutsgieterij', cost: { wood: 420, iron: 90 } };
 
 // Add building controls without hard-coding them into the old HUD module.
 function ensureV05BuildButtons() {
   if (!actionsEl.querySelector('[data-action="build-stable"]')) {
     const stable = document.createElement('button');
     stable.type = 'button'; stable.dataset.action = 'build-stable';
-    stable.innerHTML = 'Stable<br><small>360 🪵</small>';
+    stable.innerHTML = 'Stal<br><small>360 🪵</small>';
     actionsEl.appendChild(stable);
   }
   if (!actionsEl.querySelector('[data-action="build-foundry"]')) {
@@ -127,8 +127,8 @@ renderDynamicActions = function renderDynamicActionsV05(force = false) {
   }
 
   if (selectedRegiments().length) {
-    add('rotate-right', '↻ 15°<br><small>richt rechts</small>');
-    add('rotate-left', '↺ 15°<br><small>richt links</small>');
+    add('rotate-right', '15° rechts<br><small>richten</small>');
+    add('rotate-left', '15° links<br><small>richten</small>');
   }
 };
 

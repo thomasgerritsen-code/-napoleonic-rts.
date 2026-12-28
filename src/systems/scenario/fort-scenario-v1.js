@@ -13,7 +13,7 @@
   if (!cfg || (mode !== 'verdedig' && mode !== 'verover')) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => setTimeout(() => installFortScenarioV1(root), 60), { once: true }); return; }
   const F = root.__FIELDWORKS_V1__;
-  if (!F || !root.__FORT_POSTS_V1__ || root.__FORT_SCENARIO_V1__) return;
+  if (!F || !root.__FORT_POSTS_V1__ || !root.__FORTRESS_V1__ || root.__FORT_SCENARIO_V1__) return;
   const { x: X, y: Y } = cfg.at, W = cfg.half.x, H = cfg.half.y;
   const state = { wave: 0, phase: 'rust', next: 0, started: 0, start: 0, beaten: 0, held: 0, over: null };
   const say = text => { statusEl.textContent = text; };
@@ -27,18 +27,13 @@
   const baseTarget = aiStrategicTarget, baseChoose = aiChooseState;
   aiStrategicTarget = function aimAtTheFort() { return state.over ? baseTarget() : { x: X, y: Y, kind: 'fort', id: 'fort', score: 0 }; };
 
-  // ---- the fort: front to the east (m = 1) or the west (-1), the gate behind ----
-  function raise(side, m) {
+  // ---- the fort: a complete one, its gate to the south (fortress-v1) ----
+  function raise(side) {
     clearScenarioUnitsV062(); units.length = regiments.length = projectiles.length = 0; v05PeaceMode = false; gameOver = false;
     for (const q of ['france', 'britain']) Object.assign(economies[q], { food: 0, wood: 99999, iron: 99999 });
-    const w = [createUnit('france', 'worker', X, Y)], P = root.__FORT_POSTS_V1__, done = () => { for (const s of F.works()) { s.complete = true; s.construction = 1; s.hp = s.maxHp; } };
-    const c = [[-W, -H], [W, -H], [W, H], [-W, H]].map(([dx, dy]) => ({ x: X + m * dx, y: Y + dy }));
-    for (let i = 0; i < 4; i++) F.buildWall(c[i], c[(i + 1) % 4], w); done();
-    F.buildGate(X - m * W, Y, w); P.buildTower(c[1], w); done();
-    root.__FORT_BASTION_V1__?.build(c[2], w); done();
-    P.buildWalk({ x: X + m * (W - 22), y: Y - 60 }, { x: X + m * (W - 22), y: Y - 60 }, w); done();
-    root.__FORT_YARD_V1__?.build('fieldmagazine', { x: X - m * (W - 90), y: Y - H + 80 }, w); root.__FORT_YARD_V1__?.build('fieldpost', { x: X - m * 60, y: Y - 40 }, w); done();
-    units.length = 0; if (side !== 'france') for (const s of F.works()) s.side = side;
+    // No woods or fields within its glacis.
+    for (let i = resources.length - 1; i >= 0; i--) if (root.__FORTRESS_V1__.inward(resources[i].x - X, resources[i].y - Y) > -190) resources.splice(i, 1);
+    root.__FORTRESS_V1__.raise(side, X, Y, true);
     Object.assign(economies.britain, { wood: 0, iron: 0 });
   }
   function ready(wood, iron) {
@@ -54,16 +49,18 @@
   }
   // ---- "verdedig": the opening ----
   function garrison() {
-    raise('france', 1);
+    raise('france');
     Object.assign(state, { wave: 0, phase: 'rust', next: elapsed + cfg.prepare, start: elapsed, beaten: 0, held: 0, over: null });
-    for (let i = 0; i < cfg.workers; i++) createUnit('france', 'worker', X - W + 70 + i % 3 * 24, Y + 60 + Math.floor(i / 3) * 26);
-    const regs = [makeInfantryRegimentScenarioV062('france', X + 50, Y - 90, cfg.garrison), makeInfantryRegimentScenarioV062('france', X - 90, Y + 90, cfg.garrison)];
-    makeBatteryScenarioV062('france', X + 40, Y + 40); makeBatteryScenarioV062('france', X + 40, Y + 110);
-    regs.forEach((reg, i) => reg && orderGroupPathV06(reg, X + (i ? -10 : 90), Y + (i ? 130 : -70), 'line', 0));
+    for (let i = 0; i < cfg.workers; i++) createUnit('france', 'worker', X - 60 + i % 4 * 24, Y + 170 + Math.floor(i / 4) * 26);
+    // Drawn up on the parade ground, looking the way the enemy will come.
+    const spots = [[90, -90], [90, 60], [-60, 40], [-40, -110]].slice(0, cfg.regiments);
+    const regs = spots.map(([dx, dy]) => makeInfantryRegimentScenarioV062('france', X + dx - 40, Y + dy - 20, cfg.garrison));
+    for (let i = 0; i < cfg.guns; i++) makeBatteryScenarioV062('france', X + 200, Y + 60 + i * 44);
+    regs.forEach((reg, i) => reg && orderGroupPathV06(reg, X + spots[i][0], Y + spots[i][1], 'line', 0));
     ready(cfg.wood, cfg.iron);
-    say('Houd het fort! Zet je mannen op de weergang en je kanonnen op het bastion. Je boeren kunnen bouwen en herstellen.');
+    say('Houd het fort! Zet je mannen op de wallen en je kanonnen achter de schietgaten van de bastions. Je boeren kunnen herstellen.');
   }
-  function focus() { const at = rules.focus || { x: X + 40, y: Y }; camera.x = at.x; camera.y = at.y; camera.zoom = Math.max(0.5, Math.min(1.1, innerWidth / 1100)); clampCamera(); }
+  function focus() { const at = rules.focus || { x: X + 40, y: Y + 20 }; camera.x = at.x; camera.y = at.y; camera.zoom = Math.max(0.45, Math.min(1, innerWidth / 1700)); clampCamera(); }
 
   // ---- the waves ----
   function launch() {
@@ -72,7 +69,7 @@
     const a = k.from || 0, far = cfg.distance, at = (d, side) => ({ x: X + Math.cos(a) * d - Math.sin(a) * side, y: Math.max(140, Math.min(WORLD.height - 140, Y + Math.sin(a) * d + Math.cos(a) * side)) });
     const facing = a + Math.PI, form = (reg, p) => { if (reg) orderGroupPathV06(reg, p.x, p.y, 'line', facing); };
     for (let i = 0; i < k.foot; i++) { const p = at(far + Math.floor(i / 3) * 130, (i % 3 - (Math.min(3, k.foot) - 1) / 2) * 230); form(makeInfantryRegimentScenarioV062('britain', p.x - 70, p.y - 20, k.men), p); }
-    for (let i = 0; i < (k.horse || 0); i++) { const p = at(far + 60, (i % 2 ? 1 : -1) * 460); horse('britain', p.x - 45, p.y - 16, 8); }
+    for (let i = 0; i < (k.horse || 0); i++) { const p = at(far + 60, (i % 2 ? 1 : -1) * 520); horse('britain', p.x - 45, p.y - 16, 8); }
     for (let i = 0; i < (k.guns || 0); i++) { const p = at(far + 260, (i - ((k.guns || 0) - 1) / 2) * 110); makeBatteryScenarioV062('britain', p.x, p.y); }
     state.size = fighters('britain').length; state.low = state.size; state.lowAt = elapsed;
     recalcPopCap('britain'); say(`Golf ${state.wave} van ${cfg.waves.length}: de Britten rukken op ${from(a)}!`); draw();
@@ -84,7 +81,7 @@
     root.__SIEGE_V1__?.lift(); withdraw(); economies.france.wood += cfg.supply.wood; economies.france.iron += cfg.supply.iron;
     let extra = '';
     if (state.beaten % 2 === 0) {
-      const reg = makeInfantryRegimentScenarioV062('france', X - W - 160, Y - 20, cfg.relief); if (reg) orderGroupPathV06(reg, X - 40, Y + 60, 'line', 0);
+      const reg = makeInfantryRegimentScenarioV062('france', X - 20, Y + 720, cfg.relief); if (reg) orderGroupPathV06(reg, X, Y + 90, 'line', 0);
       extra = ' Een vers regiment komt door de poort.'; recalcPopCap('france');
     }
     say(`Golf ${state.beaten} afgeslagen! Bevoorrading: ${F.costText(cfg.supply)}.${extra}`); actionSignature = ''; updateHud(true);
@@ -119,8 +116,8 @@
 
   // ---- the banner ----
   const style = document.createElement('style');
-  style.textContent = `#fortWaves{position:fixed;left:50%;transform:translateX(-50%);top:calc(122px + env(safe-area-inset-top));z-index:42;display:flex;gap:10px;align-items:center;padding:7px 12px;border-radius:10px;border:1px solid #c9a24d;background:#16201aee;color:#f3e6c4;font:600 14px/1.25 system-ui,sans-serif;box-shadow:0 2px 10px #0008;white-space:nowrap}
-    #fortWaves button{font:inherit;min-height:34px;padding:4px 10px;border-radius:8px;border:1px solid #c9a24d;background:#7a5a1c;color:#fff3d6}#fortWaves [hidden]{display:none}
+  style.textContent = `#fortWaves{position:fixed;left:50%;transform:translateX(-50%);top:calc(122px + env(safe-area-inset-top));z-index:42;display:flex;gap:10px;align-items:center;padding:6px 12px;border-radius:3px;border:2px solid #8d6c33;background:linear-gradient(#1d2740,#131a2c);color:#f3ead3;font:600 15px/1.25 "Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif;box-shadow:0 3px 10px #0007,inset 0 0 0 1px #0a0f1c;white-space:nowrap}
+    #fortWaves button{font:inherit;min-height:34px;padding:4px 10px;border-radius:3px;border:1px solid #c8a45c;background:linear-gradient(#8a2f2a,#661f1c);color:#fff3d6;cursor:pointer}#fortWaves [hidden]{display:none}
     aside.objective,#territoriesButton{display:none!important}
     @media(max-width:700px),(max-height:520px){#fortWaves{top:calc(var(--fort-top,60px) + 6px);font-size:12px;gap:7px;padding:5px 9px}}`;
   document.head.appendChild(style);

@@ -96,6 +96,7 @@ De volgorde is die van de eigenaar (28 december).
 - [x] **Scenario "Verdedig het fort"** met aanvalsgolven die zwaarder worden
 - [x] **Een Brits fort veroveren:** het omgekeerde, met een bevel om een muurstuk te beschieten
 - [x] **Forten in online partijen**
+- [x] **Echte vesting:** gebastioneerd fort uit één stuk, met kazematten, gracht, glacis en binnenplaats, in beide scenario's
 - [ ] **Bres verdedigen:** boeren en soldaten versperren de bres; reserve sluit er vanzelf achter aan
 - [ ] **Bestorming:** ladders en takkenbossen voor de Britten, vrijwilligers voorop
 - [ ] **Aarden veldwerk:** goedkope borstwering met vuurtrede en schanskorven; redoute en flèche als kant-en-klaar ontwerp

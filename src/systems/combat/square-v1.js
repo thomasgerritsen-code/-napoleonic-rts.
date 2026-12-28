@@ -66,7 +66,7 @@
     if(!g||d>g.r+REACH){approaches.delete(u);return null;}
     let a=approaches.get(u);
     if(!a||a.reg!==reg){
-      a={reg,refuse:sample(u.id,reg.id)<steadiness(reg)*.92};approaches.set(u,a);
+      a={reg,refuse:sample(u.id,reg.id)<steadiness(reg)*.92*(root.__TROOP_TRAITS_V1__?.squareHold(u,reg)??1)};approaches.set(u,a);
       if(a.refuse)stats.refusals++;else stats.closed++;
     }
     return {a,g,d,e};

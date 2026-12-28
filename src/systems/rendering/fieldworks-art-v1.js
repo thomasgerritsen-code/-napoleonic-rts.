@@ -185,7 +185,9 @@
   // The cut round a man standing in it, on screen: its near edge hides his legs.
   function lip(d, cfg, v) {
     const c = Math.cos(d.angle), n = Math.sin(d.angle), L = d.length / 2 + 30, W = (cfg.to - cfg.from) / 2;
-    return [[-L, -W], [L, -W], [L, W], [-L, W]].map(([u, w]) => v.at(d.x + c * u - n * w, d.y + n * u + c * w, 0));
+    // The ditch of a fortress is wider than the one a player digs.
+    const far = d.fortress ? -43 : -W, near = d.fortress ? 26 : W;
+    return [[-L, far], [L, far], [L, near], [-L, near]].map(([u, w]) => v.at(d.x + c * u - n * w, d.y + n * u + c * w, 0));
   }
   // The line under the finger: green where it can be built, red where not.
   function preview(g, p, v) {

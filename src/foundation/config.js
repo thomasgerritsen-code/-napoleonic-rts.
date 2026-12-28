@@ -193,36 +193,61 @@
     // names: the British name for a kind both armies field.
     troops: OPEN_MAP ? Object.freeze({ fillReach:700, britishShare:Object.freeze({ grenadier:0.15, voltigeur:0.15, rifle:0.15, greys:0.45, hussar:0.55, heavy12:0.3, howitzer:0.2, horseart:0.2, mounted:0.35 }), kinds:Object.freeze({
       grenadier: Object.freeze({ base:'infantry', label:'Grenadier', plural:'Grenadiers', sides:['france', 'britain'], extra:Object.freeze({ food:60, wood:30 }), time:1.4,
-        hp:1.4, melee:1.3, shock:0.7, speed:0.85, pro:'40% meer leven, 30% sterker met de bajonet, 30% minder moraalverlies', con:'15% trager en duurder' }),
+        hp:1.4, melee:1.3, shock:0.7, speed:0.85, pro:'stormtroep: gooit granaten, wint met de bajonet en ramt poorten; 40% meer leven', con:'15% trager, duurder en door zijn lengte een makkelijk doel' }),
       voltigeur: Object.freeze({ base:'infantry', label:'Voltigeur', plural:'Voltigeurs', sides:['france', 'britain'], names:Object.freeze({ britain:['Light Company', 'Light Companies'] }),
         extra:Object.freeze({ food:30 }), time:1.1,
-        hp:0.75, melee:0.7, range:1.25, speed:1.15, pro:'25% verder schieten, vuurt naar believen, 15% sneller', con:'25% minder leven en zwak van dichtbij' }),
+        hp:0.75, melee:0.7, range:1.25, speed:1.15, pro:'verspreid en ongrijpbaar: kogels missen vaak; schiet 25% verder naar believen, 15% sneller', con:'prooi voor ruiters: zijn carré houdt slecht; zwak van dichtbij' }),
       guard: Object.freeze({ base:'infantry', label:'Oude Garde', plural:'Oude Garde', sides:['france'], extra:Object.freeze({ food:150, wood:80, iron:30 }), time:1.8, max:24,
-        hp:1.6, melee:1.5, ranged:1.15, shock:0.35, speed:0.9, pro:'keizerlijke veteranen: 60% meer leven, 50% sterker met de bajonet, wijken bijna nooit', con:'heel duur, traag op te leiden, hooguit 24 man' }),
+        hp:1.6, melee:1.5, ranged:1.15, shock:0.35, speed:0.9, pro:'iedereen in de buurt houdt moed; 60% meer leven, 50% sterker met de bajonet, wijkt bijna nooit', con:'wijkt de Garde toch, dan schrikt het hele leger; heel duur, hooguit 24 man' }),
       sapper: Object.freeze({ base:'infantry', label:'Sapeur', plural:'Sapeurs', sides:['france'], extra:Object.freeze({ food:40, wood:40 }), time:1.2,
-        hp:1.1, melee:1.25, ranged:0.8, work:2, pro:'genie met bijl en schop: een regiment sapeurs graaft, versterkt en herstelt 3x zo snel', con:'20% zwakker vuur' }),
+        hp:1.1, melee:1.25, ranged:0.8, work:2, pro:'hakt met de bijl een vijandelijke muur of poort open; graaft, versterkt en herstelt 3x zo snel', con:'20% zwakker vuur en kwetsbaar voor ruiters' }),
       rifle: Object.freeze({ base:'infantry', label:'95th Rifleman', plural:'95th Rifles', sides:['britain'], extra:Object.freeze({ food:60, wood:30 }), time:1.3,
-        hp:0.9, range:1.6, ranged:1.25, reload:1.6, vision:1.25, pro:'Baker-geweer: 60% verder en 25% treffender, schiet naar believen, scherpe ogen', con:'laadt 60% trager, 10% minder leven' }),
+        hp:0.9, range:1.6, ranged:1.25, reload:1.6, vision:1.25, pro:'scherpschutter: kiest officieren, tamboers en kanonniers als doel; 60% verder en 25% treffender', con:'laadt 60% trager; verloren in een handgemeen en tegen ruiters' }),
       cuirassier: Object.freeze({ base:'cavalry', label:'Kurassier', plural:'Kurassiers', sides:['france'], extra:Object.freeze({ food:100, wood:50, iron:40 }), time:1.4,
-        hp:1.5, armour:0.3, charge:1.3, speed:0.85, pro:'50% meer leven, kuras houdt 30% van musketvuur tegen, 30% zwaardere charge', con:'15% trager, kost ijzer' }),
+        hp:1.5, armour:0.3, charge:1.3, speed:0.85, pro:'kuras houdt 30% van de kogels en 25% van de sabelslagen tegen; wint van andere ruiters; zware charge', con:'15% trager en na een charge buiten adem; kost ijzer' }),
       lancer: Object.freeze({ base:'cavalry', label:'Poolse Lansier', plural:'Poolse Lansiers', sides:['france'], extra:Object.freeze({ food:60, wood:40 }), time:1.2,
-        charge:1.2, vsInfantry:1.5, vsCavalry:0.75, speed:1.05, pro:'lans: 80% zwaarder tegen infanterie buiten carré en vluchtende troepen', con:'25% zwakker tegen andere ruiters' }),
+        charge:1.2, vsInfantry:1.5, vsCavalry:0.75, speed:1.05, pro:'zijn lans reikt over de bajonetten: het gevaarlijkst voor een carré en voor vluchtenden', con:'verliest van dichtbij van andere ruiters' }),
       hussar: Object.freeze({ base:'cavalry', label:'Huzaar', plural:'Huzaren', sides:['france', 'britain'], names:Object.freeze({ britain:['Light Dragoon', 'Light Dragoons'] }), extra:Object.freeze({}), time:0.9,
-        hp:0.75, charge:0.8, speed:1.25, vision:1.4, reload:0.8, pro:'25% sneller, 40% verder zicht, sneller weer klaar', con:'25% minder leven en lichtere charge' }),
+        hp:0.75, charge:0.8, speed:1.25, vision:1.4, reload:0.8, pro:'jager: rijdt vluchtenden en kanonniers neer; 25% sneller, 40% verder zicht', con:'stuit af op infanterie die vast in linie staat; 25% minder leven' }),
       greys: Object.freeze({ base:'cavalry', label:'Scots Grey', plural:'Scots Greys', sides:['britain'], extra:Object.freeze({ food:100, wood:50 }), time:1.4,
-        hp:1.35, charge:1.4, speed:0.9, pro:'zware dragonders op grijze paarden: 35% meer leven, 40% zwaardere charge', con:'10% trager, geen kuras' }),
+        hp:1.35, charge:1.4, speed:0.9, pro:'zijn charge jaagt schrik aan: 60% meer moraalverlies en 40% zwaarder', con:'na de charge 10 seconden losgeslagen: dan 40% meer schade; 10% trager' }),
       // Guns from the foundry (the plain gun is the 6-pounder).
       heavy12: Object.freeze({ base:'artillery', label:'12-ponder', plural:'12-ponders', sides:['france', 'britain'], extra:Object.freeze({ wood:80, iron:80 }), time:1.4,
-        hp:1.2, ranged:1.35, range:1.2, speed:0.7, reload:1.2, pro:'zware kogel: 35% meer schade en 20% verder', con:'30% trager te verplaatsen, laadt 20% trager, duur in ijzer' }),
+        hp:1.2, ranged:1.35, range:1.2, speed:0.7, reload:1.2, pro:'zware kogel rolt door naar de rijen erachter; 35% meer schade, 20% verder', con:'5 seconden nodig om op te stellen; 30% trager, laadt traag, duur in ijzer' }),
       howitzer: Object.freeze({ base:'artillery', label:'Houwitser', plural:'Houwitsers', sides:['france', 'britain'], extra:Object.freeze({ wood:40, iron:60 }), time:1.2,
-        ranged:0.85, reload:1.15, lobbed:true, works:2.5, pro:'werpt granaten in een boog: loopgraven geven geen dekking, 2,5x schade aan loopgraven en torens', con:'15% minder schade in het open veld, laadt trager' }),
+        ranged:0.85, reload:1.15, lobbed:true, works:2.5, pro:'granaten in een boog over dekking heen; 2,5x schade aan loopgraven en torens', con:'kan niet dichtbij schieten: wie onder de boog komt, is veilig' }),
       horseart: Object.freeze({ base:'artillery', label:'Rijdende artillerie', plural:'Rijdende artillerie', sides:['france', 'britain'], names:Object.freeze({ britain:['Royal Horse Artillery', 'Royal Horse Artillery'] }),
         extra:Object.freeze({ food:60, wood:20 }), time:1.0,
-        hp:0.85, ranged:0.8, speed:1.7, reload:0.85, pro:'licht stuk: 70% sneller, laadt 15% sneller, snel op een andere plek', con:'20% minder schade, 15% minder leven' }),
+        hp:0.85, ranged:0.8, speed:1.7, reload:0.85, pro:'rijdt voor, schiet bijna meteen en is weer weg: 70% sneller, laadt 15% sneller', con:'20% minder schade en een onbeschermde bediening' }),
       // An officer on horseback, from the stable.
       mounted: Object.freeze({ base:'officer', building:'stable', label:'Officier te paard', plural:'Officieren te paard', sides:['france', 'britain'], extra:Object.freeze({ food:80, wood:40 }), time:1.2,
-        hp:1.3, speed:1.7, vision:1.3, steady:0.85, pro:'te paard: 70% sneller, ziet 30% verder, zijn regiment verliest 15% minder moraal', con:'duurder, alleen uit de stal' })
+        hp:1.3, speed:1.7, vision:1.3, steady:0.85, pro:'70% sneller, ziet 30% verder, zijn regiment verliest 15% minder moraal', con:'te paard een duidelijk doel voor scherpschutters' })
     }) }) : null,
+    // What only this kind of soldier can do, and its undoing (troop-traits-v1). Factors on damage unless
+    // noted; 'vs' by what it strikes, 'takes' by what strikes it.
+    troopTraits: OPEN_MAP ? Object.freeze({ kinds:Object.freeze({
+      infantry: Object.freeze({ volley:0.92 }),
+      grenadier: Object.freeze({ vs:{ foot:1.15 }, hews:{ gate:1.2 }, takes:{ ball:1.1 } }),
+      voltigeur: Object.freeze({ takes:{ ball:0.75, horse:1.5 }, square:0.45 }),
+      guard: Object.freeze({ vs:{ cavalry:1.25 }, aura:{ reach:420, shock:0.7, breaks:0.5, dismay:28 } }),
+      sapper: Object.freeze({ hews:{ wall:2.2, gate:3 }, takes:{ horse:1.25 } }),
+      rifle: Object.freeze({ picks:true, takes:{ horse:1.6, melee:1.35 }, square:0.4 }),
+      cavalry: Object.freeze({ vs:{ routing:1.2 } }),
+      cuirassier: Object.freeze({ vs:{ cavalry:1.25 }, takes:{ melee:0.75 }, spent:{ seconds:6, takes:1, stamina:45 } }),
+      lancer: Object.freeze({ vs:{ routing:1.25 }, reach:0.6, takes:{ horse:1.2 } }),
+      hussar: Object.freeze({ vs:{ routing:1.7, guns:1.5, steady:0.65 } }),
+      greys: Object.freeze({ terror:1.6, spent:{ seconds:10, takes:1.4, stamina:35 } }),
+      artillery: Object.freeze({ setUp:2 }),
+      heavy12: Object.freeze({ bowls:0.45, setUp:5, takes:{ horse:1.3 } }),
+      howitzer: Object.freeze({ dead:110, setUp:3 }),
+      horseart: Object.freeze({ setUp:0.5, takes:{ ball:1.25 } }),
+      mounted: Object.freeze({ takes:{ ball:1.3 } })
+    }) }) : null,
+    // Weight and momentum (troop-physics-v1): seconds to full speed, speed lost in a turn, px/s thrown by a
+    // shell of this much damage, the odds to be felled by it or to stagger from a ball.
+    troopPhysics: OPEN_MAP ? Object.freeze({ start:Object.freeze({ infantry:0.45, officer:0.45, drummer:0.45, cavalry:1.1 }), least:0.3, turnLoss:0.6, steps:30,
+      mass:Object.freeze({ cavalry:2.2, cuirassier:2.9, greys:2.7, hussar:1.8, lancer:2, grenadier:1.15, guard:1.2, voltigeur:0.9 }),
+      fullBlast:60, throwSpeed:70, fell:0.6, stagger:0.45 }) : null,
     // Grouped, context-sensitive bottom menu (open map only).
     actionMenu: OPEN_MAP ? Object.freeze({ version:1 }) : null,
     // Fort parts (open map only, fieldworks-v1): walls in short pieces and gates; distances in game px.
@@ -258,6 +283,8 @@
       // An arrowhead before a corner (fort-bastion-v1): how far it takes up the walls, how long its flanks are and
       // how far its point lies out (px); the corners it fits (radians between the walls).
       bastion:Object.freeze({ label:'Bastion', cost:Object.freeze({ wood:380, iron:40 }), reach:60, gorge:112, flank:60, point:150, sharpest:1.05, bluntest:2.45 }),
+      // A complete fort in one go (fortress-v1): strength of 60 px of its rampart and of its gate, and how many a side may have.
+      fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:1200, iron:260 }), hp:640, gateHp:640, sight:430, max:1 }),
       // The player's guns on a chosen piece of enemy wall (fort-breach-v1): how near a tap must fall, where the gun
       // stands (share of its range), and how near an enemy draws its fire instead.
       breach:Object.freeze({ tap:26, stand:0.9, danger:130 }),
@@ -272,13 +299,13 @@
       shellDamage:45, shellReach:30 }) : null,
     // Scenario "Verdedig het fort" (fort-scenario-v1): where, half its size, the garrison, and the waves (regiments
     // of foot with so many men, of horse, and guns; `from`: direction in radians, 0 is east). Seconds, game px.
-    fortScenario: OPEN_MAP ? Object.freeze({ at:Object.freeze({ x:3700, y:2250 }), half:Object.freeze({ x:270, y:210 }),
-      workers:6, garrison:24, relief:20, wood:700, iron:200, prepare:75, pause:50, longest:330, distance:1150, broken:0.15, spent:0.45, idle:30, gone:800, yardMen:5, yardSeconds:10,
+    fortScenario: OPEN_MAP ? Object.freeze({ at:Object.freeze({ x:4900, y:2350 }), half:Object.freeze({ x:402, y:282 }),
+      workers:8, garrison:28, regiments:4, guns:4, relief:24, wood:700, iron:200, prepare:75, pause:50, longest:420, distance:1500, broken:0.15, spent:0.45, idle:30, gone:1150, yardMen:5, yardSeconds:10,
       supply:Object.freeze({ wood:260, iron:80 }),
       // "Verover het fort" (fort-assault-v1): regiments of the attacker and of the garrison,
       // seconds until relief, and the least morale of a man over the wall (of all,
       // once they are so many times stronger).
-      assault:Object.freeze({ distance:830, sight:430, foot:6, men:28, battery:4, garrison:22, guns:1, reserve:2, relief:540, again:240, nerve:45, beaten:3.5, reliefFoot:2, wood:500, iron:100 }),
+      assault:Object.freeze({ distance:1130, sight:760, foot:7, men:30, battery:5, garrison:24, guns:2, reserve:2, relief:540, again:240, nerve:45, beaten:3.5, reliefFoot:2, wood:500, iron:100 }),
       waves:Object.freeze([ { foot:2, men:16 }, { foot:2, men:20, guns:1, from:-0.6 }, { foot:3, men:20, horse:1, from:0.6 }, { foot:3, men:24, guns:2 },
         { foot:4, men:24, horse:1, guns:2, from:-0.7 }, { foot:5, men:24, guns:3, from:0.7 }, { foot:5, men:28, horse:2, guns:3 }, { foot:7, men:30, horse:2, guns:4 } ].map(Object.freeze)) }) : null,
     // Buildable musketry tower (open map only): range and vision in game px.
