@@ -20,12 +20,12 @@
   const works = [];
   const stats = { placed: 0, gates: 0, covered: 0, climbing: 0, chargesBroken: 0, shellHits: 0, ruined: 0, repairs: 0 };
   // The builders' own code reads a site's label here.
-  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch, fieldabatis: cfg.obstacles.abatis, fieldcheval: cfg.obstacles.cheval };
+  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch, fieldabatis: cfg.obstacles.abatis, fieldcheval: cfg.obstacles.cheval, fieldmagazine: cfg.yard.magazine, fieldpost: cfg.yard.post };
   for (const [type, k] of Object.entries(KINDS)) BUILDINGS[type] = { w: 32, h: 32, hp: k.hp, label: k.label, cost: { ...k.cost } };
   const kindOf = s => s.palisade ? cfg.palisade : KINDS[s.type];
-  // A walkway lies behind the wall and a ditch and obstacles before it: none is part of its line.
-  const LOOSE = new Set(['fieldwalk', 'fieldditch', 'fieldabatis', 'fieldcheval']);
-  const barrier = s => !LOOSE.has(s.type), round = s => s.type === 'forttower';
+  // A walkway or the buildings of the yard lie behind the wall, a ditch and obstacles before it: none is part of its line.
+  const LOOSE = new Set(['fieldwalk', 'fieldditch', 'fieldabatis', 'fieldcheval', 'fieldmagazine', 'fieldpost']);
+  const barrier = s => !LOOSE.has(s.type), round = s => s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost';
   // Filled in by fort-posts-v1: is this man up on a walkway or platform of his own?
   const ext = { raised: () => false };
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
@@ -251,7 +251,7 @@
       const heavy = root.NRTS_CONFIG?.troops?.kinds?.[p.troop]?.works || 1, d = Math.hypot(tx - x0, ty - y0) || 1;
       // The ball strikes the wall it has to pass, or one close by where it lands.
       const bx = tx - (tx - x0) / d * cfg.coverDepth, by = ty - (ty - y0) / d * cfg.coverDepth;
-      const hit = works.filter(s => s.side !== p.side && !s.ruin && s.type !== 'fieldditch' && (distanceTo(s, tx, ty) < cfg.shellReach || crosses(s, bx, by, tx, ty)))
+      const hit = works.filter(s => s.side !== p.side && !s.ruin && s.type !== 'fieldditch' && (distanceTo(s, tx, ty) < (kindOf(s).shell || cfg.shellReach) || crosses(s, bx, by, tx, ty)))
         .sort((s, q) => distanceTo(s, tx, ty) + (barrier(s) ? 0 : 30) - distanceTo(q, tx, ty) - (barrier(q) ? 0 : 30))[0];
       if (hit) { stats.shellHits++; batter(hit, cfg.shellDamage * heavy); }
     }

@@ -242,6 +242,11 @@
       obstacles:Object.freeze({ max:80, own:0.6, clearing:3,
         abatis:Object.freeze({ label:'Verhakking', cost:Object.freeze({ wood:14 }), hp:320, length:44, depth:32, foot:0.25, heavy:0.08 }),
         cheval:Object.freeze({ label:'Spaanse ruiters', cost:Object.freeze({ wood:12 }), hp:180, length:44, depth:24, foot:0.5, heavy:0.05 }) }),
+      // Inside the fort (fort-yard-v1). The magazine gives every gun in reach a round each so many seconds, and
+      // blows up when shot to pieces; the post restores so much morale a second. shell: how near a ball must fall.
+      yard:Object.freeze({
+        magazine:Object.freeze({ label:'Kruitmagazijn', cost:Object.freeze({ wood:60, iron:30 }), hp:170, size:64, max:2, reach:320, seconds:4, shell:46, radius:135, damage:190, shock:60, works:380 }),
+        post:Object.freeze({ label:'Commandopost', cost:Object.freeze({ wood:80, iron:10 }), hp:420, size:64, max:2, reach:260, morale:1.6 }) }),
       coverRaised:Object.freeze({ damage:0.35, shock:0.3 }),
       // Behind his own wall a man takes this share of a shot that must cross it; an enemy on top takes more.
       coverDepth:56, cover:Object.freeze({ damage:0.45, shock:0.45 }), exposed:1.3,

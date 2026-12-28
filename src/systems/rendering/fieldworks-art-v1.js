@@ -6,7 +6,7 @@
 // the scale, scale(pxPerM) the size of a sprite.
 (function installFieldworksArt(root) {
   const HALF = 6, SUN = 0.345 * 22.5;   // px of shadow per metre of height, to the lower right
-  const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15 };
+  const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15, fieldmagazine: 1.7, fieldpost: 1.7 };
   let set = null, loading = null;
   function poly(g, pts, fill) { g.fillStyle = fill; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
   function load(dir, loadImage) {
@@ -18,6 +18,8 @@
   function frameOf(s) {
     if (s.type === 'pier') return ['wall', 'pier'];
     if (s.type === 'forttower') return ['tower', s.ruin ? 'towerruin' : s.complete ? s.side === 'britain' ? 'tower_br' : 'tower_fr' : s.construction < 0.4 ? 'towerlow' : 'towermid'];
+    if (s.type === 'fieldmagazine') return ['yard', s.ruin ? 'magazineruin' : s.construction < 0.6 ? 'magazinelow' : 'magazine'];
+    if (s.type === 'fieldpost') return ['yard', s.ruin ? 'postruin' : s.construction < 0.6 ? 'postlow' : s.side === 'britain' ? 'post_br' : 'post_fr'];
     if (s.type === 'ditchbridge') return ['bridge', 'bridge'];
     if (s.type === 'fieldabatis') return ['obstacle', s.ruin ? 'wreck' : !s.complete && s.construction < 0.6 ? 'abatislow' : away(s) ? 'abatis' : 'abatisback'];
     if (s.type === 'fieldcheval') return ['obstacle', s.ruin ? 'wreck' : !s.complete && s.construction < 0.6 ? 'chevallow' : 'cheval'];
@@ -70,7 +72,7 @@
     const [name, frame] = frameOf(s), sheet = set.sheets[name]; if (!sheet) return false;
     const n = sheet.frames[frame].length;
     const [fx, fy] = sheet.frames[frame][((Math.round(s.angle / Math.PI * n) % n) + n) % n], k = v.scale(set.pxPerM), [x, y] = v.at(s.x, s.y, 0);
-    const slope = s.type === 'pier' || s.type === 'forttower' ? null : bend(s, sheet, frame, fx, fy, v, set.pxPerM);
+    const slope = s.type === 'pier' || sheet.frames[frame].length === 1 ? null : bend(s, sheet, frame, fx, fy, v, set.pxPerM);
     if (slope) { const h = sheet.h + slope.pad * 2; paint(slope.canvas, 0, 0, sheet.w, h, x - sheet.pivot.x * k, y - (sheet.pivot.y + slope.pad) * k, sheet.w * k, h * k); return true; }
     paint(sheet.image, fx, fy, sheet.w, sheet.h, x - sheet.pivot.x * k, y - sheet.pivot.y * k, sheet.w * k, sheet.h * k);
     return true;
@@ -80,7 +82,7 @@
     if (!set || !list.length) return;
     g.fillStyle = 'rgba(16,20,10,.42)'; g.beginPath();
     for (const s of list) {
-      const c = Math.cos(s.angle), n = Math.sin(s.angle), L = s.length / 2 + 1, W = s.type === 'forttower' ? s.length / 2 : s.depth ? s.depth / 2 : s.type === 'pier' ? 8 : HALF, up = s.ruin ? 0.25 : (HEIGHT[s.type] || 1) * (s.complete ? 1 : Math.max(0.2, s.construction)), d = up * SUN, pts = [];
+      const c = Math.cos(s.angle), n = Math.sin(s.angle), L = s.length / 2 + 1, W = s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost' ? s.length / 2 * (s.type === 'forttower' ? 1 : 0.8) : s.depth ? s.depth / 2 : s.type === 'pier' ? 8 : HALF, up = s.ruin ? 0.25 : (HEIGHT[s.type] || 1) * (s.complete ? 1 : Math.max(0.2, s.construction)), d = up * SUN, pts = [];
       for (const [u, w] of [[-L, -W], [L, -W], [L, W], [-L, W]]) { const x = s.x + c * u - n * w, y = s.y + n * u + c * w; pts.push([x, y], [x + d, y + d]); }
       hull(pts).forEach((p, i) => { const q = v.at(p[0], p[1], 0); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
       g.closePath();

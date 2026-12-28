@@ -1330,11 +1330,11 @@
     const now = performance.now() / 1000;
     for (const b of G.bursts()) {
       const age = elapsed - b.t; if (age < 0 || age > 0.5) continue;
-      const X = sx(b.x), Y = gy(b.x, b.y), R = G.config.radius * z() * (0.4 + age * 1.4);
+      const X = sx(b.x), Y = gy(b.x, b.y), big = b.size || 1, R = G.config.radius * z() * (0.4 + age * 1.4) * big;
       if (!burstSeen.has(b)) {
         burstSeen.add(b);
         // Smoke from the burst, and the bang.
-        for (let i = 0; i < 6; i++) { const s = hash(b.x + i, b.y); view.smoke.push({ wx: b.x + (s - 0.5) * 30, wy: b.y + (hash(i, b.x) - 0.5) * 20, h: 0.4 + s * 0.6, born: now, life: 2.5 + s * 2, size: 0.5 + s * 0.4, seed: s }); }
+        for (let i = 0; i < 6; i++) { const s = hash(b.x + i, b.y); view.smoke.push({ wx: b.x + (s - 0.5) * 30 * big, wy: b.y + (hash(i, b.x) - 0.5) * 20 * big, h: (0.4 + s * 0.6) * (big * 2 - 1), born: now, life: 2.5 + s * 2, size: 0.5 + s * 0.4, seed: s }); }
         if (view.smoke.length > SMOKE_MAX) view.smoke.splice(0, view.smoke.length - SMOKE_MAX);
         try { labAudio.ctl?.cannon?.(panOf(X), true); } catch (_) {}
       }

@@ -310,6 +310,141 @@ def tower_ruin(root):
         cut(root, (s * 1.5, s, s * 0.8), (math.cos(a) * d, math.sin(a) * d, (1.15 if d < 1.05 else max(0.05, 1.9 - d) * 0.35) + rnd.uniform(0, 0.12)), rnd.choice(stone()), rnd, 40)
 
 
+def banner(root, x, y, z, side, fw=0.95, fh=0.62):
+    """The colours on a pole: z is the foot, the cloth flies to the right."""
+    part("cyl", (0.035, 3.6, 0.03), (x, y, z + 1.8), M("#d8d2c4", "plain", 0.5), root, name="pole")
+    fz = z + 3.2
+    if side == "fr":
+        for i, c in enumerate(("#24315c", "#efeee8", "#b02a2e")):
+            part("box", (fw / 3, 0.04, fh), (x + fw / 6 + i * fw / 3, y, fz), M(c, "cloth", 0.9), root, name="stripe")
+        return
+    part("box", (fw, 0.03, fh), (x + fw / 2, y, fz), M("#22336b", "cloth", 0.9), root, name="flag")
+    for a in (33, -33):
+        part("box", (1.08, 0.04, 0.09), (x + fw / 2, y, fz), M("#f2efe6", "cloth"), root, rot=(0, a, 0), name="saltire")
+    for size, c in (((fw, 0.05, 0.17), "#f2efe6"), ((0.17, 0.05, fh), "#f2efe6"), ((fw, 0.06, 0.09), "#c0282d"), ((0.09, 0.06, fh), "#c0282d")):
+        part("box", size, (x + fw / 2, y, fz), M(c, "cloth"), root, name="cross")
+
+
+def cask(root, x, y, z=0.0, size=0.2):
+    part("cyl", (size, size * 2.3), (x, y, z + size * 1.15), M("#7d5a36", "planks", 0.8, alt="#694a2b"), root, segments=14, name="cask")
+    for k in (0.35, 1.95):
+        part("cyl", (size * 1.04, size * 0.18), (x, y, z + size * k), M("#4a4038", "plain", 0.6, metal=0.4), root, segments=14, name="hoop")
+
+
+def magazine(root, done=1.0):
+    """A small vaulted powder house: thick walls with buttresses, a stone roof, banked with earth."""
+    rnd, half, deep, high = random.Random(81), 1.3, 0.95, 1.15 * done
+    for y in (-deep, deep):
+        r = empty("side", root, (0, y, 0))
+        courses(r, -half, half, 0.34, high, rnd)
+    for x in (-half + 0.17, half - 0.17):
+        r = empty("end", root, (x, 0, 0), rot=(0, 0, 90))
+        courses(r, -deep, deep, 0.34, high, rnd)
+    earth = M("#6f6440", "dirt", 0.95, alt="#5a5433")
+    for x in (-1, 1):
+        for k in range(7):
+            part("ball", (rnd.uniform(0.24, 0.34), 1.1, 1.2, 0.75), (x * (half + rnd.uniform(0.02, 0.16)), -0.8 + k * 0.28, 0), earth, root, name="bank")
+    if done < 1:
+        cask(root, 0.2, -1.45)
+        return
+    dark = M("#3b2717", "planks", 0.8)
+    for x in (-0.95, 0.95):
+        cut(root, (0.3, 0.34, 0.85), (x, -deep - 0.28, 0.42), stone()[1], rnd, 1)
+        cut(root, (0.32, 0.4, 0.16), (x, -deep - 0.26, 0.9), stone()[3], rnd, 1)
+    # Gables and a heavy roof of stone slabs.
+    for x in (-half + 0.16, half - 0.16):
+        for k in range(4):
+            cut(root, (0.32, 2 * (deep + 0.12) * (1 - k / 4) - 0.1, 0.2), (x, 0, high + 0.1 + k * 0.2), stone()[(k + 1) % 5], rnd, 0.6)
+    slope, slabs = math.degrees(math.atan2(0.85, deep + 0.3)), [M(c, "slate", 0.85) for c in ("#77736b", "#6b675f", "#827d73")]
+    run = math.hypot(0.85, deep + 0.3)
+    for side in (-1, 1):
+        for row in range(4):
+            t = (row + 0.5) / 4
+            for i in range(6):
+                w = (2 * half + 0.24) / 6
+                o = part("box", (w - 0.015, run / 4 + 0.06, 0.08), (-half - 0.12 + w * (i + 0.5), side * (deep + 0.3) * (1 - t), high + 0.03 + 0.85 * t + 0.02 * (row % 2)), slabs[rnd.randrange(3)], root, rot=(-side * slope, 0, 0), name="slab")
+                o.modifiers.new("worn", "BEVEL").width = 0.02
+    part("box", (2 * half + 0.3, 0.24, 0.12), (0, 0, high + 0.93), stone()[3], root, name="ridge")
+    part("box", (0.72, 0.1, 0.98), (0, -deep - 0.18, 0.49), dark, root, name="door")
+    for z in (0.25, 0.72):
+        part("box", (0.7, 0.03, 0.07), (0, -deep - 0.245, z), M("#2f2d2b", "plain", 0.5, metal=0.6), root, name="strap")
+    cut(root, (0.98, 0.16, 0.16), (0, -deep - 0.19, 1.06), stone()[3], rnd, 0.5)
+    for x, y in ((-0.62, -1.75), (-0.2, -1.62), (1.5, -1.45)):
+        cask(root, x, y)
+    cask(root, 1.12, -1.68, 0, 0.17)
+
+
+def scorched(root):
+    """What is left of the magazine: a black hole ringed with thrown stones."""
+    rnd = random.Random(82)
+    part("ball", (1.0, 1.7, 1.45, 0.1), (0, 0, 0), M("#2a241d", "dirt", 1.0, alt="#1c1814"), root, name="burnt")
+    for _ in range(52):
+        s, a, d = rnd.uniform(0.1, 0.3), rnd.uniform(0, 6.283), rnd.uniform(0.7, 1.65)
+        cut(root, (s * 1.5, s, s * 0.8), (math.cos(a) * d, math.sin(a) * d * 0.9, rnd.uniform(0.04, 0.2)), rnd.choice(stone()), rnd, 40)
+    for _ in range(7):
+        a, d = rnd.uniform(0, 6.283), rnd.uniform(0.3, 1.3)
+        stick(root, (math.cos(a) * d, math.sin(a) * d, 0.08), (math.cos(a) * d + rnd.uniform(-0.5, 0.5), math.sin(a) * d + 0.3, rnd.uniform(0.1, 0.5)), 0.06, 0.05, M("#241a12", "bark", 1.0))
+
+
+def command(root, side=None):
+    """The commander's marquee: a ridge tent, a map table, drums and the colours."""
+    rnd = random.Random(91)
+    canvas = [M("#e4dcc6", "cloth", 0.95), M({"fr": "#3a4d7d", "br": "#8f3131"}.get(side, "#cfc6ae"), "cloth", 0.95)]
+    wood, rope = M("#6b4a2d", "planks", 0.8), M("#b7a67e", "cloth", 0.95)
+    half, deep, eave, ridge, y0 = 1.35, 0.85, 1.05, 1.95, 0.35
+    for x in (-half, half):
+        part("cyl", (0.045, ridge + 0.12), (x, y0, ridge / 2 + 0.06), wood, root, name="mast")
+    if side is None:
+        for x in (-half, half):
+            for y in (-deep, deep):
+                part("cyl", (0.035, eave), (x, y0 + y, eave / 2), wood, root, name="pole")
+        part("box", (2 * half, 0.07, 0.07), (0, y0, ridge), wood, root, name="ridge")
+        part("box", (1.2, 0.5, 0.22), (0.1, -1.1, 0.11), canvas[0], root, name="roll")
+        return
+    n, w = 9, 2 * half / 9
+    slope, run = math.degrees(math.atan2(ridge - eave, deep + 0.14)), math.hypot(ridge - eave, deep + 0.14)
+    for i in range(n):
+        x, m = -half + w * (i + 0.5), canvas[i % 2]
+        for s in (-1, 1):
+            part("box", (w + 0.004, run, 0.03), (x, y0 + s * (deep + 0.14) / 2, (eave + ridge) / 2), m, root, rot=(-s * slope, 0, 0), name="roof")
+            part("box", (w + 0.004, 0.025, 0.17), (x, y0 + s * (deep + 0.14), eave - 0.06 + 0.02 * (i % 2)), m, root, name="valance")
+            if s > 0 or abs(i - 4) > 1:
+                part("box", (w + 0.004, 0.03, eave), (x, y0 + s * deep, eave / 2), canvas[0], root, name="side")
+    for x in (-half, half):
+        for k in range(8):
+            z = eave + (ridge - eave) * (k + 0.5) / 8
+            part("box", (0.03, 2 * deep * (1 - (k + 0.5) / 8), (ridge - eave) / 8 + 0.01), (x, y0, z), canvas[0], root, name="gable")
+        part("box", (0.03, 2 * deep, eave), (x, y0, eave / 2), canvas[0], root, name="end")
+        for s in (-1, 1):
+            stick(root, (x, y0 + s * deep, eave), (x * 1.32, y0 + s * (deep + 0.55), 0.02), 0.012, 0.012, rope, 5)
+    part("box", (0.9, 0.04, eave - 0.05), (0, y0 - deep + 0.35, eave / 2), M("#1d1914", "plain", 0.9), root, name="dark")
+    # The table with the map, a stool, two drums and a strongbox.
+    part("box", (0.95, 0.55, 0.05), (0.2, -1.05, 0.62), wood, root, name="table")
+    for x in (-0.2, 0.6):
+        for y in (-1.25, -0.85):
+            part("cyl", (0.03, 0.6), (x, y, 0.3), wood, root, name="leg")
+    part("box", (0.62, 0.4, 0.012), (0.18, -1.05, 0.655), M("#e9dfbd", "cloth", 0.9), root, rot=(0, 0, 6), name="map")
+    part("box", (0.2, 0.05, 0.014), (0.2, -1.02, 0.664), M("#6d8a8f", "plain", 0.9), root, rot=(0, 0, 40), name="river")
+    for x, y in ((-0.95, -1.0), (-0.62, -1.28)):
+        part("cyl", (0.2, 0.34), (x, y, 0.17), M({"fr": "#2f4274", "br": "#8f3131"}[side], "plain", 0.6), root, segments=18, name="drum")
+        for z in (0.03, 0.32):
+            part("cyl", (0.215, 0.05), (x, y, z), M("#c9a44a", "plain", 0.5, metal=0.3), root, segments=18, name="hoop")
+        part("cyl", (0.19, 0.02), (x, y, 0.35), M("#ebe4d0", "plain", 0.8), root, segments=18, name="skin")
+    cask(root, 1.2, -0.95, 0, 0.17)
+    banner(root, -1.62, -0.55, 0, side)
+
+
+def struck(root):
+    """The tent down: canvas over broken poles."""
+    rnd, canvas, wood = random.Random(92), M("#cfc6ae", "cloth", 0.95), M("#5a3d24", "planks", 0.8)
+    for _ in range(9):
+        part("ball", (rnd.uniform(0.3, 0.6), 1.3, 1, 0.28), (rnd.uniform(-1, 1), rnd.uniform(-0.3, 0.8), 0.04), canvas, root, rot=(0, 0, rnd.uniform(0, 180)), name="cloth")
+    for _ in range(9):
+        x, y, a = rnd.uniform(-1.2, 1.2), rnd.uniform(-1.1, 0.8), rnd.uniform(0, 6.283)
+        stick(root, (x, y, 0.1), (x + math.cos(a) * 0.8, y + math.sin(a) * 0.8, rnd.uniform(0.15, 0.5)), 0.04, 0.035, wood)
+
+
+SINGLE = {"tower": 0, "yard": 27}      # one heading is enough, turned so many degrees
 SHEETS = {
     # name: (cell width, cell height, pivot, rows of (frame name, builder))
     "wall": (84, 100, (42, 74), [("a", lambda r: wall(r, 1)), ("b", lambda r: wall(r, 2)), ("worn", lambda r: wall(r, 3, missing=0.5)),
@@ -328,13 +463,15 @@ SHEETS = {
     # Round: one heading serves every wall.
     "tower": (168, 336, (84, 272), [("tower_fr", lambda r: tower(r, "fr")), ("tower_br", lambda r: tower(r, "br")), ("towerlow", lambda r: tower(r, None, 0.8)),
               ("towermid", lambda r: tower(r, None, 2.2)), ("towerruin", tower_ruin)]),
+    "yard": (240, 270, (120, 200), [("magazine", magazine), ("magazinelow", lambda r: magazine(r, 0.45)), ("magazineruin", scorched),
+             ("post_fr", lambda r: command(r, "fr")), ("post_br", lambda r: command(r, "br")), ("postlow", command), ("postruin", struck)]),
 }
 
 
 def render_sheet(name: str, out: Path, samples: int) -> dict:
     cw, ch, pivot, rows = SHEETS[name]
-    headings = 1 if name == "tower" else HEADINGS
-    cols = len(rows) if name == "tower" else 32 if cw < 100 else 16
+    headings = 1 if name in SINGLE else HEADINGS
+    cols = len(rows) if name in SINGLE else 32 if cw < 100 else 16
     bpy.ops.wm.read_factory_settings(use_empty=True)
     setup_render(samples)
     ppm, frames, line = SPRITE_PX_PER_M, {}, 0
@@ -350,7 +487,7 @@ def render_sheet(name: str, out: Path, samples: int) -> dict:
         for h in range(headings):
             c, r = (len(frames) - 1, 0) if headings == 1 else (h % cols, line + h // cols)
             # A cell down the sheet is a step towards the camera on the ground.
-            copy = empty(f"{frame}{h}", None, (c * cw / ppm, -r * ch / ppm * 2, 0), rot=(0, 0, -180 * h / HEADINGS))
+            copy = empty(f"{frame}{h}", None, (c * cw / ppm, -r * ch / ppm * 2, 0), rot=(0, 0, SINGLE.get(name, 0) - 180 * h / HEADINGS))
             copy.instance_type, copy.instance_collection = "COLLECTION", model
             frames[frame].append([c * cw, r * ch])
         line += math.ceil(headings / cols) if headings > 1 else 0
