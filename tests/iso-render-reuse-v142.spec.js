@@ -19,12 +19,12 @@ test.beforeEach(async({browser})=>{
 });
 test.afterEach(async()=>{try{expect(errors).toEqual([]);}finally{await context?.close();}});
 
-test('idle fog geometry is reused while animated clouds keep updating',async()=>{
+test('idle fog is reused whole: neither its geometry nor the map over it is drawn again',async()=>{
  const r=await page.evaluate(()=>{const before=renderFrames(2),after=renderFrames(6);return{before,after};});
  expect(r.after.fogSeenBuilds).toBe(r.before.fogSeenBuilds);
  expect(r.after.fogSightBuilds).toBe(r.before.fogSightBuilds);
  expect(r.after.fogGeometryReuses-r.before.fogGeometryReuses).toBe(12);
- expect(r.after.cloudBuilds-r.before.cloudBuilds).toBe(6);
+ expect(r.after.cloudBuilds).toBe(r.before.cloudBuilds);
  expect(r.after.gpu.active).toBe(false);expect(r.after.sharpSheets).toBe(0);
 });
 

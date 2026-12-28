@@ -32,6 +32,7 @@ test('peasants build a walkway, a tower and a gun platform from the menu', async
   expect(r.walks).toBe(12); expect(r.again).toBe(0); expect(r.close).toBe(null); expect(Math.hypot(r.tower[0] - 1180, r.tower[1] - 1210)).toBeLessThan(3); expect(r.battery).toBe(true);
   expect(r.inner.length).toBe(13); expect(r.inner.every(Boolean)).toBe(true);
   expect(r.paid).toBe(12 * 8 + 110 + 70); expect(r.done).toBe(true); expect(r.idle).toBe(true);
+  await page.evaluate(() => window.__ACTION_MENU_V1__.openTab('vesting'));
   for (const a of ['build-fieldwalk', 'build-forttower', 'build-fieldbattery']) { const b = page.locator(`[data-action="${a}"]`); await expect(b).toBeVisible(); expect(await b.getAttribute('data-menu-group')).toBe('bouwen'); }
   expect(errors).toEqual([]);
 });

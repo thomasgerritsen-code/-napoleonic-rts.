@@ -324,6 +324,8 @@
           installHeightSight();
         }
         view.woodTrees = null;
+        // The staff map over unseen ground is drawn from the same data; without it the paper stays blank.
+        return fetch(dir + 'gamemap.json').then(r => r.json()).then(data => { view.mapData = data; }).catch(e => console.warn('iso: stafkaart', e));
       }))
       ;
   }
@@ -960,7 +962,7 @@
   function drawGround(g = ctx) {
     const G = view.ground, dpr = canvas.width / Math.max(1, innerWidth);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#31402a'; g.fillRect(0, 0, (frameWidth || innerWidth), (frameHeight || innerHeight));
+    g.fillStyle = '#241a12'; g.fillRect(0, 0, (frameWidth || innerWidth), (frameHeight || innerHeight));
     // Only the part on screen is copied: image pixels per game pixel are k across and
     // k/2 down; game (0, 0) at height 0 sits on image row pad (room above for the
     // raised northern edge). The image already shows the relief.
@@ -992,7 +994,7 @@
     }
     const dpr = canvas.width / Math.max(1, innerWidth);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#31402a'; g.fillRect(0, 0, frameWidth || innerWidth, frameHeight || innerHeight);
+    g.fillStyle = '#241a12'; g.fillRect(0, 0, frameWidth || innerWidth, frameHeight || innerHeight);
     g.fillStyle = '#5f7448';
     g.fillRect(sx(0), sy(0), WORLD.width * z(), WORLD.height * z() * SQ);
     g.imageSmoothingEnabled = true;
@@ -2070,76 +2072,52 @@
     ctx.globalAlpha = 1;
   }
   // ---- fog of war, in three shades as in the classic RTS games ----
-  // Never seen: under drifting clouds. Seen before (the game's explored cells):
-  // a thin haze - ground, roads and villages show, men do not. In sight: clear.
-  // Edges are round and soft (explored cells as overlapping discs, blurred) and
-  // every shape lies on the relief.
-  // The fog is one picture of the whole map, kept in the lifted ground plane
-  // (game x across, y * SQ less the relief's lift down: the screen at zoom 1
-  // without the camera) at one pixel per FOG_K game px. It is rebuilt only a few
-  // times a second, and only what changed (sight, explored ground) is redrawn
-  // into it; the clouds drift through it on those rebuilds. It is a page layer
-  // straight above the canvas: following the camera and the zoom is a CSS
-  // transform the browser applies on the graphics chip, so panning and zooming
-  // cost nothing and the canvas is never covered by it.
-  const SEEN_VEIL = 0.76;   // share of the cloud lifted over ground seen before (a thin haze stays)
-  const FOG_K = MOBILE_RENDER ? 8 : 6, FOG_PAD = 16;          // game px per fog px; fog px beyond the map
-  const FOG_REBUILD = MOBILE_RENDER ? 330 : 220;              // ms between rebuilds (sight, clouds)
+  // Never seen: the staff map (campaign-map-v1), its road and river running on
+  // into the country. Seen before (the game's explored cells): the country in
+  // shade - ground, roads and villages show, men do not. In sight: clear.
+  // Edges are round (explored cells as overlapping discs, blurred; the paper's
+  // edge is torn by noise) and every shape lies on the relief.
+  // Both are pictures of the whole map, kept in the lifted ground plane (game x
+  // across, y * SQ less the relief's lift down: the screen at zoom 1 without
+  // the camera): the shade at one pixel per FOG_K game px, the map MAP_S times
+  // finer. They are redrawn only when sight or explored ground changed, and only
+  // round the view. They are page layers straight above the canvas: following
+  // the camera and the zoom is a CSS transform the browser applies on the
+  // graphics chip, so panning and zooming cost nothing.
+  const VEIL = 'rgba(34,38,40,.34)';   // over ground seen before
+  const FOG_K = MOBILE_RENDER ? 8 : 6, FOG_PAD = MOBILE_RENDER ? 34 : 45;   // game px per fog px; fog px of paper beyond the map
+  const MAP_S = MOBILE_RENDER ? 2 : 2.4;                      // map px per fog px
+  const FOG_REBUILD = MOBILE_RENDER ? 330 : 220;              // ms between rebuilds
   const fogEl = document.createElement('canvas'), fogCtx2 = fogEl.getContext('2d');
   fogEl.id = 'iso-fog'; fogEl.setAttribute('aria-hidden', 'true'); fogEl.dataset.overlay = 'iso';
-  // Beyond the map nothing was ever seen: the layer's shadow spreads its cloud there.
   fogEl.style.cssText = 'position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none;transform-origin:0 0;' +
     'will-change:transform';
   canvas.insertAdjacentElement('afterend', fogEl);
+  const mapEl = document.createElement('canvas'), mapCtx = mapEl.getContext('2d');
+  mapEl.id = 'iso-map'; mapEl.setAttribute('aria-hidden', 'true'); mapEl.dataset.overlay = 'iso';
+  mapEl.style.cssText = fogEl.style.cssText + ';box-shadow:0 0 90px 30px rgba(0,0,0,.55)';
+  fogEl.insertAdjacentElement('afterend', mapEl);
   const maskCv = document.createElement('canvas'), maskCtx = maskCv.getContext('2d');
   const cloudCv = document.createElement('canvas'), cloudCtx = cloudCv.getContext('2d');
   const seenLayer = document.createElement('canvas'), seenCtx = seenLayer.getContext('2d');
   const sightLayer = document.createElement('canvas'), sightCtx = sightLayer.getContext('2d');
-  const mixCtx = cloudCtx;   // pattern source for the cloud tiles
   const FOG_SOFT = 'filter' in maskCtx;
   const fogGeometry = { seen: null, sight: null };
   const fogField = { x0: 0, y0: 0, w: 0, h: 0, relief: undefined };
-  // Cloud textures: tiling fractal noise (five octaves), lit from the upper left
-  // like the props - bright tops, blue-grey undersides - and thicker where the
-  // noise is high. 'base' is the deck of cloud, 'wisp' a lighter, finer layer
-  // drifting over it.
-  function cloudTiles() {
-    if (view.clouds !== undefined) return view.clouds;
-    const N = 256, g = 4, rnd = [];
-    for (let i = 0; i < 4096; i++) rnd.push(hash(i, 1811));
+  // Tiling fractal noise (three octaves): the shape of the paper's torn edge.
+  function tornField() {
+    if (view.tornField) return view.tornField;
+    const N = 256, rnd = []; for (let i = 0; i < 4096; i++) rnd.push(hash(i, 1811));
     const noise = (o, u, v, p) => { const x = Math.floor(u), y = Math.floor(v), fx = u - x, fy = v - y,
       ax = fx * fx * (3 - 2 * fx), ay = fy * fy * (3 - 2 * fy), at = (i, j) => rnd[(o + ((j % p + p) % p) * p + ((i % p + p) % p)) % 4096];
       return (at(x, y) * (1 - ax) + at(x + 1, y) * ax) * (1 - ay) + (at(x, y + 1) * (1 - ax) + at(x + 1, y + 1) * ax) * ay; };
-    const fbm = (o, x, y) => { let n = 0, amp = 0.5, p = g;
-      for (let k = 0; k < 5; k++) { n += amp * noise(o + k * 997, x / N * p, y / N * p, p); amp *= 0.5; p *= 2; }
-      return n / 0.97; };
-    const make = (o, dense) => {
-      const c = document.createElement('canvas'); c.width = c.height = N;
-      const cx = c.getContext('2d'), img = cx.createImageData(N, N), F = new Float32Array(N * N);
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) F[y * N + x] = fbm(o, x, y);
-      if (dense) {
-        // A smoother field (three octaves) for the shape of the cloud edges.
-        const E = new Float32Array(N * N);
-        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-          let n = 0, amp = 0.55, p = 4;
-          for (let k = 0; k < 3; k++) { n += amp * noise(o + 7001 + k * 997, x / N * p, y / N * p, p); amp *= 0.45; p *= 2; }
-          E[y * N + x] = n / 0.9;
-        }
-        view.cloudField = E;
-      }
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-        const n = F[y * N + x], up = F[((y - 3 + N) % N) * N + (x - 3 + N) % N];
-        // Light: brighter where the cloud rises towards the sun (upper left).
-        const lit = Math.max(0, Math.min(1, 0.58 + (n - up) * 6.5 + (n - 0.5) * 0.9)), i = (y * N + x) * 4;
-        img.data[i] = 104 + lit * 146; img.data[i + 1] = 114 + lit * 138; img.data[i + 2] = 134 + lit * 120;
-        const thick = Math.max(0, Math.min(1, dense ? 0.55 + (n - 0.42) * 2.2 : (n - 0.45) * 2.6));
-        img.data[i + 3] = 255 * (dense ? 0.86 + 0.14 * thick : 0.75 * thick);
-      }
-      cx.putImageData(img, 0, 0);
-      return mixCtx.createPattern(c, 'repeat');
-    };
-    view.clouds = { base: make(0, true), wisp: make(5003, false) };
-    return view.clouds;
+    const E = view.tornField = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let n = 0, amp = 0.55, p = 4;
+      for (let k = 0; k < 3; k++) { n += amp * noise(7001 + k * 997, x / N * p, y / N * p, p); amp *= 0.45; p *= 2; }
+      E[y * N + x] = n / 0.9;
+    }
+    return E;
   }
   // Phone: a soft edge without a blur filter (which a phone runs on the main
   // processor): the layer halved step by step (each step averages, so the shape
@@ -2165,8 +2143,9 @@
     if (fogField.w !== w || fogField.h !== h || fogField.relief !== view.relief) {
       Object.assign(fogField, { x0: 0, y0: -lift, w, h, relief: view.relief });
       for (const c of [fogEl, maskCv, cloudCv, seenLayer, sightLayer]) { c.width = w; c.height = h; }
+      mapEl.width = Math.round(w * MAP_S); mapEl.height = Math.round(h * MAP_S); view.mapSheet = null;
       // One CSS px per fog px before the transform (page styles size canvases to the screen).
-      Object.assign(fogEl.style, { width: `${w}px`, height: `${h}px`, maxWidth: 'none', maxHeight: 'none' });
+      for (const el of [fogEl, mapEl]) Object.assign(el.style, { width: `${w}px`, height: `${h}px`, maxWidth: 'none', maxHeight: 'none' });
       fogGeometry.seen = fogGeometry.sight = null; view.fogAt = 0; view.fogWin = view.fogMaskWin = null;
     }
     return fogField;
@@ -2220,44 +2199,68 @@
     fogGeometry.sight = { points };
     view.stats.fogSightBuilds = (view.stats.fogSightBuilds || 0) + 1; return true;
   }
-  // The cover mask (white: cloud) from both layers, soft-edged; then the clouds
-  // through it over their own shadow, into the page layer.
+  // The staff map in the fog field's plane, drawn once per map.
+  function mapSheet() {
+    const art = global.__CAMPAIGN_MAP_V1__; if (view.mapSheet || !art || !view.mapData) return view.mapSheet;
+    const c = view.mapSheet = document.createElement('canvas'); c.width = mapEl.width; c.height = mapEl.height;
+    const x = wx => fogX(wx) * MAP_S, y = Y => ((Y - fogField.y0) / FOG_K + FOG_PAD) * MAP_S, o = MAP_S / FOG_K;
+    art.draw(c.getContext('2d'), view.mapData, { width: c.width, height: c.height, k: o, squash: SQ, at: (wx, wy) => [x(wx), fogY(wx, wy) * MAP_S], relief: view.relief ? heightPx : null,
+      frame: m => [x(0) + m * o, y(fogField.y0) + m * o, x(WORLD.width) - m * o, y(WORLD.height * SQ) - m * o] });
+    view.stats.mapSheets = (view.stats.mapSheets || 0) + 1;
+    return c;
+  }
+  // The shade over ground out of sight, and the map over ground never seen.
   // Only the window around the view is rebuilt (win, fog px): the view and half
   // its size again on every side, so panning that far needs no rebuild at all.
-  function rebuildFog(now, win) {
-    const changed = updateSeen() | updateSight();
-    if (changed || view.fogMaskWin !== win) {
-      const f = maskCtx, soft = Math.max(2, 60 / FOG_K), { x, y, w, h } = win;
+  function rebuildFog(win) {
+    const changed = updateSeen() | updateSight(), sheet = mapSheet();
+    if (!changed && view.fogMaskWin === win && view.fogSheet === sheet) return false;
+    const { x, y, w, h } = win, soft = Math.max(2, 78 / FOG_K);
+    const cover = (f, ...layers) => {
       f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1; f.filter = 'none';
-      f.fillStyle = '#fff'; f.fillRect(x, y, w, h);
-      f.globalCompositeOperation = 'destination-out';
-      if (MOBILE_RENDER) { softDraw(f, seenLayer, SEEN_VEIL, soft, win); softDraw(f, sightLayer, 1, soft, win); }
-      else {
+      f.clearRect(x, y, w, h); f.fillStyle = '#fff'; f.fillRect(x, y, w, h); f.globalCompositeOperation = 'destination-out';
+      for (const layer of layers) {
+        if (MOBILE_RENDER) { softDraw(f, layer, 1, soft, win); continue; }
         if (FOG_SOFT) f.filter = `blur(${soft}px)`;
-        f.globalAlpha = SEEN_VEIL; f.drawImage(seenLayer, x, y, w, h, x, y, w, h);
-        if (FOG_SOFT) f.filter = `blur(${soft}px)`;
-        f.globalAlpha = 1; f.drawImage(sightLayer, x, y, w, h, x, y, w, h);
+        f.drawImage(layer, x, y, w, h, x, y, w, h);
       }
       f.filter = 'none'; f.globalAlpha = 1; f.globalCompositeOperation = 'source-over';
-      view.fogMaskWin = win;
-    }
-    // The billowing rim reads the mask back from the graphics chip: on a phone
-    // that stalls the frame, so there the rim stays a soft blur. It drifts with
-    // the clouds, so it is shaped afresh on every rebuild (from the clean mask).
-    let mask = maskCv;
-    if (!MOBILE_RENDER) mask = billowEdges(now, win) || maskCv;
-    drawClouds(now, mask, win);
+    };
+    cover(maskCtx, seenLayer, sightLayer);
+    // Beyond the edge of the map there is only paper.
+    const f = maskCtx, r = fogX(WORLD.width), b = fogField.h - FOG_PAD; f.fillStyle = '#fff';
+    f.fillRect(0, 0, FOG_PAD, fogField.h); f.fillRect(r, 0, fogField.w - r, fogField.h); f.fillRect(0, b, fogField.w, FOG_PAD);
+    f.beginPath(); f.moveTo(0, 0); f.lineTo(0, fogY(0, 0)); for (let X = 0; X <= WORLD.width; X += 100) f.lineTo(fogX(X), fogY(X, 0) + 0.5); f.lineTo(fogField.w, fogY(WORLD.width, 0)); f.lineTo(fogField.w, 0); f.fill();
+    // The torn edge reads the mask back from the graphics chip: on a phone that
+    // stalls the frame, so there the edge stays soft.
+    const mask = !MOBILE_RENDER && tornEdges(win) || maskCv;
+    cover(cloudCtx, sightLayer);
+    const g = fogCtx2; g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(x, y, w, h);
+    g.fillStyle = VEIL; g.fillRect(x, y, w, h);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(cloudCv, x, y, w, h, x, y, w, h);
+    // The paper lies on the land: its shadow falls to the lower right.
+    g.globalCompositeOperation = 'source-over';
+    const so = 12 / FOG_K; g.globalAlpha = 0.3;
+    for (const o of [so * 0.5, so]) { cloudCtx.globalCompositeOperation = 'copy'; cloudCtx.fillStyle = '#1a120a'; cloudCtx.fillRect(x, y, w, h); cloudCtx.globalCompositeOperation = 'destination-in'; cloudCtx.drawImage(mask, x, y, w, h, x, y, w, h); g.drawImage(cloudCv, x, y, w, h, x + o, y + o * 1.4, w, h); }
+    g.globalAlpha = 1;
+    const m = mapCtx, X = Math.floor(x * MAP_S), Y = Math.floor(y * MAP_S), W = Math.ceil(w * MAP_S), H = Math.ceil(h * MAP_S);
+    m.globalCompositeOperation = 'source-over'; m.clearRect(X, Y, W, H);
+    if (sheet) m.drawImage(sheet, X, Y, W, H, X, Y, W, H); else { m.fillStyle = '#dfcda3'; m.fillRect(X, Y, W, H); }
+    m.globalCompositeOperation = 'destination-in'; m.imageSmoothingEnabled = true; m.drawImage(mask, x, y, w, h, x * MAP_S, y * MAP_S, w * MAP_S, h * MAP_S);
+    m.globalCompositeOperation = 'source-over';
+    view.fogMaskWin = win; view.fogSheet = sheet;
+    view.stats.cloudBuilds = (view.stats.cloudBuilds || 0) + 1;
     view.stats.fogCells = fogGeometry.seen ? fogGeometry.seen.cells.size : 0;
     view.stats.fogSources = fogGeometry.sight ? fogGeometry.sight.points.length / 3 : 0;
+    return true;
   }
   function placeFog() {
     const k = FOG_K * z(), W = frameWidth || innerWidth, H = frameHeight || innerHeight;
     const tx = (fogField.x0 - FOG_PAD * FOG_K - camera.x) * z() + W / 2, ty = (fogField.y0 - FOG_PAD * FOG_K - camera.y * SQ) * z() + H / 2;
     const t = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${k.toFixed(5)})`;
-    if (fogEl.style.transform !== t) fogEl.style.transform = t;
-    if (fogEl.style.display !== 'block') fogEl.style.display = 'block';
+    for (const el of [fogEl, mapEl]) { if (el.style.transform !== t) el.style.transform = t; if (el.style.display !== 'block') el.style.display = 'block'; }
   }
-  function hideFog() { if (fogEl.style.display !== 'none') fogEl.style.display = 'none'; }
+  function hideFog() { for (const el of [fogEl, mapEl]) if (el.style.display !== 'none') el.style.display = 'none'; }
   // The view in fog px, clamped to the field.
   function viewInFog() {
     const W = frameWidth || innerWidth, H = frameHeight || innerHeight, hw = W / 2 / z(), hh = H / 2 / z();
@@ -2278,47 +2281,36 @@
     const now = performance.now(), v = viewInFog(), away = !fogCovers(view.fogWin, v);
     if (away || !view.fogAt || now - view.fogAt >= FOG_REBUILD) {
       if (away) view.fogWin = fogWindow(v);
-      view.fogAt = now; rebuildFog(now, view.fogWin);
+      view.fogAt = now; if (!rebuildFog(view.fogWin)) view.stats.cloudReuses = (view.stats.cloudReuses || 0) + 1;
     } else view.stats.cloudReuses = (view.stats.cloudReuses || 0) + 1;
     placeFog();
   }
-  // Cloud edges: the soft ramp of the mask is pushed in or out by the cloud
-  // noise (where the cloud is thick it reaches farther), then sharpened - so
-  // the rim billows like a cloud instead of fading like an airbrush. The noise
-  // is fixed to the ground and drifts with the cloud deck. Both rims are shaped:
-  // cloud to haze over ground seen before, and haze (or cloud) to clear ground in sight.
-  const EDGE_SPAN = 1300, EDGE_PUSH = 1.1;
-  // Shaped at half the mask's size (a quarter of its pixels), then laid back smoothly.
+  // The torn edge: the soft ramp of the mask is pushed in or out by noise fixed
+  // to the ground, then sharpened. Shaped at half the mask's size, then laid
+  // back smoothly.
+  const EDGE_SPAN = 900, EDGE_PUSH = 1.0;
   const edgeCv = document.createElement('canvas'), edgeCtx = edgeCv.getContext('2d', { willReadFrequently: true });
   const billowCv = document.createElement('canvas'), billowCtx = billowCv.getContext('2d');
-  function billowEdges(now, win) {
-    const F = view.cloudField; if (!F) return null;
-    const { w, h } = fogField, bw = Math.ceil(win.w / 2), bh = Math.ceil(win.h / 2);
+  function tornEdges(win) {
+    const F = tornField(), { w, h } = fogField, bw = Math.ceil(win.w / 2), bh = Math.ceil(win.h / 2);
     if (edgeCv.width < bw || edgeCv.height < bh) { edgeCv.width = Math.max(edgeCv.width, bw); edgeCv.height = Math.max(edgeCv.height, bh); }
     if (billowCv.width !== w || billowCv.height !== h) { billowCv.width = w; billowCv.height = h; }
     edgeCtx.globalCompositeOperation = 'copy'; edgeCtx.drawImage(maskCv, win.x, win.y, win.w, win.h, 0, 0, bw, bh);
     edgeCtx.globalCompositeOperation = 'source-over';
     let img;
     try { img = edgeCtx.getImageData(0, 0, bw, bh); } catch (_) { return null; }
-    const d = img.data, N = 256, L = 1 - SEEN_VEIL, drift = (now / 1000 * 9) % EDGE_SPAN, step = FOG_K * 2;
-    // Ground position of each column and row (flat; the noise needs no relief).
-    const us = new Int32Array(bw), us2 = new Int32Array(bw);
+    const d = img.data, N = 256, step = FOG_K * 2, us = new Int32Array(bw), us2 = new Int32Array(bw);
     for (let x = 0; x < bw; x++) {
-      const wx = (x + 0.25) * step + (win.x - FOG_PAD) * FOG_K + fogField.x0 - drift, u = wx / EDGE_SPAN * N;
-      us[x] = ((Math.floor(u) % N) + N) % N; us2[x] = ((Math.floor(u * 2.1 + 91) % N) + N) % N;
+      const u = ((x + 0.25) * step + (win.x - FOG_PAD) * FOG_K + fogField.x0) / EDGE_SPAN * N;
+      us[x] = ((Math.floor(u) % N) + N) % N; us2[x] = ((Math.floor(u * 3.1 + 91) % N) + N) % N;
     }
     for (let y = 0; y < bh; y++) {
-      const wy = ((y + 0.25) * step + (win.y - FOG_PAD) * FOG_K + fogField.y0) / SQ, v = wy / EDGE_SPAN * N;
-      const row = (((Math.floor(v) % N) + N) % N) * N, row2 = (((Math.floor(v * 2.1 + 37) % N) + N) % N) * N;
+      const v = ((y + 0.25) * step + (win.y - FOG_PAD) * FOG_K + fogField.y0) / SQ / EDGE_SPAN * N;
+      const row = (((Math.floor(v) % N) + N) % N) * N, row2 = (((Math.floor(v * 3.1 + 37) % N) + N) % N) * N;
       for (let x = 0, i = y * bw * 4 + 3; x < bw; x++, i += 4) {
-        const a = d[i] / 255;
-        if (a <= 0.004 || a >= 0.996 || Math.abs(a - L) < 0.004) continue;
-        const n = 0.72 * F[row + us[x]] + 0.28 * F[row2 + us2[x]] - 0.5;
-        // Which rim: between clear and haze, or between haze and cloud.
-        const lo = a < L ? 0 : L, hi = a < L ? L : 1, t = (a - lo) / (hi - lo);
-        let e = (t + n * EDGE_PUSH - 0.5) * 3.0 + 0.5;
-        e = e <= 0 ? 0 : e >= 1 ? 1 : e * e * (3 - 2 * e);
-        d[i] = (lo + (hi - lo) * e) * 255;
+        const a = d[i] / 255; if (a <= 0.004 || a >= 0.996) continue;
+        const n = 0.66 * F[row + us[x]] + 0.34 * F[row2 + us2[x]] - 0.5, e = (a + n * EDGE_PUSH - 0.5) * 4 + 0.5;
+        d[i] = e <= 0 ? 0 : e >= 1 ? 255 : e * e * (3 - 2 * e) * 255;
       }
     }
     edgeCtx.putImageData(img, 0, 0);
@@ -2326,30 +2318,6 @@
     billowCtx.drawImage(edgeCv, 0, 0, bw, bh, win.x, win.y, win.w, win.h);
     billowCtx.globalCompositeOperation = 'source-over';
     return billowCv;
-  }
-  // Clouds through the cover mask: a deck and a lighter layer of wisps, each
-  // drifting with the wind at its own speed, over their shadow on the ground
-  // just below and to the right (the sun is upper left).
-  function drawClouds(now, mask, win) {
-    const { x, y, w, h } = win;
-    const T = cloudTiles(), sec = now / 1000, ok = T.base && T.base.setTransform && typeof DOMMatrix === 'function';
-    const layer = (pat, span, vx, vy) => {
-      const k = span / FOG_K / 256, dx = (sec * vx) % span, dy = (sec * vy) % span;
-      pat.setTransform(new DOMMatrix().translate((dx - fogField.x0) / FOG_K + FOG_PAD, (dy * SQ - fogField.y0) / FOG_K + FOG_PAD).scale(k, k * SQ));
-      cloudCtx.fillStyle = pat; cloudCtx.fillRect(x, y, w, h);
-    };
-    cloudCtx.globalCompositeOperation = 'source-over'; cloudCtx.globalAlpha = 1; cloudCtx.clearRect(x, y, w, h);
-    if (ok) { layer(T.base, 2600, 9, 2); cloudCtx.globalAlpha = 0.8; layer(T.wisp, 1000, 16, -3); cloudCtx.globalAlpha = 1; }
-    else { cloudCtx.fillStyle = '#c9cfd6'; cloudCtx.fillRect(x, y, w, h); }
-    cloudCtx.globalCompositeOperation = 'destination-in'; cloudCtx.drawImage(mask, x, y, w, h, x, y, w, h);
-    cloudCtx.globalCompositeOperation = 'source-over';
-    // Shadow: the cover, dark and faint, then the cloud over it offset up-left.
-    const g = fogCtx2, so = 14 / FOG_K;
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(x, y, w, h);
-    g.fillStyle = 'rgba(12,18,28,.32)'; g.fillRect(x, y, w, h);
-    g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, x, y, w, h, x, y, w, h);
-    g.globalCompositeOperation = 'source-over'; g.drawImage(cloudCv, x, y, w, h, x - so, y - so * 1.6, w, h);
-    view.stats.cloudBuilds = (view.stats.cloudBuilds || 0) + 1;
   }
   // Height gives sight: on high ground a man sees farther (up to half as far
   // again on a hilltop), on the relief of this map (iso view only).
@@ -2455,7 +2423,7 @@
       'border:1px solid rgba(245,220,112,.9);background:rgba(245,220,112,.12)';
     // Stacked in painting order above the game canvas and its fog (and the
     // layer over the fog, which goes in straight after the fog).
-    let anchor = fogEl; for (const el of Object.values(layers)) { anchor.insertAdjacentElement('afterend', el); anchor = el; }
+    let anchor = mapEl; for (const el of Object.values(layers)) { anchor.insertAdjacentElement('afterend', el); anchor = el; }
     const shown = new Map();
     function set(el, background) {
       if (shown.get(el) === background) return; shown.set(el, background);
@@ -2475,7 +2443,7 @@
     const el = document.createElement('canvas'), g = el.getContext('2d');
     el.id = 'iso-top'; el.setAttribute('aria-hidden', 'true'); el.dataset.overlay = 'iso';
     el.style.cssText = 'position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none';
-    fogEl.insertAdjacentElement('afterend', el);
+    mapEl.insertAdjacentElement('afterend', el);
     let used = false;
     return {
       el,
@@ -3370,6 +3338,7 @@
     frameOf: id => { const u = units.find(q => q.id === id), m = view.info.get(id); return u && m ? frameFor(u, m, performance.now() / 1000) : null; },
     presentationOf: id => { const p = view.info.get(id)?.motion; return p ? { ...p } : null; },
     plantKinds: () => (view.woodTrees || []).reduce((n, tr) => (n[tr.kind] = (n[tr.kind] || 0) + 1, n), {}),
+    mapSources: () => ({ data: view.mapData, ground: view.ground }),
     stats: () => ({ ...view.stats, assets: { ...assetState }, sceneryCache: global.__STATIC_SPRITE_CACHE_V1__?.stats(), gpu: global.__ISO_GPU_V1__?.stats(), on: view.on, atlases: Object.keys(view.atlases).length, props: Object.keys(view.props).length,
       tiles: view.tiles.size, info: view.info.size, woodTrees: view.woodTrees ? view.woodTrees.length : 0,
       wetTracks: wetTracks.stats(), groundDetail:groundDetail.stats(), seasonalProps: global.__SEASONAL_PROPS_V1__?.stats(), buildingPresentation:buildingPresentation?.stats(),

@@ -195,6 +195,7 @@ test('a low laptop screen: the help panel ends above the bottom bar and scrolls;
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     const errors = await start(page);
+    await page.click('.hud.help .panel-fold');      // folded away until asked for
     await page.evaluate(() => {
       const w = units.filter(u => u.side === 'france' && u.type === 'worker' && !u.dead);
       selectedUnits.clear(); w.forEach(u => selectedUnits.add(u)); updateHud(true);
@@ -210,6 +211,6 @@ test('a low laptop screen: the help panel ends above the bottom bar and scrolls;
     await context.close();
     return result;
   };
-  expect(await look(1024, 640)).toMatchObject({ scrolls: true, mouse: 'auto' });
+  expect(await look(1024, 540)).toMatchObject({ scrolls: true, mouse: 'auto' });
   expect(await look(1366, 768)).toMatchObject({ scrolls: false, mouse: 'none' });
 });

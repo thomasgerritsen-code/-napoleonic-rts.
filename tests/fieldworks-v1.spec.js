@@ -24,6 +24,7 @@ test('peasants raise a dragged wall piece by piece and set a gate in it', async 
     window.w = [0, 1, 2, 3].map(i => createUnit('france', 'worker', X + i * 20, Y + 40)); selectedUnits.clear(); w.forEach(u => selectedUnits.add(u));
     selectedBuilding = null; actionSignature = ''; updateHud(true); camera.x = X + 40; camera.y = Y; camera.zoom = 1.5;
   });
+  await page.evaluate(() => window.__ACTION_MENU_V1__.openTab('vesting'));
   const button = page.locator('[data-action="build-fieldwall"]');
   await expect(button).toBeVisible();
   expect(await button.getAttribute('data-menu-group')).toBe('bouwen');

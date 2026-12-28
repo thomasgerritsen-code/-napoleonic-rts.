@@ -44,31 +44,31 @@
   },
   "beech": {
    "footprint": {
-    "d": 6.6,
-    "w": 7.08
+    "d": 7.73,
+    "w": 6.88
    },
-   "h": 439,
-   "heightM": 8.13,
+   "h": 470,
+   "heightM": 8.06,
    "image": "beech.webp",
    "pivot": {
-    "x": 171,
-    "y": 298
+    "x": 174,
+    "y": 320
    },
-   "w": 462
+   "w": 453
   },
   "birch": {
    "footprint": {
-    "d": 2.82,
-    "w": 3.41
+    "d": 3.97,
+    "w": 3.88
    },
-   "h": 383,
-   "heightM": 7.79,
+   "h": 416,
+   "heightM": 8.14,
    "image": "birch.webp",
    "pivot": {
-    "x": 98,
-    "y": 285
+    "x": 108,
+    "y": 303
    },
-   "w": 306
+   "w": 331
   },
   "bridge": {
    "footprint": {
@@ -114,17 +114,17 @@
   },
   "bush": {
    "footprint": {
-    "d": 1.92,
-    "w": 2.83
+    "d": 2.02,
+    "w": 2.81
    },
-   "h": 109,
-   "heightM": 1.59,
+   "h": 100,
+   "heightM": 1.42,
    "image": "bush.webp",
    "pivot": {
-    "x": 83,
-    "y": 64
+    "x": 79,
+    "y": 56
    },
-   "w": 194
+   "w": 191
   },
   "cottage": {
    "footprint": {
@@ -177,17 +177,17 @@
   },
   "fern": {
    "footprint": {
-    "d": 1.72,
-    "w": 1.65
+    "d": 1.98,
+    "w": 1.35
    },
-   "h": 71,
-   "heightM": 0.54,
+   "h": 87,
+   "heightM": 0.82,
    "image": "fern.webp",
    "pivot": {
-    "x": 61,
-    "y": 34
+    "x": 54,
+    "y": 45
    },
-   "w": 130
+   "w": 122
   },
   "field_bare": {
    "footprint": {
@@ -247,15 +247,15 @@
   },
   "hawthorn": {
    "footprint": {
-    "d": 2.25,
-    "w": 2.94
+    "d": 2.17,
+    "w": 2.96
    },
-   "h": 139,
-   "heightM": 1.97,
+   "h": 133,
+   "heightM": 1.94,
    "image": "hawthorn.webp",
    "pivot": {
-    "x": 85,
-    "y": 89
+    "x": 88,
+    "y": 81
    },
    "w": 204
   },
@@ -275,17 +275,17 @@
   },
   "hazel": {
    "footprint": {
-    "d": 2.4,
-    "w": 3.02
+    "d": 2.42,
+    "w": 3.21
    },
-   "h": 182,
-   "heightM": 3.04,
+   "h": 171,
+   "heightM": 2.92,
    "image": "hazel.webp",
    "pivot": {
-    "x": 88,
-    "y": 118
+    "x": 89,
+    "y": 108
    },
-   "w": 222
+   "w": 228
   },
   "hospital_br": {
    "footprint": {
@@ -345,45 +345,45 @@
   },
   "oak": {
    "footprint": {
-    "d": 5.99,
-    "w": 7.11
+    "d": 7.15,
+    "w": 7.82
    },
-   "h": 443,
-   "heightM": 8.23,
+   "h": 452,
+   "heightM": 7.6,
    "image": "oak.webp",
    "pivot": {
-    "x": 173,
-    "y": 308
+    "x": 188,
+    "y": 306
    },
-   "w": 465
+   "w": 486
   },
   "pine": {
    "footprint": {
-    "d": 4.16,
-    "w": 4.84
+    "d": 4.75,
+    "w": 4.49
    },
-   "h": 455,
-   "heightM": 8.98,
+   "h": 495,
+   "heightM": 9.37,
    "image": "pine.webp",
    "pivot": {
-    "x": 126,
-    "y": 332
+    "x": 119,
+    "y": 356
    },
-   "w": 383
+   "w": 374
   },
   "poplar": {
    "footprint": {
-    "d": 2.41,
-    "w": 2.38
+    "d": 1.86,
+    "w": 1.87
    },
-   "h": 436,
-   "heightM": 9.18,
+   "h": 450,
+   "heightM": 9.61,
    "image": "poplar.webp",
    "pivot": {
-    "x": 76,
-    "y": 330
+    "x": 65,
+    "y": 347
    },
-   "w": 284
+   "w": 269
   },
   "sandbags": {
    "footprint": {
@@ -401,17 +401,17 @@
   },
   "spruce": {
    "footprint": {
-    "d": 4.2,
-    "w": 4.09
+    "d": 5.55,
+    "w": 5.1
    },
-   "h": 426,
-   "heightM": 8.5,
+   "h": 455,
+   "heightM": 8.88,
    "image": "spruce.webp",
    "pivot": {
-    "x": 111,
-    "y": 307
+    "x": 135,
+    "y": 322
    },
-   "w": 345
+   "w": 391
   },
   "tower_br": {
    "footprint": {
@@ -457,17 +457,17 @@
   },
   "willow": {
    "footprint": {
-    "d": 5.33,
-    "w": 5.81
+    "d": 6.39,
+    "w": 5.97
    },
-   "h": 364,
-   "heightM": 6.65,
+   "h": 379,
+   "heightM": 6.32,
    "image": "willow.webp",
    "pivot": {
-    "x": 138,
-    "y": 246
+    "x": 131,
+    "y": 253
    },
-   "w": 389
+   "w": 391
   }
  },
  "pxPerM": 41.2903,

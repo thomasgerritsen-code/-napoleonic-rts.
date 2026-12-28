@@ -54,6 +54,10 @@
   const style = document.createElement('style');
   style.textContent = `
     .actions .menu-hidden{display:none!important}
+    .actions .menu-off-tab,.actions.tabbed .menu-label{display:none!important}
+    .actions .menu-tabs{flex:0 0 100%;display:flex;justify-content:center;gap:4px;border-bottom:1px solid rgba(201,162,84,.35);margin-bottom:2px}
+    .actions .menu-tab{padding:4px 14px;font:600 .8rem/1.2 inherit;font-family:inherit;color:#d8caa6;cursor:pointer;border:1px solid transparent;border-bottom:0;border-radius:4px 4px 0 0}
+    .actions .menu-tab:hover{color:#fff3cf}.actions .menu-tab[aria-selected="true"]{color:#fff3cf;background:rgba(201,162,84,.2);border-color:rgba(201,162,84,.5)}
     .actions .menu-label{display:flex;align-items:center;flex:0 0 auto;padding:0 6px 0 10px;margin-left:4px;border-left:1px solid rgba(245,241,232,.22);
       color:#f4d86d;font:700 .62rem/1.1 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
     .actions .menu-label:first-child,.actions .menu-label.first{border-left:0;margin-left:0;padding-left:2px}
@@ -143,6 +147,26 @@
   `;
   document.head.appendChild(style);
   actionsEl.classList.add('menu-v1');
+  // Computer screens: a peasant's many buttons lie on three tabs, so the bar
+  // stays two rows high. Phones keep their one sideways-scrolling row.
+  const desk = root.matchMedia ? root.matchMedia('(pointer:fine) and (min-width:861px) and (min-height:481px)') : { matches: false };
+  const TABS = [['bouwen', 'Gebouwen'], ['vesting', 'Vestingwerken'], ['werk', 'Werk']];
+  const FORT = /^(build-(field\w+|palisade|forttower|tower|bastion|fortress)|fort-strengthen|fieldwork-repair)$/;
+  const tabOf = el => FORT.test(el.dataset.action || '') ? 'vesting' : groupOf(el) === 'bouwen' ? 'bouwen' : groupOf(el) === 'werk' ? 'werk' : '';
+  let tab = 'bouwen';
+  const tabs = document.createElement('div'); tabs.className = 'menu-tabs'; tabs.setAttribute('role', 'tablist'); tabs.style.order = '-2';
+  for (const [id, label] of TABS) {
+    const t = document.createElement('span'); t.className = 'menu-tab'; t.dataset.tab = id; t.textContent = label; t.tabIndex = 0; t.setAttribute('role', 'tab');
+    const pick = () => { tab = id; organize(); };
+    t.addEventListener('click', pick); t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(); } });
+    tabs.appendChild(t);
+  }
+  function showTabs(on, buttons) {
+    actionsEl.classList.toggle('tabbed', on);
+    if (on && tabs.parentNode !== actionsEl) actionsEl.appendChild(tabs); else if (!on) tabs.remove();
+    for (const t of tabs.children) t.setAttribute('aria-selected', String(t.dataset.tab === tab));
+    for (const el of buttons) { const q = on && tabOf(el); el.classList.toggle('menu-off-tab', !!q && q !== tab); }
+  }
   let busy = false, signature = '';
   const stats = { organized: 0 };
   let previousSelection = '';
@@ -164,6 +188,7 @@
         el.style.order = String(groups.findIndex(q => q.id === g) * 100 + rank(el));
         if (visible) counts[g] = (counts[g] || 0) + 1;
       }
+      showTabs(desk.matches && c.workers && !c.army && !c.building, buttons);
       // Group headings, before the first button of each shown group.
       const sig = groups.map(g => g.id + ':' + (counts[g.id] || 0)).join('|') + (c.any ? '' : '|none');
       if (sig !== signature) {
@@ -237,6 +262,7 @@
     version: '1.0', organize, groups: GROUPS.map(g => g.id), groupOf,
     visible: () => [...actionsEl.querySelectorAll(':scope > button')].filter(b => !b.classList.contains('menu-hidden')).map(b => b.dataset.action || 'formation:' + b.dataset.formation),
     labels: () => [...actionsEl.querySelectorAll(':scope > .menu-label')].sort((a, b) => a.style.order - b.style.order).map(l => l.dataset.menuGroup),
+    openTab: id => { if (TABS.some(t => t[0] === id)) { tab = id; organize(); } }, tab: () => tab,
     stats: () => ({ ...stats })
   });
 })(window);

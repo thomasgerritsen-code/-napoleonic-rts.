@@ -6,7 +6,7 @@ Input: graphics-lab/assets/iso/game/gamemap.json, exported from the running game
 22.5 game pixels are one metre (18 px between files in line = 0.8 m in the lab).
 
 Same camera, sun and materials as the Graphics Lab ground (render-iso-ground.py):
-grass with tufts and flowers, roads with verges by class, the river with muddy
+open strip fields, pasture and field margins (iso_farmland.py), roads with verges by class, the river with muddy
 banks, shallows and reeds (the bridges are props in the view), darker forest floor, low hills, and a
 trampled yard with a garden behind every village house. The image covers the
 whole map; its top-left pixel is game (0, 0) and depth is halved by the 30° view.
@@ -27,6 +27,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import iso_farmland  # noqa: E402
 from iso_blender_common import camera, linear, material, setup_render, sock  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -364,18 +365,18 @@ def road_overlay_material(field):
     at = lambda sd, w: k.op("ADD", sd, k.op("MULTIPLY", wob, w))
     vE, cE = k.ramp(at(sdE, 1.3), 1.3, 0.1), k.ramp(at(sdE, 0.45), 0.15, -0.15)
     vC, cC = k.ramp(at(sdC, 1.4), 1.8, 0.2), k.ramp(at(sdC, 0.35), 0.1, -0.1)
-    grass = "#5b6b37"
+    grass = "#7d9147"
     # Shoulders: trampled earth by the earth roads, gravel by the chaussees,
     # turning to grass towards their outer edge.
-    col = k.mix(k.ramp(at(sdE, 1.0), 0.3, 1.2, 0.0, 0.75), k.mix(k.ramp(patch, 0.4, 0.7), k.mix(grit, "#8f7a55", "#7a6646"), "#6f7046"), grass)
-    gravel = k.mix(k.ramp(at(sdC, 1.0), 0.5, 1.6, 0.0, 0.75), k.mix(grit, "#8d7f63", "#72664f"), grass)
+    col = k.mix(k.ramp(at(sdE, 1.0), 0.3, 1.2, 0.0, 0.75), k.mix(k.ramp(patch, 0.4, 0.7), k.mix(grit, "#ad9468", "#937a52"), "#8a8a50"), grass)
+    gravel = k.mix(k.ramp(at(sdC, 1.0), 0.5, 1.6, 0.0, 0.75), k.mix(grit, "#b8a273", "#9c8659"), grass)
     col = k.mix(k.op("MULTIPLY", vC, k.op("SUBTRACT", 1.0, cE)), col, gravel)
     # Earth carriageway: two ruts (fading out at junctions), puddles in them.
     a = k.op("ABSOLUTE", acr)
     track = k.ramp(acr, 0.0, -0.05)
     ruts = k.op("MULTIPLY", k.ramp(k.op("ABSOLUTE", k.op("SUBTRACT", a, 0.5)), 0.15, 0.0), fade)
-    earth = k.mix(grit, "#977f5a", "#7a6646")
-    earth = k.mix(k.op("MULTIPLY", ruts, 0.75), earth, "#6a5639")
+    earth = k.mix(grit, "#b59a6c", "#967c54")
+    earth = k.mix(k.op("MULTIPLY", ruts, 0.75), earth, "#7f6845")
     wet = k.op("MULTIPLY", ruts, k.ramp(patch, 0.62, 0.7))
     earth = k.mix(wet, earth, "#4e5b5a")
     earth = k.mix(k.op("MULTIPLY", k.op("MULTIPLY", track, k.ramp(a, 0.3, 0.12)), k.ramp(grit, 0.3, 0.55)), earth, grass)
@@ -389,10 +390,10 @@ def road_overlay_material(field):
     k.L.new(k.obj, joints.inputs["Vector"])
     shade = k.node("ShaderNodeSeparateColor")
     k.L.new(cells.outputs["Color"], shade.inputs["Color"])
-    stone = k.mix(shade.outputs["Red"], "#6c6457", "#8a8172")
-    stone = k.mix(k.op("MULTIPLY", grit, 0.35), stone, "#8a7f6b")
+    stone = k.mix(shade.outputs["Red"], "#a8946c", "#c4b189")
+    stone = k.mix(k.op("MULTIPLY", grit, 0.35), stone, "#bba67c")
     joint = k.ramp(joints.outputs["Distance"], 0.0, 0.07, 1.0, 0.0)
-    stone = k.mix(k.op("MULTIPLY", joint, 0.85), stone, "#463f35")
+    stone = k.mix(k.op("MULTIPLY", joint, 0.85), stone, "#85734f")
     col = k.mix(cC, col, stone)
     alpha = k.op("MAXIMUM", k.op("MAXIMUM", vE, vC), k.op("MAXIMUM", cE, cC))
     rough = k.op("SUBTRACT", 0.94, k.op("MULTIPLY", k.op("MULTIPLY", wet, cE), 0.86))
@@ -435,14 +436,14 @@ def patch_material(kind):
     patch, grit = k.noise(0.45), k.noise(4.0, 6.0, 0.6)
     edge = k.op("ADD", a, k.op("ADD", k.op("MULTIPLY", k.op("SUBTRACT", patch, 0.5), 0.55), k.op("MULTIPLY", k.op("SUBTRACT", grit, 0.5), 0.22)))
     if kind == "yard":
-        col = k.mix(k.ramp(patch, 0.35, 0.65), "#7f6c4b", "#6c7040")
+        col = k.mix(k.ramp(patch, 0.35, 0.65), "#a18a5f", "#86894c")
     else:
         rows = k.node("ShaderNodeTexWave", wave_type="BANDS")
         rows.inputs["Scale"].default_value = 2.2
         k.L.new(k.obj, rows.inputs["Vector"])
-        col = k.mix(k.ramp(rows.outputs["Fac"], 0.35, 0.65), "#5a4630", "#4f6a32")
-    col = k.mix(k.op("MULTIPLY", grit, 0.4), col, "#5e4d35")
-    col = k.mix(k.ramp(edge, 0.55, 0.85, 0.0, 0.7), col, "#5b6b37")
+        col = k.mix(k.ramp(rows.outputs["Fac"], 0.35, 0.65), "#6f5437", "#648a3c")
+    col = k.mix(k.op("MULTIPLY", grit, 0.4), col, "#7d6846")
+    col = k.mix(k.ramp(edge, 0.55, 0.85, 0.0, 0.7), col, "#7d9147")
     k.finish(col, k.ramp(edge, 0.66, 0.92, 1.0, 0.0), 0.92, grit, 0.15)
     return m
 
@@ -484,41 +485,143 @@ def drape_quad(relief, name, corners, off, mat, step=1.5):
     return ob
 
 
-def scatter(wm, hm, mask, woods, rnd, relief):
-    def mesh(name, verts, faces, mat):
+def land_material(land):
+    """The painted land (iso_farmland): its colour and its height as bump, with
+    fine blades and clods over it that the map is too coarse for."""
+    h, w = land["height"].shape
+    top = float(land["height"].max()) or 1.0
+    px = np.ones((h, w, 4), np.float32)
+    px[..., :3] = land["color"]
+    raised = np.repeat((land["height"] / top)[..., None], 4, axis=2).astype(np.float32)
+    raised[..., 3] = 1
+    mat = bpy.data.materials.new("land")
+    k = Nodes(mat)
+    uv = k.node("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+    k.L.new(k.obj, uv.inputs[0])
+    wm, hm = w / land["res"], h / land["res"]
+    uv.inputs[1].default_value = (1 / wm, 1 / hm, 0)
+    uv.inputs[2].default_value = (-land["x0"] / wm, 1 + land["y0"] / hm, 0)
+
+    def tex(name, data, space):
+        img = bpy.data.images.new(name, width=w, height=h, float_buffer=space != "sRGB")
+        img.colorspace_settings.name = space
+        img.pixels.foreach_set(data[::-1].ravel())
+        img.pack()
+        n = k.node("ShaderNodeTexImage", interpolation="Cubic", extension="EXTEND")
+        n.image = img
+        k.L.new(uv.outputs["Vector"], n.inputs["Vector"])
+        return n.outputs["Color"]
+    blades, clods = k.noise(9.0, 4.0, 0.65), k.noise(2.4, 3.0, 0.6)
+    col = k.node("ShaderNodeHueSaturation")
+    k.L.new(tex("land", px, "sRGB"), col.inputs["Color"])
+    k.feed(col.inputs["Value"], k.ramp(k.op("ADD", k.op("MULTIPLY", blades, 0.7), k.op("MULTIPLY", clods, 0.3)), 0.3, 0.7, 0.80, 1.22))
+    relief_h = k.op("ADD", k.op("MULTIPLY", tex("rise", raised, "Non-Color"), top), k.op("MULTIPLY", blades, 0.05))
+    k.L.new(col.outputs["Color"], k.bsdf.inputs["Base Color"])
+    k.bsdf.inputs["Roughness"].default_value = 0.95
+    bp = k.node("ShaderNodeBump")
+    bp.inputs["Strength"].default_value, bp.inputs["Distance"].default_value = 0.55, 1.0
+    k.L.new(relief_h, bp.inputs["Height"])
+    k.L.new(bp.outputs["Normal"], k.bsdf.inputs["Normal"])
+    return mat
+
+
+def scatter(wm, hm, mask, land, rnd, relief):
+    """What stands on the land: grass tufts and flowers in the pasture, scrub
+    and briars along the margins, sheaves on the stubble, bracken in the woods."""
+    def mesh(name, verts, faces, mat, smooth=False):
         me = bpy.data.meshes.new(name)
         me.from_pydata(verts, [], faces)
         me.materials.append(mat)
+        for p in me.polygons:
+            p.use_smooth = smooth
         return me
 
     blades = []
-    for k in range(5):
-        a = k * math.tau / 5
-        blades += [(math.cos(a) * 0.12, math.sin(a) * 0.12, 0), (math.cos(a + 0.4) * 0.12, math.sin(a + 0.4) * 0.12, 0),
-                   (math.cos(a + 0.2) * 0.05, math.sin(a + 0.2) * 0.05, 0.32)]
+    for k in range(7):
+        a = k * math.tau / 7
+        lean = 0.05 + 0.06 * (k % 3)
+        blades += [(math.cos(a) * 0.10, math.sin(a) * 0.10, 0), (math.cos(a + 0.5) * 0.10, math.sin(a + 0.5) * 0.10, 0),
+                   (math.cos(a + 0.25) * (0.10 + lean), math.sin(a + 0.25) * (0.10 + lean), 0.13 + 0.04 * (k % 3))]
     faces = [(i, i + 1, i + 2) for i in range(0, len(blades), 3)]
-    tufts = [mesh(f"tuft{c}", blades, faces, material(c, 0.9, pattern="plain")) for c in ("#4c6131", "#6b7a3a", "#3f5229")]
-    flowers = [mesh(f"flower{c}", [(-0.05, -0.05, 0.1), (0.05, -0.05, 0.1), (0.05, 0.05, 0.1), (-0.05, 0.05, 0.1)],
-                    [(0, 1, 2, 3)], material(c, 0.8, pattern="plain")) for c in ("#e8dc8a", "#efeee4", "#b886c2")]
-    ferns = mesh("fern", blades, faces, material("#2f4422", 0.9, pattern="plain"))
+    tufts = [mesh(f"tuft{c}", blades, faces, material(c, 0.9, pattern="plain")) for c in ("#7f9a48", "#99a857", "#6d8a3c", "#b0ad62")]
+    flowers = [mesh(f"flower{c}", [(-0.05, -0.05, 0.12), (0.05, -0.05, 0.12), (0.05, 0.05, 0.12), (-0.05, 0.05, 0.12)],
+                    [(0, 1, 2, 3)], material(c, 0.8, pattern="plain")) for c in ("#f0dc62", "#f6f3e6", "#c58bcb", "#d4523a")]
+    ferns = [mesh(f"fern{c}", blades, faces, material(c, 0.9, pattern="plain")) for c in ("#47662c", "#5f7a34", "#7b6a35")]
 
-    def place(me, x, y, s):
+    def blob(seed, col, alt):
+        """A ragged bush: a lumpy ball of leaves."""
+        r = random.Random(seed)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
+        o = bpy.context.object
+        lumps = [(r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(0.1, 1)) for _ in range(9)]
+        for v in o.data.vertices:
+            x, y, z = v.co
+            near = min(math.dist((x, y, z), l) for l in lumps)
+            k = 0.72 + 0.34 * max(0, 1 - near) + r.uniform(-0.09, 0.09)
+            v.co = (x * k, y * k, max(-0.05, z * k * 0.8))
+        o.data.materials.append(material(col, 0.9, pattern="leaves", alt=alt, scale=0.9))
+        me = o.data
+        bpy.data.objects.remove(o)
+        return me
+    bushes = [blob(i, *c) for i, c in enumerate((("#5b7c31", "#7d9a45"), ("#4c6b2c", "#6d8a3b"), ("#6a8436", "#94a452"), ("#54733a", "#b9b77b")))]
+    straw = material("#cdb272", 0.9, pattern="straw")
+    sv, sf = [], []
+    for ring_, (rad, zz) in enumerate(((0.26, 0), (0.13, 0.42), (0.24, 0.72))):
+        sv += [(math.cos(a * math.tau / 8) * rad, math.sin(a * math.tau / 8) * rad, zz) for a in range(8)]
+        if ring_:
+            sf += [((ring_ - 1) * 8 + a, (ring_ - 1) * 8 + (a + 1) % 8, ring_ * 8 + (a + 1) % 8, ring_ * 8 + a) for a in range(8)]
+    sheaf = mesh("sheaf", sv, sf + [tuple(range(16, 24))], straw)
+
+    def place(me, x, y, s, tall=1.0, tilt=0.0):
         ob = bpy.data.objects.new(me.name, me)
-        ob.location = (x, y, relief.at(x, y) + 0.02)
-        ob.rotation_euler = (0, 0, rnd.uniform(0, math.tau))
-        ob.scale = (s, s, s)
+        ob.location = (x, y, relief.at(x, y) + 0.01)
+        ob.rotation_euler = (rnd.uniform(-tilt, tilt), rnd.uniform(-tilt, tilt), rnd.uniform(0, math.tau))
+        ob.scale = (s, s, s * tall)
         bpy.context.collection.objects.link(ob)
 
-    in_wood = lambda x, y: any(w[0] <= x <= w[2] and w[3] <= y <= w[1] for w in woods)
+    res, x0, y0 = land["res"], land["x0"], land["y0"]
+    H, W = land["height"].shape
+
+    def look(x, y):
+        return min(H - 1, max(0, int((-y - y0) * res))), min(W - 1, max(0, int((x - x0) * res)))
+    crop = {n: i + 1 for i, n in enumerate(land["names"])}
     area = wm * hm
-    for _ in range(int(area * 0.42)):
+    for _ in range(int(area * 0.75)):
         x, y = rnd.uniform(0, wm), -rnd.uniform(0, hm)
-        if mask.free(x, y):
-            place(ferns if in_wood(x, y) else rnd.choice(tufts), x, y, rnd.uniform(0.7, 1.6))
-    for _ in range(int(area * 0.06)):
-        x, y = rnd.uniform(0, wm), -rnd.uniform(0, hm)
-        if mask.free(x, y) and not in_wood(x, y):
-            place(rnd.choice(flowers), x, y, rnd.uniform(0.8, 1.3))
+        if not mask.free(x, y):
+            continue
+        q = look(x, y)
+        if land["wood"][q] > -0.5:
+            place(rnd.choice(ferns), x, y, rnd.uniform(0.9, 2.0), 1.1)
+        elif land["farmed"][q] < 0.3:
+            place(rnd.choice(tufts), x, y, rnd.uniform(0.6, 1.4))
+            if rnd.random() < 0.12:
+                me = rnd.choice(flowers[:3])
+                for _ in range(rnd.randint(3, 9)):
+                    fx, fy = x + rnd.gauss(0, 0.6), y + rnd.gauss(0, 0.6)
+                    place(me, fx, fy, rnd.uniform(0.6, 1.1))
+        elif land["crop"][q] in (crop["rye"], crop["wheat"]) and rnd.random() < 0.10:
+            place(flowers[3], x, y, rnd.uniform(0.8, 1.2), 3.5)
+    # The margins: long grass everywhere, scrub here and there.
+    mi, mj = np.where(land["margin"][::3, ::3] > 0.75)
+    for n in rnd.sample(range(len(mi)), min(len(mi), int(area * 0.45))):
+        x, y = mj[n] * 3 / res + x0 + rnd.uniform(-0.2, 0.2), -(mi[n] * 3 / res + y0) + rnd.uniform(-0.2, 0.2)
+        if not (0 < x < wm and -hm < y < 0) or not mask.free(x, y):
+            continue
+        r = rnd.random()
+        if r < 0.11:
+            place(rnd.choice(bushes), x, y, rnd.uniform(0.28, 0.62), rnd.uniform(0.7, 0.95))
+        else:
+            place(rnd.choice(tufts), x, y, rnd.uniform(1.0, 1.9), 1.2)
+    # Stooks: sheaves leaning together, in rows on some of the stubble.
+    si, sj = np.where(land["crop"][::36, ::36] == crop["stubble"])
+    for i, j in zip(si, sj):
+        x, y = j * 36 / res + x0, -(i * 36 / res + y0)
+        if not mask.free(x, y) or (int(x / 17) * 7 + int(-y / 13) * 3) % 5 > 2:
+            continue
+        for k in range(4):
+            a = k * math.tau / 4 + 0.4
+            place(sheaf, x + math.cos(a) * 0.2, y + math.sin(a) * 0.2, rnd.uniform(0.75, 0.95), 1.0, 0.18)
 
 
 def reeds(pts, rw, breathe, crossings, z, rnd, relief):
@@ -564,6 +667,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", default=str(ROOT / "graphics-lab/assets/iso/game"))
     ap.add_argument("--ppm", type=float, default=14.0)
     ap.add_argument("--samples", type=int, default=24)
+    ap.add_argument("--land", type=float, default=iso_farmland.RES, help="painted land, pixels per metre")
     args = ap.parse_args(argv)
     data = json.loads(MAP.read_text())
     wm, hm = data["world"]["w"] / PPM_GAME, data["world"]["h"] / PPM_GAME
@@ -590,16 +694,9 @@ def main(argv: list[str]) -> int:
 
     # A lower sun than the props' (which only lights the ground here) models the slopes.
     bpy.data.objects["sun"].rotation_euler[0] = math.radians(52)
-    grass = height_tint(material("#4e6234", 0.95, pattern="grass", alt="#6d773b"), float(relief.H.max()))
-    relief.terrain(grass)
-    # Woods: dark, leaf-littered floor (the trees themselves stand as sprites in the view).
-    floor = height_tint(material("#3b4d2a", 0.95, pattern="grass", alt="#55502f"), float(relief.H.max()))
-    woods = []
-    for i, wd in enumerate(data["woods"]):
-        x0, y0 = m((wd["x"], wd["y"]))
-        x1, y1 = m((wd["x"] + wd["w"], wd["y"] + wd["h"]))
-        woods.append((x0, y0, x1, y1))
-        drape_quad(relief, f"wood{i}", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 0.03, floor, step=2.0)
+    grid = relief.H[:round(hm + 2 * relief.MARGIN), :round(wm + 2 * relief.MARGIN)]
+    land = iso_farmland.paint(data, wm, hm, grid, res=args.land)
+    relief.terrain(land_material(land))
     # Roads: one surface from the road field (see RoadField), so junctions are
     # real junctions; laid on the relief over the yards, under the river.
     verge = {"chaussee": 1.6, "secondary": 1.2, "track": 0.8}
@@ -616,9 +713,9 @@ def main(argv: list[str]) -> int:
     # bridge (the bridges stand as 3D props in the view). Muddy banks, a lighter
     # shallow margin, deeper water in the middle, its width breathing a little;
     # reeds along the banks away from the crossings.
-    bank = material("#6b5c40", 0.9, pattern="dirt", alt="#55482e")
-    shallow = material("#55776c", 0.3, pattern="plain")
-    water = material("#2f5262", 0.1, pattern="plain")
+    bank = material("#8a7650", 0.9, pattern="dirt", alt="#6f7d44")
+    shallow = material("#7d8a68", 0.25, pattern="cloth", scale=0.02)
+    water = material("#3f6468", 0.08, pattern="cloth", scale=0.03)
     breathe = [1 + 0.12 * math.sin(i * 0.11) + 0.06 * math.sin(i * 0.37 + 1.3) for i in range(len(pts))]
 
     def sides(width):
@@ -658,7 +755,7 @@ def main(argv: list[str]) -> int:
             drape_quad(relief, f"garden{i}", rect(gx, gy, L * 0.9, D * 0.7, hs["angle"]), 0.045, garden, step=0.8)
             mask.capsule((gx, gy), (gx + 0.01, gy), max(L, D) * 0.45)
 
-    scatter(wm, hm, mask, woods, rnd, relief)
+    scatter(wm, hm, mask, land, rnd, relief)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
