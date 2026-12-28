@@ -1997,12 +1997,18 @@
   // Where round shot fell (battle-depth-v1): a scorched crater that fades over
   // a minute and a half; fresh, a spray of earth and the ball skipping on.
   function drawCraters() {
+    view.stats.splashes = 0;
     const D = global.__BATTLE_DEPTH_V1__; if (!D) return;
     let n = 0;
     for (const c of D.craters()) {
       const age = elapsed - c.t; if (age > 90 || age < 0) continue;
       const X = sx(c.x), Y = gy(c.x, c.y);
       if (X < -60 || X > innerWidth + 60 || Y < -60 || Y > innerHeight + 60) continue;
+      // Into the river: no crater, a column of spray that falls back, and rings.
+      if (typeof waterAtV067 === 'function' && waterAtV067(c.x, c.y) && !deckAt(c.x, c.y)) {
+        if (age < 1.6) { drawSplash(c, X, Y, age); view.stats.splashes++; }
+        continue;
+      }
       const r = 0.9 * PPM * z(), a = Math.min(1, (90 - age) / 30);
       ctx.fillStyle = `rgba(52,40,28,${0.55 * a})`; ctx.beginPath(); ctx.ellipse(X, Y, r, r * SQ, 0, 0, 7); ctx.fill();
       ctx.fillStyle = `rgba(28,22,15,${0.6 * a})`; ctx.beginPath(); ctx.ellipse(X, Y, r * 0.55, r * 0.55 * SQ, 0, 0, 7); ctx.fill();
@@ -2022,6 +2028,30 @@
     }
     view.stats.craters = n;
     drawScorches();
+  }
+  // A round shot striking water: drops thrown up in a narrow column that fall
+  // back over the first 0.9 s, then two rings spreading on the surface.
+  function drawSplash(c, X, Y, age) {
+    const m = PPM * z();
+    if (age < 0.9) {
+      const k = age / 0.9;
+      ctx.fillStyle = `rgba(236,244,248,${0.9 * (1 - k)})`;
+      for (let i = 0; i < 12; i++) {
+        const ang = hash(c.t * 10 + i, 7) * 7, out = (0.15 + hash(i, c.t + 3) * 0.5) * m * k * 1.6;
+        const top = (1.4 + hash(i, c.t + 5) * 1.6) * m * LIFT, h = top * 4 * k * (1 - k);
+        ctx.beginPath(); ctx.arc(X + Math.cos(ang) * out, Y + Math.sin(ang) * out * SQ - h, Math.max(1, (0.06 + hash(i, 9) * 0.05) * m), 0, 7); ctx.fill();
+      }
+      // The white heart of the column where the ball went in.
+      const ch = 1.6 * m * LIFT * Math.sin(Math.min(1, k * 1.6) * Math.PI);
+      if (ch > 1) { ctx.globalAlpha = 0.55 * (1 - k); ctx.drawImage(puff('breath'), X - 0.35 * m, Y - ch - 0.3 * m, 0.7 * m, ch + 0.45 * m); ctx.globalAlpha = 1; }
+    }
+    ctx.strokeStyle = '#e6f0f4'; ctx.lineWidth = Math.max(1, 0.06 * m);
+    for (let j = 0; j < 2; j++) {
+      const k = (age - j * 0.25) / 1.35; if (k <= 0 || k >= 1) continue;
+      const r = (0.3 + k * 1.6) * m;
+      ctx.globalAlpha = 0.7 * (1 - k); ctx.beginPath(); ctx.ellipse(X, Y, r, r * SQ, 0, 0, 7); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
   // ---- fog of war, in three shades as in the classic RTS games ----
   // Never seen: under drifting clouds. Seen before (the game's explored cells):
