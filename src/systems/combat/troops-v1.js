@@ -276,9 +276,9 @@
       const counts = {};
       for (const u of sel) counts[u.troop] = (counts[u.troop] || 0) + 1;
       const [key] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-      const [label, plural] = nameOf(key, sel[0].side);
+      const label = nameOf(key, sel[0].side)[0];
       const det = typeof selectionDetailsEl !== 'undefined' ? selectionDetailsEl : document.getElementById('selectionDetails');
-      if (det && !det.textContent.includes(label)) det.textContent = `${det.textContent} · ${plural}: ${T[key].pro}; ${T[key].con}`;
+      if (det && !det.textContent.includes(label)) det.textContent = `${det.textContent} · ${label}`;
     }
     return r;
   };
