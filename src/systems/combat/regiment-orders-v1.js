@@ -211,6 +211,7 @@
   // Sappers (troops-v1) make a regiment dig and build faster.
   const workFactor = reg => global.__TROOPS_V1__?.workFactor?.(reg) || 1;
   function trenchWork(reg, m, c) {
+    if (reg.fortPost) return;      // up on the walkway of a fort: no spade there
     // By a trench already: finish digging it, or (finished) nothing to dig here.
     const near = trenches.find(t => Math.hypot(t.x - c.x, t.y - c.y) < cfg.trenchSnap);
     if (near && near.progress >= 1) return;

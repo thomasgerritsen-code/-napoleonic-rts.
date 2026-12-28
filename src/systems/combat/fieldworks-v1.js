@@ -20,9 +20,13 @@
   const works = [];
   const stats = { placed: 0, gates: 0, covered: 0, climbing: 0, chargesBroken: 0, shellHits: 0, ruined: 0, repairs: 0 };
   // The builders' own code reads a site's label here.
-  BUILDINGS.fieldwall = { w: 32, h: 32, hp: cfg.wall.hp, label: cfg.wall.label, cost: { ...cfg.wall.cost } };
-  BUILDINGS.fieldgate = { w: 32, h: 32, hp: cfg.gate.hp, label: cfg.gate.label, cost: { ...cfg.gate.cost } };
-  const kindOf = s => s.type === 'fieldgate' ? cfg.gate : cfg.wall;
+  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower };
+  for (const [type, k] of Object.entries(KINDS)) BUILDINGS[type] = { w: 32, h: 32, hp: k.hp, label: k.label, cost: { ...k.cost } };
+  const kindOf = s => KINDS[s.type];
+  // A walkway lies behind the wall: it stops nobody and is no part of its line.
+  const barrier = s => s.type !== 'fieldwalk', round = s => s.type === 'forttower';
+  // Filled in by fort-posts-v1: is this man up on a walkway or platform of his own?
+  const ext = { raised: () => false };
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
   const stands = s => !s.ruin && s.construction >= 0.5;
   const say = text => { statusEl.textContent = text; };
@@ -32,18 +36,20 @@
   // ---- geometry ----
   const ends = s => { const dx = Math.cos(s.angle) * s.length / 2, dy = Math.sin(s.angle) * s.length / 2; return [{ x: s.x - dx, y: s.y - dy }, { x: s.x + dx, y: s.y + dy }]; };
   function distanceTo(s, x, y) {
+    if (round(s)) return Math.max(0, Math.hypot(x - s.x, y - s.y) - s.length / 2);
     const c = Math.cos(s.angle), n = Math.sin(s.angle), dx = x - s.x, dy = y - s.y;
     return Math.hypot(Math.max(0, Math.abs(dx * c + dy * n) - s.length / 2), dy * c - dx * n);
   }
   // Does the straight line a-b cross this piece?
   function crosses(s, ax, ay, bx, by) {
+    if (round(s)) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((s.x - ax) * dx + (s.y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - s.x, ay + dy * t - s.y) < s.length / 2; }
     const c = Math.cos(s.angle), n = Math.sin(s.angle), va = (ay - s.y) * c - (ax - s.x) * n, vb = (by - s.y) * c - (bx - s.x) * n;
     if (va * vb > 0 || va === vb) return false;
     const t = va / (va - vb), x = ax + (bx - ax) * t - s.x, y = ay + (by - ay) * t - s.y;
     return Math.abs(x * c + y * n) <= s.length / 2 + 1;
   }
   const workAt = (x, y, reach = cfg.thickness) => {
-    for (const s of works) if (Math.abs(x - s.x) < 40 && Math.abs(y - s.y) < 40 && stands(s) && distanceTo(s, x, y) <= reach) return s;
+    for (const s of works) if (Math.abs(x - s.x) < 40 && Math.abs(y - s.y) < 40 && barrier(s) && stands(s) && distanceTo(s, x, y) <= reach) return s;
     return null;
   };
 
@@ -61,7 +67,7 @@
   // A new line joins the end of a standing one close by.
   function snap(p) {
     let best = p, bd = cfg.snap;
-    for (const s of works) if (s.side === 'france') for (const e of ends(s)) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
+    for (const s of works) if (s.side === 'france' && barrier(s)) for (const e of round(s) ? [s] : ends(s)) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
     return { x: best.x, y: best.y };
   }
   function planLine(a, b) {
@@ -69,21 +75,21 @@
     const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / cfg.pieceLength - .15)), angle = Math.atan2(b.y - a.y, b.x - a.x);
     const plan = { a, b, angle, pieces: [], cost: times(cfg.wall.cost, n), problem: null };
     if (d < cfg.pieceLength * 0.6) { plan.problem = 'sleep een langere lijn'; return plan; }
-    const own = works.filter(s => s.side === 'france').length;
+    const own = works.filter(s => s.side === 'france' && barrier(s)).length;
     if (own + n > cfg.maxPieces) plan.problem = `hoogstens ${cfg.maxPieces} stukken muur`;
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-      const old = works.some(s => s.side === 'france' && Math.hypot(s.x - x, s.y - y) < cfg.pieceLength * 0.4);
+      const old = works.some(s => s.side === 'france' && barrier(s) && !round(s) && Math.hypot(s.x - x, s.y - y) < cfg.pieceLength * 0.4);
       plan.problem = plan.problem || (old ? 'hier staat al een muur' : spotBlocked(x, y));
       plan.pieces.push({ x, y, length: d / n + 2 });
     }
     if (!plan.problem && !canAfford('france', plan.cost)) plan.problem = `niet genoeg grondstoffen: ${costText(plan.cost)} nodig`;
     return plan;
   }
-  function make(side, type, x, y, angle, length, complete = false) {
-    const k = type === 'fieldgate' ? cfg.gate : cfg.wall;
+  function make(side, type, x, y, angle, length, complete = false, more = null) {
+    const k = KINDS[type];
     const s = { id: nextId++, kind: 'fieldwork', type, side, x, y, w: 32, h: 32, angle, length, maxHp: k.hp, hp: complete ? k.hp : k.hp * 0.05,
-      construction: complete ? 1 : 0.05, complete, dead: false, ruin: false, open: false };
+      construction: complete ? 1 : 0.05, complete, dead: false, ruin: false, open: false, ...more };
     works.push(s); return s;
   }
 
@@ -123,13 +129,18 @@
     return next ? { from: [s, next], x: (s.x + next.x) / 2, y: (s.y + next.y) / 2, angle: s.angle, length: s.length + next.length - 2 }
       : { from: [s], x: s.x, y: s.y, angle: s.angle, length: s.length };
   }
+  // Pieces that make room for a gate or a gun, with the walkway behind them.
+  function takeOut(pieces) {
+    const ids = new Set(pieces.map(s => s.id));
+    for (let i = works.length - 1; i >= 0; i--) if (ids.has(works[i].id) || ids.has(works[i].wall)) works.splice(i, 1);
+  }
   function buildGate(x, y, workers = chosenWorkers()) {
     if (!workers.length || online() || gameOver) return null;
     const g = gateSpot(x, y);
     if (!g) { say('Een poort komt in een muur: wijs een stuk muur aan.'); return null; }
     if (!canAfford('france', cfg.gate.cost)) { say(`Niet genoeg grondstoffen: ${costText(cfg.gate.cost)} nodig.`); return null; }
     pay('france', cfg.gate.cost);
-    for (const s of g.from) works.splice(works.indexOf(s), 1);
+    takeOut(g.from);
     const gate = make('france', 'fieldgate', g.x, g.y, g.angle, g.length);
     stats.gates++; assign(workers); updateHud(true); say(`Poort in de muur wordt gebouwd (${costText(cfg.gate.cost)}).`);
     return gate;
@@ -155,7 +166,7 @@
     if (!s.complete) s.construction = Math.max(0.05, s.hp / s.maxHp);
     if (s.hp > 0) return;
     s.hp = 0; s.construction = 0; s.ruin = true; s.complete = true; s.open = false; stats.ruined++;
-    if (s.side === 'france') say(s.type === 'fieldgate' ? 'De poort is kapotgeschoten!' : 'Er is een bres in de muur geschoten!');
+    if (s.side === 'france') say(s.type === 'fieldwall' ? 'Er is een bres in de muur geschoten!' : `${kindOf(s).label} kapotgeschoten!`);
   }
 
   // ---- once in a while: free hands to the next piece, gates open and close ----
@@ -207,7 +218,7 @@
   }
   function coverFor(victim) {
     if (root.__GRENADE_BLAST__) return null;
-    const near = works.filter(s => s.side === victim.side && stands(s) && Math.abs(s.x - victim.x) < cfg.coverDepth + 24 && Math.abs(s.y - victim.y) < cfg.coverDepth + 24);
+    const near = works.filter(s => s.side === victim.side && barrier(s) && stands(s) && Math.abs(s.x - victim.x) < cfg.coverDepth + 24 && Math.abs(s.y - victim.y) < cfg.coverDepth + 24);
     if (!near.length) return null;
     const src = hitFrom(victim); if (!src || root.NRTS_CONFIG?.troops?.kinds?.[src.troop]?.lobbed) return null;
     // A ball in flight has already passed the wall: follow its line back.
@@ -220,7 +231,7 @@
     if (works.length && victim && victim.kind === 'unit' && !victim.dead) {
       const top = workAt(victim.x, victim.y);
       if (top && top.side !== victim.side) damage *= cfg.exposed;
-      else if (coverFor(victim)) { stats.covered++; damage *= cfg.cover.damage; shock *= cfg.cover.shock; }
+      else if (coverFor(victim)) { const c = ext.raised(victim) ? cfg.coverRaised : cfg.cover; stats.covered++; damage *= c.damage; shock *= c.shock; }
     }
     return baseDamage(victim, damage, shock);
   };
@@ -238,18 +249,22 @@
       // The ball strikes the wall it has to pass, or one close by where it lands.
       const bx = tx - (tx - x0) / d * cfg.coverDepth, by = ty - (ty - y0) / d * cfg.coverDepth;
       const hit = works.filter(s => s.side !== p.side && !s.ruin && (distanceTo(s, tx, ty) < cfg.shellReach || crosses(s, bx, by, tx, ty)))
-        .sort((s, q) => distanceTo(s, tx, ty) - distanceTo(q, tx, ty))[0];
+        .sort((s, q) => distanceTo(s, tx, ty) + (barrier(s) ? 0 : 30) - distanceTo(q, tx, ty) - (barrier(q) ? 0 : 30))[0];
       if (hit) { stats.shellHits++; batter(hit, cfg.shellDamage * heavy); }
     }
     return r;
   };
 
   // ---- the player's hand: drag a line, or point out a gate ----
+  // Further parts add their own tool: { action, html, title, hint, intro, cost,
+  // able(), plan(a, b) -> { pieces, problem, cost, name }, place(a, b) -> true when done }.
+  const tools = new Map();
   let mode = null, drag = null;
-  const modeHint = () => mode === 'wall' ? 'Sleep een lijn voor de muur · tik nog eens op Muur om te stoppen' : 'Wijs een stuk muur aan voor de poort';
+  const modeHint = () => tools.has(mode) ? tools.get(mode).hint : mode === 'wall' ? 'Sleep een lijn voor de muur · tik nog eens op Muur om te stoppen' : 'Wijs een stuk muur aan voor de poort';
   // While dragging: how much wall, for how much, or what is in the way.
   function showPlan() {
     const p = preview();
+    if (tools.has(mode)) { buildHintEl.textContent = !p ? modeHint() : p.problem ? `Kan niet: ${p.problem}` : `${p.name}: ${costText(p.cost)}`; return; }
     buildHintEl.textContent = !p ? modeHint() : p.pieces ? p.problem ? `Kan niet: ${p.problem}` : `Muur: ${p.pieces.length} × · ${costText(p.cost)}` : p.gate ? `Poort: ${costText(cfg.gate.cost)}` : 'Wijs een stuk muur aan voor de poort';
   }
   function setMode(next) {
@@ -263,7 +278,7 @@
   function toggleMode(next) {
     if (mode === next) { setMode(null); return; }
     if (!chosenWorkers().length) { say('Selecteer eerst één of meer boeren.'); return; }
-    setMode(next); say(next === 'wall' ? `Sleep een lijn: per stuk ${costText(cfg.wall.cost)}. Een lijn sluit vanzelf aan op een muur vlakbij.` : `Wijs een stuk muur aan: de poort kost ${costText(cfg.gate.cost)}.`);
+    setMode(next); say(tools.has(next) ? tools.get(next).intro : next === 'wall' ? `Sleep een lijn: per stuk ${costText(cfg.wall.cost)}. Een lijn sluit vanzelf aan op een muur vlakbij.` : `Wijs een stuk muur aan: de poort kost ${costText(cfg.gate.cost)}.`);
   }
   const point = e => screenToWorld(e.clientX, e.clientY);
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -279,13 +294,14 @@
   addEventListener('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
     stop(e); const { a } = drag, b = point(e); drag = null;
-    if (mode === 'gate') { if (buildGate(b.x, b.y)) setMode(null); }
+    if (tools.has(mode)) { if (tools.get(mode).place(a, b)) setMode(null); else buildHintEl.textContent = modeHint(); }
+    else if (mode === 'gate') { if (buildGate(b.x, b.y)) setMode(null); }
     else { buildWall(a, b); buildHintEl.textContent = modeHint(); }
   }, true);
   addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) drag = null; }, true);
   addEventListener('keydown', e => { if (mode && e.key === 'Escape') setMode(null); });
   // What is being drawn, for the renderer.
-  const preview = () => !drag ? null : mode === 'gate' ? { gate: gateSpot(drag.b.x, drag.b.y), at: drag.b } : planLine(drag.a, drag.b);
+  const preview = () => !drag ? null : tools.has(mode) ? tools.get(mode).plan(drag.a, drag.b) : mode === 'gate' ? { gate: gateSpot(drag.b.x, drag.b.y), at: drag.b } : planLine(drag.a, drag.b);
 
   function button(action, html, title) {
     let b = actionsEl.querySelector(`[data-action="${action}"]`);
@@ -294,12 +310,13 @@
     b.title = title; return b;
   }
   function refreshButtons() {
-    if (online()) { for (const a of ['build-fieldwall', 'build-fieldgate', 'fieldwork-repair']) actionsEl.querySelector(`[data-action="${a}"]`)?.remove(); return; }
+    if (online()) { for (const a of ['build-fieldwall', 'build-fieldgate', 'fieldwork-repair', ...[...tools.values()].map(t => t.action)]) actionsEl.querySelector(`[data-action="${a}"]`)?.remove(); return; }
     const workers = chosenWorkers();
     const wall = button('build-fieldwall', `Muur<br><small>${costText(cfg.wall.cost)} per stuk</small>`, 'Borstwering: sleep een lijn. Soldaten erachter krijgen dekking; vijanden klimmen er langzaam overheen.');
     wall.classList.toggle('active', mode === 'wall'); wall.disabled = !canAfford('france', cfg.wall.cost);
     const gate = button('build-fieldgate', `Poort<br><small>${costText(cfg.gate.cost)}</small>`, 'Poort in een muur: eigen troepen lopen er gewoon door.');
     gate.classList.toggle('active', mode === 'gate'); gate.disabled = !canAfford('france', cfg.gate.cost) || !works.some(s => s.side === 'france' && s.type === 'fieldwall' && !s.ruin);
+    for (const [name, t] of tools) { const b = button(t.action, t.html, t.title); b.classList.toggle('active', mode === name); b.disabled = !canAfford('france', t.cost) || !t.able(); }
     const n = workers.length && works.length ? damaged('france', workers).length : 0;
     if (n) button('fieldwork-repair', `Herstel muur<br><small>${n} ${n === 1 ? 'stuk' : 'stukken'}</small>`, 'Boeren herstellen beschadigde en verwoeste stukken in de buurt.');
     else actionsEl.querySelector('[data-action="fieldwork-repair"]')?.remove();
@@ -314,6 +331,7 @@
     if (a === 'build-fieldwall') toggleMode('wall');
     else if (a === 'build-fieldgate') toggleMode('gate');
     else if (a === 'fieldwork-repair') repair();
+    else if ([...tools.values()].some(t => t.action === a)) toggleMode([...tools].find(([, t]) => t.action === a)[0]);
     else if (mode && a.startsWith('build-')) setMode(null);
   });
 
@@ -323,7 +341,7 @@
   }
   refreshButtons();
   const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, corners, preview, planLine, buildWall, buildGate, repair, batter, coverFor,
-    make, mode: () => mode, stats: () => ({ ...stats, pieces: works.length, standing: works.filter(stands).length }) });
+    make, distanceTo, gateSpot, takeOut, assign, chosenWorkers, costText, times, online, ext, addTool: (name, t) => { tools.set(name, t); refreshButtons(); }, mode: () => mode, stats: () => ({ ...stats, pieces: works.length, standing: works.filter(stands).length }) });
   // Where the wall turns or stops stands a pier: {x, y, angle}, worked out
   // again only when a piece is added, finished or battered down.
   let cornerKey = '', cornerList = [];
@@ -331,13 +349,13 @@
     let key = ''; for (const s of works) key += s.id + (s.ruin ? 'r' : s.complete ? 'c' : 'b');
     if (key === cornerKey) return cornerList;
     cornerKey = key; const spots = [];
-    for (const s of works) for (const e of ends(s)) {
+    for (const s of works) if (barrier(s) && !round(s)) for (const e of ends(s)) {
       let spot = spots.find(q => q.side === s.side && Math.hypot(q.x - e.x, q.y - e.y) < 10);
       if (!spot) spots.push(spot = { side: s.side, x: e.x, y: e.y, of: [] });
       spot.of.push(s);
     }
     const turn = (a, b) => { const d = Math.abs(a - b) % Math.PI; return Math.min(d, Math.PI - d); };
-    cornerList = spots.filter(q => q.of.every(s => s.complete && !s.ruin && s.type === 'fieldwall') && (q.of.length === 1 || q.of.some(s => turn(s.angle, q.of[0].angle) > .3)))
+    cornerList = spots.filter(q => !works.some(t => round(t) && Math.hypot(t.x - q.x, t.y - q.y) < 30) && q.of.every(s => s.complete && !s.ruin && s.type === 'fieldwall') && (q.of.length === 1 || q.of.some(s => turn(s.angle, q.of[0].angle) > .3)))
       .map((q, i) => ({ id: i, type: 'pier', side: q.side, x: q.x, y: q.y + .5, angle: q.of[0].angle, length: 16, hp: 1, maxHp: 1, construction: 1, complete: true }));
     return cornerList;
   }
