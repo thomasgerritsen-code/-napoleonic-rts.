@@ -2549,7 +2549,7 @@
     view.frames++;
     if (view.frames % 30 === 1) refreshCrew();
     const st = view.stats; st.drawn = st.sprites = st.workers = st.props = st.houses = st.dressing = st.bridges = st.onBridge = st.stances = st.digging = st.leaning = st.gabions = st.fascines = st.underConstruction = 0;
-    view.stats.orderArms = view.stats.lookingRound = view.stats.pacing = 0;
+    view.stats.fieldworks = view.stats.orderArms = view.stats.lookingRound = view.stats.pacing = 0;
     buildingPresentation?.prepare(units,buildings);
     panFix();
     ensureAttackHook();
@@ -2674,6 +2674,12 @@
     for (const b of buildings) { const d = buildingDrawable(b); if (d) list.push(d); }
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
+    if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
+      const art = global.__FIELDWORKS_ART_V1__, seen = [];
+      art?.load(ASSETS + 'iso/fieldworks/', loadImage);
+      for (const s of [...global.__FIELDWORKS_V1__.works(), ...global.__FIELDWORKS_V1__.corners()]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
+      art?.shadows(ctx, seen, artView());
+    }
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing();
     for (const it of view.dressing || []) { const d = dressingDrawable(it); if (d) list.push(d); }
@@ -2758,6 +2764,7 @@
     topLayer.end(view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
     drawDragBox();
     drawFacingArrow();
+    global.__FIELDWORKS_ART_V1__?.preview(ctx, global.__FIELDWORKS_V1__?.preview(), artView());
     soundTick(t);
     if (now - view.miniAt > 200 && typeof drawMinimap === 'function') { view.miniAt = now; try { drawMinimap(); } catch (_) {} }
   }
@@ -3189,6 +3196,14 @@
         ctx.beginPath(); ctx.ellipse(px, py, (1.5 + hash(i, 7) * 2) * z(), (1 + hash(i, 8)) * z(), 0, 0, 7); ctx.fill();
       }
     } };
+  }
+  // Walls and gates of a fort (fieldworks-v1), drawn by fieldworks-art-v1.
+  const artView = () => ({ rise: (wx, wy) => heightPx(wx, wy) * LIFT, scale: ppm => PPM * z() / ppm, at: (wx, wy, up) => [sx(wx), gy(wx, wy) - up * LIFT * PPM * z()], zoom: z(), hash });
+  function fieldworkDrawable(s) {
+    const X = sx(s.x), Y = gy(s.x, s.y), art = global.__FIELDWORKS_ART_V1__;
+    if (!art || X < -60 || X > innerWidth + 60 || Y < -60 || Y > innerHeight + 100) return null;
+    if (s.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(s)) return null;
+    return { gpu: true, y: s.y, draw: () => { if (art.draw(drawScenery, s, artView()) && s.type !== 'pier') view.stats.fieldworks++; } };
   }
   // Gabions (wicker baskets of earth) in a row along the inside of the
   // parapet, gaps between them for the muskets; on a parapet running across
