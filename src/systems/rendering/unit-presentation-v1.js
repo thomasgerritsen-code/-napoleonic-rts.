@@ -48,8 +48,10 @@
       else if (p.speed > (p.gait === 'trot' ? 2.15 : 2.65)) p.gait = 'trot';
       else p.gait = 'walk';
     }
+    // A man on foot keeps his own pace (a few per cent longer or shorter step),
+    // so a marching line drifts out of lockstep as real files do.
     const stride = horse ? (p.gait === 'gallop' ? 3.6 : p.gait === 'trot' ? 2.8 : 2.4)
-      : u.type === 'artillery' ? 1.2 : u.routing ? 1.6 : 1.5;
+      : (u.type === 'artillery' ? 1.2 : u.routing ? 1.6 : 1.5) * (.93 + p.seed * .14);
     // Keep normalized phase through gait changes, never restart the feet.
     if (!relocated) p.phase = (p.phase + distance / PPM / stride) % 1;
     const heading = p.moving && Math.hypot(p.vx, p.vy) > 2 ? Math.atan2(p.vy, p.vx) : u.facing || 0;
@@ -64,7 +66,7 @@
     if (!visible) return distance;
     const phase = p.phase * TAU, breath = Math.sin(now * (1.5 + p.seed * .35) + p.seed * TAU);
     let x = horse ? p.turn * p.weight * .9 : Math.sin(phase) * .16 * p.weight;
-    let y = -Math.abs(Math.sin(phase)) * (horse ? .8 : .34) * p.weight - breath * .13 * (1 - p.weight);
+    let y = -Math.abs(Math.sin(phase)) * (horse ? .8 : .34 * (.75 + p.seed * .5)) * p.weight - breath * .13 * (1 - p.weight);
     let sx = 1 - (horse ? Math.abs(p.turn) * .025 + p.brake * .025 : 0);
     let sy = 1 + (horse ? p.brake * .015 : 0);
     if (u.injuryLevel) {

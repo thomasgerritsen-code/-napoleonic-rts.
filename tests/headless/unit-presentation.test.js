@@ -66,3 +66,9 @@ test('injuries affect the body pose and hidden units skip pose work while keepin
   const before={dx:q.dx,dy:q.dy,scale:q.scaleY},phase=q.phase;v.x+=1;
   api.update(q,v,1/60,2,2,false);assert.deepEqual({dx:q.dx,dy:q.dy,scale:q.scaleY},before);assert.notEqual(q.phase,phase);
 });
+test('men on foot keep their own pace, so a marching file drifts out of lockstep',()=>{
+  const phases=[3,4,5,6,7].map(id=>{const u=unit({id}),p=api.create(u);p.phase=0;advance(p,u,4,60,60);return p.phase;});
+  assert.ok(new Set(phases.map(f=>Math.floor(f*6))).size>=3,`march frames ${phases}`);
+  const horses=[3,4].map(id=>{const u=unit({id,type:'cavalry'}),p=api.create(u);p.phase=0;advance(p,u,2,60,40);return p.phase;});
+  assert.ok(Math.abs(horses[0]-horses[1])<1e-9);
+});
