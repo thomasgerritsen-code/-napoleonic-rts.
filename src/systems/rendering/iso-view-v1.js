@@ -1576,14 +1576,14 @@
     // Powder smoke (p0..p2): three shapes so a volley is not a row of twins,
     // a faint grey-blue tint, and lobes kept inside the canvas (no cut edge).
     const powder = kind[0] === 'p' || kind === 'b', v = kind === 'b' ? 4 : powder ? +kind[1] + 1 : 0;
-    const color = kind === 'soot' ? '92,88,84' : kind === 'flame' ? '255,158,52' : kind === 'mud' ? '77,66,47' : kind === 'hoof' ? '206,190,158' : dust ? '163,139,101' : kind === 'b' ? '208,208,201' : powder ? '222,223,219' : '237,235,225';
+    const color = kind === 'breath' ? '246,249,252' : kind === 'soot' ? '92,88,84' : kind === 'flame' ? '255,158,52' : kind === 'mud' ? '77,66,47' : kind === 'hoof' ? '206,190,158' : dust ? '163,139,101' : kind === 'b' ? '208,208,201' : powder ? '222,223,219' : '237,235,225';
     // A few soft lobes are baked once instead of redrawn for every cloud.
     for (let i = 0; i < (powder ? 7 : 5); i++) {
       const x = powder ? 21 + hash(i,3+v*11)*22 : 20 + hash(i,3)*24, y = powder ? 23 + hash(i,8+v*11)*18 : 20 + hash(i,8)*24;
       const r = powder ? Math.min(x, 64 - x, y, 64 - y, 11 + hash(i,9+v*11)*9) : 17 + hash(i,9)*8;
       const grad = g.createRadialGradient(x,y,1,x,y,r);
       // The muzzle burst (b) is dense at its heart: it has to hide the sprite's bright disc.
-      const core = kind === 'b' || kind === 'flame' ? .9 : kind === 'soot' ? .72 : kind === 'hoof' ? .62 : dust ? .42 : .48, mid = kind === 'b' ? .42 : .18;
+      const core = kind === 'b' || kind === 'flame' ? .9 : kind === 'breath' ? .85 : kind === 'soot' ? .72 : kind === 'hoof' ? .62 : dust ? .42 : .48, mid = kind === 'b' ? .42 : .18;
       grad.addColorStop(0,`rgba(${color},${core})`); grad.addColorStop(.5,`rgba(${color},${mid})`); grad.addColorStop(1,`rgba(${color},0)`);
       g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);
     }
@@ -1697,6 +1697,36 @@
         if (pr < 4) continue;
         for (let j = 0; j < 2; j++, slot++) ring(k => cx + (hash(slot, k) - .5) * pr * 1.6, k => cy + (hash(slot + 1, k) - .5) * pr * .5, slot, 300);
       }
+    }
+    ctx.globalAlpha = 1;
+  }
+  // ---- breath in the cold: in winter men and horses breathe out little white clouds ----
+  // Drawing only, for the men drawn this frame (so nothing shows through the
+  // fog): each breathes out on a fixed cycle of his own (a hash of his id), a
+  // small puff that drifts up and fades in about a second. Horses' puffs are
+  // larger and come from the muzzle. At most 60 (30 in light mode); none
+  // out of winter, in Overzicht or zoomed out.
+  function drawBreath(now, men) {
+    view.stats.breath = 0;
+    const cold = seasonState()?.snow || 0;
+    if (cold < .3 || view.overview || z() < .9) return;
+    const zz = z(), m = PPM * zz, cap = LIGHT ? 30 : 60, W = frameWidth || innerWidth, H = frameHeight || innerHeight;
+    const img = puff('breath');
+    for (const d of men) {
+      if (view.stats.breath >= cap) break;
+      const u = d.unit.u; if (!u || u.dead || u.hp <= 0 || u.type === 'artillery') continue;
+      const h = hash(u.id, 41), period = 2.6 + h * 1.6, age = ((now + h * 9) % period) / 1.1;
+      if (age >= 1) continue;
+      // From the body point the man is drawn at: his mouth .75 m above it, a
+      // horse's muzzle a metre ahead of it, both drifting up as the puff fades.
+      const horse = u.type === 'cavalry', f = u.facing || 0, fx = Math.cos(f), fy = Math.sin(f);
+      const reach = (horse ? 1.1 : .2) + age * .25, up = (horse ? .05 : .75) + age * .3;
+      const X = d.unit.x + fx * reach * m, Y = d.unit.y + fy * reach * m * SQ - up * LIFT * m;
+      if (X < -10 || X > W + 10 || Y < -10 || Y > H + 10) continue;
+      const r = (horse ? .24 : .16) * m * (.6 + age * 1.2);
+      ctx.globalAlpha = cold * (1 - age) * Math.min(1, age * 6);
+      ctx.drawImage(img, X - r * 1.7, Y - r * 1.5, r * 3.4, r * 3);
+      view.stats.breath++;
     }
     ctx.globalAlpha = 1;
   }
@@ -2548,7 +2578,7 @@
       const lip = !crest && sunk && view.trenchLips.get(sunk.id);
       const rr = (u.type === 'cavalry' ? 0.95 : u.type === 'artillery' ? 1.1 : 0.42) * PPM * z(), ring = rings[u.side] || rings.britain;
       ring.moveTo(X + rr, Y); ring.ellipse(X, Y, rr, rr * SQ, 0, 0, Math.PI * 2);
-      list.push({ gpu: !crest && !lip && (u.type !== 'worker' || !!view.atlases[((u.nativeSide || u.side) === 'france' ? 'fr' : 'br') + 'w']), y: key, unit: { x: X, y: Y - lift, wy: key }, draw: () => {
+      list.push({ gpu: !crest && !lip && (u.type !== 'worker' || !!view.atlases[((u.nativeSide || u.side) === 'france' ? 'fr' : 'br') + 'w']), y: key, unit: { x: X, y: Y - lift, wy: key, u }, draw: () => {
         if (crest) { ctx.save(); const dy = CREST_OVERHANG * PPM * LIFT * z(); clipBelowLine(crest.map(q => [q[0], q[1] + dy])); }
         else if (lip) { ctx.save(); clipAboveLip(lip); }
         if (u.type === 'worker' && !view.atlases[((u.nativeSide || u.side) === 'france' ? 'fr' : 'br') + 'w']) { drawWorker(u, m); if (crest || lip) ctx.restore(); return; }
@@ -2649,6 +2679,7 @@
     drawProjectiles();
     drawGrenades();
     drawStances();
+    drawBreath(t, men);
     if (detailed() && !LIGHT) drawChimneySmoke(t);
     drawSmoke(t);
     drawHitDust(t);
