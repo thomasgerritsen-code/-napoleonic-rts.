@@ -1683,3 +1683,27 @@ test('in winter men breathe out little white clouds; not in summer, not in Overz
   expect(r.overview).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('round shot falling in the river throws up spray and rings instead of a crater', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-splash&view=iso');
+  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().props >= 14 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+  const r = await page.evaluate(async () => {
+    const c = WATER_CROSSINGS_V067[1], R = __RIVER_GEOMETRY_V296__, cr = __BATTLE_DEPTH_V1__.craters();
+    const y = c.y + 170, wx = R.centerAt(y), landX = wx + 200;
+    cr.push({ x: wx, y, dx: 1, dy: 0, t: elapsed - .3 }, { x: landX, y, dx: 1, dy: 0, t: elapsed - .3 });
+    camera.x = c.x; camera.y = y; camera.zoom = 2;
+    const frame = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+    await frame();
+    const fresh = __ISO_VIEW_V1__.stats();
+    // Later the spray is gone; the crater on land stays.
+    for (const k of cr) k.t -= 2;
+    await frame();
+    const later = __ISO_VIEW_V1__.stats();
+    return { water: waterAtV067(wx, y), dry: !waterAtV067(landX, y), fresh: { splashes: fresh.splashes, craters: fresh.craters }, later: { splashes: later.splashes, craters: later.craters } };
+  });
+  expect(r.water).toBe(true);
+  expect(r.dry).toBe(true);
+  expect(r.fresh).toEqual({ splashes: 1, craters: 1 });
+  expect(r.later).toEqual({ splashes: 0, craters: 1 });
+  expect(errors).toEqual([]);
+});
