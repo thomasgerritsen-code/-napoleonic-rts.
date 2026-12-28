@@ -144,7 +144,7 @@ test('iso view: a fallen soldier stays on the field as a body', async ({ page })
 
 test('iso view: villages stand as Blender buildings facing their road, with yards dressed and chimneys smoking', async ({ page }) => {
   const errors = await openGame(page, 'test=iso-village&view=iso');
-  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().villageKinds >= 9, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().villageKinds >= 9 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   // Look at the first village (with a few French horse there so the fog lifts).
   await page.evaluate(() => {
     const v = (window.VILLAGE_SCENERY_V4 || window.__VILLAGE_SCENERY_V4_DATA__)[0];
@@ -168,7 +168,7 @@ test('iso view: villages stand as Blender buildings facing their road, with yard
 
 test('iso view: soldiers stay readable - side rings, scenery in front of them turns see-through, Overzicht dims the rest', async ({ page }) => {
   const errors = await openGame(page, 'test=iso-clear&view=iso');
-  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().villageKinds >= 9, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().villageKinds >= 9 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   // A line of French foot just behind (north of) a village house.
   await page.evaluate(() => {
     const h = (window.VILLAGE_SCENERY_V4 || window.__VILLAGE_SCENERY_V4_DATA__)[0].houses[0];
@@ -274,7 +274,7 @@ test('iso view: an open map with fewer roads, and men cross the river on Blender
   expect(map.variant).toBe('open');
   expect(map.roads).toBeLessThan(25);
   expect(map.villages).toBeLessThanOrEqual(9);
-  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().props >= 14, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().props >= 14 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   // A French soldier in the middle of a stone and of a timber bridge.
   const ids = await page.evaluate(() => ['stone', 'wood'].map(mat => {
     const b = WATER_CROSSINGS_V067.find(c => c.material === mat);
@@ -382,7 +382,7 @@ test('iso view: regiments take more than 12 men, and loose men can reinforce one
 
 test('iso view: a man by a barracks is picked before the barracks, a tree by its crown', async ({ page }) => {
   const errors = await openGame(page, 'test=iso-pick&view=iso');
-  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().props >= 14 && window.__ISO_VIEW_V1__.stats().ground, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().props >= 14 && window.__ISO_VIEW_V1__.stats().ground && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   const r = await page.evaluate(() => {
     const bar = createBuilding('france', 'barracks', 1100, 1150, true);
     const man = createUnit('france', 'infantry', bar.x + 10, bar.y + bar.h / 2 + 4);
@@ -500,7 +500,7 @@ test('iso view: men digging a trench are seen at work with the spade, then the f
 test('iso view: peasants build a schiettoren that fires at enemies in reach and sees far', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = await openGame(page, 'test=iso-tower&view=iso');
-  await page.waitForFunction(() => window.__WATCHTOWER_V1__ && window.__ISO_VIEW_V1__?.stats().props >= 16, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__WATCHTOWER_V1__ && window.__ISO_VIEW_V1__?.stats().props >= 16 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   const r = await page.evaluate(() => {
     const ws = [];
     for (let i = 0; i < 3; i++) ws.push(createUnit('france', 'worker', 1100 + i * 12, 1400));
@@ -534,7 +534,7 @@ test('iso view: peasants build a schiettoren that fires at enemies in reach and 
 test('iso view: a selected line or tower shows its firing reach, and men fire at an enemy inside it', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = await openGame(page, 'test=iso-range&view=iso');
-  await page.waitForFunction(() => window.__REGIMENT_ORDERS_V1__ && window.__WATCHTOWER_V1__ && window.__ISO_VIEW_V1__?.stats().props >= 16, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__REGIMENT_ORDERS_V1__ && window.__WATCHTOWER_V1__ && window.__ISO_VIEW_V1__?.stats().props >= 16 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   const r = await page.evaluate(() => {
     const us = [];
     for (let i = 0; i < 12; i++) us.push(createUnit('france', 'infantry', 900 + (i % 6) * 20, 1300 + (i < 6 ? 0 : 18)));
@@ -592,7 +592,7 @@ test('iso view on a phone: a two-finger pinch zooms and stays, the spot between 
 test('iso view: a trench covers only against fire from its front, horses cross it at a walk, and its walls are revetted', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = await openGame(page, 'test=iso-cover&view=iso');
-  await page.waitForFunction(() => window.__REGIMENT_ORDERS_V1__ && window.__ISO_VIEW_V1__?.stats().props >= 19, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__REGIMENT_ORDERS_V1__ && window.__ISO_VIEW_V1__?.stats().props >= 19 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   const r = await page.evaluate(() => {
     const O = window.__REGIMENT_ORDERS_V1__, us = [];
     for (let i = 0; i < 14; i++) us.push(createUnit('france', 'infantry', 900 + (i % 7) * 20, 1300 + (i < 7 ? 0 : 18)));
@@ -639,7 +639,7 @@ test('iso view: a trench covers only against fire from its front, horses cross i
 test('iso view: a trench can be upgraded for resources - the men revet it, then fortify it, and it covers better', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = await openGame(page, 'test=iso-upgrade&view=iso');
-  await page.waitForFunction(() => window.__REGIMENT_ORDERS_V1__ && window.__ISO_VIEW_V1__?.stats().props >= 19, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__REGIMENT_ORDERS_V1__ && window.__ISO_VIEW_V1__?.stats().props >= 19 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   const r = await page.evaluate(() => {
     const O = window.__REGIMENT_ORDERS_V1__, us = [];
     for (let i = 0; i < 14; i++) us.push(createUnit('france', 'infantry', 900 + (i % 7) * 20, 1300 + (i < 7 ? 0 : 18)));
