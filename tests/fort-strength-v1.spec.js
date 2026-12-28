@@ -58,4 +58,6 @@ test('both have a button for the peasants', async ({ page }) => {
   await page.evaluate(() => { F.buildWall({ x: X - 60, y: Y }, { x: X + 60, y: Y }, w); finish(); selectedUnits.clear(); selectedUnits.add(w[0]); updateHud(true); renderDynamicActions(); });
   for (const a of ['build-bastion', 'fort-strengthen']) await expect(page.locator(`[data-action="${a}"]`)).toHaveCount(1);
   await expect(page.locator('[data-action="fort-strengthen"]')).toBeEnabled();
+  await page.evaluate(() => { selectedUnits.clear(); updateHud(true); renderDynamicActions(); });
+  await expect(page.locator('[data-action="fort-strengthen"]')).toBeHidden();
 });
