@@ -162,6 +162,12 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   geen schade. Voor een poort komt vanzelf een houten brug (Blender). Ligt de muur erachter in
   puin, dan is de gracht daar gevuld. Kost weinig hout, maar graven duurt ruim twee keer zo
   lang als metselen. Eigen troepen lopen over de brug.
+- **Hindernissen** (`fort-obstacles-v1.js`), gesleept als een lijn, overal: **Verhakking**
+  (voetvolk op 0,25 van zijn tempo, ruiters 0,08) en **Spaanse ruiters** (voetvolk 0,5, ruiters
+  0,05); een charge breekt erin. Ze doen zelf geen schade. Vijandelijk voetvolk ruimt ze al
+  worstelend op, artillerie schiet ze stuk, boeren herstellen ze. De **Palissade** is een
+  `fieldwall` met `palisade`: half zo duur, sneller, maar minder dan de helft zo sterk en minder
+  dekking; poort, weergang, toren en gracht passen er gewoon bij.
 - **Belegering** (`siege-v1.js`, `NRTS_CONFIG.ai.siege`): staat het doel van de Britten
   achter een muur, dan wacht hun infanterie buiten schootsafstand terwijl bemande kanonnen
   vanaf 275 px twee stukken muur of de poort kapotschieten, liefst niet onder een toren.

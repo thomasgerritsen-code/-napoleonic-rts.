@@ -31,6 +31,7 @@ HEADINGS = 32
 GAME_PPM = 22.5                       # game pixels per metre (iso-view-v1)
 PIECE, THICK, HEIGHT = 30 / GAME_PPM, 0.5, 1.15
 GATE = 60 / GAME_PPM
+OBSTACLE = 44 / GAME_PPM
 WALK_DEPTH, WALK_HIGH, GUN_DEPTH, GUN_HIGH = 36 / GAME_PPM, 0.65, 58 / GAME_PPM, 0.5
 
 
@@ -148,6 +149,88 @@ def bridge(root):
         part("box", (0.07, reach, 0.08), (side * (wide / 2 - 0.05), 0, 0.64), planks[0], root, name="rail")
 
 
+def stick(root, a, b, r0, r1, mat, segments=8):
+    """A pole from a to b, thinning from radius r0 to r1 (0: a point)."""
+    d = [b[i] - a[i] for i in range(3)]
+    flat = math.hypot(d[0], d[1])
+    part("cyl", (r0, math.hypot(flat, d[2]), r1), [(a[i] + b[i]) / 2 for i in range(3)], mat, root,
+         rot=(0, math.degrees(math.atan2(flat, d[2])), math.degrees(math.atan2(d[1], d[0]))), segments=segments, name="stick")
+
+
+def pales():
+    return [M(c, "bark", 0.95) for c in ("#7b6145", "#6d543b", "#86694a", "#614a34")], M("#b1905f", "planks", 0.85, alt="#9d7d50")
+
+
+def palisade(root, seed, height=1.45, missing=0.0):
+    """Pointed stakes side by side, tied by a rail on the inside, earth at the foot."""
+    rnd, (barks, fresh), n = random.Random(seed), pales(), 8
+    for i in range(n):
+        x = -PIECE / 2 + PIECE * (i + 0.5) / n
+        r = PIECE / n / 2 * rnd.uniform(0.98, 1.1)
+        h = height * (rnd.uniform(0.25, 0.7) if rnd.random() < missing else rnd.uniform(0.95, 1.06))
+        lean = rnd.uniform(-0.03, 0.03)
+        stick(root, (x, 0, 0), (x + lean, 0, h - 0.18), r, r * 0.95, barks[rnd.randrange(4)], 10)
+        stick(root, (x + lean, 0, h - 0.18), (x + lean, 0, h + 0.08), r * 0.95, 0.012, fresh, 10)
+    if height > 1:
+        for y in (-0.1, 0.1):
+            stick(root, (-PIECE / 2, y, height * 0.62), (PIECE / 2, y, height * 0.62), 0.045, 0.045, barks[1])
+    earth = M("#6f5c3e", "dirt", 0.95, alt="#5c4b33")
+    for i in range(6):
+        part("ball", (0.15, 1.5, 1.2, 0.5), (-PIECE / 2 + PIECE * (i + 0.5) / 6, rnd.choice((-1, 1)) * 0.1, 0.0), earth, root, name="earth")
+
+
+def splinters(root, seed, reach=0.6, count=11):
+    rnd, (barks, fresh) = random.Random(seed), pales()
+    for _ in range(count):
+        x, y, a, n = rnd.uniform(-reach, reach), rnd.gauss(0, 0.2), rnd.uniform(0, 6.283), rnd.uniform(0.15, 0.42)
+        z = rnd.uniform(0.05, 0.16)
+        tip = (x + math.cos(a) * n, y + math.sin(a) * n, z + rnd.uniform(-0.03, 0.12))
+        stick(root, (x - math.cos(a) * n, y - math.sin(a) * n, z), tip, 0.07, 0.06, barks[rnd.randrange(4)])
+        stick(root, tip, (tip[0] + math.cos(a) * 0.08, tip[1] + math.sin(a) * 0.08, tip[2]), 0.058, 0.02, fresh)
+
+
+def abatis(root, way=1, done=True):
+    """Felled trees, butts towards the defender, the sharpened crowns outward (way * y)."""
+    rnd, (barks, fresh) = random.Random(61), pales()
+    leaf = [M(c, "leaves", 0.95) for c in ("#5f6a35", "#6e6a3a", "#75603a")]
+    half = OBSTACLE / 2
+    for t in range(4 if done else 2):
+        x = -half + OBSTACLE * (t + 0.5) / (4 if done else 2) + rnd.uniform(-0.06, 0.06)
+        butt, crown = (x, -0.62 * way, 0.1), (x + rnd.uniform(-0.1, 0.1), 0.05 * way, 0.26)
+        stick(root, butt, crown, 0.105, 0.075, barks[t % 4])
+        stick(root, (butt[0], butt[1] - 0.012 * way, butt[2]), butt, 0.092, 0.1, fresh)
+        for i in range(12 if done else 5):
+            k = 0.35 + 0.65 * i / 11
+            a = [butt[j] + (crown[j] - butt[j]) * k for j in range(3)]
+            side, up, n = rnd.uniform(-1.05, 1.05), rnd.uniform(0.35, 1.25), rnd.uniform(0.55, 0.95)
+            d = (math.sin(side) * n * 0.7, math.cos(side) * n * 0.85 * way, up * n * 0.85)
+            mid, tip = [a[j] + d[j] * 0.72 for j in range(3)], [a[j] + d[j] for j in range(3)]
+            stick(root, a, mid, 0.048, 0.032, barks[rnd.randrange(4)], 7)
+            stick(root, mid, tip, 0.032, 0.004, fresh, 7)
+            for _ in range(2):
+                q, b = rnd.uniform(0.35, 0.7), rnd.uniform(0, 6.283)
+                f = [a[j] + d[j] * q for j in range(3)]
+                stick(root, f, (f[0] + math.cos(b) * 0.2, f[1] + abs(math.sin(b)) * 0.2 * way, f[2] + rnd.uniform(0.04, 0.2)), 0.018, 0.003, fresh if rnd.random() < 0.4 else barks[0], 6)
+            if rnd.random() < 0.4:
+                part("ico", (0.085, 1.2, 1, 0.7), [a[j] + d[j] * 0.4 for j in range(3)], leaf[rnd.randrange(3)], root, name="leaves")
+
+
+def cheval(root, done=True):
+    """Spanish rider: a squared beam with pointed stakes driven through both ways."""
+    rnd, (barks, fresh) = random.Random(71), pales()
+    beam, iron, half = M("#7a5a38", "planks", 0.85, alt="#64482c"), M("#34302c", "plain", 0.5, metal=0.6), OBSTACLE / 2
+    part("box", (OBSTACLE - 0.02, 0.17, 0.17), (0, 0, 0.52), beam, root, name="beam")
+    for x in (-half + 0.09, half - 0.09):
+        part("box", (0.05, 0.19, 0.19), (x, 0, 0.52), iron, root, name="band")
+    n = 10 if done else 4
+    for i in range(n):
+        x, s = -half + OBSTACLE * (i + 0.5) / n, 1 if i % 2 else -1
+        w = rnd.uniform(-0.02, 0.02)
+        low, high, tip = (x + w, -0.5 * s, 0.0), (x - w, 0.4 * s, 0.94), (x - w, 0.53 * s, 1.09)
+        stick(root, low, high, 0.04, 0.036, barks[rnd.randrange(4)])
+        stick(root, high, tip, 0.036, 0.003, fresh)
+
+
 def embrasure(root, done=True):
     """Two pieces of wall with a gap in the crest for the muzzle, lined with timber."""
     rnd, half, gap, sill = random.Random(11), GATE / 2, 0.52, 0.5
@@ -236,6 +319,11 @@ SHEETS = {
     "walk": (84, 100, (42, 64), [("walk", lambda r: deck(r, PIECE, WALK_DEPTH, WALK_HIGH, 1)), ("walklow", lambda r: deck(r, PIECE, WALK_DEPTH, WALK_HIGH, 2, 0.5))]),
     "battery": (160, 136, (80, 82), [("battery", lambda r: embrasure(r)), ("batterylow", lambda r: embrasure(r, False)),
                 ("platform", lambda r: deck(r, GATE, GUN_DEPTH, GUN_HIGH, 3)), ("platformlow", lambda r: deck(r, GATE, GUN_DEPTH, GUN_HIGH, 4, 0.5))]),
+    "palisade": (84, 110, (42, 82), [("pal_a", lambda r: palisade(r, 51)), ("pal_b", lambda r: palisade(r, 52)), ("pal_worn", lambda r: palisade(r, 53, missing=0.4)),
+                 ("pal_low", lambda r: palisade(r, 54, 0.7)), ("pal_rubble", lambda r: splinters(r, 55))]),
+    # Heaped outward: one row for each side, as the headings span half a turn.
+    "obstacle": (136, 116, (68, 72), [("abatis", lambda r: abatis(r)), ("abatisback", lambda r: abatis(r, -1)), ("abatislow", lambda r: abatis(r, 1, False)),
+                 ("cheval", cheval), ("chevallow", lambda r: cheval(r, False)), ("wreck", lambda r: splinters(r, 56, 0.85, 14))]),
     "bridge": (120, 120, (60, 74), [("bridge", bridge)]),
     # Round: one heading serves every wall.
     "tower": (168, 336, (84, 272), [("tower_fr", lambda r: tower(r, "fr")), ("tower_br", lambda r: tower(r, "br")), ("towerlow", lambda r: tower(r, None, 0.8)),
