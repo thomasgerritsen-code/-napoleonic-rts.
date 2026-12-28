@@ -122,15 +122,16 @@ test('light mode on a computer: 30 frames a second while the view stands still, 
         return (window.__NRTS_FRAMES__ - f0) / ((performance.now() - t0) / 1000);
       };
       const still = await rate(1500), capStill = window.__NRTS_FRAME_CAP__();
-      let dx = 0; const moving = await rate(1500, () => { camera.x += (dx = -dx || 2); });
-      return { still, moving, capStill, mobile: window.__MOBILE_RENDER_BUDGET_V1__.state().mobile };
+      // While the camera moves the cap is off (the rate it then reaches depends on the machine).
+      let dx = 0, capMoving = -1; await rate(1000, () => { camera.x += (dx = -dx || 2); capMoving = Math.max(capMoving, window.__NRTS_FRAME_CAP__()); });
+      await new Promise(res => setTimeout(res, 700)); const capAfter = window.__NRTS_FRAME_CAP__();
+      return { still, capStill, capMoving, capAfter, mobile: window.__MOBILE_RENDER_BUDGET_V1__.state().mobile };
     });
     expect(r.mobile).toBe(false);
     expect(r.capStill).toBe(capped ? 30 : 0);
-    if (capped) {
-      expect(r.still).toBeLessThan(34);
-      expect(r.moving).toBeGreaterThan(r.still * 1.4);
-    }
+    expect(r.capMoving).toBe(0);
+    expect(r.capAfter).toBe(capped ? 30 : 0);
+    if (capped) expect(r.still).toBeLessThan(34);
     await context.close();
   }
 });
