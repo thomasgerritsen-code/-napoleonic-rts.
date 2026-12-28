@@ -91,8 +91,8 @@ De volgorde is die van de eigenaar (28 december).
 - [x] Hindernissen: verhakking (infanterie), spaanse ruiters (ruiterij; ook om een bres of weg te sluiten), palissade
 - [x] **Kruitmagazijn:** vult kanonnen in de buurt bij, maar ontploft als het kapotgeschoten wordt
 - [x] **Commandopost** op de binnenplaats: troepen in de buurt herstellen hun moreel sneller
-- [ ] **Versterken:** muren (palissade naar steen, steen naar dikker) en muurtorens in stappen, zoals de losse schiettorens
-- [ ] **Bastion:** hoekwerk voor meer kanonnen dat de muur ernaast bestrijkt
+- [x] **Versterken:** muren (palissade naar steen, steen naar dikker) en muurtorens in stappen, zoals de losse schiettorens
+- [x] **Bastion:** hoekwerk voor meer kanonnen dat de muur ernaast bestrijkt
 - [ ] **Scenario "Verdedig het fort"** met aanvalsgolven die zwaarder worden
 - [ ] **Een Brits fort veroveren:** het omgekeerde, met een bevel om een muurstuk te beschieten
 - [ ] **Forten in online partijen**

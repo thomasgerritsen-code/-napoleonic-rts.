@@ -166,7 +166,7 @@
     s.hp -= damage; s.hitAt = elapsed;
     if (!s.complete) s.construction = Math.max(0.05, s.hp / s.maxHp);
     if (s.hp > 0) return;
-    s.hp = 0; s.construction = 0; s.ruin = true; s.complete = true; s.open = false; stats.ruined++;
+    s.hp = 0; s.construction = 0; s.ruin = true; s.complete = true; s.level = 1; s.upgrade = 0; s.maxHp = kindOf(s).hp; s.open = false; stats.ruined++;
     if (s.side === 'france') say(s.type === 'fieldwall' ? `Er is een bres in de ${s.palisade ? 'palissade' : 'muur'} geschoten!` : `${kindOf(s).label} kapotgeschoten!`);
   }
 
@@ -234,7 +234,7 @@
       const top = workAt(victim.x, victim.y);
       if (top && top.side !== victim.side) damage *= cfg.exposed;
       const wall = top && top.side !== victim.side ? null : coverFor(victim);
-      if (wall) { const c = ext.raised(victim) ? cfg.coverRaised : wall.palisade ? cfg.palisade.cover : cfg.cover; stats.covered++; damage *= c.damage; shock *= c.shock; }
+      if (wall) { const c = ext.raised(victim) ? cfg.coverRaised : wall.palisade ? cfg.palisade.cover : wall.type === 'fieldwall' && cfg.strength.wall[wall.level]?.cover || cfg.cover; stats.covered++; damage *= c.damage; shock *= c.shock; }
     }
     return baseDamage(victim, damage, shock);
   };
@@ -349,7 +349,7 @@
   // again only when a piece is added, finished or battered down.
   let cornerKey = '', cornerList = [];
   function corners() {
-    let key = ''; for (const s of works) key += s.id + (s.ruin ? 'r' : s.complete ? 'c' : 'b');
+    let key = ''; for (const s of works) key += s.id + (s.ruin ? 'r' : s.complete ? 'c' : 'b') + (s.palisade ? 'p' : s.level || '');
     if (key === cornerKey) return cornerList;
     cornerKey = key; const spots = [];
     for (const s of works) if (barrier(s) && !round(s)) for (const e of ends(s)) {
@@ -359,7 +359,7 @@
     }
     const turn = (a, b) => { const d = Math.abs(a - b) % Math.PI; return Math.min(d, Math.PI - d); };
     cornerList = spots.filter(q => !works.some(t => round(t) && Math.hypot(t.x - q.x, t.y - q.y) < 30) && q.of.every(s => s.complete && !s.ruin && s.type === 'fieldwall' && !s.palisade) && (q.of.length === 1 || q.of.some(s => turn(s.angle, q.of[0].angle) > .3)))
-      .map((q, i) => ({ id: i, type: 'pier', side: q.side, x: q.x, y: q.y + .5, angle: q.of[0].angle, length: 16, hp: 1, maxHp: 1, construction: 1, complete: true }));
+      .map((q, i) => ({ id: i, type: 'pier', heavy: q.of.every(s => s.level === 2), side: q.side, x: q.x, y: q.y + .5, angle: q.of[0].angle, length: 16, hp: 1, maxHp: 1, construction: 1, complete: true }));
     return cornerList;
   }
   root.__FIELDWORKS_V1__ = api;

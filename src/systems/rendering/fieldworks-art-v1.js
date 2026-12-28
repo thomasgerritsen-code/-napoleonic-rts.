@@ -16,7 +16,8 @@
   // Do its points turn away from us at the heading it is drawn with (half a turn only)?
   const away = s => (s.outer < 0) !== !!(Math.floor(Math.round(s.angle / Math.PI * set.headings) / set.headings) & 1);
   function frameOf(s) {
-    if (s.type === 'pier') return ['wall', 'pier'];
+    if (s.type === 'pier') return s.heavy ? ['heavy', 'heavypier'] : ['wall', 'pier'];
+    if (s.type === 'forttower' && s.level > 1 && !s.ruin) { const sheet = s.side === 'britain' ? 'tower_br' : 'tower_fr'; return [sheet, sheet + s.level]; }
     if (s.type === 'forttower') return ['tower', s.ruin ? 'towerruin' : s.complete ? s.side === 'britain' ? 'tower_br' : 'tower_fr' : s.construction < 0.4 ? 'towerlow' : 'towermid'];
     if (s.type === 'fieldmagazine') return ['yard', s.ruin ? 'magazineruin' : s.construction < 0.6 ? 'magazinelow' : 'magazine'];
     if (s.type === 'fieldpost') return ['yard', s.ruin ? 'postruin' : s.construction < 0.6 ? 'postlow' : s.side === 'britain' ? 'post_br' : 'post_fr'];
@@ -30,13 +31,14 @@
     if (s.type === 'fieldbattery') return ['battery', s.complete || s.construction > 0.5 ? 'battery' : 'batterylow'];
     if (s.type === 'fieldgate') return ['gate', !s.complete && s.construction < 0.6 ? 'posts' : s.open ? 'open' : 'closed'];
     if (!s.complete) return ['wall', s.construction < 0.4 ? 'low' : s.construction < 0.8 ? 'mid' : 'a'];
+    if (s.level === 2) return ['heavy', s.hp < s.maxHp * 0.6 ? 'heavyworn' : 'heavy'];
     return ['wall', s.hp < s.maxHp * 0.6 ? 'worn' : (s.id * 7 >> 2) % 3 ? 'a' : 'b'];
   }
   // On a slope a piece bends with the ground, so it meets its neighbours
   // without a step: every column of the sprite is shifted by the ground under
   // it. The top is stretched from its far to its near edge; the face below
   // keeps its height. Ground does not move, so each piece is bent once.
-  const TOP = { a: 1.27, b: 1.27, worn: 1.27, mid: 0.71, low: 0.32, closed: 2.14, open: 2.14, posts: 1.14, rubble: 0.1, battery: 1.35, batterylow: 0.42, walk: 0.65, walklow: 0.6, platform: 0.5, platformlow: 0.45, bridge: 0.1, pal_a: 1.55, pal_b: 1.55, pal_worn: 1.55, pal_low: 0.8, pal_rubble: 0.1, abatis: 0.7, abatisback: 0.7, abatislow: 0.3, cheval: 0.6, chevallow: 0.6, wreck: 0.1 }, PPM = 22.5;
+  const TOP = { a: 1.27, b: 1.27, heavy: 1.45, heavyworn: 1.45, worn: 1.27, mid: 0.71, low: 0.32, closed: 2.14, open: 2.14, posts: 1.14, rubble: 0.1, battery: 1.35, batterylow: 0.42, walk: 0.65, walklow: 0.6, platform: 0.5, platformlow: 0.45, bridge: 0.1, pal_a: 1.55, pal_b: 1.55, pal_worn: 1.55, pal_low: 0.8, pal_rubble: 0.1, abatis: 0.7, abatisback: 0.7, abatislow: 0.3, cheval: 0.6, chevallow: 0.6, wreck: 0.1 }, PPM = 22.5;
   const bent = new WeakMap(), stats = { bent: 0, ditchSheets: 0 };
   function bend(s, sheet, frame, fx, fy, v, ppm) {
     const [a, b] = [-0.5, 0.5].map(e => v.rise(s.x + Math.cos(s.angle) * s.length * e, s.y + Math.sin(s.angle) * s.length * e)), mid = v.rise(s.x, s.y);
