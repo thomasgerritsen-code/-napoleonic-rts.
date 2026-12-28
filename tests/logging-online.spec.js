@@ -25,7 +25,7 @@ test('two connected players build logging camps through the UI and receive wood 
     for(const p of[a,b]){
       await expect.poll(()=>p.evaluate(()=>buildings.find(b=>b.type==='lumbercamp'&&b.side==='france')?.complete),{timeout:45000}).toBe(true);
       await p.evaluate(()=>{selectedUnits.clear();for(const u of livingUnits('france'))selectedUnits.add(u);selectedBuilding=null;updateHud(true);});
-      await p.locator('[data-action="lumber-assign"]').click();
+      await p.evaluate(()=>window.__ACTION_MENU_V1__.openTab('werk'));await p.locator('[data-action="lumber-assign"]').click();
     }
     for(const p of[a,b])await expect.poll(()=>p.evaluate(()=>economies.france.wood),{timeout:40000}).toBeGreaterThan(980);
     const authority=await simulation.evaluate(()=>['france','britain'].map(side=>({side,wood:economies[side].wood,camps:livingBuildings(side).filter(b=>b.type==='lumbercamp').map(b=>({id:b.id,complete:b.complete})),loggers:livingUnits(side).filter(u=>u.lumberCampId).length})));

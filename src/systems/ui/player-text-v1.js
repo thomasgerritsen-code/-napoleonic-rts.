@@ -78,7 +78,7 @@
     // screens; the side panels start under it instead of covering the wind.
     const bar = document.querySelector('header.topbar');
     if (desk?.matches && bar) {
-      const top = `${Math.max(84, Math.round(bar.getBoundingClientRect().bottom + 8))}px`;
+      const low = Math.ceil(bar.getBoundingClientRect().bottom), top = `${document.body.classList.contains('period') ? low : Math.max(84, low + 8)}px`;
       for (const side of [panel, document.querySelector('.hud.help')]) if (side && side.style.top !== top) side.style.top = top;
       // Low screens (a 1024×640 laptop): the side panels end above the bottom
       // bar and scroll instead of running under it. Only a panel that has to

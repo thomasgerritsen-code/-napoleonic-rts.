@@ -1,0 +1,89 @@
+/* The look of the game's own hand: officer's blue cloth, brass and paper.
+   Loaded after the older sheets; works on body.period (period-hud-v1.js), so
+   the plain 2D page keeps its own look. Colours are used through variables. */
+body.period {
+  --cloth: #1d2740; --cloth-2: #131a2c; --brass: #c8a45c; --brass-2: #8d6c33; --gilt: #f0d796;
+  --paper: #e6d6ad; --paper-2: #d2bd8b; --ink: #3c2a19; --linen: #f3ead3; --garance: #9c3a2c;
+  --serif: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, "Times New Roman", serif;
+  font-family: var(--serif); color: var(--linen); background: #17110b;
+}
+body.period .help, body.period .objective { box-sizing: border-box; }
+body.period .hud {
+  color: var(--linen); border: 1px solid var(--brass-2); backdrop-filter: none;
+  background: linear-gradient(180deg, #243051, var(--cloth) 30%, var(--cloth-2));
+  box-shadow: inset 0 0 0 2px rgba(12,16,28,.75), inset 0 0 0 3px rgba(200,164,92,.42), 0 6px 20px rgba(0,0,0,.45);
+}
+body.period button, body.period .game-menu-link { font-family: var(--serif); }
+body.period .topbar button, body.period .game-menu-link, body.period .panel-fold {
+  color: var(--linen); border: 1px solid var(--brass-2); border-radius: 4px;
+  background: linear-gradient(180deg, #33415f, #202b45); box-shadow: inset 0 1px 0 rgba(255,240,200,.16), 0 1px 3px rgba(0,0,0,.4);
+  font-weight: 600; letter-spacing: .02em;
+}
+body.period .topbar button:hover, body.period .game-menu-link:hover, body.period .panel-fold:hover { background: linear-gradient(180deg, #40517a, #2a3759); }
+body.period .brand strong { font-size: 1.02rem; letter-spacing: .16em; color: var(--gilt); font-weight: 700; text-shadow: 0 1px 0 #000; }
+body.period .version { font-size: .66rem; opacity: .5; }
+body.period #status { font-style: italic; color: #e9dfc4; }
+body.period .resources span { background: rgba(8,12,22,.42); border: 1px solid rgba(200,164,92,.28); border-radius: 4px; display: inline-flex; align-items: center; gap: 6px; }
+body.period .resources strong, body.period .army-counts strong { font-variant-numeric: tabular-nums lining-nums; }
+body.period .period-ic { width: 18px; height: 18px; flex: 0 0 auto; display: inline-block; vertical-align: -4px; }
+body.period #day-night-indicator, body.period #weather-indicator, body.period .topdown-wind-indicator {
+  background: none !important; border: 0 !important; color: #e4d7b4; font: 500 .84rem/1.3 var(--serif); padding: 4px 6px; box-shadow: none;
+}
+body.period .selection-panel .label { color: var(--brass); opacity: 1; letter-spacing: .16em; }
+body.period .selection-panel strong { font-size: 1.04rem; }
+body.period .actions.menu-v1 { --wood1: #33415f; --wood2: #1b253d; }
+body.period .actions.menu-v1 button { border-radius: 4px; font-family: var(--serif); color: var(--linen); border-color: var(--brass-2); }
+body.period .actions.menu-v1 button:hover { background: linear-gradient(180deg, #44557f, #28345a); }
+body.period .actions.menu-v1 button.active, body.period .actions.menu-v1 button[aria-pressed="true"] { background: linear-gradient(180deg, #8d6c33, #57401c); }
+body.period .actions .menu-hint { font: italic 500 .86rem/1.35 var(--serif); }
+body.period #minimap { border: 3px solid var(--brass); border-radius: 3px; background: var(--paper); box-shadow: 0 0 0 1px #2a1d0e, inset 0 0 0 1px #2a1d0e, 0 8px 24px rgba(0,0,0,.5); }
+body.period .build-hint, body.period #mobileGestureHint { background: var(--paper); color: var(--ink); border: 1px solid var(--brass-2); border-radius: 3px; font-family: var(--serif); font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+body.period #isoOverviewToggle { border: 1px solid var(--brass-2) !important; border-radius: 4px !important; background: linear-gradient(180deg, #33415f, #202b45) !important; color: var(--linen) !important; font: 600 13px var(--serif) !important; }
+body.period #isoOverviewToggle[aria-pressed="true"] { background: linear-gradient(180deg, #8d6c33, #5e4620) !important; }
+/* The enemy report: a sheet of paper, pinned at the side. */
+body.period .objective { background: linear-gradient(170deg, #efe1ba, var(--paper) 55%, var(--paper-2)); color: var(--ink); border: 1px solid #a98c52; border-radius: 2px; box-shadow: 0 5px 16px rgba(0,0,0,.45); font-size: .8rem; line-height: 1.35; }
+body.period .objective strong { color: var(--garance); font-size: .88rem; letter-spacing: .02em; }
+body.period #territoriesPanel, body.period #battleResult { font-family: var(--serif); }
+body.period #territoriesPanel { background: linear-gradient(170deg, #efe1ba, var(--paper) 60%, var(--paper-2)); color: var(--ink); border: 1px solid #a98c52; border-radius: 3px; }
+body.period #territoriesPanel article { border-top-color: rgba(92,66,34,.35); }
+body.period #territoriesPanel button { background: linear-gradient(180deg, #33415f, #202b45); color: var(--linen); border: 1px solid var(--brass-2); border-radius: 4px; }
+body.period .message { font-family: var(--serif); }
+.panel-fold { display: none; }
+@media (min-width: 861px) and (min-height: 481px) and (pointer: fine) {
+  body.period .topbar { top: 0; left: 0; right: 0; min-height: 50px; padding: 6px 14px; border-radius: 0; border-width: 0 0 1px; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+  body.period .topbar > * { flex: 0 0 auto; }
+  body.period .topbar #status { flex: 1 1 60px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; order: 3; }
+  body.period .topbar .brand { order: 1; } body.period .topbar .resources { order: 2; }
+  body.period .topbar .topdown-wind-indicator { order: 4; } body.period .topbar #weather-indicator { order: 5; } body.period .topbar #territoriesButton { order: 6; }
+  body.period .topbar #topdown-audio-toggle { order: 7; } body.period .topbar #resetBtn { order: 8; }
+  body.period .topbar #territoriesButton { background: linear-gradient(180deg, #33415f, #202b45); color: var(--gilt); border: 1px solid var(--brass-2); border-radius: 4px; }
+  body.period .version { display: none; }
+  body.period .topbar button, body.period .topbar #territoriesButton { min-height: 34px; padding: 5px 11px; font-size: .82rem; }
+  body.period .panel-fold { display: inline-block; pointer-events: auto; cursor: pointer; padding: 5px 10px; font-size: .8rem; }
+  body.period .help { left: 0; border-radius: 0 0 6px 0; width: auto; max-width: 240px; padding: 8px 10px; }
+  body.period .help .game-menu-link { min-height: 32px; padding: 5px 12px; }
+  body.period .help:not(.open) { flex-direction: row; gap: 6px; }
+  body.period .help:not(.open) > :not(.game-menu-link):not(.panel-fold) { display: none; }
+  body.period .objective { right: 12px; margin-top: 10px; }
+  body.period .objective .panel-fold { align-self: flex-start; color: var(--ink); background: none; border: 0; box-shadow: none; padding: 0; font-style: italic; text-decoration: underline; }
+  body.period .objective:not(.open) { width: auto; }
+  body.period .objective:not(.open) > :not(strong):not(.panel-fold) { display: none; }
+  body.period .bottombar { grid-template-columns: minmax(150px, 210px) 1fr auto; bottom: 0; border-radius: 8px 8px 0 0; border-bottom: 0; }
+  body.period #minimap { right: 0; bottom: 0; width: 264px; height: 165px; border-width: 4px 0 0 4px; border-radius: 6px 0 0 0; z-index: 11; }
+}
+@media (min-width: 1500px) and (min-height: 481px) and (pointer: fine) { body.period .bottombar { width: 1000px; } }
+@media (min-width: 861px) and (max-width: 1499px) and (min-height: 481px) and (pointer: fine) {
+  body.period .bottombar { left: 0; transform: none; width: calc(100% - 272px); border-radius: 0 8px 0 0; }
+}
+/* Papers handed to the commander: the result of the battle and the lobby. */
+body.period #battleResult, body.period #onlineLobby { background: linear-gradient(170deg, #f1e4c0, var(--paper) 55%, var(--paper-2)); color: var(--ink); border: 1px solid #a98c52; border-radius: 3px; font-family: var(--serif); box-shadow: 0 14px 50px rgba(0,0,0,.6); }
+body.period #battleResult::backdrop, body.period #onlineLobby::backdrop { background: rgba(18,11,5,.72); }
+body.period #battleResult h2, body.period #onlineLobby h2 { color: var(--garance); font-family: var(--serif); letter-spacing: .03em; }
+body.period #battleResult th, body.period #battleResult td { border-bottom-color: rgba(92,66,34,.32); }
+body.period #battleResult button, body.period #onlineLobby button { background: linear-gradient(180deg, #33415f, #202b45); color: var(--linen); border: 1px solid var(--brass-2); border-radius: 4px; font-family: var(--serif); }
+body.period #onlineLobby input, body.period #onlineLobby select { background: #fbf4df; color: var(--ink); border: 1px solid #a98c52; border-radius: 3px; font-family: var(--serif); }
+body.period #onlineLobby label, body.period #onlineLobby small, body.period #onlineLobby p { color: var(--ink); }
+body.period #onlineLobby #onlinePlayers p { background: rgba(120,90,44,.16); border-radius: 3px; }
+body.period #onlineLobby #onlineReady { background: linear-gradient(180deg, #5f7d45, #3f5730); color: #fff; }
+body.period #onlineLobby .online-note, body.period #onlineLobby #onlineConnection { color: #5b4527; }
+body.period .topbar > strong, body.period .topbar #multiplayerButton { order: 7; }

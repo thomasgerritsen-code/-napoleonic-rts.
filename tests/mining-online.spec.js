@@ -27,7 +27,7 @@ test('two connected players build their own mines through the UI and receive aut
     for(const p of[a,b]){
       await expect.poll(()=>p.evaluate(()=>buildings.find(b=>b.type==='mine'&&b.side==='france')?.complete),{timeout:45000}).toBe(true);
       await p.evaluate(()=>{selectedUnits.clear();for(const u of livingUnits('france'))selectedUnits.add(u);selectedBuilding=null;updateHud(true);});
-      await p.locator('[data-action="mine-assign"]').click();
+      await p.evaluate(()=>window.__ACTION_MENU_V1__.openTab('werk'));await p.locator('[data-action="mine-assign"]').click();
     }
     for(const p of[a,b])await expect.poll(()=>p.evaluate(()=>economies.france.iron),{timeout:40000}).toBeGreaterThan(100);
     const authority=await simulation.evaluate(()=>['france','britain'].map(side=>({side,iron:economies[side].iron,mines:livingBuildings(side).filter(b=>b.type==='mine').map(b=>({id:b.id,deposit:b.depositId,complete:b.complete})),miners:livingUnits(side).filter(u=>u.mineId).length})));

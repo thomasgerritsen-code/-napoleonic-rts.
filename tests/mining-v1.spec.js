@@ -109,7 +109,7 @@ for(const gpu of['off','on'])test(`mobile mine controls and cached artwork work 
       selectedUnits.clear();selectedUnits.add(livingUnits('france')[0]);updateHud(true);camera.x=d.x;camera.y=d.y;camera.zoom=2.8;
       return {complete:b.complete,x:b.x,y:b.y};
     },target);
-    expect(r).toEqual({complete:true,x:target.x,y:target.y});await page.locator('[data-action="mine-assign"]').click();expect(await page.evaluate(()=>[...selectedUnits][0].task)).toBe('mine');
+    expect(r).toEqual({complete:true,x:target.x,y:target.y});await page.evaluate(()=>window.__ACTION_MENU_V1__.openTab('werk'));await page.locator('[data-action="mine-assign"]').click();expect(await page.evaluate(()=>[...selectedUnits][0].task)).toBe('mine');
     // Mine and rocky reserve are drawn through both render paths and use a
     // bounded texture cache, without network art or per-worker canvases.
     await page.evaluate(d=>{camera.x=d.x;camera.y=d.y;camera.zoom=2.8;},target);

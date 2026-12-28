@@ -45,9 +45,9 @@ test('scenery and cloud caches are bounded, reused and invalidated on new battle
  await page.waitForFunction(()=>window.__STATIC_SPRITE_CACHE_V1__.stats().hits>20 && window.__ISO_VIEW_V1__.stats().cloudReuses>5);
  const cache=await page.evaluate(()=>window.__STATIC_SPRITE_CACHE_V1__.stats());
  expect(cache.bytes).toBeLessThanOrEqual(cache.budget);
- const clouds=await page.evaluate(()=>window.__ISO_VIEW_V1__.stats().cloudBuilds);
  await page.setViewportSize({width:1100,height:720});
- await expect.poll(()=>page.evaluate(()=>window.__ISO_VIEW_V1__.stats().cloudBuilds)).toBeGreaterThan(clouds);
+ // The staff map over unseen country follows the new screen: it spans the whole field.
+ await expect.poll(()=>page.evaluate(()=>{const b=document.getElementById('iso-map').getBoundingClientRect(),p=worldToScreen(0,0),q=worldToScreen(WORLD.width,WORLD.height);return b.left<=p.x&&b.top<=p.y&&b.right>=q.x&&b.bottom>=q.y;})).toBe(true);
  await page.getByRole('button',{name:'Nieuwe slag',exact:true}).click();
  // Since f71f25a both sides start with six workers; the French six are in view.
  await page.waitForFunction(()=>window.__ISO_VIEW_V1__.stats().sprites>=6);

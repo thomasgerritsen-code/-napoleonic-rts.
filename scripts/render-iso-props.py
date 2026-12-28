@@ -18,10 +18,14 @@ import sys
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Euler, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from infantry_atlas_png import read_rgba, write_rgba  # noqa: E402
+from iso_building_kit import (chimney, clutter, door, gable_roof, house, ivy, quoins, slope,  # noqa: E402,F401
+                              weathered, windows)
+from iso_foliage import broadleaf, bush as foliage_bush, conifer, leaves, limb  # noqa: E402
 from iso_blender_common import (RIGHT, SPRITE_PX_PER_M, camera, empty, material, part,  # noqa: E402
                                 prism, screen_up, setup_render, shadow_catcher)
 
@@ -34,43 +38,6 @@ def M(hex_color, pattern="cloth", rough=0.85, scale=1.0, alt=None, metal=0.0):
 
 
 # --- building kit ---------------------------------------------------------------
-def windows(root, width, depth, z_rows, count, frame="#e9e4d6", glass="#283036", shutters=None, gable=1):
-    for z in z_rows:
-        # Gable-end windows so a corner view shows two finished facades.
-        for gx, sgn in ((-width / 2, -1), (width / 2, 1)):
-            for j in range(gable):
-                y = -depth / 2 + depth * (j + 0.5) / gable
-                part("box", (0.06, 0.95, 1.25), (gx + sgn * 0.02, y, z), M(frame, "plain", 0.6), root, name="frame")
-                part("box", (0.07, 0.75, 1.05), (gx + sgn * 0.035, y, z), M(glass, "plain", 0.25), root, name="glass")
-        for i in range(count):
-            x = -width / 2 + width * (i + 0.5) / count
-            for y, sgn in ((-depth / 2, -1), (depth / 2, 1)):
-                part("box", (0.95, 0.06, 1.25), (x, y + sgn * 0.02, z), M(frame, "plain", 0.6), root, name="frame")
-                part("box", (0.75, 0.07, 1.05), (x, y + sgn * 0.035, z), M(glass, "plain", 0.25), root, name="glass")
-                part("box", (0.06, 0.08, 1.05), (x, y + sgn * 0.04, z), M(frame, "plain", 0.6), root, name="mullion")
-                if shutters:
-                    for sx in (-0.62, 0.62):
-                        part("box", (0.36, 0.06, 1.15), (x + sx, y + sgn * 0.03, z), M(shutters, "planks", 0.8), root, name="shutter")
-
-
-def house(root, width, depth, height, wall, roof, roof_pat="tiles", roof_h=None, plinth="#8f897b",
-          wall_pat="plaster", chimneys=(), overhang=0.45):
-    part("box", (width + 0.2, depth + 0.2, 0.7), (0, 0, 0.35), M(plinth, "wall", 0.9, alt="#6e695e"), root, name="plinth")
-    part("box", (width, depth, height - 0.7), (0, 0, 0.7 + (height - 0.7) / 2), M(wall, wall_pat, 0.92, alt="#8c8578"), root, name="walls")
-    rh = roof_h or depth * 0.55
-    prism("roof", width + overhang * 2, depth + overhang * 2, rh, M(roof, roof_pat, 0.8), (0, 0, height), root)
-    part("box", (width + overhang * 2 + 0.1, 0.22, 0.18), (0, 0, height + rh - 0.02), M(roof, "plain", 0.8), root, name="ridge")
-    for cx in chimneys:
-        part("box", (0.7, 0.7, rh + 1.1), (cx, 0.4, height + (rh + 1.1) / 2), M("#8a5a44", "wall", 0.9, scale=2.5, alt="#6b5a4c"), root, name="chimney")
-        part("box", (0.85, 0.85, 0.15), (cx, 0.4, height + rh + 1.15), M("#5d4a3e", "plain"), root, name="cap")
-    return rh
-
-
-def door(root, x, y, w=1.2, h=2.2, color="#4d3322"):
-    part("box", (w + 0.3, 0.1, h + 0.25), (x, y - 0.03, h / 2 + 0.6), M("#d9d2bf", "plain"), root, name="doorframe")
-    part("box", (w, 0.12, h), (x, y - 0.05, h / 2 + 0.6), M(color, "planks", 0.75), root, name="door")
-
-
 def flag(root, x, y, colors, union=False):
     part("cyl", (0.06, 9.5, 0.04), (x, y, 4.75), M("#d8d2c4", "plain", 0.5), root, name="pole")
     part("ball", (0.12,), (x, y, 9.55), M("#c9a33c", "plain", 0.3, metal=0.9), root, name="finial")
@@ -164,83 +131,91 @@ def blob(root, r, loc, color, alt, strength=0.75):
 
 
 def build_oak(root):
-    part("cyl", (0.42, 3.4, 0.3), (0, 0, 1.7), M("#5b4430", "bark", 0.95, scale=1.5), root, name="trunk", segments=12)
-    for rot, length in ((40, 1.8), (-35, 1.6), (15, 1.5)):
-        part("cyl", (0.2, length, 0.1), (0.3 * math.copysign(1, rot), 0, 3.4), M("#5b4430", "bark"), root, rot=(0, rot, 0), name="limb", segments=8)
-    clusters = (((0, 0, 5.4), 2.2), ((1.8, 0.4, 4.6), 1.6), ((-1.8, -0.2, 4.7), 1.7),
-                ((0.4, 1.5, 4.9), 1.5), ((-0.3, -1.5, 4.5), 1.5), ((1.0, -0.6, 6.4), 1.3), ((-1.1, 0.7, 6.2), 1.3),
-                ((2.4, -0.9, 5.4), 1.1), ((-2.4, 1.0, 5.6), 1.1), ((0.2, 0.2, 7.1), 1.1), ((1.5, 1.3, 3.9), 1.0),
-                ((-1.4, -1.3, 3.9), 1.0))
-    for i, (loc, r) in enumerate(clusters):
-        dark = i % 3 == 0
-        blob(root, r, loc, "#3f5d28" if dark else "#4c6b2f", "#6d8a3a")
+    broadleaf(root, 11, M("#75624c", "bark", 0.95, scale=1.5), 2.1, 0.24, (5.0, 2.7, 2.3), ("#1d3313", "#4a6b2c", "#93ab4c"), limbs=17, r0=0.33, clump=0.92, density=125, size=0.2)
 
 
 def build_poplar(root):
-    part("cyl", (0.22, 2.4, 0.16), (0, 0, 1.2), M("#5f4a36", "bark"), root, name="trunk", segments=10)
-    for z, r in ((3.2, 1.25), (4.8, 1.15), (6.3, 0.95), (7.6, 0.7), (8.6, 0.45)):
-        blob(root, r, (0, 0, z), "#4d6a31", "#68853a", 0.3).scale = (1, 1, 1.25)
+    """A Lombardy poplar: every branch climbs along the trunk, a tall feather."""
+    rng = np.random.default_rng(5)
+    limb(root, [(0, 0, 0), (0.05, 0, 4), (0, 0, 9)], 0.24, 0.03, M("#6a5a46", "bark"), 9)
+    clumps = []
+    for k in range(34):
+        u = k / 33
+        reach = 0.72 * math.sin(math.pi * min(1, 0.16 + u * 0.86)) ** 0.7
+        a = k * 2.4
+        clumps.append((np.array([math.cos(a) * reach * 0.62, math.sin(a) * reach * 0.62, 1.4 + u * 7.7]), (0.42 * reach + 0.13, 0.42 * reach + 0.13, 0.85 - 0.3 * u)))
+    leaves(root, rng, clumps, 85, 0.2, ("#22401a", "#4f7431", "#92ab4e"), narrow=0.7)
 
 
 def build_bush(root):
-    for loc, r in (((0, 0, 0.7), 0.95), ((0.8, 0.3, 0.55), 0.7), ((-0.7, -0.2, 0.55), 0.7)):
-        blob(root, r, loc, "#506f31", "#6a873b", 0.25)
+    foliage_bush(root, 3, [((0, 0, 0.6), (0.85, 0.8, 0.6)), ((0.75, 0.3, 0.45), (0.6, 0.55, 0.45)), ((-0.7, -0.2, 0.45), (0.6, 0.55, 0.45))],
+                 ("#223a17", "#4d6d2d", "#8ea54c"))
 
 
 # --- more vegetation: broadleaves, conifers, bushes ----------------------------------
 def build_beech(root):
     """A beech: a smooth grey trunk and a broad, dense dome of dark leaves."""
-    part("cyl", (0.36, 3.0, 0.26), (0, 0, 1.5), M("#8a877d", "plain", 0.6, alt="#6f6c63"), root, name="trunk", segments=12)
-    for rot in (35, -30, 10):
-        part("cyl", (0.16, 1.7, 0.08), (0.25 * math.copysign(1, rot), 0, 3.0), M("#8a877d", "plain", 0.6), root, rot=(0, rot, 0), name="limb", segments=8)
-    for i, (loc, r) in enumerate((((0, 0, 5.0), 2.4), ((1.9, 0.5, 4.4), 1.7), ((-1.9, -0.3, 4.5), 1.7), ((0.5, 1.7, 4.6), 1.6),
-                                  ((-0.4, -1.7, 4.3), 1.6), ((0.9, -0.5, 6.2), 1.5), ((-1.0, 0.6, 6.0), 1.4), ((0, 0, 6.9), 1.2))):
-        blob(root, r, loc, "#2f4f22" if i % 2 else "#3b5c27", "#55772f")
+    broadleaf(root, 23, M("#8a877d", "plain", 0.6, alt="#6f6c63"), 2.2, 0.22, (4.9, 2.8, 2.5), ("#172c12", "#3a5c25", "#76943d"), limbs=22, r0=0.3, clump=0.85, density=130, size=0.18)
 
 
 def build_birch(root):
     """A birch: a slender white trunk marked black and a light, airy crown."""
     bark = M("#e7e3d8", "bark", 0.8, scale=3, alt="#2c2a26")
-    part("cyl", (0.17, 5.2, 0.1), (0, 0, 2.6), bark, root, name="trunk", segments=10)
-    part("cyl", (0.08, 1.8, 0.04), (0.35, 0, 4.4), bark, root, rot=(0, 30, 0), name="limb", segments=6)
-    for i, (loc, r) in enumerate((((0, 0, 5.6), 1.2), ((0.8, 0.3, 4.8), 0.9), ((-0.8, -0.2, 5.0), 0.9), ((0.2, 0.7, 6.4), 0.8),
-                                  ((-0.3, -0.6, 6.6), 0.7), ((0.5, -0.4, 4.2), 0.7), ((0, 0, 7.2), 0.6))):
-        blob(root, r, loc, "#5d7d30" if i % 2 else "#6c8c38", "#8aa84a", 0.45)
+    rng = np.random.default_rng(7)
+    limb(root, [(0, 0, 0), (0.08, 0, 2.4), (-0.05, 0.05, 5), (0.05, 0, 7.6)], 0.13, 0.03, bark, 10)
+    clumps = []
+    for k in range(17):
+        u, a = k / 16, k * 2.4
+        reach = 1.35 * math.sin(math.pi * (0.2 + 0.74 * u)) + 0.1
+        end = np.array([math.cos(a) * reach, math.sin(a) * reach, 3.0 + u * 4.6])
+        limb(root, [(0, 0, end[2] - 0.5), end * (0.5, 0.5, 1) + (0, 0, 0.15), end], 0.05, 0.012, bark, 5)
+        clumps += [(end, (0.55, 0.55, 0.5)), (end * (1.05, 1.05, 1) - (0, 0, 0.5), (0.36, 0.36, 0.5))]
+    leaves(root, rng, clumps, 62, 0.19, ("#3b5a20", "#6f8f39", "#abc15e"), droop=0.8, core=False, spread=0.8)
 
 
 def build_pine(root):
-    """A Scots pine: a tall trunk, orange-red above, and a flat umbrella of dark needles up high."""
-    part("cyl", (0.3, 4.5, 0.2), (0, 0, 2.25), M("#5c4433", "bark", 0.95, scale=1.5), root, name="trunk", segments=10)
-    part("cyl", (0.2, 3.2, 0.12), (0.1, 0, 6.0), M("#b0603a", "bark", 0.8, scale=2), root, rot=(0, 4, 0), name="upper", segments=10)
-    for i, (loc, r) in enumerate((((0, 0, 7.6), 1.6), ((1.3, 0.3, 7.2), 1.2), ((-1.2, -0.2, 7.0), 1.2), ((0.3, 1.1, 7.4), 1.0),
-                                  ((-0.2, -1.1, 7.3), 1.0), ((0.4, 0, 8.4), 1.0))):
-        blob(root, r, loc, "#2a4626" if i % 2 else "#33522b", "#4a6b39", 0.4).scale = (1, 1, 0.6)
+    """A Scots pine: a tall trunk, orange-red above, and flat plates of dark needles up high."""
+    limb(root, [(0, 0, 0), (0.12, 0, 2.2), (0.05, 0, 4.4)], 0.24, 0.16, M("#78604a", "bark", 0.95, scale=1.5), 11)
+    red = M("#a8623c", "bark", 0.8, scale=2)
+    limb(root, [(0.05, 0, 4.3), (-0.05, 0.05, 6), (0.15, 0, 8.4)], 0.165, 0.045, red, 10)
+    rng = np.random.default_rng(12)
+    clumps = []
+    for k in range(12):
+        a, z = k * 2.4, 5.7 + k / 11 * 2.9
+        reach = (1.0 + (k % 3) * 0.45) * (1.15 - k / 11 * 0.75)
+        end = np.array([math.cos(a) * reach, math.sin(a) * reach, z + 0.25])
+        limb(root, [(0, 0, z - 0.35), end * (0.55, 0.55, 1) - (0, 0, 0.2), end], 0.075, 0.025, red, 6)
+        clumps += [(end, (0.8, 0.8, 0.3)), (end * (0.55, 0.55, 1) + (0.2, 0.1, 0.22), (0.6, 0.6, 0.26))]
+    leaves(root, rng, clumps, 150, 0.2, ("#16291a", "#30502f", "#6b8850"), narrow=0.26, spread=0.7)
 
 
 def build_spruce(root):
-    """A spruce: a dark green cone of drooping tiers on a straight trunk."""
-    part("cyl", (0.22, 2.0, 0.18), (0, 0, 1.0), M("#4d3a2b", "bark", 0.95), root, name="trunk", segments=10)
-    needles = M("#213b25", "leaves", 0.9, alt="#35553a")
-    for z, r, h in ((1.6, 2.1, 2.2), (3.0, 1.75, 2.0), (4.3, 1.4, 1.8), (5.5, 1.05, 1.6), (6.6, 0.7, 1.4), (7.5, 0.35, 1.0)):
-        part("cyl", (r, h, 0.05), (0, 0, z + h / 2), needles, root, name="tier", segments=14)
+    """A spruce: whorls of drooping boughs, a dark green cone."""
+    conifer(root, 9, M("#4d3a2b", "bark", 0.95), 8.6, 1.95, ("#0f2418", "#25452f", "#53754d"))
 
 
 def build_willow(root):
     """A willow: a short, thick, leaning trunk and a silvery crown hanging down."""
-    part("cyl", (0.48, 2.4, 0.36), (0.2, 0, 1.2), M("#5a4c3c", "bark", 0.95, scale=1.2), root, rot=(0, 8, 0), name="trunk", segments=12)
-    for i, (loc, r) in enumerate((((0.4, 0, 4.0), 1.9), ((1.8, 0.4, 3.4), 1.4), ((-1.3, -0.3, 3.5), 1.4), ((0.6, 1.4, 3.3), 1.3),
-                                  ((0.2, -1.4, 3.2), 1.3), ((0.5, 0, 5.1), 1.2))):
-        blob(root, r, loc, "#5d7449" if i % 2 else "#6b8256", "#8a9d72", 0.5).scale = (1, 1, 1.35)
+    rng = np.random.default_rng(31)
+    clumps = broadleaf(root, 31, M("#5a4c3c", "bark", 0.95, scale=1.2), 1.9, 0.28, (4.0, 2.0, 1.5), ("#33492a", "#68814c", "#aebd86"), limbs=12, r0=0.4, lean=0.3,
+                       clump=0.85, density=90, size=0.27, droop=1.6, narrow=0.24)
+    hang = []
+    for k in range(34):
+        a = k * 2.4
+        reach = 2.1 + (k % 4) * 0.22
+        for q in range(5):
+            hang.append((np.array([0.4 + math.cos(a) * (reach + q * 0.06), math.sin(a) * (reach + q * 0.06), 4.1 - q * 0.52 - (k % 5) * 0.12]), (0.2, 0.2, 0.42)))
+    leaves(root, rng, hang, 75, 0.28, ("#3c5330", "#72895a", "#b4c18e"), droop=3.2, narrow=0.2, core=False, spread=0.9)
 
 
 def build_hawthorn(root):
     """A hawthorn bush: a tangle of small dark leaves, red haws among them."""
-    for loc, r in (((0, 0, 0.9), 1.0), ((0.8, 0.4, 0.7), 0.75), ((-0.7, -0.3, 0.7), 0.75), ((0.1, 0.6, 1.4), 0.6)):
-        blob(root, r, loc, "#3e5b29", "#577a34", 0.35)
+    foliage_bush(root, 17, [((0, 0, 0.85), (0.9, 0.85, 0.8)), ((0.75, 0.4, 0.65), (0.65, 0.6, 0.6)), ((-0.7, -0.3, 0.65), (0.65, 0.6, 0.6)), ((0.1, 0.5, 1.35), (0.5, 0.5, 0.5))],
+                 ("#1c3215", "#3f5e2a", "#7a9444"), size=0.14, stems=M("#5a4836", "bark"))
     berries = M("#9e1c1c", "plain", 0.5)
-    for k in range(14):
+    for k in range(60):
         a = k * 2.39
-        part("ball", (0.06,), (math.cos(a) * (0.6 + (k % 3) * 0.25), math.sin(a) * (0.5 + (k % 2) * 0.3), 0.7 + (k % 4) * 0.25), berries, root, name="haw")
+        part("ball", (0.035,), (math.cos(a) * (0.75 + (k % 3) * 0.22), math.sin(a) * (0.65 + (k % 2) * 0.25), 0.5 + (k % 7) * 0.17), berries, root, name="haw")
 
 
 def build_hazel(root):
@@ -249,17 +224,22 @@ def build_hazel(root):
         a = k / 6 * math.tau
         part("cyl", (0.04, 2.0, 0.02), (math.cos(a) * 0.25, math.sin(a) * 0.25, 1.0), M("#6b5a45", "bark"), root,
              rot=(math.sin(a) * 12, math.cos(a) * 12, 0), name="stem", segments=6)
-    for loc, r in (((0, 0, 2.0), 1.05), ((0.7, 0.3, 1.6), 0.8), ((-0.7, -0.2, 1.7), 0.8), ((0.1, -0.6, 2.3), 0.7)):
-        blob(root, r, loc, "#5a7a32", "#7a9a42", 0.4)
+    foliage_bush(root, 41, [((0, 0, 1.9), (0.95, 0.9, 0.85)), ((0.7, 0.3, 1.5), (0.7, 0.65, 0.65)), ((-0.7, -0.2, 1.6), (0.7, 0.65, 0.65)), ((0.1, -0.5, 2.3), (0.6, 0.6, 0.55))],
+                 ("#34501f", "#64853a", "#a3ba5c"), size=0.24, density=85, narrow=0.75)
 
 
 def build_fern(root):
-    """A patch of bracken: low fronds fanning out from the ground."""
-    frond = M("#5f8a2e", "leaves", 0.85, alt="#86a83e")
-    for k in range(11):
-        a = k / 11 * math.tau + (k % 2) * 0.2
-        part("box", (0.12, 0.85, 0.02), (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.32), frond, root,
-             rot=(30 * math.cos(a), -30 * math.sin(a), math.degrees(a) + 90), name="frond")
+    """A patch of bracken: feathered fronds fanning out from the ground."""
+    rng = np.random.default_rng(2)
+    clumps = []
+    for k in range(17):
+        a = k * 2.4
+        ln = 0.5 + (k % 4) * 0.16
+        for q in range(7):
+            u = (q + 1) / 7
+            w = 0.13 * math.sin(math.pi * (0.15 + 0.8 * u)) + 0.02
+            clumps.append((np.array([math.cos(a) * ln * u, math.sin(a) * ln * u, 0.1 + 0.62 * math.sin(u * 2.2)]), (w, w, 0.035)))
+    leaves(root, rng, clumps, 420, 0.1, ("#355a1c", "#64902f", "#a5c054"), narrow=0.35, core=False, spread=1)
 
 
 def build_fence(root):
@@ -1010,6 +990,8 @@ def render_prop(kind: str, out: Path, samples: int, normals: bool = False) -> di
             edge = min(px, py, pw - 1 - px, ph - 1 - py)
             if edge < feather:
                 buf[i] = buf[i] * edge // feather
+            if buf[i] < 60:  # the faint sky shadow runs out softly, without a rim
+                buf[i] = buf[i] * buf[i] // 60
         if buf[i] < ALPHA_FLOOR:
             buf[i - 3:i + 1] = b"\0\0\0\0"
     write_rgba(path, pw, ph, bytes(buf))
