@@ -1662,3 +1662,24 @@ test('on a fair day cloud shadows drift over the field; none in rain or in Overz
   expect(r.overview).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('in winter men breathe out little white clouds; not in summer, not in Overzicht', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-breath&view=iso');
+  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().props >= 14 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+  const r = await page.evaluate(() => {
+    const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter'), was = elapsed, season = __SEASONS_V1__.config.seasonSeconds;
+    for (let i = 0; i < 12; i++) createUnit('france', i % 3 ? 'infantry' : 'cavalry', tc.x + 40 + (i % 6) * 24, tc.y + 110 + Math.floor(i / 6) * 30);
+    camera.x = tc.x + 100; camera.y = tc.y + 120; camera.zoom = 2;
+    // Over 4 s every man breathes out at least once; count the most at one moment.
+    const most = at => { elapsed = at; let n = 0; for (let s = 0; s < 4; s += .25) { renderStableFrameV1(() => {}, (30 + s) * 1000); n = Math.max(n, __ISO_VIEW_V1__.stats().breath || 0); } return n; };
+    const winter = most(season * 3.3), summer = most(season * 1.3);
+    document.querySelector('#isoOverviewToggle').click(); const overview = most(season * 3.3); document.querySelector('#isoOverviewToggle').click();
+    elapsed = was;
+    return { winter, summer, overview };
+  });
+  expect(r.winter).toBeGreaterThan(2);
+  expect(r.winter).toBeLessThanOrEqual(60);
+  expect(r.summer).toBe(0);
+  expect(r.overview).toBe(0);
+  expect(errors).toEqual([]);
+});
