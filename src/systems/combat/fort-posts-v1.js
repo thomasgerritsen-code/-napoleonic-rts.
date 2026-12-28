@@ -164,11 +164,11 @@
   const alive = u => !u.dead && !u.routing;
   const gunOf = reg => regimentMembers(reg).find(u => u.type === 'artillery' && !u.dead);
   function march(reg, post) {
-    reg.fortPost = post; reg.formation = 'line'; reg.defend = true;
+    reg.fortPost = post; reg.formation = 'line'; reg.defend = true; stats.ordered++;
+    if (reg.side !== 'france') { orderGroupPathV06(reg, post.x, post.y, 'line', post.facing); return; }
     const keep = [...selectedUnits]; selectedUnits.clear();
     for (const u of regimentMembers(reg)) selectedUnits.add(u);
     try { issueMoveWithFacingV06(post.x, post.y, post.facing); } finally { selectedUnits.clear(); for (const u of keep) selectedUnits.add(u); }
-    stats.ordered++;
   }
   function mount(reg, p) {
     const gun = at(p, 0, -p.inner * 6), facing = outward(p);
@@ -211,6 +211,12 @@
     say(told.join(' · ') + '.');
     return true;
   }
+  // The same for a regiment of either side, without the player's hand (scenarios).
+  function post(reg, x, y) {
+    refresh(); const mine = deckList.filter(d => d.side === reg.side);
+    if (reg.kind === 'artillery') { const p = pick(mine.filter(d => d.type === 'platform' && (!holder(d) || holder(d) === reg)), x, y, 16); if (!p || !gunOf(reg)) return false; mount(reg, p); return true; }
+    const d = pick(mine.filter(q => q.type === 'fieldwalk'), x, y, 60); return !!d && man(reg, d, x, y);
+  }
   let baseMove = null;
   function ensureHook() {
     if (typeof issueMove !== 'function' || issueMove.fortPostV1) return;
@@ -240,6 +246,8 @@
   function hold(reg) {
     const p = reg.fortPost;
     if (reg.destroyed) { reg.fortPost = null; return; }
+    // No player moves this one: arrived, it stays for as long as its spirits hold.
+    if (reg.side !== 'france' && !root.__NRTS_HUMAN_BRITAIN__ && !reg.path && !FELL_BACK.has(cohesion(reg)?.phase)) { reg.targetX = p.x; reg.targetY = p.y; reg.formation = 'line'; }
     // Another order (or halt, or a new formation) has given the regiment a new goal.
     const goal = reg.path ? reg.finalTarget : { x: reg.targetX, y: reg.targetY };
     if (goal && Math.hypot(goal.x - p.x, goal.y - p.y) > 2 || reg.formation !== 'line') { if (reg.path || p.reached) { if (p.kind === 'walk' && FELL_BACK.has(cohesion(reg)?.phase)) reg.fortLost = { deck: p.deck, origin: p.origin, goal: null }; reg.fortPost = null; return; } }
@@ -312,7 +320,7 @@
   F.addTool('battery', { action: 'build-fieldbattery', html: html('Kanonplatform', cfg.battery.cost), cost: cfg.battery.cost, able: () => walls().length > 1, plan: planBattery, place: (a, b) => !!buildBattery(b),
     title: 'Schietgat met platform voor één kanon.', hint: 'Wijs de binnenkant van een recht stuk muur aan', intro: 'Wijs de binnenkant van een recht stuk muur aan voor het kanon.' });
 
-  const api = Object.freeze({ version: '1.0', planWalk, buildWalk, planBattery, buildBattery, planTower, buildTower, orderOnto, deckAt: (x, y) => { refresh(); return deckAt(x, y); }, heightAt,
+  const api = Object.freeze({ version: '1.0', planWalk, buildWalk, planBattery, buildBattery, planTower, buildTower, orderOnto, post, deckAt: (x, y) => { refresh(); return deckAt(x, y); }, heightAt,
     platforms: () => { refresh(); return platformList; }, decks: () => { refresh(); return deckList; }, outward, stats: () => ({ ...stats, decks: deckList.length, held: regiments.filter(r => r.fortPost && !r.destroyed).length }) });
   root.__FORT_POSTS_V1__ = api;
   root.NRTS?.subsystems?.register?.('fort-posts-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'walkways, gun platforms and wall towers of a fort, and the troops posted on them' });

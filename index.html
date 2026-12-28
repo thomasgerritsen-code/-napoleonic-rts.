@@ -15,7 +15,7 @@
       location.replace(game.href);
     }
   </script>
-  <link rel="stylesheet" href="src/menu/start-menu.css?build=147lab" />
+  <link rel="stylesheet" href="src/menu/start-menu.css?build=fort1" />
 </head>
 <body>
   <main class="start-screen" aria-labelledby="game-title">
@@ -38,6 +38,18 @@
         <span class="mode-description">Host een kamer of sluit je aan bij een andere speler.</span>
         <span class="mode-action">Open de lobby <span aria-hidden="true">→</span></span>
       </a>
+      <a class="mode-card" id="startFort" href="play.html?view=iso&amp;mode=singleplayer&amp;scenario=verdedig&amp;v=147">
+        <span class="mode-icon" aria-hidden="true">♜</span>
+        <span class="mode-title">Verdedig het fort</span>
+        <span class="mode-description">Houd stand tegen acht aanvalsgolven, elke golf zwaarder dan de vorige.</span>
+        <span class="mode-action">Betrek de wallen <span aria-hidden="true">→</span></span>
+      </a>
+      <a class="mode-card" id="startAssault" href="play.html?view=iso&amp;mode=singleplayer&amp;scenario=verover&amp;v=147">
+        <span class="mode-icon" aria-hidden="true">⚑</span>
+        <span class="mode-title">Verover het fort</span>
+        <span class="mode-description">Schiet een bres in een Brits fort en neem het in voor het ontzet komt.</span>
+        <span class="mode-action">Sla het beleg <span aria-hidden="true">→</span></span>
+      </a>
       <a class="mode-card" id="startLab" href="play.html?view=iso&amp;mode=singleplayer&amp;lab=1&amp;v=147">
         <span class="mode-icon" aria-hidden="true">⚗</span>
         <span class="mode-title">Testveld</span>
@@ -55,6 +67,6 @@
   <script src="src/foundation/deployment-info.js?build=local"></script>
   <script src="src/foundation/update-check.js?build=upd1"></script>
   <script src="src/foundation/version.js?build=147menu"></script>
-  <script src="src/menu/start-menu.js?build=warm1"></script>
+  <script src="src/menu/start-menu.js?build=fort1"></script>
 </body>
 </html>

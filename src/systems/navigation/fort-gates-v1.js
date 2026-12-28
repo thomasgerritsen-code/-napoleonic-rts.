@@ -19,15 +19,17 @@
   const nets = { france: null, britain: null };
 
   // ---- the wall of one side as a net of points one can walk between ----
-  function net(side) {
+  // `foe`: the wall of the other side as an attacker sees it: only a breach is an opening.
+  function net(side, foe = false) {
+    const slot = foe ? side + '!' : side; if (foe) side = side === 'france' ? 'britain' : 'france';
     let key = '';
     for (const s of F.works()) if (s.side === side && F.barrier(s)) key += s.id + (s.ruin ? 'r' : F.stands(s) ? 's' : 'b');
     // Before a ditch the points lie on its far side.
-    const cuts = root.__FORT_DITCH_V1__?.cuts(side) || [], ditched = cuts.length > 0, before = ditched ? G.ditchBefore : G.before, corner = ditched ? G.ditchCorner : G.corner;
+    const cuts = foe ? [] : root.__FORT_DITCH_V1__?.cuts(side) || [], ditched = cuts.length > 0, before = ditched ? G.ditchBefore : G.before, corner = ditched ? G.ditchCorner : G.corner;
     key += cuts.length;
-    if (nets[side]?.key === key) return nets[side];
-    const mine = F.works().filter(s => s.side === side && F.barrier(s)), walls = mine.filter(s => s.type !== 'fieldgate' && F.stands(s));
-    const n = nets[side] = { key, walls, cuts, nodes: [], near: [], posts: [], box: null };
+    if (nets[slot]?.key === key) return nets[slot];
+    const mine = F.works().filter(s => s.side === side && F.barrier(s)), walls = mine.filter(s => (foe || s.type !== 'fieldgate') && F.stands(s));
+    const n = nets[slot] = { key, walls, cuts, nodes: [], near: [], posts: [], box: null };
     stats.plans++;
     if (!walls.length) return n;
     const edge = ditched ? 90 : 40, xs = walls.map(s => s.x), ys = walls.map(s => s.y);
@@ -35,13 +37,13 @@
     const free = p => walls.every(s => F.distanceTo(s, p.x, p.y) > G.clear);
     const add = p => { if (free(p) && !n.nodes.some(q => dist(p, q) < 12)) n.nodes.push(p); };
     // Before and behind every opening ...
-    for (const s of mine) if (s.type === 'fieldgate' && s.complete && !s.ruin || s.ruin && s.type !== 'forttower') for (const w of [-before, before]) add({ x: s.x - Math.sin(s.angle) * w, y: s.y + Math.cos(s.angle) * w });
+    for (const s of mine) if (!foe && s.type === 'fieldgate' && s.complete && !s.ruin || s.ruin && s.type !== 'forttower') for (const w of [-before, before]) add({ x: s.x - Math.sin(s.angle) * w, y: s.y + Math.cos(s.angle) * w });
     // ... and round every corner and end.
     const line = mine.filter(s => s.type !== 'forttower'), turn = (a, b) => { const d = Math.abs(a - b) % Math.PI; return Math.min(d, Math.PI - d); };
     for (const s of walls) if (s.type === 'forttower') n.posts.push({ x: s.x, y: s.y, r: s.length / 2 + cfg.thickness + 4 });
     for (const s of walls) if (s.type !== 'forttower') for (const e of F.ends(s)) {
       // The jambs of an opening are not brushed past either.
-      if (mine.some(q => (q.ruin || q.type === 'fieldgate') && q.type !== 'forttower' && F.ends(q).some(p => dist(p, e) < 12))) n.posts.push({ x: e.x, y: e.y, r: cfg.thickness + 3 });
+      if (mine.some(q => (q.ruin || !foe && q.type === 'fieldgate') && q.type !== 'forttower' && F.ends(q).some(p => dist(p, e) < 12))) n.posts.push({ x: e.x, y: e.y, r: cfg.thickness + 3 });
       if (line.some(q => q !== s && turn(q.angle, s.angle) < 0.2 && F.ends(q).some(p => dist(p, e) < 12))) continue;
       n.posts.push({ x: e.x, y: e.y, r: cfg.thickness + 4 });
       for (let i = 0; i < 4; i++) { const a = s.angle + Math.PI / 4 + i * Math.PI / 2; add({ x: e.x + Math.cos(a) * corner, y: e.y + Math.sin(a) * corner }); }
@@ -67,8 +69,8 @@
     return true;
   };
   // The points to pass from a to b; null when the way is clear or there is none.
-  function way(side, a, b) {
-    const n = net(side); if (!n.walls.length || !n.nodes.length) return null;
+  function way(side, a, b, foe = false) {
+    const n = net(side, foe); if (!n.walls.length || !n.nodes.length) return null;
     const overA = atDitch(n, a), overB = atDitch(n, b); if (clear(n, a, b, overA || overB)) return null;
     const N = n.nodes.length, best = n.nodes.map(p => clear(n, a, p, overA) ? dist(a, p) : Infinity), from = Array(N).fill(-1), done = Array(N).fill(false);
     let end = -1, total = Infinity;
@@ -88,27 +90,33 @@
   const baseOrder = orderGroupPathV06;
   orderGroupPathV06 = function orderGroupPathThroughGates(reg, ...args) {
     const r = baseOrder(reg, ...args);
-    if (!reg || reg.destroyed || !reg.path?.length || !F.works().length || !net(reg.side).walls.length) return r;
-    const members = regimentMembers(reg); if (!members.length) return r;
+    if (!reg || reg.destroyed || !F.works().length) return r;
+    reroute(reg, false);
+    // The player's men look for the breach; the British have their siege for that.
+    if (reg.side === 'france') reroute(reg, true);
+    return r;
+  };
+  function reroute(reg, foe) {
+    if (!reg.path?.length || !net(reg.side, foe).walls.length) return;
+    const members = regimentMembers(reg); if (!members.length) return;
     const march = reg.marchV063?.v064 ? reg.marchV063 : null;
-    const start = march ? { x: march.anchorX, y: march.anchorY } : centroid(members), all = [start, ...reg.path], n = net(reg.side);
+    const start = march ? { x: march.anchorX, y: march.anchorY } : centroid(members), all = [start, ...reg.path], n = net(reg.side, foe);
     const barred = i => !clear(n, all[i], all[i + 1]);
     let i = 0, j = all.length - 1; while (i < j && !barred(i)) i++;
-    if (i === j) return r;
+    if (i === j) return;
     while (!barred(j - 1)) j--;
     // From before the wall comes near to where it is left behind, in one go.
     const [x0, y0, x1, y1] = n.box, near = (p, m) => p.x > x0 - m && p.x < x1 + m && p.y > y0 - m && p.y < y1 + m;
     while (i > 0 && near(all[i], 400)) i--;
     while (j < all.length - 1 && near(all[j], 60)) j++;
-    const via = way(reg.side, all[i], all[j]); if (!via && !clear(n, all[i], all[j])) return r;
+    const via = way(reg.side, all[i], all[j], foe); if (!via && !clear(n, all[i], all[j])) return;
     const path = [...all.slice(1, i + 1), ...(via || []), ...all.slice(j)];
     stats.routes++; reg.path = path; reg.pathIndex = 0;
     if (march) {
       march.marchFacing = Math.atan2(path[0].y - march.anchorY, path[0].x - march.anchorX);
       if (typeof setLocomotionTargetsV064 === 'function') setLocomotionTargetsV064(reg, march, false);
     } else if (typeof setGroupWaypointV06 === 'function') setGroupWaypointV06(reg);
-    return r;
-  };
+  }
 
   // ---- each man for himself ----
   // While there is a way through, the wall is closed to its own side: whoever
@@ -169,7 +177,7 @@
     if ((clock += dt) < 0.25) return; clock = 0;
     if (F.works().length || nets.france) { net('france'); net('britain'); }
   };
-  root.NRTS?.events?.on?.('game:reset', () => { nets.france = nets.britain = null; });
+  root.NRTS?.events?.on?.('game:reset', () => { for (const k of Object.keys(nets)) nets[k] = null; });
   const api = Object.freeze({ version: '1.0', way, net, stats: () => ({ ...stats }) });
   root.__FORT_GATES_V1__ = api;
   root.NRTS?.subsystems?.register?.('fort-gates-v1', api, { phase: 'navigation', legacyBridge: false, responsibility: 'own troops pass their own walls through gates and breaches' });
