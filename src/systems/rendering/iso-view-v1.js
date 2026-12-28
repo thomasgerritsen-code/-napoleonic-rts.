@@ -1169,6 +1169,7 @@
     if (u.type === 'officer' || u.type === 'drummer') {
       const key = p + (u.type === 'officer' ? 'o' : 'd');
       if (m.moving) return [key, 'march_' + d, step(MARCH_STRIDE, 6)];
+      if (m.pace) return [key, 'march_' + DIRS[m.pace.dir], Math.floor(now / .3 + hash(u.id, 23) * 6) % 6];
       const busy = now - (view.regFire.get(u.regimentId) ?? -99) < 6;
       return [key, (busy ? 'command_' : 'idle_') + d, Math.floor(now / (busy ? 0.45 : 0.6)) % 2];
     }
@@ -1215,6 +1216,12 @@
     const h = hash(u.id, 13);
     if (quiet > 12 && (now / (6 + h * 7) + hash(u.id, 14)) % 1 < .3 + h * .25 && view.atlases[key]?.byAnim.has('reload_' + d)) {
       view.stats.orderArms++; return [key, 'reload_' + d, 3];
+    }
+    // Now and then he turns a little to one side to look along the line or
+    // behind him, for about a second, then faces front again.
+    if ((now / (7 + hash(u.id, 16) * 6) + hash(u.id, 17)) % 1 < .14) {
+      view.stats.lookingRound++;
+      return [key, 'idle_' + DIRS[(DIRS.indexOf(d) + (hash(u.id, 18) < .5 ? 1 : 7)) % 8], 0];
     }
     return [key, 'idle_' + d, Math.floor(now / (.8 + h * .9) + hash(u.id, 15) * 2) % 2];
   }
@@ -2542,7 +2549,7 @@
     view.frames++;
     if (view.frames % 30 === 1) refreshCrew();
     const st = view.stats; st.drawn = st.sprites = st.workers = st.props = st.houses = st.dressing = st.bridges = st.onBridge = st.stances = st.digging = st.leaning = st.gabions = st.fascines = st.underConstruction = 0;
-    view.stats.orderArms = 0;
+    view.stats.orderArms = view.stats.lookingRound = view.stats.pacing = 0;
     buildingPresentation?.prepare(units,buildings);
     panFix();
     ensureAttackHook();
@@ -2587,6 +2594,20 @@
       // The front rank of a finished trench steps up to the parapet and leans on it.
       let wx = u.x, wy = u.y;
       m.parapet = null;
+      // An officer on foot, while his men are quiet, walks a few paces along
+      // his line, stops, and walks back (drawing only: his place is unchanged).
+      const pacing = u.type === 'officer' && !mountedKey(u, (u.nativeSide || u.side) === 'france' ? 'fr' : 'br') && !m.moving && !u.routing && !deck && !sunk &&
+        !(u.meleeActionUntil > elapsed) && t - (view.regFire.get(u.regimentId) ?? -99) >= 6;
+      m.paceK = (m.paceK || 0) + ((pacing ? 1 : 0) - (m.paceK || 0)) * (1 - Math.exp(-dt / .4));
+      m.pace = null;
+      if (m.paceK > .01) {
+        const h = hash(u.id, 21), P = 16 + h * 8, a = 2.4, L = (1.4 + h * .8) * PPM, c = ((t + hash(u.id, 22) * P) % P);
+        const ease = q => q * q * (3 - 2 * q), out = c < a, back = c >= P / 2 && c < P / 2 + a;
+        const along = (c < a ? ease(c / a) : c < P / 2 ? 1 : back ? 1 - ease((c - P / 2) / a) : 0) - .5;
+        const f = u.facing || 0, px = -Math.sin(f), py = Math.cos(f), o = along * L * m.paceK;
+        wx += px * o; wy += py * o;
+        if ((out || back) && m.paceK > .5) { m.pace = { dir: dirOf(out ? Math.atan2(py, px) : Math.atan2(-py, -px)) }; st.pacing++; }
+      }
       if (sunk && sunk.progress >= 1 && !m.digging && musketeer && !m.moving && !u.routing) {
         const nx = Math.cos(sunk.facing), ny = Math.sin(sunk.facing), v = (u.x - sunk.x) * nx + (u.y - sunk.y) * ny;
         // Front rank: within half a rank of the man nearest the parapet.

@@ -1731,3 +1731,31 @@ test('a resting line is not in lockstep: men ground arms and shift weight each i
   expect(seen.size).toBeGreaterThanOrEqual(3);
   expect(errors).toEqual([]);
 });
+
+test('at rest men look round now and then and a foot officer paces along his line', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await openGame(page, 'test=iso-lookround&view=iso');
+  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().props >= 14 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const us = [];
+    for (let i = 0; i < 16; i++) { const u = createUnit('france', 'infantry', 900 + i * 16, 1100); u.facing = Math.PI / 4; us.push(u); }
+    const o = createUnit('france', 'officer', 1020, 1070); o.facing = Math.PI / 4; us.push(o);
+    createRegiment('france', us); window.__restIds = us.slice(0, 16).map(u => u.id); window.__officer = o;
+    camera.x = 1020; camera.y = 1040; camera.zoom = 2.6;
+    window.__seen = { look: 0, pace: 0, frames: new Set(), ox: new Set(), at: new Set() };
+    const tick = () => { const s = __ISO_VIEW_V1__.stats(), f = __ISO_VIEW_V1__.frameOf(o.id);
+      __seen.look = Math.max(__seen.look, s.lookingRound || 0); __seen.pace = Math.max(__seen.pace, s.pacing || 0);
+      if (f) __seen.frames.add(f[1]); __seen.at.add(Math.round(o.x) + ',' + Math.round(o.y)); requestAnimationFrame(tick); };
+    tick();
+  });
+  // A look round lasts about a second in a 7-13 s cycle, a walk 2.4 s in 16-24 s.
+  await page.waitForFunction(() => __seen.look > 0 && __seen.pace > 0 && [...__seen.frames].some(a => a.startsWith('march_')), null, { timeout: 40_000 });
+  const r = await page.evaluate(() => {
+    const ds = __restIds.map(id => __ISO_VIEW_V1__.frameOf(id)?.[1]);
+    return { at: [...__seen.at], frames: [...__seen.frames], dirs: ds };
+  });
+  // Walking is drawing only: the officer's place in the simulation never moves.
+  expect(r.at.length).toBe(1);
+  expect(r.frames.some(a => /^(idle|command)_/.test(a))).toBe(true);
+  expect(errors).toEqual([]);
+});
