@@ -9,7 +9,10 @@
   const passOffsets=new WeakMap();
   // A deployed gun (about a ton and a half) is not shoved aside by passing men:
   // they step round it. Shoving it kept the battery limbering up, never firing.
-  const anchored=x=>(x.type==='worker'&&x.resourceExhaustedStop)||(x.type==='artillery'&&!x.batteryMovingV061);
+  // On the open map a gun whose drive is over stands like a rock: a nudge made it
+  // count as moving, and so the crew of the battery beside it kept shoving it along.
+  const heavyGuns=!!window.NRTS_CONFIG?.troopPhysics;
+  const anchored=x=>(x.type==='worker'&&x.resourceExhaustedStop)||(x.type==='artillery'&&(!x.batteryMovingV061||(heavyGuns&&!regFor(x)?.path)));
 
   function regFor(u){return u?.regimentId?getRegiment(u.regimentId):null;}
   function bridgeInfo(reg){
