@@ -1029,7 +1029,8 @@
     const d = presentation.update(m.motion, u, dt, now, elapsed, visible);
     // A real observed hit can kick up a little earth at the feet. Hidden units,
     // healing, close-combat reactions, water and bridge decks produce no dust.
-    if (visible && u.hp < m.hp && u.type !== 'worker' && !(u.meleeActionUntil > elapsed) &&
+    // (A man staggered by a ball, with no enemy at hand, does: troop-physics-v1.)
+    if (visible && u.hp < m.hp && u.type !== 'worker' && !(u.meleeActionUntil > elapsed && units.some(e => e.side !== u.side && !e.dead && Math.abs(e.x - u.x) < 45 && Math.abs(e.y - u.y) < 45)) &&
       !global.__CHARGE_STUMBLE_V1__?.down(u) && !waterAtV067(u.x,u.y) && !deckAt(u.x,u.y)) {
       view.impacts.push({x:u.x,y:u.y,born:now,wet:(weather()?.wetness||0)>.4,seed:hash(u.id,Math.floor(elapsed*100))});
       const max = MOBILE_RENDER ? 48 : 96;

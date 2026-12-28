@@ -112,3 +112,13 @@ test('a horse whose rider is shot bolts away from the blow, tires and stands gra
   expect(r.run).toBe('run'); expect(r.away).toBeGreaterThan(200); expect(r.seen).toEqual(expect.arrayContaining(['graze', 'walk'])); expect(r.startled).toBe('run'); expect(r.left).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('a man staggered by a ball still kicks up dust; one struck hand to hand does not', async ({ page }) => {
+  const errors = await open(page);
+  const dust = async foe => page.evaluate(async foe => {
+    units.length = 0; const u = man('france', 'infantry', null, 3700, 2300); if (foe) man('britain', 'infantry', null, 3714, 2300); camera.x = 3700; camera.y = 2300; camera.zoom = 1.5;
+    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => setTimeout(r, 900)); await frame();
+    u.meleeAction = 'recoil'; u.meleeActionAt = elapsed; u.meleeActionUntil = elapsed + 9; u.hp -= 20; await frame(); return __ISO_VIEW_V1__.atmosphere().hits.length;
+  }, foe);
+  expect(await dust(false)).toBe(1); expect(await dust(true)).toBe(0); expect(errors).toEqual([]);
+});
