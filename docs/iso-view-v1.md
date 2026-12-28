@@ -151,7 +151,13 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   verdeelt zich langs de borstwering, ook de hoek om; bereik × 1,2 en 35% schade van
   schoten over de muur. *Kanonplatform* vervangt twee stukken muur door een schietgat met
   dek voor één bemand kanon (bereik × 1,15). *Muurtoren* komt op een hoek, einde of naad
-  en vuurt vanzelf. Een post vervalt zodra het regiment een ander bevel krijgt.
+  en vuurt vanzelf. Een door vuur verjaagd garnizoen hergroepeert en keert terug zodra die muur
+  niet meer beschoten wordt. Een post vervalt zodra het regiment een ander bevel krijgt.
+- **Belegering** (`siege-v1.js`, `NRTS_CONFIG.ai.siege`): staat het doel van de Britten
+  achter een muur, dan wacht hun infanterie buiten schootsafstand terwijl bemande kanonnen
+  vanaf 275 px twee stukken muur of de poort kapotschieten, liefst niet onder een toren.
+  Daarna gaan de regimenten één voor één door de bres. Een herstelde bres schieten ze weer
+  open; zonder kanonnen klimmen ze na 45 s over de muur.
 - **Loopgraven**: een ingegraven regiment in linie begint 3 seconden later een loopgraaf
   te graven langs zijn front (ongeveer 25 seconden, onder vijandelijk vuur binnen
   ~12 m ruim twee keer zo lang). De hele lijn wordt meteen uitgezet en wordt

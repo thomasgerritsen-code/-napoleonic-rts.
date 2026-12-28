@@ -122,7 +122,11 @@
     artillery: Object.freeze({ crewApproach:Object.freeze({ speedFactor:0.90, arrivalDistance:8, stagingBack:19, stagingLateral:18 }) }),
     ai: Object.freeze({ minWorkers:OPEN_MAP ? 18 : 10, desiredInfantryRegiments:4, desiredCavalry:8, desiredArtillery:3, attackStartSeconds:32, productionQueueLimit:2,
       // Open map: attack waves on a clock (src/systems/ai/campaign-pressure-v1.js); seconds.
-      pressure: OPEN_MAP ? Object.freeze({ firstWave:150, interval:180, jitter:30, minWaveUnits:12, minRatio:0.8, maxDelay:120, maxAttack:150, breakRatio:0.5, breakAfter:12, minFight:25, maxMarch:300, contactRange:420, holdShift:180 }) : null }),
+      pressure: OPEN_MAP ? Object.freeze({ firstWave:150, interval:180, jitter:30, minWaveUnits:12, minRatio:0.8, maxDelay:120, maxAttack:150, breakRatio:0.5, breakAfter:12, minFight:25, maxMarch:300, contactRange:420, holdShift:180 }) : null,
+      // Open map: the siege of a walled enemy (src/systems/ai/siege-v1.js). Distances in game px from the
+      // wall, seconds. Guns stand beyond the wall towers (250), the infantry beyond a gun on a platform (350).
+      siege: OPEN_MAP ? Object.freeze({ begin:900, searchAlong:260, guns:275, gunDanger:150, wait:430, lane:230, muster:250, inside:110, standoff:100, sortie:300,
+        patience:45, maxBombard:150, maxSiege:300, stormSeconds:45 }) : null }),
     // Open map: regiment orders (src/systems/combat/regiment-orders-v1.js) - a defensive
     // stance that braces a standing line or square, and regiments up to maxInfantry men.
     regimentOrders: OPEN_MAP ? Object.freeze({ maxInfantry:36, braceSeconds:4, defendDamage:0.7, defendShock:0.55, defendReload:0.85,

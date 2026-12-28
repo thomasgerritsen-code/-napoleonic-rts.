@@ -162,7 +162,7 @@
   }
   function batter(s, damage) {
     if (s.ruin) return;
-    s.hp -= damage;
+    s.hp -= damage; s.hitAt = elapsed;
     if (!s.complete) s.construction = Math.max(0.05, s.hp / s.maxHp);
     if (s.hp > 0) return;
     s.hp = 0; s.construction = 0; s.ruin = true; s.complete = true; s.open = false; stats.ruined++;
@@ -228,6 +228,7 @@
   }
   const baseDamage = applyDamage;
   applyDamage = function applyDamageAtFieldworks(victim, damage, shock = 8) {
+    if (victim?.kind === 'fieldwork') return;      // a ball on the wall itself: updateProjectiles batters it
     if (works.length && victim && victim.kind === 'unit' && !victim.dead) {
       const top = workAt(victim.x, victim.y);
       if (top && top.side !== victim.side) damage *= cfg.exposed;
@@ -340,7 +341,7 @@
     resetGame = function resetGameClearingFieldworks(...args) { works.length = 0; if (mode) setMode(null); return base(...args); };
   }
   refreshButtons();
-  const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, corners, preview, planLine, buildWall, buildGate, repair, batter, coverFor,
+  const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, corners, preview, planLine, buildWall, buildGate, repair, batter, coverFor, crosses,
     make, distanceTo, gateSpot, takeOut, assign, chosenWorkers, costText, times, online, ext, addTool: (name, t) => { tools.set(name, t); refreshButtons(); }, mode: () => mode, stats: () => ({ ...stats, pieces: works.length, standing: works.filter(stands).length }) });
   // Where the wall turns or stops stands a pier: {x, y, angle}, worked out
   // again only when a piece is added, finished or battered down.

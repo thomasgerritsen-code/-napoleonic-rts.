@@ -15,7 +15,7 @@
   const F = root.__FIELDWORKS_V1__;
   if (!F || root.__FORT_POSTS_V1__) return;
   const PPM = 22.5, SLOT = 15;
-  const stats = { ordered: 0, guns: 0, volleys: 0, shots: 0, raisedShots: 0 };
+  const stats = { ordered: 0, guns: 0, volleys: 0, shots: 0, raisedShots: 0, returned: 0 };
   const works = () => F.works(), say = text => { statusEl.textContent = text; };
   // A point `u` along and `w` across a piece; the inside of the fort is at w * inner > 0.
   const at = (s, u, w) => ({ x: s.x + Math.cos(s.angle) * u - Math.sin(s.angle) * w, y: s.y + Math.sin(s.angle) * u + Math.cos(s.angle) * w });
@@ -215,19 +215,34 @@
   function ensureHook() {
     if (typeof issueMove !== 'function' || issueMove.fortPostV1) return;
     const base = baseMove = issueMove;
-    const hooked = function issueMoveOntoFort(x, y) { if (orderOnto(x, y)) return; return base(x, y); };
+    const hooked = function issueMoveOntoFort(x, y) { for (const reg of selectedRegiments()) reg.fortLost = null; if (orderOnto(x, y)) return; return base(x, y); };
     Object.assign(hooked, base);      // carry the marks of the hooks below
     hooked.fortPostV1 = true; issueMove = hooked;
   }
   ensureHook(); setInterval(ensureHook, 1000);
 
   // ---- holding the post ----
+  // Driven off by fire, a regiment falls back and rallies (battle-cohesion-v1).
+  // It then takes up its post again once the guns leave that stretch of wall
+  // alone, unless the player had other plans.
+  const FELL_BACK = new Set(['broken', 'withdrawing', 'regrouping', 'threatened', 'reforming']);
+  const cohesion = reg => root.__BATTLE_COHESION_V1__?.state?.(reg);
+  function comeBack(reg) {
+    const lost = reg.fortLost, s = cohesion(reg);
+    if (reg.destroyed || reg.fortPost || !s) { reg.fortLost = null; return; }
+    if (FELL_BACK.has(s.phase)) { if (s.goal) lost.goal = { x: s.goal.x, y: s.goal.y }; return; }
+    const goal = reg.path ? reg.finalTarget : { x: reg.targetX, y: reg.targetY }, deck = deckList.find(d => d.id === lost.deck);
+    if (!lost.goal || !goal || Math.hypot(goal.x - lost.goal.x, goal.y - lost.goal.y) > 40 || !deck) { reg.fortLost = null; return; }
+    if (works().some(s => elapsed - (s.hitAt ?? -99) < 10 && Math.hypot(s.x - deck.x, s.y - deck.y) < 130)) return;
+    if (units.some(u => !u.dead && !u.routing && u.side !== reg.side && u.type !== 'worker' && Math.hypot(u.x - deck.x, u.y - deck.y) < 130)) return;
+    reg.fortLost = null; if (man(reg, deck, lost.origin.x, lost.origin.y)) stats.returned++;
+  }
   function hold(reg) {
     const p = reg.fortPost;
     if (reg.destroyed) { reg.fortPost = null; return; }
     // Another order (or halt, or a new formation) has given the regiment a new goal.
     const goal = reg.path ? reg.finalTarget : { x: reg.targetX, y: reg.targetY };
-    if (goal && Math.hypot(goal.x - p.x, goal.y - p.y) > 2 || reg.formation !== 'line') { if (reg.path || p.reached) { reg.fortPost = null; return; } }
+    if (goal && Math.hypot(goal.x - p.x, goal.y - p.y) > 2 || reg.formation !== 'line') { if (reg.path || p.reached) { if (p.kind === 'walk' && FELL_BACK.has(cohesion(reg)?.phase)) reg.fortLost = { deck: p.deck, origin: p.origin, goal: null }; reg.fortPost = null; return; } }
     const deck = works().find(s => s.id === p.deck); if (!deck || deck.ruin) { reg.fortPost = null; return; }
     if (reg.path) return;
     p.reached = true;
@@ -267,7 +282,7 @@
     baseBuildings(dt); if (!works().length) return;
     clock += dt; if (clock < 0.2) return;
     const step = clock; clock = 0; refresh(); towers(step);
-    for (const reg of regiments) if (reg.fortPost) hold(reg);
+    for (const reg of regiments) if (reg.fortPost) hold(reg); else if (reg.fortLost) comeBack(reg);
     for (const u of units) if (u.fortFacing) { const s = u.fortFacing; if (u.dead || u.regimentId || Math.hypot(u.targetX - s.x, u.targetY - s.y) > 1) u.fortFacing = null; else if (Math.hypot(u.x - s.x, u.y - s.y) < 4) { u.facing = s.facing; u.fortFacing = null; } }
   };
   if (typeof frenchVisionSources === 'function') {
