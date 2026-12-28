@@ -238,6 +238,9 @@
       coverDepth:56, cover:Object.freeze({ damage:0.45, shock:0.45 }), exposed:1.3,
       // Pace while climbing over: own men, the enemy, horses and guns.
       pace:Object.freeze({ own:0.35, enemy:0.2, heavy:0.12 }),
+      // Own troops go through an opening (fort-gates-v1): points before it and round corners, the longest way
+      // round worth it, clearance from the wall, and seconds between looks.
+      gates:Object.freeze({ before:46, corner:58, clear:20, detour:1400, look:0.4 }),
       shellDamage:45, shellReach:30 }) : null,
     // Buildable musketry tower (open map only): range and vision in game px.
     towers: OPEN_MAP ? Object.freeze({ cost:Object.freeze({ wood:260 }), hp:1100, range:240, reload:2.6, shots:2, damage:18,
