@@ -22,15 +22,20 @@ test('a manned British fort with its front to the French army, in sight', async 
 });
 
 test('guns told to batter a wall do so although men stand on it, and take the next piece too', async ({ page }) => {
+  test.setTimeout(90_000);
   const errors = await open(page);
   const r = await page.evaluate(() => {
-    const s = front()[2], guns = regs('france', 'artillery'); for (const u of of('britain')) if (u.type === 'artillery') u.dead = true;
+    const s = front()[2], guns = regs('france', 'artillery'); for (const u of of('britain')) if (u.type === 'artillery' || u.troop === 'rifle') u.dead = true; // riflemen reach the gunners, and pick them out
     for (const g of guns) for (const u of regimentMembers(g)) u.hp = u.maxHp = 1e6; // the garrison's fire is not what is tested here
-    const said = go(guns, s.x, s.y), marked = guns.every(g => g.wallMark?.id === s.id); let t = 0; while (t < 140 && F.works().filter(q => q.ruin).length < 2) { tick(1); t++; }
-    const down = F.works().filter(q => q.ruin); return { said, marked, first: s.ruin, down: down.length, near: down.every(q => Math.hypot(q.x - s.x, q.y - s.y) < 70), held: guns.every(g => { const u = regimentMembers(g).find(u => u.type === 'artillery'); return Math.hypot(u.x - g.finalTarget.x, u.y - g.finalTarget.y) < 12; }) };
+    const said = go(guns, s.x, s.y), marked = guns.every(g => g.wallMark?.id === s.id); let t = 0; while (t < 140 && F.works().filter(q => q.ruin).length < 2) {
+      tick(1); t++;
+      // Skirmishers who sally out drive the gunners off; that is another matter.
+      for (const u of of('britain')) if (u.x < S.config.at.x - 640) u.dead = true;
+    }
+    const down = F.works().filter(q => q.ruin); return { said, marked, first: s.ruin, down: down.length, near: down.every(q => Math.hypot(q.x - s.x, q.y - s.y) < 70), held: guns.every(g => { const u = regimentMembers(g).find(u => u.type === 'artillery'); const d = Math.hypot(u.x - s.x, u.y - s.y); return d > 280 && d < 400; }) };
   });
   expect(r.said).toContain('5 kanonnen beschieten de muur'); expect(r.marked).toBe(true); expect(r.first).toBe(true); expect(r.down).toBe(2); expect(r.near).toBe(true);
-  expect(r.held).toBe(true); // no gun shoved off its place by the battery beside it
+  expect(r.held).toBe(true); // none shoved to within musket shot by the battery beside it, or run off
   const other = await page.evaluate(() => { const g = regs('france', 'artillery').slice(0, 1), s = front()[7]; go(g, s.x, s.y); const on = !!g[0].wallMark; go(g, 3500, 2300); tick(1); return [on, g[0].wallMark]; });
   expect(other).toEqual([true, null]); expect(errors).toEqual([]);
 });

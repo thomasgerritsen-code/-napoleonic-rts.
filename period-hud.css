@@ -1,10 +1,15 @@
 /* The look of the game's own hand: officer's blue cloth, brass and paper.
    Loaded after the older sheets; works on body.period (period-hud-v1.js), so
    the plain 2D page keeps its own look. Colours are used through variables. */
+/* The symbols in the texts, drawn in the game's own hand (scripts/build-icon-font.py). */
+@font-face {
+  font-family: "NRTS Icons"; src: url("graphics-lab/assets/ui/period-icons.woff2") format("woff2"); font-display: swap;
+  unicode-range: U+2600-2601, U+2694, U+26A0, U+26CF, U+2744, U+FE0F, U+1F1E7, U+1F1EB-1F1EC, U+1F1F7, U+1F305, U+1F307, U+1F319, U+1F327-1F328, U+1F32B, U+1F331, U+1F33E, U+1F342, U+1F35E, U+1F396, U+1F3ED, U+1F3F3, U+1F441, U+1F465, U+1F507, U+1F50A, U+1F528, U+1F6A9, U+1F6E1, U+1F941, U+1FAB5;
+}
 body.period {
   --cloth: #1d2740; --cloth-2: #131a2c; --brass: #c8a45c; --brass-2: #8d6c33; --gilt: #f0d796;
   --paper: #e6d6ad; --paper-2: #d2bd8b; --ink: #3c2a19; --linen: #f3ead3; --garance: #9c3a2c;
-  --serif: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, "Times New Roman", serif;
+  --serif: "NRTS Icons", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, "Times New Roman", serif;
   font-family: var(--serif); color: var(--linen); background: #17110b;
 }
 body.period .help, body.period .objective { box-sizing: border-box; }
@@ -35,6 +40,9 @@ body.period .actions.menu-v1 { --wood1: #33415f; --wood2: #1b253d; }
 body.period .actions.menu-v1 button { border-radius: 4px; font-family: var(--serif); color: var(--linen); border-color: var(--brass-2); }
 body.period .actions.menu-v1 button:hover { background: linear-gradient(180deg, #44557f, #28345a); }
 body.period .actions.menu-v1 button.active, body.period .actions.menu-v1 button[aria-pressed="true"] { background: linear-gradient(180deg, #8d6c33, #57401c); }
+body.period .actions.menu-v1 button { background: linear-gradient(180deg, var(--wood1), var(--wood2)); font-size: .76rem; line-height: 1.12; padding: 4px 9px 5px; border-top-width: 1px; box-shadow: inset 0 2px 0 -1px var(--cap, var(--brass)), inset 0 3px 6px -3px rgba(255,240,200,.35), 0 2px 5px rgba(0,0,0,.45); }
+body.period .actions.menu-v1 button small { font: 500 .66rem/1.1 var(--serif); color: #d9c896; font-variant-numeric: lining-nums; }
+body.period .actions.menu-v1 .menu-label { font: 600 .74rem/1.1 var(--serif); color: var(--gilt); letter-spacing: .06em; gap: 4px; }
 body.period .actions .menu-hint { font: italic 500 .86rem/1.35 var(--serif); }
 body.period #minimap { border: 3px solid var(--brass); border-radius: 3px; background: var(--paper); box-shadow: 0 0 0 1px #2a1d0e, inset 0 0 0 1px #2a1d0e, 0 8px 24px rgba(0,0,0,.5); }
 body.period .build-hint, body.period #mobileGestureHint { background: var(--paper); color: var(--ink); border: 1px solid var(--brass-2); border-radius: 3px; font-family: var(--serif); font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
@@ -69,6 +77,7 @@ body.period .message { font-family: var(--serif); }
   body.period .objective:not(.open) { width: auto; }
   body.period .objective:not(.open) > :not(strong):not(.panel-fold) { display: none; }
   body.period .bottombar { grid-template-columns: minmax(150px, 210px) 1fr auto; bottom: 0; border-radius: 8px 8px 0 0; border-bottom: 0; }
+  body.period .production-queue { right: 10px; bottom: 175px; width: 244px; max-height: 240px; }
   body.period #minimap { right: 0; bottom: 0; width: 264px; height: 165px; border-width: 4px 0 0 4px; border-radius: 6px 0 0 0; z-index: 11; }
 }
 @media (min-width: 1500px) and (min-height: 481px) and (pointer: fine) { body.period .bottombar { width: 1000px; } }
@@ -87,3 +96,28 @@ body.period #onlineLobby #onlinePlayers p { background: rgba(120,90,44,.16); bor
 body.period #onlineLobby #onlineReady { background: linear-gradient(180deg, #5f7d45, #3f5730); color: #fff; }
 body.period #onlineLobby .online-note, body.period #onlineLobby #onlineConnection { color: #5b4527; }
 body.period .topbar > strong, body.period .topbar #multiplayerButton { order: 7; }
+/* Phones: the bar is low, so the picture stands beside the words. */
+@media (max-height: 480px), (max-width: 860px) {
+  body.period .actions.menu-v1 button { padding: 3px 9px 3px 40px; align-items: flex-start; text-align: left; }
+  body.period .actions.menu-v1 button::before { position: absolute; left: 8px; top: 50%; margin: -13px 0 0; }
+}
+body.period #territoriesButton { background: linear-gradient(180deg, #33415f, #202b45); color: var(--gilt); border: 1px solid var(--brass-2); border-radius: 4px; }
+/* Loading: the staff map lies on the table from the first moment, as in the menu. */
+html.iso body, html.iso body.period { background: #241a12 url("src/menu/staff-map.webp") center / cover fixed; }
+#isoLoading { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; color: #f3ead3;
+  font: 600 19px/1.35 "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif; text-shadow: 0 1px 3px #000, 0 2px 12px #000; background: radial-gradient(ellipse at 50% 45%, #1a1108b0 20%, #120b05e0 85%, #0b0703f5); }
+#isoLoading::before { content: ""; width: 92px; height: 92px; background: url("src/menu/emblem.svg") center / contain no-repeat; filter: drop-shadow(0 3px 6px #000a); }
+#isoLoading .loading-label { letter-spacing: .04em; }
+#isoLoading progress { appearance: none; -webkit-appearance: none; width: min(340px, 78vw); height: 12px; border: 1px solid #8d6c33; border-radius: 3px; overflow: hidden; background: #131a2c; box-shadow: inset 0 0 0 2px #0c101c, 0 2px 8px #0009; }
+#isoLoading progress::-webkit-progress-bar { background: transparent; }
+#isoLoading progress::-webkit-progress-value { background: linear-gradient(180deg, #f0d796, #c8a45c 45%, #8d6c33); transition: width .25s; }
+#isoLoading progress::-moz-progress-bar { background: linear-gradient(180deg, #f0d796, #c8a45c 45%, #8d6c33); }
+#isoLoading .loading-tip { max-width: 520px; min-height: 5.4em; margin: 6px 0 0; font-size: 15px; font-weight: 400; font-style: italic; color: #e6dabb; }
+#isoLoading .loading-tip b { display: block; font-style: normal; font-size: 17px; color: #f0d796; }
+body.period #territoriesPanel .territory-status { color: #6b4a1c; font-weight: 600; }
+body.period #territoriesPanel h2 { color: var(--garance); }
+/* An online battle has one button more in the bar: the name makes room. */
+@media (max-width: 1499px) { body.period .topbar:has(#multiplayerButton) .brand { display: none; } }
+/* The outcome of the battle, between two rules of brass. */
+body.period .message .battle-result-title { letter-spacing: .1em; color: #fbf3dd; text-shadow: 0 2px 14px #000, 0 1px 2px #000; }
+body.period .message .battle-result-title::before, body.period .message .battle-result-title::after { content: ""; display: block; height: 2px; margin: 14px auto; width: min(420px, 70vw); background: linear-gradient(90deg, transparent, var(--gilt) 25%, var(--gilt) 75%, transparent); }

@@ -260,10 +260,12 @@
   async function loadAll() {
     const panel = document.createElement('section'); panel.id = 'isoLoading';
     panel.setAttribute('role', 'status'); panel.setAttribute('aria-live', 'polite');
-    panel.style.cssText = 'position:fixed;inset:0;z-index:100;display:grid;place-content:center;gap:12px;text-align:center;background:#18201b;color:#f5f1e8;font:600 16px system-ui;padding:24px';
     const label = document.createElement('div'), progress = document.createElement('progress');
-    label.textContent = 'Slagveld voorbereiden…'; progress.style.width = 'min(320px,80vw)';
-    panel.append(label, progress); document.body.appendChild(panel); canvas.setAttribute('aria-busy', 'true');
+    label.textContent = 'Slagveld voorbereiden…'; label.className = 'loading-label';
+    // Something to read meanwhile: what one kind of soldier is good and bad at.
+    const tip = document.createElement('p'), kinds = Object.values(global.NRTS_CONFIG?.troops?.kinds || {}).filter(k => k.pro && k.con), kind = kinds[Math.floor(performance.now()) % (kinds.length || 1)];
+    if (kind) { const b = document.createElement('b'); b.textContent = kind.label; tip.className = 'loading-tip'; tip.append(b, `Sterk: ${kind.pro}.`, document.createElement('br'), `Zwak: ${kind.con}.`); }
+    panel.append(label, progress, tip); document.body.appendChild(panel); canvas.setAttribute('aria-busy', 'true');
     const first = [() => load('fr', INFANTRY), () => load('br', INFANTRY)];
     for (const p of ['fr', 'br']) first.push(() => load(p + 'o', ['officer']), () => load(p + 'd', ['drummer']),
       () => load(p + 'c', ['cavalry', 'cavfight']), () => load(p + 'g', ['gun']), () => load(p + 'a', ['gunner', 'gunner2']));
@@ -276,7 +278,7 @@
       }));
       assetState.ready = true; global.__ISO_ASSETS_READY__ = true;
       global.RTS_VERSION_INFO?.finalizeBoot();
-      canvas.setAttribute('aria-busy', 'false'); panel.remove(); frameStartingForce();
+      canvas.setAttribute('aria-busy', 'false'); panel.remove(); frameStartingForce(); global.__PLAYER_TEXT__?.placeOverview();
     } catch (error) {
       assetState.failed++; label.textContent = 'Het slagveld kon niet volledig laden. Controleer je verbinding en probeer opnieuw.';
       progress.remove(); const retry = document.createElement('button'); retry.textContent = 'Opnieuw laden';
@@ -2356,7 +2358,7 @@
       if(p.claim){g.globalAlpha=.9;g.strokeStyle='#efb24f';g.lineWidth=3;g.beginPath();g.ellipse(X,Y,r,r*SQ,0,-Math.PI/2,-Math.PI/2+Math.PI*2*p.progress);g.stroke();}
       g.globalAlpha=1;g.strokeStyle='#ddd3b8';g.lineWidth=2;g.beginPath();g.moveTo(X,Y);g.lineTo(X,Y-h);g.stroke();
       g.fillStyle=color;g.beginPath();g.moveTo(X,Y-h);g.lineTo(X+15,Y-h+3);g.lineTo(X+13,Y-h+12);g.lineTo(X,Y-h+9);g.closePath();g.fill();
-      g.font='bold 11px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#172019';g.strokeText(p.label,X,Y-h-6);g.fillStyle='#f7edcf';g.fillText(p.label,X,Y-h-6);g.restore();
+      g.font='600 13px "NRTS Icons","Palatino Linotype",Palatino,Georgia,serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#172019';g.strokeText(p.label,X,Y-h-6);g.fillStyle='#f7edcf';g.fillText(p.label,X,Y-h-6);g.restore();
       view.stats.territories++;
     }
   }
@@ -3254,17 +3256,17 @@
       ctx.fillStyle = 'rgba(15,13,10,.75)'; ctx.fillRect(X - w / 2 - 1.5, Y - 1.5, w + 3, h + 3);
       ctx.fillStyle = `hsl(${Math.round(f * 115)},70%,${42 + f * 8}%)`; ctx.fillRect(X - w / 2, Y, w * f, h);
       ctx.strokeStyle = reg.side === 'france' ? 'rgba(120,150,235,.9)' : 'rgba(230,110,100,.9)'; ctx.lineWidth = 1; ctx.strokeRect(X - w / 2 - 1.5, Y - 1.5, w + 3, h + 3);
-      ctx.font = '600 10px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.font = '600 13px "NRTS Icons",Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       if (info.routing >= 0.5) { ctx.fillStyle = '#fff'; ctx.fillText('🏳', X, Y - 2); }
-      else if (info.wavering) { ctx.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ff5a45' : '#ffd0c8'; ctx.font = '800 12px system-ui,sans-serif'; ctx.fillText('!', X, Y - 1); }
+      else if (info.wavering) { ctx.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ff5a45' : '#ffd0c8'; ctx.font = '700 14px Georgia,serif'; ctx.fillText('!', X, Y - 1); }
       const cohesionLabel = global.__BATTLE_COHESION_V1__?.label(reg);
       if (cohesionLabel) {
-        ctx.font = '700 9px system-ui,sans-serif';ctx.fillStyle = reg.cohesionPhase === 'ready' ? '#b8e4a7' : '#ffe0a1';
+        ctx.font = '600 11px "Palatino Linotype",Palatino,Georgia,serif';ctx.fillStyle = reg.cohesionPhase === 'ready' ? '#b8e4a7' : '#ffe0a1';
         ctx.fillText(cohesionLabel, X, Y - 15);
         ctx.fillStyle = 'rgba(15,13,10,.75)';ctx.fillRect(X - w / 2, Y + h + 3, w, 3);
         ctx.fillStyle = '#d7ad64';ctx.fillRect(X - w / 2, Y + h + 3, w * Math.max(0,Math.min(1,(reg.cohesion ?? 100)/100)), 3);
       }
-      ctx.font = '9px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      ctx.font = '11px "NRTS Icons",Georgia,serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       ctx.fillText((info.officer ? '⚔' : '') + (info.drummer ? '🥁' : ''), X + w / 2 + 4, Y + h / 2);
       ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
       n++;

@@ -8,12 +8,12 @@
 (function installActionMenuV1(root) {
   if (!root.NRTS_CONFIG?.actionMenu || root.__ACTION_MENU_V1__ || typeof actionsEl === 'undefined') return;
   const GROUPS = [
-    { id: 'bevel', label: '⚔ Bevel', show: c => c.army },
-    { id: 'formatie', label: '▦ Formatie', show: c => c.army },
-    { id: 'regiment', label: '🎖 Regiment', show: c => c.army },
-    { id: 'productie', label: '🏭 Productie', show: c => c.building },
-    { id: 'werk', label: '🌾 Werk', show: c => c.workers },
-    { id: 'bouwen', label: '🔨 Bouwen', show: c => c.workers },
+    { id: 'bevel', label: 'Bevel', show: c => c.army },
+    { id: 'formatie', label: 'Formatie', show: c => c.army },
+    { id: 'regiment', label: 'Regiment', show: c => c.army },
+    { id: 'productie', label: 'Productie', show: c => c.building },
+    { id: 'werk', label: 'Werk', show: c => c.workers },
+    { id: 'bouwen', label: 'Bouwen', show: c => c.workers },
     { id: 'overig', label: '', show: () => true }
   ];
   const ACTION_GROUP = {
@@ -62,8 +62,8 @@
       color:#f4d86d;font:700 .62rem/1.1 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
     .actions .menu-label:first-child,.actions .menu-label.first{border-left:0;margin-left:0;padding-left:2px}
     .actions .menu-hint{display:flex;align-items:center;padding:0 10px;color:rgba(245,241,232,.75);font:600 .72rem/1.3 system-ui,sans-serif;white-space:normal;max-width:420px}
-    /* Napoleonic look: dark lacquered wood, a brass edge, a serif face, an
-       icon over each label and a coloured cap per group. */
+    /* Napoleonic look: dark lacquered wood, a brass edge, a serif face, a
+       drawn icon over each label (action-icons-v1) and a coloured cap per group. */
     .actions.menu-v1{--brass:#c9a254;--wood1:#3b3227;--wood2:#231d16}
     .actions.menu-v1 button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
       min-width:70px;min-height:46px;padding:3px 8px 4px;border-radius:9px;border:1px solid rgba(201,162,84,.5);border-top:3px solid var(--cap,#c9a254);
@@ -83,67 +83,6 @@
     .actions.menu-v1 button[data-menu-group="werk"]{--cap:#7aa34a}
     .actions.menu-v1 button[data-menu-group="bouwen"]{--cap:#9a6b3a}
     .actions.menu-v1 .menu-label{font-family:Georgia,'Times New Roman',serif;font-size:.66rem;color:#e9c76a;text-shadow:0 1px 0 rgba(0,0,0,.6)}
-    .actions.menu-v1 button[data-action="skirmish"]::before{content:"🌿"}
-    .actions.menu-v1 button[data-action="train-grenadier"]::before{content:"🎩"}
-    .actions.menu-v1 button[data-action="train-voltigeur"]::before{content:"🪶"}
-    .actions.menu-v1 button[data-action="train-cuirassier"]::before{content:"🛡"}
-    .actions.menu-v1 button[data-action="train-hussar"]::before{content:"🐎"}
-    .actions.menu-v1 button[data-action="train-guard"]::before{content:"🦅"}
-    .actions.menu-v1 button[data-action="train-sapper"]::before{content:"🪓"}
-    .actions.menu-v1 button[data-action="train-lancer"]::before{content:"🚩"}
-    .actions.menu-v1 button[data-action="train-heavy12"]::before{content:"💥"}
-    .actions.menu-v1 button[data-action="train-howitzer"]::before{content:"🎇"}
-    .actions.menu-v1 button[data-action="train-horseart"]::before{content:"🏇"}
-    .actions.menu-v1 button[data-action="train-mounted"]::before{content:"🎖"}
-    .actions.menu-v1 button[data-action="quick-regiment"]::before,.actions.menu-v1 button[data-action="quick-regiment-barracks"]::before{content:"⚑"}
-    .actions.menu-v1 button[data-action="train-missing"]::before{content:"➕"}
-    .actions.menu-v1 button[data-action="auto-regiment"]::before{content:"🔁"}
-    .actions.menu-v1 button[data-action="build-house"]::before{content:"🏠"}
-    .actions.menu-v1 button[data-action="build-farm"]::before{content:"🌾"}
-    .actions.menu-v1 button[data-action="build-barracks"]::before{content:"🏛"}
-    .actions.menu-v1 button[data-action="build-tower"]::before{content:"🗼"}
-    .actions.menu-v1 button[data-action="build-fieldwall"]::before{content:"🧱"}
-    .actions.menu-v1 button[data-action="build-fieldgate"]::before{content:"🚪"}
-    .actions.menu-v1 button[data-action="build-fieldwalk"]::before{content:"🪜"}
-    .actions.menu-v1 button[data-action="build-forttower"]::before{content:"🏰"}
-    .actions.menu-v1 button[data-action="build-palisade"]::before{content:"🪵"}
-    .actions.menu-v1 button[data-action="build-fieldditch"]::before{content:"⛏️"}
-    .actions.menu-v1 button[data-action="build-fieldabatis"]::before{content:"🌲"}
-    .actions.menu-v1 button[data-action="build-fieldcheval"]::before{content:"🐎"}
-    .actions.menu-v1 button[data-action="build-fieldmagazine"]::before{content:"💥"}
-    .actions.menu-v1 button[data-action="build-fieldpost"]::before{content:"⛺"}
-    .actions.menu-v1 button[data-action="build-bastion"]::before{content:"⭐"}
-    .actions.menu-v1 button[data-action="fort-strengthen"]::before{content:"🧱"}
-    .actions.menu-v1 button[data-action="build-fieldbattery"]::before{content:"🎯"}
-    .actions.menu-v1 button[data-action="fieldwork-repair"]::before{content:"🔨"}
-    .actions.menu-v1 button[data-action="build-hospital"]::before{content:"⛺"}
-    .actions.menu-v1 button[data-action="build-stable"]::before{content:"🐎"}
-    .actions.menu-v1 button[data-action="build-foundry"]::before{content:"🔥"}
-    .actions.menu-v1 button[data-action="build-mine"]::before,.actions.menu-v1 button[data-action="mine-assign"]::before{content:"⛏"}
-    .actions.menu-v1 button[data-action="build-lumbercamp"]::before,.actions.menu-v1 button[data-action="lumber-assign"]::before{content:"🪓"}
-    .actions.menu-v1 button[data-action="farm-assign"]::before{content:"🧺"}
-    .actions.menu-v1 button[data-action="resume-construction"]::before{content:"🔨"}
-    .actions.menu-v1 button[data-action="halt"]::before{content:"✋"}
-    .actions.menu-v1 button[data-action="bayonet"]::before{content:"🗡"}
-    .actions.menu-v1 button[data-action="charge"]::before{content:"🐎"}
-    .actions.menu-v1 button[data-action="artillery-mode"]::before{content:"💥"}
-    .actions.menu-v1 button[data-action="create-regiment"]::before{content:"🎖"}
-    .actions.menu-v1 button[data-action="reinforce-regiment"]::before{content:"➕"}
-    .actions.menu-v1 button[data-action="select-nearby-infantry"]::before{content:"👥"}
-    .actions.menu-v1 button[data-action="toggle-regiment-tap-selection"]::before{content:"☝"}
-    .actions.menu-v1 button[data-action="add-nearest-regiment"]::before{content:"➕"}
-    .actions.menu-v1 button[data-action="create-cavalry-regiment"]::before{content:"🐎"}
-    .actions.menu-v1 button[data-action="create-battery"]::before{content:"💣"}
-    .actions.menu-v1 button[data-action="crew-gun"]::before{content:"💣"}
-    .actions.menu-v1 button[data-action="train-worker"]::before{content:"👨‍🌾"}
-    .actions.menu-v1 button[data-action="train-infantry"]::before{content:"💂"}
-    .actions.menu-v1 button[data-action="train-officer"]::before{content:"🎖"}
-    .actions.menu-v1 button[data-action="train-drummer"]::before{content:"🥁"}
-    .actions.menu-v1 button[data-action="train-cavalry"]::before{content:"🐎"}
-    .actions.menu-v1 button[data-action="train-artillery"]::before{content:"💣"}
-    .actions.menu-v1 button[data-formation="line"]::before{content:"▬▬▬";letter-spacing:-2px}
-    .actions.menu-v1 button[data-formation="column"]::before{content:"▮";letter-spacing:-2px}
-    .actions.menu-v1 button[data-formation="square"]::before{content:"◻";letter-spacing:-2px}
   `;
   document.head.appendChild(style);
   actionsEl.classList.add('menu-v1');

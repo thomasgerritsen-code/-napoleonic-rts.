@@ -5,7 +5,7 @@ async function openTraffic(page){
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto('/?test=v071',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>Boolean(
-    window.RTS_SIM && window.__RTS_DEBUG__ && window.__FORMATION_TRAFFIC_V1__ && window.__BRIDGE_FORMATION_FLOW_V1__
+    window.RTS_SIM && window.__RTS_DEBUG__?.setPeaceMode && window.__FORMATION_TRAFFIC_V1__ && window.__BRIDGE_FORMATION_FLOW_V1__
   ));
   await page.evaluate(()=>window.__RTS_DEBUG__.setPeaceMode(true));
   return errors;

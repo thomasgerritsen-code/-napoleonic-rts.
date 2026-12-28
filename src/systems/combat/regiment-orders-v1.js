@@ -371,15 +371,15 @@
       if (!regs.length) return;
       if (!actionsEl.querySelector('[data-action="defend-stance"]')) {
         const on = regs.every(r => r.defend);
-        const b = makeDynamicButton('defend-stance', on ? '🛡 Verdedigt<br><small>uit · V</small>' : '🛡 Verdedig<br><small>houding · V</small>');
+        const b = makeDynamicButton('defend-stance', on ? 'Verdedigt<br><small>uit · V</small>' : 'Verdedig<br><small>houding · V</small>');
         b.title = 'Verdedigende houding: in linie of carré stilstaand graaft het regiment zich in - minder verlies, minder moraalverlies, sneller herladen.';
         actionsEl.appendChild(b);
       }
       const t = regs.length === 1 ? ownTrench(regs[0]) : null;
       if (t && !actionsEl.querySelector('[data-action="trench-upgrade"]')) {
         const level = t.level || 1, next = levels[level + 1];
-        const b = t.upgrade ? makeDynamicButton('trench-upgrade', `⛏ Versterken…<br><small>${levels[t.upgrade.to].label} · ${Math.round(t.upgrade.progress * 100)}%</small>`, true)
-          : next ? makeDynamicButton('trench-upgrade', `⛏ Loopgraaf → ${next.label}<br><small>${costText(next.cost)}</small>`, !canAfford('france', next.cost))
+        const b = t.upgrade ? makeDynamicButton('trench-upgrade', `Versterken…<br><small>${levels[t.upgrade.to].label} · ${Math.round(t.upgrade.progress * 100)}%</small>`, true)
+          : next ? makeDynamicButton('trench-upgrade', `Loopgraaf → ${next.label}<br><small>${costText(next.cost)}</small>`, !canAfford('france', next.cost))
           : makeDynamicButton('trench-upgrade', `Loopgraaf: ${levels[level].label}<br><small>maximaal</small>`, true);
         b.title = next ? `Niveau ${level + 1}: ${next.label} - neemt ${Math.round((1 - next.damage) * 100)}% van het vuur van voren op (nu ${Math.round((1 - (levels[level].damage ?? cfg.trenchDamage)) * 100)}%).` : 'Hoogste niveau bereikt.';
         actionsEl.appendChild(b);

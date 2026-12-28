@@ -8,7 +8,7 @@
     if (!location.search && !navigator.webdriver) location.replace(location.pathname + '?view=iso' + location.hash);
     const entry = new URLSearchParams(location.search);
     window.__NRTS_LOBBY_ONLY__ = entry.get('mode') === 'multiplayer' || (entry.has('room') && entry.get('mode') !== 'singleplayer');
-    if (entry.get('view') === 'iso') window.__ISO_ASSETS_READY__ = false;
+    if (entry.get('view') === 'iso') { window.__ISO_ASSETS_READY__ = false; document.documentElement.classList.add('iso'); }
   </script>
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <meta name="theme-color" content="#111713" />
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="v05.css" />
   <link rel="stylesheet" href="v06.css" />
   <link rel="stylesheet" href="v062.css" />
-  <link rel="stylesheet" href="period-hud.css?build=look1" />
+  <link rel="stylesheet" href="period-hud.css?build=ic1" />
 </head>
 <body>
 <div id="app">
@@ -44,7 +44,7 @@
 <script src="src/foundation/config.js?build=vest1"></script>
 <script src="src/foundation/contracts.js"></script>
 <script src="src/foundation/legacy-manifest.js"></script>
-<script src="src/core.js?build=314b"></script>
+<script src="src/core.js?build=ic1"></script>
 <script src="src/systems/performance/mobile-render-budget-v1.js?build=autores1"></script>
 <script src="src/economy.js?build=147territories"></script>
 <script src="src/regiments.js?build=147melee"></script>
@@ -62,8 +62,8 @@
 <script src="src/simulation-render.js?build=perf1"></script>
 <script src="src/systems/ai/proximity-engagement-v1.js?build=146online"></script>
 <script src="src/systems/rendering/order-target-feedback-v1.js?build=1321a"></script>
-<script src="src/v05.js?build=292a"></script>
-<script src="src/v06.js?build=147tap"></script>
+<script src="src/v05.js?build=ic1"></script>
+<script src="src/v06.js?build=ic1"></script>
 <script src="src/v061.js"></script>
 <script src="src/systems/artillery/compound-unit.js?build=a2"></script>
 <script src="src/v063.js?build=292a"></script>
@@ -149,7 +149,7 @@
 <script src="src/systems/ai/regroup-reserve-v291.js?build=291a"></script>
 <script src="src/systems/ai/order-discipline-v1322.js?build=1322a"></script>
 <script src="src/systems/ai/campaign-pressure-v1.js?build=140a"></script>
-<script src="src/systems/combat/regiment-orders-v1.js?build=fort4"></script>
+<script src="src/systems/combat/regiment-orders-v1.js?build=ic1"></script>
 <script src="src/systems/combat/watchtower-v1.js?build=147ranks"></script>
 <script src="src/systems/combat/battle-depth-v1.js?build=depth4"></script>
 <script src="src/systems/combat/fieldworks-v1.js?build=vest1"></script>
@@ -234,10 +234,10 @@
 <script src="src/systems/rendering/fieldworks-art-v1.js?build=vest1"></script>
 <script src="src/systems/rendering/fortress-art-v1.js?build=vest1"></script>
 <script src="src/systems/rendering/campaign-map-v1.js?build=look1"></script>
-<script src="src/systems/rendering/iso-view-v1.js?build=vest1"></script>
+<script src="src/systems/rendering/iso-view-v1.js?build=ic1"></script>
 <script src="src/systems/rendering/iso-gl-scene-v1.js?build=glphone1"></script>
 <script src="src/systems/performance/adaptive-resolution-v1.js?build=autores1"></script>
-<script src="src/systems/input/action-menu-v1.js?build=look1"></script>
+<script src="src/systems/input/action-menu-v1.js?build=ic1"></script>
 <script src="src/systems/input/officer-assignment-v1.js?build=officer1"></script>
 <script src="src/network/command-protocol.js?build=fort2"></script>
 <script src="src/network/match-authority.js?build=147clock"></script>
@@ -251,6 +251,7 @@
 <script src="src/systems/diagnostics/army-lab-v1.js?build=lab4"></script>
 <script src="src/systems/scenario/fort-assault-v1.js?build=vest1"></script>
 <script src="src/systems/scenario/fort-scenario-v1.js?build=vest1"></script>
+<script src="src/systems/ui/action-icons-v1.js?build=ic1"></script>
 <script src="src/systems/ui/period-hud-v1.js?build=look1"></script>
 <script src="src/systems/ui/player-text-v1.js?build=look1"></script>
 <script>window.RTS_VERSION_INFO?.apply();</script>

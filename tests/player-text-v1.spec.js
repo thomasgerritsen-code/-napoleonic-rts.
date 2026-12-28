@@ -161,13 +161,13 @@ test('a phone says tap, a computer says click: gathering and the rally point', a
     return { gather, rally };
   });
   const errors = await start(page);
-  expect(await read(page)).toEqual({ gather: expect.stringMatching(/^\d+ boeren · rechtsklik op grondstof om te verzamelen$/), rally: '🚩 Verzamelpunt volgende klik' });
+  expect(await read(page)).toEqual({ gather: expect.stringMatching(/^\d+ boeren · rechtsklik op grondstof om te verzamelen$/), rally: 'Verzamelpunt volgende klik' });
   expect(errors).toEqual([]);
 
   const context = await browser.newContext({ ...devices['Pixel 7'] });
   const phone = await context.newPage();
   const phoneErrors = await start(phone);
-  expect(await read(phone)).toEqual({ gather: expect.stringMatching(/^\d+ boeren · tik op een grondstof om te verzamelen$/), rally: '🚩 Verzamelpunt volgende tik' });
+  expect(await read(phone)).toEqual({ gather: expect.stringMatching(/^\d+ boeren · tik op een grondstof om te verzamelen$/), rally: 'Verzamelpunt volgende tik' });
   expect(phoneErrors).toEqual([]);
   await context.close();
 });
