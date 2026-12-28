@@ -737,7 +737,8 @@
     if (typeof issueMove !== 'function' || issueMove.isoAttackV1) return;
     const baseIssueMove = issueMove;
     const hooked = function issueMoveIsoAttackV1(x, y) {
-      if (view.on) { const e = enemyAt(x, y); if (e && attackOrder(e)) return; }
+      // Guns told to batter a wall are not drawn off by the men on it.
+      if (view.on && !global.__FORT_BREACH_V1__?.wants(x, y)) { const e = enemyAt(x, y); if (e && attackOrder(e)) return; }
       return baseIssueMove(x, y);
     };
     // Carry the marks of the hooks below, so no hook wraps the chain twice.

@@ -93,8 +93,8 @@ De volgorde is die van de eigenaar (28 december).
 - [x] **Commandopost** op de binnenplaats: troepen in de buurt herstellen hun moreel sneller
 - [x] **Versterken:** muren (palissade naar steen, steen naar dikker) en muurtorens in stappen, zoals de losse schiettorens
 - [x] **Bastion:** hoekwerk voor meer kanonnen dat de muur ernaast bestrijkt
-- [ ] **Scenario "Verdedig het fort"** met aanvalsgolven die zwaarder worden
-- [ ] **Een Brits fort veroveren:** het omgekeerde, met een bevel om een muurstuk te beschieten
+- [x] **Scenario "Verdedig het fort"** met aanvalsgolven die zwaarder worden
+- [x] **Een Brits fort veroveren:** het omgekeerde, met een bevel om een muurstuk te beschieten
 - [ ] **Forten in online partijen**
 - [ ] **Bres verdedigen:** boeren en soldaten versperren de bres; reserve sluit er vanzelf achter aan
 - [ ] **Bestorming:** ladders en takkenbossen voor de Britten, vrijwilligers voorop

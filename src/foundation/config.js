@@ -258,6 +258,9 @@
       // An arrowhead before a corner (fort-bastion-v1): how far it takes up the walls, how long its flanks are and
       // how far its point lies out (px); the corners it fits (radians between the walls).
       bastion:Object.freeze({ label:'Bastion', cost:Object.freeze({ wood:380, iron:40 }), reach:60, gorge:112, flank:60, point:150, sharpest:1.05, bluntest:2.45 }),
+      // The player's guns on a chosen piece of enemy wall (fort-breach-v1): how near a tap must fall, where the gun
+      // stands (share of its range), and how near an enemy draws its fire instead.
+      breach:Object.freeze({ tap:26, stand:0.9, danger:130 }),
       coverRaised:Object.freeze({ damage:0.35, shock:0.3 }),
       // Behind his own wall a man takes this share of a shot that must cross it; an enemy on top takes more.
       coverDepth:56, cover:Object.freeze({ damage:0.45, shock:0.45 }), exposed:1.3,
@@ -267,6 +270,17 @@
       // round worth it, clearance from the wall, and seconds between looks.
       gates:Object.freeze({ before:46, corner:58, ditchBefore:74, ditchCorner:98, clear:20, detour:1400, look:0.4 }),
       shellDamage:45, shellReach:30 }) : null,
+    // Scenario "Verdedig het fort" (fort-scenario-v1): where, half its size, the garrison, and the waves (regiments
+    // of foot with so many men, of horse, and guns; `from`: direction in radians, 0 is east). Seconds, game px.
+    fortScenario: OPEN_MAP ? Object.freeze({ at:Object.freeze({ x:3700, y:2250 }), half:Object.freeze({ x:270, y:210 }),
+      workers:6, garrison:24, relief:20, wood:700, iron:200, prepare:75, pause:50, longest:330, distance:1150, broken:0.15, spent:0.45, idle:30, gone:800, yardMen:5, yardSeconds:10,
+      supply:Object.freeze({ wood:260, iron:80 }),
+      // "Verover het fort" (fort-assault-v1): regiments of the attacker and of the garrison,
+      // seconds until relief, and the least morale of a man over the wall (of all,
+      // once they are so many times stronger).
+      assault:Object.freeze({ distance:830, sight:430, foot:6, men:28, battery:4, garrison:22, guns:1, reserve:2, relief:540, again:240, nerve:45, beaten:3.5, reliefFoot:2, wood:500, iron:100 }),
+      waves:Object.freeze([ { foot:2, men:16 }, { foot:2, men:20, guns:1, from:-0.6 }, { foot:3, men:20, horse:1, from:0.6 }, { foot:3, men:24, guns:2 },
+        { foot:4, men:24, horse:1, guns:2, from:-0.7 }, { foot:5, men:24, guns:3, from:0.7 }, { foot:5, men:28, horse:2, guns:3 }, { foot:7, men:30, horse:2, guns:4 } ].map(Object.freeze)) }) : null,
     // Buildable musketry tower (open map only): range and vision in game px.
     towers: OPEN_MAP ? Object.freeze({ cost:Object.freeze({ wood:260 }), hp:1100, range:240, reload:2.6, shots:2, damage:18,
       vision:420, aiAfter:300, aiMax:2,

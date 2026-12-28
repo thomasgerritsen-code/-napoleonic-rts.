@@ -178,6 +178,16 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
 - **Bastion** (`fort-bastion-v1.js`), tik op een hoek: een pijlpunt met vier schietgaten, twee op het
   veld en twee langs de muur. Het bestaat uit gewone muurstukken en kanonplatforms. Eerst het
   bastion, dan pas de gracht.
+- **Verdedig het fort** (`fort-scenario-v1.js`, `play.html?scenario=verdedig`, knop in het startmenu):
+  een kant-en-klaar fort met garnizoen tegen acht golven (`fortScenario.waves`). Na elke golf komt er
+  hout en ijzer, na elke tweede een vers regiment. Het fort valt als vijf Britten tien seconden alleen
+  op de binnenplaats staan, of als er geen verdediger meer is.
+- **Verover het fort** (`fort-assault-v1.js`, `play.html?scenario=verover`, `fortScenario.assault`): het
+  omgekeerde. Een Brits fort met garnizoen, de poort aan de achterkant; de speler heeft infanterie,
+  ruiters en vier 12-ponders. De reserve in het fort sluit de bres. Na negen minuten komt er ontzet.
+- **Een muur beschieten** (`fort-breach-v1.js`): met een bemand kanon geselecteerd wijst een tik een
+  vijandelijke muur, poort of toren aan. Het kanon rijdt tot binnen bereik en neemt daarna het stuk
+  ernaast. Eigen infanterie die het fort in moet, loopt door de bres (`fort-gates-v1.js`, `foe`).
 - **Belegering** (`siege-v1.js`, `NRTS_CONFIG.ai.siege`): staat het doel van de Britten
   achter een muur, dan wacht hun infanterie buiten schootsafstand terwijl bemande kanonnen
   vanaf 275 px twee stukken muur of de poort kapotschieten, liefst niet onder een toren.
