@@ -79,7 +79,7 @@ test('light mode: horse at the gallop trots until its gallop sheet is in, then g
     const tc = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
     const men = []; for (let i = 0; i < 6; i++) men.push(createUnit('france', 'cavalry', tc.x + 160 + i * 30, tc.y + 80));
     camera.x = tc.x + 230; camera.y = tc.y + 80; window.__riders = men;
-    for (const u of men) { u.chargeStartedAt = elapsed; u.charging = true; u.targetX = u.x + 400; u.targetY = u.y; }
+    for (const u of men) { u.chargeStartedAt = elapsed; u.charging = true; u.chargeTimer = 6; u.targetX = u.x + 400; u.targetY = u.y; }
     window.__ISO_VIEW_V1__.stats().missing = 0;
   });
   // The gallop sheet is fetched once a rider needs it; how long that takes depends on the machine.
