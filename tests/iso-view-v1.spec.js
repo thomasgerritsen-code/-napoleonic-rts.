@@ -1707,3 +1707,27 @@ test('round shot falling in the river throws up spray and rings instead of a cra
   expect(r.later).toEqual({ splashes: 0, craters: 1 });
   expect(errors).toEqual([]);
 });
+
+test('a resting line is not in lockstep: men ground arms and shift weight each in his own time', async ({ page }) => {
+  const errors = await openGame(page, 'test=iso-atease&view=iso');
+  await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().props >= 14 && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const us = [];
+    for (let i = 0; i < 16; i++) { const u = createUnit('france', 'infantry', 900 + i * 16, 1100); u.facing = Math.PI / 4; us.push(u); }
+    window.__restReg = createRegiment('france', us); window.__restIds = us.map(u => u.id);
+    camera.x = 1020; camera.y = 1040; camera.zoom = 2.6;
+  });
+  const sample = () => page.evaluate(() => __restIds.map(id => __ISO_VIEW_V1__.frameOf(id)).map(f => f && f[1] + ':' + f[2]));
+  await page.waitForFunction(() => __restIds.every(id => __ISO_VIEW_V1__.frameOf(id)), null, { timeout: 10_000 });
+  const seen = new Set(), grounded = new Set();
+  for (let k = 0; k < 6; k++) {
+    const fs = await sample();
+    fs.forEach((f, i) => { seen.add(f); if (/^reload_/.test(f)) grounded.add(i); });
+    // At any moment some men stand at order arms and some shoulder arms.
+    const n = fs.filter(f => /^reload_/.test(f)).length;
+    expect(n).toBeGreaterThan(0); expect(n).toBeLessThan(fs.length);
+    await page.waitForTimeout(400);
+  }
+  expect(seen.size).toBeGreaterThanOrEqual(3);
+  expect(errors).toEqual([]);
+});

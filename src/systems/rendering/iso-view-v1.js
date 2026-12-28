@@ -1207,8 +1207,16 @@
     if(u.volleyFireAt>=elapsed&&u.volleyFireAt-elapsed<.45)return[key,(kneel?'kaim_':'aim_')+d,1];
     if (since < 0.42) return [key, 'fire_' + d, Math.min(2, Math.floor(since / 0.14))];
     if (since < 2.1) return [key, 'reload_' + d, Math.min(3, Math.floor((since - 0.42) / 0.42))];
-    if (now - (view.regFire.get(u.regimentId) ?? -99) < 6) return [key, 'aim_' + d, 1];
-    return [key, 'idle_' + d, Math.floor((now * 1000 + u.id * 137) / 500) % 2];
+    const quiet = now - (view.regFire.get(u.regimentId) ?? -99);
+    if (quiet < 6) return [key, 'aim_' + d, 1];
+    // At rest each man keeps his own time: now and then he grounds his musket
+    // beside his foot (order arms) for a few seconds, then shoulders it again,
+    // and his small shifts of weight come at his own pace, not the line's.
+    const h = hash(u.id, 13);
+    if (quiet > 12 && (now / (6 + h * 7) + hash(u.id, 14)) % 1 < .3 + h * .25 && view.atlases[key]?.byAnim.has('reload_' + d)) {
+      view.stats.orderArms++; return [key, 'reload_' + d, 3];
+    }
+    return [key, 'idle_' + d, Math.floor(now / (.8 + h * .9) + hash(u.id, 15) * 2) % 2];
   }
   // Fall: the man's own look and a fall chosen by his id; it plays once and stays.
   // The atlas and fall of a man going down facing d (null for guns and peasants).
@@ -2534,6 +2542,7 @@
     view.frames++;
     if (view.frames % 30 === 1) refreshCrew();
     const st = view.stats; st.drawn = st.sprites = st.workers = st.props = st.houses = st.dressing = st.bridges = st.onBridge = st.stances = st.digging = st.leaning = st.gabions = st.fascines = st.underConstruction = 0;
+    view.stats.orderArms = 0;
     buildingPresentation?.prepare(units,buildings);
     panFix();
     ensureAttackHook();
