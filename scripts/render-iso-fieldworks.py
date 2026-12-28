@@ -83,6 +83,26 @@ def wall(root, seed, height=HEIGHT, coping=True, missing=0.0):
         cut(root, (s * 1.4, s, s), (rnd.uniform(-half, half), rnd.choice((-1, 1)) * (THICK / 2 + rnd.uniform(0.05, 0.14)), s * 0.35), rnd.choice(stone()), rnd, 25)
 
 
+def heavy_wall(root, seed, missing=0.0):
+    """The wall with a sloping foot on both sides and a broad coping of big blocks."""
+    rnd = random.Random(seed)
+    wall(root, seed, HEIGHT + 0.16, False, missing)
+    half, big = PIECE / 2, [M(c, "plaster", 0.95, 1.6) for c in ("#857d70", "#7b7366", "#8f8778")]
+    for side in (-1, 1):
+        for row in range(2):
+            x = -half - (0.22 if row else 0)
+            while x < half - 0.02:
+                w = 0.445
+                a, b = max(x, -half), min(x + w, half)
+                if b - a > 0.05 and rnd.random() >= missing * 0.4:
+                    o = cut(root, (b - a - 0.014, 0.22, 0.36), ((a + b) / 2, side * (THICK / 2 + 0.13 - row * 0.09), 0.17 + row * 0.33), rnd.choice(big), rnd, 0.8)
+                    o.rotation_euler[0] += side * math.radians(14)
+                x += w
+    for w0 in range(2):
+        if rnd.random() >= missing:
+            cut(root, (half - 0.012, THICK + 0.3, 0.17), (-half / 2 + w0 * half, 0, HEIGHT + 0.24), M(("#a69e8c", "#9c9483")[w0], "plaster", 0.95, 1.6), rnd, 0.6)
+
+
 def rubble(root, seed):
     rnd = random.Random(seed)
     for _ in range(26):
@@ -260,6 +280,26 @@ def ring(root, r, z, height, n, mats, rnd, thick=0.3, skip=()):
         o = part("box", (thick, 2 * math.pi * r / n - 0.02, height - 0.018), (math.cos(a) * r, math.sin(a) * r, z), rnd.choice(mats), root, rot=(0, 0, math.degrees(a)), name="stone")
         b = o.modifiers.new("worn", "BEVEL")
         b.width, b.segments = 0.03, 2
+
+
+def strong_tower(root, side, level):
+    """The wall tower with a sloping foot; the third step adds a timber hoarding round the top."""
+    tower(root, side)
+    rnd = random.Random(23)
+    mats = [M(c, "plaster", 0.95, 1.6) for c in ("#857d70", "#7b7366", "#8f8778")]
+    for k in range(3 if level == 2 else 5):
+        ring(root, 1.52 - 0.07 * k, 0.3 * (k + 0.5), 0.3, 13, mats, rnd, 0.3)
+    if level < 3:
+        return
+    dark, timber, slit = M("#4a3320", "planks", 0.8), M("#6b4a2d", "planks", 0.8), M("#16130f", "plain", 0.4)
+    top = 0.27 * round(3.0 / 0.27)
+    for i in range(20):
+        t = 2 * math.pi * i / 20
+        part("box", (0.07, 0.5, 0.92), (math.cos(t) * 1.6, math.sin(t) * 1.6, top + 0.5), timber if i % 2 else dark, root, rot=(0, 0, math.degrees(t)), name="hoarding")
+        if i % 2:
+            part("box", (0.09, 0.1, 0.34), (math.cos(t) * 1.61, math.sin(t) * 1.61, top + 0.6), slit, root, rot=(0, 0, math.degrees(t)), name="loophole")
+        else:
+            stick(root, (math.cos(t) * 1.22, math.sin(t) * 1.22, top - 0.6), (math.cos(t) * 1.58, math.sin(t) * 1.58, top + 0.05), 0.05, 0.05, dark)
 
 
 def tower(root, side=None, height=3.0):
@@ -444,7 +484,7 @@ def struck(root):
         stick(root, (x, y, 0.1), (x + math.cos(a) * 0.8, y + math.sin(a) * 0.8, rnd.uniform(0.15, 0.5)), 0.04, 0.035, wood)
 
 
-SINGLE = {"tower": 0, "yard": 27}      # one heading is enough, turned so many degrees
+SINGLE = {"tower": 0, "tower_fr": 0, "tower_br": 0, "yard": 27}      # one heading is enough, turned so many degrees
 SHEETS = {
     # name: (cell width, cell height, pivot, rows of (frame name, builder))
     "wall": (84, 100, (42, 74), [("a", lambda r: wall(r, 1)), ("b", lambda r: wall(r, 2)), ("worn", lambda r: wall(r, 3, missing=0.5)),
@@ -463,6 +503,9 @@ SHEETS = {
     # Round: one heading serves every wall.
     "tower": (168, 336, (84, 272), [("tower_fr", lambda r: tower(r, "fr")), ("tower_br", lambda r: tower(r, "br")), ("towerlow", lambda r: tower(r, None, 0.8)),
               ("towermid", lambda r: tower(r, None, 2.2)), ("towerruin", tower_ruin)]),
+    "tower_fr": (168, 336, (84, 272), [("tower_fr2", lambda r: strong_tower(r, "fr", 2)), ("tower_fr3", lambda r: strong_tower(r, "fr", 3))]),
+    "tower_br": (168, 336, (84, 272), [("tower_br2", lambda r: strong_tower(r, "br", 2)), ("tower_br3", lambda r: strong_tower(r, "br", 3))]),
+    "heavy": (84, 114, (42, 88), [("heavy", lambda r: heavy_wall(r, 1)), ("heavyworn", lambda r: heavy_wall(r, 3, 0.45)), ("heavypier", lambda r: pier(r, 1.65, 0.9))]),
     "yard": (240, 270, (120, 200), [("magazine", magazine), ("magazinelow", lambda r: magazine(r, 0.45)), ("magazineruin", scorched),
              ("post_fr", lambda r: command(r, "fr")), ("post_br", lambda r: command(r, "br")), ("postlow", command), ("postruin", struck)]),
 }

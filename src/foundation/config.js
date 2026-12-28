@@ -247,6 +247,17 @@
       yard:Object.freeze({
         magazine:Object.freeze({ label:'Kruitmagazijn', cost:Object.freeze({ wood:60, iron:30 }), hp:170, size:64, max:2, reach:320, seconds:4, shell:46, radius:135, damage:190, shock:60, works:380 }),
         post:Object.freeze({ label:'Commandopost', cost:Object.freeze({ wood:80, iron:10 }), hp:420, size:64, max:2, reach:260, morale:1.6 }) }),
+      // Strengthening in steps (fort-strength-v1): stakes to stone, stone to a heavy wall, the wall tower twice.
+      strength:Object.freeze({ reach:34,
+        stone:Object.freeze({ label:'Stenen muur', cost:Object.freeze({ wood:9 }), hp:300, seconds:14 }),
+        wall:Object.freeze([null, Object.freeze({ label:'Muur', hp:300 }),
+          Object.freeze({ label:'Zware muur', cost:Object.freeze({ wood:14, iron:3 }), hp:540, seconds:20, cover:Object.freeze({ damage:0.36, shock:0.36 }) })]),
+        tower:Object.freeze([null, Object.freeze({ label:'Muurtoren', hp:950, range:250, reload:2.6, shots:3, damage:18, vision:380 }),
+          Object.freeze({ label:'Versterkte muurtoren', cost:Object.freeze({ wood:90, iron:40 }), seconds:25, hp:1350, range:270, reload:2.5, shots:4, damage:20, vision:410 }),
+          Object.freeze({ label:'Zware muurtoren', cost:Object.freeze({ wood:130, iron:70 }), seconds:35, hp:1800, range:290, reload:2.4, shots:5, damage:22, vision:440 })]) }),
+      // An arrowhead before a corner (fort-bastion-v1): how far it takes up the walls, how long its flanks are and
+      // how far its point lies out (px); the corners it fits (radians between the walls).
+      bastion:Object.freeze({ label:'Bastion', cost:Object.freeze({ wood:380, iron:40 }), reach:60, gorge:112, flank:60, point:150, sharpest:1.05, bluntest:2.45 }),
       coverRaised:Object.freeze({ damage:0.35, shock:0.3 }),
       // Behind his own wall a man takes this share of a shot that must cross it; an enemy on top takes more.
       coverDepth:56, cover:Object.freeze({ damage:0.45, shock:0.45 }), exposed:1.3,

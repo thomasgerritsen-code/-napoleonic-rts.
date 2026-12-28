@@ -172,6 +172,12 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   320 krijgen elke 4 seconden een kogel (en om de beurt een kartets) tot hun gewone voorraad vol
   is; kapotgeschoten vliegt het de lucht in en raakt alles binnen 135, eigen troepen en muur
   inbegrepen. **Commandopost**: eigen troepen binnen 260 krijgen 1,6 moreel per seconde terug.
+- **Versterken** (`fort-strength-v1.js`), tik of sleep: palissade → steen → zware muur (300 → 540,
+  betere dekking) en de muurtoren in drie niveaus (950/1350/1800, 3/4/5 schoten). Het stuk blijft
+  intussen staan en schieten en houdt zijn schade; een puinhoop begint weer onderaan.
+- **Bastion** (`fort-bastion-v1.js`), tik op een hoek: een pijlpunt met vier schietgaten, twee op het
+  veld en twee langs de muur. Het bestaat uit gewone muurstukken en kanonplatforms. Eerst het
+  bastion, dan pas de gracht.
 - **Belegering** (`siege-v1.js`, `NRTS_CONFIG.ai.siege`): staat het doel van de Britten
   achter een muur, dan wacht hun infanterie buiten schootsafstand terwijl bemande kanonnen
   vanaf 275 px twee stukken muur of de poort kapotschieten, liefst niet onder een toren.

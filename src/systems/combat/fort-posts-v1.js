@@ -261,19 +261,20 @@
   }
 
   // ---- the towers fire ----
+  const levelOf = s => cfg.strength.tower[s.level || 1];
   function towers(dt) {
     for (const s of works()) {
       if (s.type !== 'forttower' || !s.complete || s.ruin || (s.reload = (s.reload ?? 0) - dt) > 0) continue;
-      let enemy = null, bd = cfg.tower.range;
+      const k = levelOf(s); let enemy = null, bd = k.range;
       for (const u of units) { if (u.dead || u.side === s.side) continue; const d = Math.hypot(u.x - s.x, u.y - s.y); if (d < bd && (s.side !== 'france' || isVisibleToFrance(u))) { bd = d; enemy = u; } }
       if (!enemy) { s.reload = 0.4; continue; }
       const a = Math.atan2(enemy.y - s.y, enemy.x - s.x);
-      for (let i = 0; i < cfg.tower.shots; i++) {
-        const b = a + (i - (cfg.tower.shots - 1) / 2) * 0.5, x = s.x + Math.cos(b) * 30, y = s.y + Math.sin(b) * 30;
-        projectiles.push({ x, y, target: enemy, side: s.side, source: combatSourceFor(s), damage: cfg.tower.damage, speed: 410, artillery: false, dead: false });
+      for (let i = 0; i < k.shots; i++) {
+        const b = a + (i - (k.shots - 1) / 2) * 0.5, x = s.x + Math.cos(b) * 30, y = s.y + Math.sin(b) * 30;
+        projectiles.push({ x, y, target: enemy, side: s.side, source: combatSourceFor(s), damage: k.damage, speed: 410, artillery: false, dead: false });
         if (typeof spawnSmoke === 'function') spawnSmoke(x, y, 3); stats.shots++;
       }
-      s.firedAt = elapsed; s.towerFacing = a; stats.volleys++; s.reload = cfg.tower.reload * (0.9 + Math.random() * 0.2);
+      s.firedAt = elapsed; s.towerFacing = a; stats.volleys++; s.reload = k.reload * (0.9 + Math.random() * 0.2);
     }
   }
   let clock = 0;
@@ -289,7 +290,7 @@
     const base = frenchVisionSources;
     frenchVisionSources = function frenchVisionWithFortTowers() { const t = works().filter(s => s.type === 'forttower' && s.side === 'france' && s.complete && !s.ruin); return t.length ? [...base(), ...t] : base(); };
   }
-  if (typeof visionRadius === 'function') { const base = visionRadius; visionRadius = function visionRadiusWithFortTowers(e) { return e?.type === 'forttower' ? cfg.tower.vision : base(e); }; }
+  if (typeof visionRadius === 'function') { const base = visionRadius; visionRadius = function visionRadiusWithFortTowers(e) { return e?.type === 'forttower' ? levelOf(e).vision : base(e); }; }
 
   // ---- from up there one shoots further ----
   const baseUnit = updateUnit;
