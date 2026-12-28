@@ -87,7 +87,7 @@
     else{
       if(!baseline){socket.close(4000,'Missing baseline');return;}
       const state={...message.view.state};
-      for(const key of ['units','buildings','groups','resources']){const rows=new Map(baseline.state[key].map(e=>[e.id,e]));for(const id of state[key].remove)rows.delete(id);for(const e of state[key].put)rows.set(e.id,e);state[key]=[...rows.values()];}
+      for(const key of ['units','buildings','groups','resources','works']){if(!state[key])continue;const rows=new Map((baseline.state[key]||[]).map(e=>[e.id,e]));for(const id of state[key].remove)rows.delete(id);for(const e of state[key].put)rows.set(e.id,e);state[key]=[...rows.values()];}
       baseline={...message.view,state};
     }
     if(baseline.tick<lastTick)return;lastTick=baseline.tick;

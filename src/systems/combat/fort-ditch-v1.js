@@ -75,7 +75,7 @@
   const axis = d => at(d, 0, -d.outer * MID);      // the middle of the wall it was dug before
   function refresh() {
     const works = F.works(); let k = '';
-    for (const s of works) if (s.type === 'fieldditch' || lined(s)) k += s.id + (s.ruin ? 'r' : s.complete ? 'c' : 'b');
+    for (const s of works) if (s.type === 'fieldditch' || lined(s)) k += s.id + s.side[0] + (s.ruin ? 'r' : s.complete ? 'c' : 'b');
     if (k === key) return; key = k;
     list = ditches(); cells.clear(); bridgeList = [];
     const byId = new Map(works.map(s => [s.id, s]));

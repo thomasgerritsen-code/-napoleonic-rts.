@@ -287,7 +287,7 @@
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
   addEventListener('pointerdown', e => {
     if (!mode || e.target !== canvas) return;
-    if (!chosenWorkers().length || online()) { setMode(null); return; }
+    if (!chosenWorkers().length) { setMode(null); return; }
     stop(e);
     if (drag) { drag = null; return; }              // a second finger calls the line off
     if (e.button === 2) { setMode(null); return; }
@@ -296,11 +296,27 @@
   addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) { stop(e); drag.b = point(e); showPlan(); } }, true);
   addEventListener('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
-    stop(e); const { a } = drag, b = point(e); drag = null;
+    stop(e); const { a } = drag, b = drag.b = point(e), plan = online() ? preview() : null; drag = null;
+    if (online()) { sendPlan(a, b, plan); return; }
     if (tools.has(mode)) { if (tools.get(mode).place(a, b)) setMode(null); else buildHintEl.textContent = modeHint(); }
     else if (mode === 'gate') { if (buildGate(b.x, b.y)) setMode(null); }
     else { buildWall(a, b); buildHintEl.textContent = modeHint(); }
   }, true);
+  // ---- in an online match the server builds; what goes there is tool and line ----
+  const REPEATS = new Set(['wall', 'palisade', 'walk', 'ditch', 'abatis', 'cheval', 'strengthen']);
+  function send(tool, a, b) { return root.__ONLINE_MATCH_V1__.send({ type: 'fieldwork', unitIds: chosenWorkers().map(u => u.id), buildingId: null, data: { tool, ax: a.x, ay: a.y, bx: b.x, by: b.y } }); }
+  function sendPlan(a, b, plan) {
+    const problem = mode === 'gate' ? !plan?.gate && 'wijs een stuk muur aan' : plan?.problem;
+    if (problem) { say(`Dat kan hier niet: ${problem}.`); buildHintEl.textContent = modeHint(); return; }
+    if (send(mode, a, b)) say('Bouwopdracht verstuurd.');
+    if (REPEATS.has(mode)) buildHintEl.textContent = modeHint(); else setMode(null);
+  }
+  // The same by command (the server, for the side it has made the local one).
+  function byHand(tool, a, b) {
+    const { wood, iron } = economies.france;
+    if (tool === 'wall') buildWall(a, b); else if (tool === 'gate') buildGate(b.x, b.y); else if (tool === 'repair') repair(); else tools.get(tool)?.place(a, b);
+    return economies.france.wood !== wood || economies.france.iron !== iron;
+  }
   addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) drag = null; }, true);
   addEventListener('keydown', e => { if (mode && e.key === 'Escape') setMode(null); });
   // What is being drawn, for the renderer.
@@ -313,7 +329,6 @@
     b.title = title; return b;
   }
   function refreshButtons() {
-    if (online()) { for (const a of ['build-fieldwall', 'build-fieldgate', 'fieldwork-repair', ...[...tools.values()].map(t => t.action)]) actionsEl.querySelector(`[data-action="${a}"]`)?.remove(); return; }
     const workers = chosenWorkers();
     const wall = button('build-fieldwall', `Muur<br><small>${costText(cfg.wall.cost)} per stuk</small>`, 'Borstwering: sleep een lijn. Soldaten erachter krijgen dekking; vijanden klimmen er langzaam overheen.');
     wall.classList.toggle('active', mode === 'wall'); wall.disabled = !canAfford('france', cfg.wall.cost);
@@ -333,7 +348,7 @@
     const a = b.dataset.action;
     if (a === 'build-fieldwall') toggleMode('wall');
     else if (a === 'build-fieldgate') toggleMode('gate');
-    else if (a === 'fieldwork-repair') repair();
+    else if (a === 'fieldwork-repair') { if (online()) { const c = centroid(chosenWorkers()); send('repair', c, c); } else repair(); }
     else if ([...tools.values()].some(t => t.action === a)) toggleMode([...tools].find(([, t]) => t.action === a)[0]);
     else if (mode && a.startsWith('build-')) setMode(null);
   });
@@ -343,7 +358,7 @@
     resetGame = function resetGameClearingFieldworks(...args) { works.length = 0; if (mode) setMode(null); return base(...args); };
   }
   refreshButtons();
-  const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, corners, preview, planLine, buildWall, buildGate, repair, batter, coverFor, crosses,
+  const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, corners, preview, planLine, buildWall, buildGate, byHand, repair, batter, coverFor, crosses,
     make, distanceTo, barrier, blocked: spotBlocked, gateSpot, takeOut, assign, chosenWorkers, costText, times, online, ext, addTool: (name, t) => { tools.set(name, t); refreshButtons(); }, mode: () => mode, stats: () => ({ ...stats, pieces: works.length, standing: works.filter(stands).length }) });
   // Where the wall turns or stops stands a pier: {x, y, angle}, worked out
   // again only when a piece is added, finished or battered down.

@@ -26,7 +26,7 @@
   let deckKey = '', deckList = [], platformList = [];
   const cells = new Map(), CELL = 64;
   function refresh() {
-    let key = ''; for (const s of works()) if (s.depth || s.type === 'fieldbattery') key += s.id + (s.ruin ? 'r' : s.complete ? 'c' : 'b');
+    let key = ''; for (const s of works()) if (s.depth || s.type === 'fieldbattery') key += s.id + s.side[0] + (s.ruin ? 'r' : s.complete ? 'c' : 'b');
     if (key === deckKey) return;
     deckKey = key;
     platformList = works().filter(s => s.type === 'fieldbattery' && !s.ruin).map(s => ({ id: s.id + 0.5, type: 'platform', side: s.side, ...at(s, 0, s.inner * cfg.battery.offset), angle: s.angle,

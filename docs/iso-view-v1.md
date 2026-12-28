@@ -188,6 +188,9 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
 - **Een muur beschieten** (`fort-breach-v1.js`): met een bemand kanon geselecteerd wijst een tik een
   vijandelijke muur, poort of toren aan. Het kanon rijdt tot binnen bereik en neemt daarna het stuk
   ernaast. Eigen infanterie die het fort in moet, loopt door de bres (`fort-gates-v1.js`, `foe`).
+- **Forten online** (`fieldwork` in `command-protocol.js`): de speler stuurt gereedschap en lijn, de
+  server bouwt (`byHand` in `fieldworks-v1.js`). Muren gaan mee in de momentopname (`works`): die van
+  jezelf altijd, die van de ander alleen in zicht. Bemannen en beschieten gaan als gewone marsorder.
 - **Belegering** (`siege-v1.js`, `NRTS_CONFIG.ai.siege`): staat het doel van de Britten
   achter een muur, dan wacht hun infanterie buiten schootsafstand terwijl bemande kanonnen
   vanaf 275 px twee stukken muur of de poort kapotschieten, liefst niet onder een toren.

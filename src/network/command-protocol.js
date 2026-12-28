@@ -24,6 +24,9 @@
     bayonet: empty, charge: empty, 'artillery-mode': empty,
     gather: d => id(d.resourceId) ? {resourceId:d.resourceId} : null,
     rally: d => finite(d.x) && finite(d.y) ? {x:d.x,y:d.y} : null,
+    // A part of a fort: the tool, and the line it was drawn along (a point twice for a single spot).
+    fieldwork: d => ['wall','gate','repair','palisade','walk','battery','forttower','bastion','ditch','abatis','cheval','fieldmagazine','fieldpost','strengthen'].includes(d.tool) &&
+      [d.ax,d.ay,d.bx,d.by].every(finite) ? {tool:d.tool, ax:d.ax, ay:d.ay, bx:d.bx, by:d.by} : null,
     action: d => ['quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment',
       'defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','crew-gun','farm-assign','resume-construction','skirmish'].includes(d.action) ? {action:d.action} : null
   };
@@ -55,6 +58,10 @@
     if (command.type === 'move' || command.type === 'build' || command.type === 'rally') {
       const bounds = adapter.world();
       if (command.data.x < 0 || command.data.y < 0 || command.data.x > bounds.width || command.data.y > bounds.height) return {ok:false, reason:'outside-world'};
+    }
+    if (command.type === 'fieldwork') {
+      const {width, height} = adapter.world(), {ax, ay, bx, by} = command.data;
+      if (Math.min(ax, ay, bx, by) < 0 || Math.max(ax, bx) > width || Math.max(ay, by) > height) return {ok:false, reason:'outside-world'};
     }
     return {ok:true};
   }
