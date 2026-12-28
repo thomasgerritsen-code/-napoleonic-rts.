@@ -162,7 +162,7 @@
   }
   function batter(s, damage) {
     if (s.ruin) return;
-    s.hp -= damage;
+    s.hp -= damage; s.hitAt = elapsed;
     if (!s.complete) s.construction = Math.max(0.05, s.hp / s.maxHp);
     if (s.hp > 0) return;
     s.hp = 0; s.construction = 0; s.ruin = true; s.complete = true; s.open = false; stats.ruined++;

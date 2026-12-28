@@ -215,7 +215,7 @@
   function ensureHook() {
     if (typeof issueMove !== 'function' || issueMove.fortPostV1) return;
     const base = baseMove = issueMove;
-    const hooked = function issueMoveOntoFort(x, y) { if (orderOnto(x, y)) return; return base(x, y); };
+    const hooked = function issueMoveOntoFort(x, y) { for (const reg of selectedRegiments()) reg.fortLost = null; if (orderOnto(x, y)) return; return base(x, y); };
     Object.assign(hooked, base);      // carry the marks of the hooks below
     hooked.fortPostV1 = true; issueMove = hooked;
   }
@@ -223,7 +223,8 @@
 
   // ---- holding the post ----
   // Driven off by fire, a regiment falls back and rallies (battle-cohesion-v1).
-  // It then takes up its post again, unless the player had other plans.
+  // It then takes up its post again once the guns leave that stretch of wall
+  // alone, unless the player had other plans.
   const FELL_BACK = new Set(['broken', 'withdrawing', 'regrouping', 'threatened', 'reforming']);
   const cohesion = reg => root.__BATTLE_COHESION_V1__?.state?.(reg);
   function comeBack(reg) {
@@ -232,6 +233,7 @@
     if (FELL_BACK.has(s.phase)) { if (s.goal) lost.goal = { x: s.goal.x, y: s.goal.y }; return; }
     const goal = reg.path ? reg.finalTarget : { x: reg.targetX, y: reg.targetY }, deck = deckList.find(d => d.id === lost.deck);
     if (!lost.goal || !goal || Math.hypot(goal.x - lost.goal.x, goal.y - lost.goal.y) > 40 || !deck) { reg.fortLost = null; return; }
+    if (works().some(s => elapsed - (s.hitAt ?? -99) < 10 && Math.hypot(s.x - deck.x, s.y - deck.y) < 130)) return;
     if (units.some(u => !u.dead && !u.routing && u.side !== reg.side && u.type !== 'worker' && Math.hypot(u.x - deck.x, u.y - deck.y) < 130)) return;
     reg.fortLost = null; if (man(reg, deck, lost.origin.x, lost.origin.y)) stats.returned++;
   }
