@@ -18,6 +18,15 @@
   const point = p => p ? {x:p.x,y:p.y,type:p.type,kind:p.kind,dead:!!p.dead} : null;
   const visibleKeys = ['id','kind','side','type','x','y','facing','hp','maxHp','dead','morale','routing',
     'regimentId','troop','chargeTimer','reload','lastFireAt','firedAt','meleeStrikeAt','meleeAction','meleeActionAt','meleeActionUntil','meleeActionFacing','meleeVariant','chargeFallAt','chargeFallUntil','chargeFallFacing','misfiredAt','volleyRank','volleyRanks','volleyFireAt','musketShotAt','musketReload','injuryLevel','bandagedAt','careUntil','attackMode','artilleryMode'];
+  const FORT = () => root.__FIELDWORKS_V1__?.works() || [];
+  const workKeys = ['id','kind','type','side','x','y','w','h','angle','length','depth','size','hp','maxHp','construction','complete','dead','ruin','open',
+    'palisade','level','upgrade','inner','outer','front','wall','filled','hitAt','blown'];
+  // What the parts of a fort work out from the list of pieces, worked out again.
+  function fortsChanged() {
+    if (root.__FORT_POSTS_V1__) root.__FORT_POSTS_V1__.decks();
+    if (root.__FORT_DITCH_V1__) root.__FORT_DITCH_V1__.runs();
+    const G = root.__FORT_GATES_V1__; if (G) for (const side of ['france','britain']) for (const foe of [false,true]) G.net(side,foe);
+  }
   const pick = (obj,keys) => Object.fromEntries(keys.filter(k => scalar(obj[k])).map(k => [k,obj[k]]));
 
   if (root.__NRTS_SERVER__) {
@@ -35,7 +44,7 @@
     function apply(side,command) {
       if(gameOver)return false;
       const swap = side === 'britain';
-      const sideEntities=()=>[...units,...buildings,...regiments,...(root.__REGIMENT_ORDERS_V1__?.trenches()||[])];
+      const sideEntities=()=>[...units,...buildings,...regiments,...FORT(),...(root.__REGIMENT_ORDERS_V1__?.trenches()||[])];
       const before = swap ? sideEntities() : [];
       const queueLength = command.buildingId ? buildings.find(b=>b.id===command.buildingId)?.queue.length : 0;
       const buildingCount=buildings.length,groupCount=regiments.length;
@@ -47,6 +56,7 @@
         [economies.france,economies.britain]=[economies.britain,economies.france];
         root.__VISION_EPOCH__=(root.__VISION_EPOCH__||0)+1;
       }
+      if(swap&&FORT().length)fortsChanged();
       root.__NRTS_COMMAND_SIDE__=side;
       try {
         const result=root.__COMMAND_GATEWAY_V1__.applyAuthorized(command);
@@ -61,6 +71,7 @@
           for(const r of regiments.slice(groupCount))r.name=r.name?.replace(/^Franse /,'Britse ').replace(/^Frans /,'Brits ');
           [economies.france,economies.britain]=[economies.britain,economies.france];
           root.__VISION_EPOCH__=(root.__VISION_EPOCH__||0)+1;
+          if(FORT().length)fortsChanged();
         }
         root.__NRTS_COMMAND_SIDE__=null;
       }
@@ -72,7 +83,8 @@
       // A snapshot is synchronous: sight ranges and positions do not change
       // while it is built. Reuse each watcher's range and each entity's result
       // only within this snapshot; the next side/tick gets fresh visibility.
-      const watchers=[...units.filter(u=>!u.dead&&u.side===side),...buildings.filter(b=>!b.dead&&b.complete&&b.side===side)]
+      const watchers=[...units.filter(u=>!u.dead&&u.side===side),...buildings.filter(b=>!b.dead&&b.complete&&b.side===side),
+        ...FORT().filter(s=>s.type==='forttower'&&s.complete&&!s.ruin&&s.side===side)]
         .map(w=>({x:w.x,y:w.y,r2:visionRadius(w)**2}));
       const seen=new Map();
       const canSee=e=>{
@@ -106,6 +118,7 @@
       const resourceViews=resources.map(r=>({...copyScalars(r),amount:canSee(r)?r.amount:r.maxAmount,dead:canSee(r)?r.dead:false}));
       const shots=projectiles.filter(p=>canSee(p)).map(p=>({...copyScalars(p),side:side==='britain'?flip(p.side):p.side,target:canSee(p.target||p)?point(p.target):null}));
       const trenches=(root.__REGIMENT_ORDERS_V1__?.trenches()||[]).filter(canSee).map(t=>({...viewSide(copyScalars(t)),...(t.upgrade?{upgrade:pick(t.upgrade,['to','progress'])}:{})}));
+      const works=FORT().filter(canSee).map(s=>viewSide(s.side===side?copyScalars(s):pick(s,workKeys)));
       const wounded=(root.__MEDICS_V1__?.wounded()||[]).filter(canSee).map(w=>({...viewSide(copyScalars(w)),u:viewSide(pick(w.u,visibleKeys))}));
       const woundedById=new Map(wounded.map(w=>[w.id,w]));
       const teams=(root.__MEDICS_V1__?.teams()||[]).filter(canSee).map(t=>({...viewSide(copyScalars(t)),target:woundedById.get(t.target?.id)||null}));
@@ -116,7 +129,7 @@
       let winner=battle?.result?.winner||null;
       if(gameOver&&!winner){const alive=s=>buildings.some(b=>!b.dead&&b.side===s&&b.type==='towncenter')||units.some(u=>!u.dead&&u.side===s&&u.type!=='worker');winner=alive('france')?'france':alive('britain')?'britain':'draw';}
       return {elapsed,world:{...WORLD},economy:{...economies[side]},units:unitViews,buildings:buildingViews,groups,
-        resources:resourceViews,projectiles:shots,trenches,wounded,teams,animals,grenades,deaths:[...deaths.values()].filter(d=>canSee(d.u)).map(d=>d.u.id),weather:root.__WEATHER_V1__?.state(),territories:root.__TERRITORIES__?.state(),battle,gameOver,winner};
+        resources:resourceViews,projectiles:shots,trenches,works,wounded,teams,animals,grenades,deaths:[...deaths.values()].filter(d=>canSee(d.u)).map(d=>d.u.id),weather:root.__WEATHER_V1__?.state(),territories:root.__TERRITORIES__?.state(),battle,gameOver,winner};
     }
     const authority=root.NRTS_MATCH_AUTHORITY.create({unit:id=>units.find(u=>u.id===id),building:id=>buildings.find(b=>b.id===id),world:()=>WORLD,
       apply,step:dt=>{for(let i=0;i<3&&!gameOver;i++)update(dt/3);},snapshotFor},{hz:20});
@@ -163,6 +176,7 @@
     const deadIds=new Set(s.deaths);for(const u of units)if(deadIds.has(u.id))u.dead=true;
     for(const u of units)positions.set(u.id,{x:u.x,y:u.y,facing:u.facing});
     reconcile(units,s.units);reconcile(buildings,s.buildings);reconcile(regiments,s.groups);reconcile(resources,s.resources);
+    if(root.__FIELDWORKS_V1__){const had=FORT().length;reconcile(FORT(),s.works||[]);if(had||FORT().length)fortsChanged();}
     targets.clear();for(const u of s.units)targets.set(u.id,u);
     projectiles.splice(0,projectiles.length,...s.projectiles);particles.length=0;
     const trenches=root.__REGIMENT_ORDERS_V1__?.trenches();if(trenches)trenches.splice(0,trenches.length,...s.trenches);
@@ -211,7 +225,7 @@
   function reset(){
     initial=true;receivedAt=serverElapsed=snapshotTime=0;
     positions.clear();targets.clear();remoteWounds.length=remoteTeams.length=0;remoteWoundById.clear();
-    units.length=buildings.length=regiments.length=resources.length=projectiles.length=particles.length=0;
+    units.length=buildings.length=regiments.length=resources.length=projectiles.length=particles.length=0;FORT().length=0;
     selectedUnits.clear();selectedBuilding=null;buildMode=null;keys.clear();elapsed=0;gameOver=false;
     root.__BATTLE__?.resetRemote();
     root.NRTS?.events?.emit?.('game:reset',{previousElapsed:0,previousUnitCount:0,previousRegimentCount:0});

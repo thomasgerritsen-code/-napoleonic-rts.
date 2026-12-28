@@ -14,7 +14,7 @@
   const stats = { ordered: 0, down: 0 }, say = text => { statusEl.textContent = text; }, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const gunOf = reg => regimentMembers(reg).find(u => u.type === 'artillery' && !u.dead);
   const reach = gun => TYPES.artillery.range * (root.NRTS_CONFIG.troops?.kinds?.[gun.troop]?.range || 1);
-  const marks = s => s.side !== 'france' && !s.ruin && (F.barrier(s) || s.type === 'fieldmagazine') && isVisibleToFrance(s);
+  const target = (s, side) => s.side !== side && !s.ruin && (F.barrier(s) || s.type === 'fieldmagazine'), marks = s => target(s, 'france') && isVisibleToFrance(s);
   function pick(x, y) { let best = null, bd = cfg.tap; for (const s of F.works()) if (marks(s)) { const d = F.distanceTo(s, x, y); if (d < bd) { bd = d; best = s; } } return best; }
   const nameOf = s => ({ fieldwall: 'de muur', fieldgate: 'de poort', forttower: 'de toren', fieldbattery: 'het schietgat', fieldmagazine: 'het kruitmagazijn' })[s.type] || 'het werk';
 
@@ -33,11 +33,12 @@
   }
   // The guns that would take a tap here as an order, and at what.
   function wants(x, y) {
-    if (F.online() || gameOver || !F.works().some(marks)) return null;
+    if (gameOver || !F.works().some(marks)) return null;
     const guns = selectedRegiments().filter(r => r.side === 'france' && !r.destroyed && r.kind === 'artillery'), s = guns.length ? pick(x, y) : null;
     return s ? { guns, s } : null;
   }
-  function order(x, y) { const w = wants(x, y); return !!w && bombard(w.guns, w.s) > 0 ? w : false; }
+  // In an online match the server lays the guns: there the tap goes out as an ordinary move.
+  function order(x, y) { const w = F.online() ? null : wants(x, y); return !!w && bombard(w.guns, w.s) > 0 ? w : false; }
   const forget = () => { for (const reg of selectedRegiments()) reg.wallMark = null; };
   function ensureHook() {
     if (typeof issueMove !== 'function' || issueMove.fortBreachV1) return;
@@ -55,20 +56,20 @@
   issueMoveWithFacingV06 = function issueFacingForgetsMark(...args) { forget(); return baseFacing(...args); };
 
   // The next piece: beside the one that fell, in the same line.
-  function nextTo(s) {
+  function nextTo(s, side) {
     const turn = q => { const d = Math.abs(q.angle - s.angle) % Math.PI; return Math.min(d, Math.PI - d); };
-    return F.works().find(q => q !== s && marks(q) && q.type === 'fieldwall' && turn(q) < 0.2 && F.ends(q).some(p => F.ends(s).some(e => dist(p, e) < 12))) || null;
+    return F.works().find(q => q !== s && target(q, side) && q.type === 'fieldwall' && turn(q) < 0.2 && F.ends(q).some(p => F.ends(s).some(e => dist(p, e) < 12))) || null;
   }
   function markOf(reg) {
     const m = reg?.wallMark; if (!m) return null;
     const s = F.works().find(q => q.id === m.id); if (s && !s.ruin) return s;
-    const next = s && m.more > 0 ? nextTo(s) : null; if (next) { reg.wallMark = { id: next.id, more: m.more - 1 }; return next; }
-    reg.wallMark = null; stats.down++; if (s) say(s.type === 'fieldwall' || s.type === 'fieldgate' ? 'De weg naar binnen is open!' : `${nameOf(s)[0].toUpperCase()}${nameOf(s).slice(1)} is kapotgeschoten!`);
+    const next = s && m.more > 0 ? nextTo(s, reg.side) : null; if (next) { reg.wallMark = { id: next.id, more: m.more - 1 }; return next; }
+    reg.wallMark = null; stats.down++; if (s && reg.side === 'france') say(s.type === 'fieldwall' || s.type === 'fieldgate' ? 'De weg naar binnen is open!' : `${nameOf(s)[0].toUpperCase()}${nameOf(s).slice(1)} is kapotgeschoten!`);
     return null;
   }
   const baseNearest = nearestEnemyEntity;
   nearestEnemyEntity = function nearestOrMarkedWall(unit, range) {
-    if (unit?.type !== 'artillery' || unit.side !== 'france') return baseNearest(unit, range);
+    if (unit?.type !== 'artillery') return baseNearest(unit, range);
     const reg = getRegiment(unit.regimentId), s = markOf(reg); if (!s) return baseNearest(unit, range);
     // On the way there it does not stop for targets farther off.
     const close = baseNearest(unit, Math.min(range, cfg.danger)); if (close?.kind === 'unit') return close;
