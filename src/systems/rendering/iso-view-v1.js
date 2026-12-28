@@ -912,6 +912,7 @@
     }
   });
   let detailRelief = null;
+  const marks = global.__FIELD_MARKS_V1__;
   function drawGroundDetail(g = ctx) {
     view.stats.groundDetailDraws = 0;
     if (!assetState.ready || !detailed() || z() < .85) return;
@@ -1358,21 +1359,20 @@
       const age = elapsed - c.t; if (age < 0 || age > 60) continue;
       const X = sx(c.x), Y = gy(c.x, c.y); if (X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 40) continue;
       const r = 0.75 * PPM * z(), a = Math.min(1, (60 - age) / 20);
-      ctx.fillStyle = `rgba(30,24,18,${0.5 * a})`; ctx.beginPath(); ctx.ellipse(X, Y, r, r * SQ, 0, 0, 7); ctx.fill();
+      marks.scorch(ctx, X, Y, r * 1.2, a, hash(c.x, c.y));
     }
   }
   // Blood seeping out under a fallen man: a dark pool that spreads over a few seconds.
   // ---- small hand-drawn pieces as sprites, for the WebGL scene ----
-  // A pool of blood (two turned ovals), a berry and a rock, drawn once on one
-  // sheet - the ovals at 16 turns - and laid by the graphics chip at any size
-  // and opacity. Only the WebGL scene uses them; the canvas keeps its paths.
+  // A pool of blood (field-marks-v1, at 16 turns), a berry and a rock, drawn once on one
+  // sheet and laid by the graphics chip at any size and opacity. The berry and
+  // the rock only in the WebGL scene; the canvas keeps its paths.
   const handSheet = (() => {
     const N = 16, S = 64, c = document.createElement('canvas'); c.width = S * N; c.height = S * 3;
     const g = c.getContext('2d');
     for (let i = 0; i < N; i++) {
       const a = i / N * Math.PI;
-      g.fillStyle = 'rgb(92,10,8)'; g.beginPath(); g.ellipse(S * i + S / 2, S / 2, 30, 30 * SQ * 0.9, a, 0, 7); g.fill();
-      g.fillStyle = 'rgb(55,4,4)'; g.beginPath(); g.ellipse(S * i + S / 2, S * 1.5, 30, 30 * SQ, a, 0, 7); g.fill();
+      marks.blood(g, S * i + S / 2, S / 2, 30, a, false, i); marks.blood(g, S * i + S / 2, S * 1.5, 30, a, true, i);
     }
     g.fillStyle = '#8c1f2a'; g.beginPath(); g.arc(S / 2, S * 2.5, 30, 0, 7); g.fill();
     // A rock at s = 24 (drawRock's shapes), its foot at (S + 28, 2S + 36).
@@ -1396,9 +1396,7 @@
   function bloodPool(X, Y, age, seed) {
     const g = Math.min(1, Math.max(0, age) / BLOOD_SPREAD), r = (0.25 + 0.4 * g) * PPM * z() * (0.85 + seed * 0.3);
     const ox = (seed - 0.5) * 0.5 * PPM * z();
-    if (glHand()) { sheetOval(0, X + ox, Y, r, seed * 2, 0.55 + 0.25 * g); if (g > 0) sheetOval(1, X + ox * 0.8, Y, r * 0.55, seed * 2, 0.5 * g); return; }
-    ctx.fillStyle = `rgba(92,10,8,${0.55 + 0.25 * g})`; ctx.beginPath(); ctx.ellipse(X + ox, Y, r, r * SQ * 0.9, seed * 2, 0, 7); ctx.fill();
-    ctx.fillStyle = `rgba(55,4,4,${0.5 * g})`; ctx.beginPath(); ctx.ellipse(X + ox * 0.8, Y, r * 0.55, r * 0.55 * SQ, seed * 2, 0, 7); ctx.fill();
+    sheetOval(0, X + ox, Y, r, seed * 2, 0.42 + 0.22 * g); if (g > 0) sheetOval(1, X + ox * 0.8, Y, r * 0.62, seed * 2, 0.5 * g);
   }
 
   // ---- props for buildings and resources ----
@@ -2034,8 +2032,7 @@
         continue;
       }
       const r = 0.9 * PPM * z(), a = Math.min(1, (90 - age) / 30);
-      ctx.fillStyle = `rgba(52,40,28,${0.55 * a})`; ctx.beginPath(); ctx.ellipse(X, Y, r, r * SQ, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = `rgba(28,22,15,${0.6 * a})`; ctx.beginPath(); ctx.ellipse(X, Y, r * 0.55, r * 0.55 * SQ, 0, 0, 7); ctx.fill();
+      marks.crater(ctx, X, Y, r, a, hash(c.x, c.y));
       if (age < 0.9) {
         // Earth thrown up, and the ball skipping on along its line.
         ctx.fillStyle = `rgba(120,96,62,${0.8 * (1 - age / 0.9)})`;
@@ -2503,7 +2500,9 @@
       try {
         groundG.setTransform(dpr, 0, 0, dpr, 0, 0); groundG.globalAlpha = 1; groundG.globalCompositeOperation = 'source-over';
         drawTerrain(groundG); groundG.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawGroundDetail(groundG); drawSeasonGround(groundG); drawWetTint(groundG);
+        drawGroundDetail(groundG);
+        if (view.ground && z() > .8) marks.grain(groundG, sx(0), sy(0), z(), W, H, Math.min(1, (z() - .8) / .4) * (1 - (seasonState()?.snow || 0) * .85));
+        drawSeasonGround(groundG); drawWetTint(groundG);
       } finally { frameWidth = oldW; frameHeight = oldH; }
       groundBake = { key, x: camera.x, y: camera.y, incomplete: view.groundIncomplete };
       view.stats.groundBakes = (view.stats.groundBakes || 0) + 1;
@@ -2681,8 +2680,7 @@
     drawRanges();
     drawSelection();
     drawOrders(t);
-    ctx.fillStyle = 'rgba(70,110,230,.38)'; ctx.fill(rings.france);
-    ctx.fillStyle = 'rgba(225,60,50,.38)'; ctx.fill(rings.britain);
+    ctx.fillStyle = 'rgba(58,92,190,.26)'; ctx.fill(rings.france); ctx.fillStyle = 'rgba(190,52,42,.26)'; ctx.fill(rings.britain);
     list.sort((p, q) => p.y - q.y);
     const men = list.filter(d => d.unit), covered = new Set();
     // The men by screen cell, for the see-through test: a crown or roof looks
@@ -3250,12 +3248,10 @@
       const m = regimentMembers(reg).filter(u => !u.dead); if (!m.length) continue;
       if (reg.side === 'britain' && typeof isVisibleToFrance === 'function' && !m.some(u => isVisibleToFrance(u))) continue;
       const info = D.regimentMorale(reg); if (!info) continue;
-      const c = centroid(m), X = sx(c.x), Y = gy(c.x, c.y) - 2.4 * LIFT * PPM * z() - (reg.defend ? 34 : 14);
+      const c = centroid(m), X = sx(c.x), Y = gy(c.x, c.y) - 2.4 * LIFT * PPM * z() - (reg.defend ? 46 : 14);
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 40) continue;
-      const w = 34 + 6 * Math.min(2, z()), h = 5, f = Math.max(0, Math.min(1, info.morale / 100));
-      ctx.fillStyle = 'rgba(15,13,10,.75)'; ctx.fillRect(X - w / 2 - 1.5, Y - 1.5, w + 3, h + 3);
-      ctx.fillStyle = `hsl(${Math.round(f * 115)},70%,${42 + f * 8}%)`; ctx.fillRect(X - w / 2, Y, w * f, h);
-      ctx.strokeStyle = reg.side === 'france' ? 'rgba(120,150,235,.9)' : 'rgba(230,110,100,.9)'; ctx.lineWidth = 1; ctx.strokeRect(X - w / 2 - 1.5, Y - 1.5, w + 3, h + 3);
+      const w = 34 + 6 * Math.min(2, z()), h = 6, f = Math.max(0, Math.min(1, info.morale / 100));
+      marks.plaque(ctx, X, Y, w, h, f, reg.side);
       ctx.font = '600 13px "NRTS Icons",Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       if (info.routing >= 0.5) { ctx.fillStyle = '#fff'; ctx.fillText('🏳', X, Y - 2); }
       else if (info.wavering) { ctx.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ff5a45' : '#ffd0c8'; ctx.font = '700 14px Georgia,serif'; ctx.fillText('!', X, Y - 1); }

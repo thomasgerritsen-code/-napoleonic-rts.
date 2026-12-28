@@ -25,7 +25,7 @@
     return { x: s.wx + (s.driftX || 0) + Math.cos(s.facing || 0) * jet + (s.curlX || 0) * curl,
       y: s.wy + (s.driftY || 0) + Math.sin(s.facing || 0) * jet + (s.curlY || 0) * curl,
       height: s.h + swell * 1.35, radius: s.size * (.7 + swell * 1.2) + age * .35,
-      opacity: Math.pow(1 - age, 1.15) * .4, stretch: 1 + swell * .32 };
+      opacity: Math.pow(1 - age, 1.15) * .54, stretch: 1 + swell * .32 };
   }
   const CELL = 384, RASTER = .5, PAD = 22;
   function groundSamples(tx, ty, describe) {
