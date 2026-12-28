@@ -225,6 +225,11 @@
     fieldworks: OPEN_MAP ? Object.freeze({ pieceLength:30, thickness:9, snap:26, gateReach:40, maxPieces:160, repairReach:500,
       wall:Object.freeze({ label:'Muur', cost:Object.freeze({ wood:12 }), hp:300 }),
       gate:Object.freeze({ label:'Poort', cost:Object.freeze({ wood:60, iron:10 }), hp:420 }),
+      // Behind the wall (fort-posts-v1): a raised walkway, a platform for one gun, a wall tower.
+      walk:Object.freeze({ label:'Weergang', cost:Object.freeze({ wood:8 }), hp:220, depth:36, offset:24, height:0.65, range:1.2 }),
+      battery:Object.freeze({ label:'Kanonplatform', cost:Object.freeze({ wood:70, iron:10 }), hp:400, depth:58, offset:35, height:0.5, range:1.15 }),
+      tower:Object.freeze({ label:'Muurtoren', cost:Object.freeze({ wood:110, iron:30 }), hp:950, size:52, spacing:90, range:250, reload:2.6, shots:3, damage:18, vision:380 }),
+      coverRaised:Object.freeze({ damage:0.35, shock:0.3 }),
       // Behind his own wall a man takes this share of a shot that must cross it; an enemy on top takes more.
       coverDepth:56, cover:Object.freeze({ damage:0.45, shock:0.45 }), exposed:1.3,
       // Pace while climbing over: own men, the enemy, horses and guns.

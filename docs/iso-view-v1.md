@@ -146,6 +146,12 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   een muur vertraagt (vijand sterker dan eigen troepen, paard en kanon het meest) en
   breekt een charge. Kanonnen schieten bressen; *Herstel muur* bouwt ze weer op. Nog
   niet in online partijen, en de Britse computer bouwt ze nog niet.
+- **Bezetting van een fort** (`fort-posts-v1.js`): *Weergang* is een verhoging achter de
+  muur (tik aan de binnenkant voor het hele rechte stuk). Infanterie die je erheen stuurt
+  verdeelt zich langs de borstwering, ook de hoek om; bereik × 1,2 en 35% schade van
+  schoten over de muur. *Kanonplatform* vervangt twee stukken muur door een schietgat met
+  dek voor één bemand kanon (bereik × 1,15). *Muurtoren* komt op een hoek, einde of naad
+  en vuurt vanzelf. Een post vervalt zodra het regiment een ander bevel krijgt.
 - **Loopgraven**: een ingegraven regiment in linie begint 3 seconden later een loopgraaf
   te graven langs zijn front (ongeveer 25 seconden, onder vijandelijk vuur binnen
   ~12 m ruim twee keer zo lang). De hele lijn wordt meteen uitgezet en wordt

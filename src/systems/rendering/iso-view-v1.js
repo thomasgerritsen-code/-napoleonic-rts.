@@ -2549,7 +2549,7 @@
     view.frames++;
     if (view.frames % 30 === 1) refreshCrew();
     const st = view.stats; st.drawn = st.sprites = st.workers = st.props = st.houses = st.dressing = st.bridges = st.onBridge = st.stances = st.digging = st.leaning = st.gabions = st.fascines = st.underConstruction = 0;
-    view.stats.fieldworks = view.stats.orderArms = view.stats.lookingRound = view.stats.pacing = 0;
+    view.stats.fieldworks = view.stats.onWalls = view.stats.orderArms = view.stats.lookingRound = view.stats.pacing = 0;
     buildingPresentation?.prepare(units,buildings);
     panFix();
     ensureAttackHook();
@@ -2621,7 +2621,10 @@
       // from the fire-step, so he stands a little lower there: chest over the crest.
       const step = m.parapet ? (Math.sin(sunk.facing) > 0.3 ? FIRE_STEP_NEAR : FIRE_STEP) : TRENCH_SINK;
       const X = sx(wx), depth = sunk ? step * Math.min(1, sunk.progress) : 0;
-      const up = deck ? deck.h * LIFT * z() : sunk ? -depth * PPM * LIFT * z() : 0, Y = gy(wx, wy) - up;
+      // Up on the walkway of a fort, or on a gun platform: a step up, not a jump.
+      m.stand = (m.stand || 0) + ((global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
+      if (m.stand > 1) st.onWalls++;
+      const up = deck ? deck.h * LIFT * z() : sunk ? -depth * PPM * LIFT * z() : m.stand * LIFT * z(), Y = gy(wx, wy) - up;
       const lift = (u.type === 'cavalry' ? 1.6 : u.type === 'artillery' ? 0.5 : 0.9) * LIFT * PPM * z();
       if (deck) st.onBridge++;
       // Men in a trench: with the bank on the near side (enemy to the south)
@@ -2677,7 +2680,7 @@
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
       const art = global.__FIELDWORKS_ART_V1__, seen = [];
       art?.load(ASSETS + 'iso/fieldworks/', loadImage);
-      for (const s of [...global.__FIELDWORKS_V1__.works(), ...global.__FIELDWORKS_V1__.corners()]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
+      for (const s of [...global.__FIELDWORKS_V1__.works(), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_POSTS_V1__?.platforms() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
       art?.shadows(ctx, seen, artView());
     }
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
@@ -2795,7 +2798,7 @@
     let best = null, bd = reach;
     for (const u of units) {
       if (u.dead) continue;
-      const lift = ((u.type === 'cavalry' ? 1.6 : u.type === 'artillery' ? 0.5 : 0.9) * PPM + (deckAt(u.x, u.y)?.h || 0)) * LIFT * z();
+      const lift = ((u.type === 'cavalry' ? 1.6 : u.type === 'artillery' ? 0.5 : 0.9) * PPM + (deckAt(u.x, u.y)?.h || view.info.get(u.id)?.stand || 0)) * LIFT * z();
       const d = Math.hypot(sx(u.x) - px, gy(u.x, u.y) - lift - py);
       if (d < bd) { best = u; bd = d; }
     }
@@ -3203,7 +3206,11 @@
     const X = sx(s.x), Y = gy(s.x, s.y), art = global.__FIELDWORKS_ART_V1__;
     if (!art || X < -60 || X > innerWidth + 60 || Y < -60 || Y > innerHeight + 100) return null;
     if (s.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(s)) return null;
-    return { gpu: true, y: s.y, draw: () => { if (art.draw(drawScenery, s, artView()) && s.type !== 'pier') view.stats.fieldworks++; } };
+    // The smoke of a wall tower's volley, from its parapet.
+    if (s.type === 'forttower' && s.firedAt) towerSmoke({ ...s, w: s.length, h: s.length }, null, 3.4 / 6.3 * PPM * z() / SPRITE_PPM);
+    // A deck lies under everyone who stands on it.
+    const key = s.depth ? s.y - (Math.abs(Math.cos(s.angle)) * s.depth + Math.abs(Math.sin(s.angle)) * s.length) / 2 + 1 : s.y;
+    return { gpu: true, y: key, draw: () => { if (art.draw(drawScenery, s, artView()) && s.type !== 'pier' && s.type !== 'platform') view.stats.fieldworks++; } };
   }
   // Gabions (wicker baskets of earth) in a row along the inside of the
   // parapet, gaps between them for the muskets; on a parapet running across

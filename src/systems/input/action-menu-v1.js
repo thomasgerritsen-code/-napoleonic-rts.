@@ -37,7 +37,7 @@
   // standing orders), then the finer ones.
   const RANK = { line: 1, column: 2, square: 3, skirmish: 4, 'rotate-left': 6, 'rotate-right': 7, halt: 1, bayonet: 2, charge: 2, 'artillery-mode': 3,
     'defend-stance': 4, 'trench-upgrade': 5, 'create-cavalry-regiment': 0, 'quick-cavalry-stable': 0, 'train-cavalry-missing': 1, 'create-regiment': 1, 'quick-regiment': 0, 'reinforce-regiment': 2, 'quick-regiment-barracks': 5, 'train-missing': 6, 'auto-regiment': 7, 'set-rally': 9, 'farm-assign': 1, 'resume-construction': 2,
-    'build-house': 1, 'build-farm': 2, 'build-barracks': 3, 'build-tower': 4, 'build-fieldwall': 4, 'build-fieldgate': 4, 'build-stable': 5, 'build-foundry': 6 };
+    'build-house': 1, 'build-farm': 2, 'build-barracks': 3, 'build-tower': 4, 'build-fieldwall': 4, 'build-fieldgate': 4, 'build-fieldwalk': 4, 'build-forttower': 4, 'build-fieldbattery': 4, 'build-stable': 5, 'build-foundry': 6 };
   const rank = el => 10 + (RANK[el.dataset.formation || el.dataset.action] ?? (el.dataset.action?.startsWith('train-') ? 0 : 8));
   function context() {
     const sel = [...selectedUnits].filter(u => !u.dead && u.side === 'france');
@@ -100,6 +100,9 @@
     .actions.menu-v1 button[data-action="build-tower"]::before{content:"🗼"}
     .actions.menu-v1 button[data-action="build-fieldwall"]::before{content:"🧱"}
     .actions.menu-v1 button[data-action="build-fieldgate"]::before{content:"🚪"}
+    .actions.menu-v1 button[data-action="build-fieldwalk"]::before{content:"🪜"}
+    .actions.menu-v1 button[data-action="build-forttower"]::before{content:"🏰"}
+    .actions.menu-v1 button[data-action="build-fieldbattery"]::before{content:"🎯"}
     .actions.menu-v1 button[data-action="fieldwork-repair"]::before{content:"🔨"}
     .actions.menu-v1 button[data-action="build-hospital"]::before{content:"⛺"}
     .actions.menu-v1 button[data-action="build-stable"]::before{content:"🐎"}

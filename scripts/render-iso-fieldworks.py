@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Sprites for the fort parts (src/systems/combat/fieldworks-v1.js): a field-stone
-wall in short pieces, a timber gate between stone piers and a corner pier, with
+wall in short pieces, a timber gate between stone piers, a corner pier, the
+walkway behind a wall, a gun platform with its embrasure and a wall tower, with
 the camera, sun and materials of the other isometric props.
 
     python3 scripts/render-iso-fieldworks.py [--samples 96] [--out DIR]
@@ -30,6 +31,7 @@ HEADINGS = 32
 GAME_PPM = 22.5                       # game pixels per metre (iso-view-v1)
 PIECE, THICK, HEIGHT = 30 / GAME_PPM, 0.5, 1.15
 GATE = 60 / GAME_PPM
+WALK_DEPTH, WALK_HIGH, GUN_DEPTH, GUN_HIGH = 36 / GAME_PPM, 0.65, 58 / GAME_PPM, 0.5
 
 
 def M(color, pattern="wall", rough=0.9, scale=1.0, alt=None, metal=0.0):
@@ -113,18 +115,122 @@ def gate(root, opened=False, leaves=True):
                 part("box", (reach * 0.94, 0.03, 0.09), (-side * reach / 2, y, z), iron, hinge, name="strap")
 
 
+def deck(root, length, depth, height, seed, done=1.0):
+    """A timber deck on posts over packed earth; `done` < 1: still being laid."""
+    rnd = random.Random(seed)
+    post, planks = M("#5a4630", "bark", 0.95), [M(c, "planks", 0.9, alt=a) for c, a in (("#8a6c4b", "#73593c"), ("#7a6243", "#644f35"), ("#937a59", "#7b6447"))]
+    earth = M("#7a6444", "dirt", 0.95, alt="#66523a")
+    fill = height - 0.12 if done >= 1 else height * done
+    part("box", (length - 0.02, depth - 0.16, fill), (0, 0, fill / 2), earth, root, name="earth")
+    for y in (-depth / 2 + 0.05, depth / 2 - 0.05):
+        for x in (-length / 2 + 0.1, 0, length / 2 - 0.1):
+            part("box", (0.11, 0.11, height + 0.02), (x, y, height / 2), post, root, name="post")
+        if done >= 1:
+            for i in range(3):
+                part("box", (length, 0.05, height / 3 - 0.02), (0, y, height * (i + 0.5) / 3), planks[(i + seed) % 3], root, name="board")
+    n = max(3, round(length / 0.22))
+    for i in range(n if done >= 1 else n // 3):
+        part("box", (length / n - 0.014, depth + 0.04 + rnd.uniform(-0.04, 0.04), 0.06), (-length / 2 + length * (i + 0.5) / n, 0, height - 0.03), planks[rnd.randrange(3)], root, name="plank")
+
+
+def embrasure(root, done=True):
+    """Two pieces of wall with a gap in the crest for the muzzle, lined with timber."""
+    rnd, half, gap, sill = random.Random(11), GATE / 2, 0.52, 0.5
+    if not done:
+        courses(root, -half, half, THICK, 0.42, rnd)
+        return
+    timber = M("#6b4a2d", "planks", 0.8)
+    courses(root, -half, half, THICK, sill, rnd)
+    for side in (-1, 1):
+        a, b = sorted((side * gap, side * half))
+        r = empty("merlon", root, (0, 0, sill))
+        courses(r, a, b, THICK + 0.06, HEIGHT - sill + 0.08, rnd)
+        x = a
+        for w in ((b - a) / 2, (b - a) / 2):
+            cut(root, (w - 0.012, THICK + 0.2, 0.13), (x + w / 2, 0, HEIGHT + 0.14), M("#a69e8c", "plaster", 0.95, 1.6), rnd, 1.0)
+            x += w
+        part("box", (0.07, THICK + 0.16, HEIGHT - sill + 0.02), (side * (gap - 0.02), 0, (HEIGHT + sill) / 2), timber, root, name="cheek")
+    part("box", (gap * 2, THICK + 0.14, 0.07), (0, 0, sill + 0.03), timber, root, name="sill")
+
+
+def ring(root, r, z, height, n, mats, rnd, thick=0.3, skip=()):
+    """One course of stones round a tower."""
+    for i in range(n):
+        if i in skip:
+            continue
+        a = 2 * math.pi * (i + 0.5 * (round(z / height) % 2)) / n
+        o = part("box", (thick, 2 * math.pi * r / n - 0.02, height - 0.018), (math.cos(a) * r, math.sin(a) * r, z), rnd.choice(mats), root, rot=(0, 0, math.degrees(a)), name="stone")
+        b = o.modifiers.new("worn", "BEVEL")
+        b.width, b.segments = 0.03, 2
+
+
+def tower(root, side=None, height=3.0):
+    """A round wall tower: loopholes, a jettied parapet, a shingle cap and the flag."""
+    rnd, mats, slit = random.Random(21), stone(), M("#16130f", "plain", 0.4)
+    dark, timber = M("#3b2717", "planks", 0.8), M("#6b4a2d", "planks", 0.8)
+    rows = round(height / 0.27)
+    for k in range(rows):
+        ring(root, 1.24 - 0.13 * k / 11, 0.27 * (k + 0.5), 0.27, 17, mats, rnd)
+    part("cyl", (1.18, 0.27 * rows - 0.04, 1.06), (0, 0, 0.27 * rows / 2 - 0.02), M("#6f685d", "plaster", 0.95), root, segments=24, name="core")
+    if side is None:
+        return
+    for a in range(0, 360, 45):
+        t = math.radians(a)
+        part("box", (0.1, 0.13, 0.62), (math.cos(t) * 1.33, math.sin(t) * 1.33, 1.75), slit, root, rot=(0, 0, a), name="loophole")
+    top = 0.27 * rows
+    for i in range(16):
+        t = 2 * math.pi * i / 16
+        part("box", (0.5, 0.13, 0.2), (math.cos(t) * 1.3, math.sin(t) * 1.3, top + 0.02), dark, root, rot=(0, 0, math.degrees(t)), name="corbel")
+    part("cyl", (1.52, 0.12), (0, 0, top + 0.16), timber, root, segments=24, name="floor")
+    for k in range(3):
+        # Gaps in the parapet to fire through.
+        ring(root, 1.4, top + 0.36 + 0.27 * k, 0.27, 20, mats, rnd, 0.24, skip=range(0, 20, 4) if k == 2 else ())
+    for i in range(6):
+        t = 2 * math.pi * (i + 0.5) / 6
+        part("box", (0.12, 0.12, 1.6), (math.cos(t) * 1.2, math.sin(t) * 1.2, top + 1.0), dark, root, rot=(0, 0, math.degrees(t)), name="post")
+    part("cyl", (1.14, 1.0), (0, 0, top + 0.75), slit, root, segments=20, name="shade")
+    part("cyl", (1.78, 1.35, 0.05), (0, 0, top + 2.4), M("#55504a", "slate", 0.8), root, segments=20, smooth=False, name="roof")
+    z = top + 3.05
+    part("cyl", (0.035, 1.5, 0.03), (0, 0, z + 0.7), M("#d8d2c4", "plain", 0.5), root, name="pole")
+    fw, fh, fz = 0.95, 0.62, z + 1.1
+    if side == "fr":
+        for i, c in enumerate(("#24315c", "#efeee8", "#b02a2e")):
+            part("box", (fw / 3, 0.04, fh), (fw / 6 + i * fw / 3, 0, fz), M(c, "cloth", 0.9), root, name="stripe")
+    else:
+        part("box", (fw, 0.03, fh), (fw / 2, 0, fz), M("#22336b", "cloth", 0.9), root, name="flag")
+        for a in (33, -33):
+            part("box", (1.08, 0.04, 0.09), (fw / 2, 0, fz), M("#f2efe6", "cloth"), root, rot=(0, a, 0), name="saltire")
+        for size, c, d in (((fw, 0.05, 0.17), "#f2efe6", 0), ((0.17, 0.05, fh), "#f2efe6", 0), ((fw, 0.06, 0.09), "#c0282d", 0), ((0.09, 0.06, fh), "#c0282d", 0)):
+            part("box", size, (fw / 2, 0, fz), M(c, "cloth"), root, name="cross")
+
+
+def tower_ruin(root):
+    tower(root, None, 1.1)
+    rnd = random.Random(31)
+    for _ in range(46):
+        s, a, d = rnd.uniform(0.12, 0.32), rnd.uniform(0, 6.283), rnd.uniform(0.2, 1.75)
+        cut(root, (s * 1.5, s, s * 0.8), (math.cos(a) * d, math.sin(a) * d, (1.15 if d < 1.05 else max(0.05, 1.9 - d) * 0.35) + rnd.uniform(0, 0.12)), rnd.choice(stone()), rnd, 40)
+
+
 SHEETS = {
     # name: (cell width, cell height, pivot, rows of (frame name, builder))
     "wall": (84, 100, (42, 74), [("a", lambda r: wall(r, 1)), ("b", lambda r: wall(r, 2)), ("worn", lambda r: wall(r, 3, missing=0.5)),
              ("mid", lambda r: wall(r, 4, HEIGHT * 0.62, False)), ("low", lambda r: wall(r, 5, HEIGHT * 0.28, False)), ("rubble", lambda r: rubble(r, 6)),
              ("pier", lambda r: pier(r))]),
     "gate": (144, 172, (72, 126), [("closed", lambda r: gate(r)), ("open", lambda r: gate(r, True)), ("posts", lambda r: gate(r, leaves=False))]),
+    "walk": (84, 100, (42, 64), [("walk", lambda r: deck(r, PIECE, WALK_DEPTH, WALK_HIGH, 1)), ("walklow", lambda r: deck(r, PIECE, WALK_DEPTH, WALK_HIGH, 2, 0.5))]),
+    "battery": (160, 136, (80, 82), [("battery", lambda r: embrasure(r)), ("batterylow", lambda r: embrasure(r, False)),
+                ("platform", lambda r: deck(r, GATE, GUN_DEPTH, GUN_HIGH, 3)), ("platformlow", lambda r: deck(r, GATE, GUN_DEPTH, GUN_HIGH, 4, 0.5))]),
+    # Round: one heading serves every wall.
+    "tower": (168, 336, (84, 272), [("tower_fr", lambda r: tower(r, "fr")), ("tower_br", lambda r: tower(r, "br")), ("towerlow", lambda r: tower(r, None, 0.8)),
+              ("towermid", lambda r: tower(r, None, 2.2)), ("towerruin", tower_ruin)]),
 }
 
 
 def render_sheet(name: str, out: Path, samples: int) -> dict:
     cw, ch, pivot, rows = SHEETS[name]
-    cols = 32 if name == "wall" else 16
+    headings = 1 if name == "tower" else HEADINGS
+    cols = len(rows) if name == "tower" else 32 if cw < 100 else 16
     bpy.ops.wm.read_factory_settings(use_empty=True)
     setup_render(samples)
     ppm, frames, line = SPRITE_PX_PER_M, {}, 0
@@ -137,14 +243,14 @@ def render_sheet(name: str, out: Path, samples: int) -> dict:
         for o in set(bpy.data.objects) - before:
             model.objects.link(o)
             scene.objects.unlink(o)
-        for h in range(HEADINGS):
-            c, r = h % cols, line + h // cols
+        for h in range(headings):
+            c, r = (len(frames) - 1, 0) if headings == 1 else (h % cols, line + h // cols)
             # A cell down the sheet is a step towards the camera on the ground.
             copy = empty(f"{frame}{h}", None, (c * cw / ppm, -r * ch / ppm * 2, 0), rot=(0, 0, -180 * h / HEADINGS))
             copy.instance_type, copy.instance_collection = "COLLECTION", model
             frames[frame].append([c * cw, r * ch])
-        line += math.ceil(HEADINGS / cols)
-    w, h = cols * cw, line * ch
+        line += math.ceil(headings / cols) if headings > 1 else 0
+    w, h = cols * cw, max(1, line) * ch
     camera(w, h, ppm, pivot)
     png = out / f"{name}.png"
     bpy.context.scene.render.filepath = str(png)
@@ -160,12 +266,15 @@ def render_sheet(name: str, out: Path, samples: int) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="graphics-lab/assets/iso/fieldworks")
+    ap.add_argument("--only", nargs="*", choices=list(SHEETS))
     ap.add_argument("--samples", type=int, default=96)
     a = ap.parse_args()
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    sheets = {n: render_sheet(n, out, a.samples) for n in SHEETS}
-    (out / "fieldworks.json").write_text(json.dumps({"headings": HEADINGS, "pxPerM": round(SPRITE_PX_PER_M, 4),
+    path = out / "fieldworks.json"
+    sheets = json.loads(path.read_text())["sheets"] if a.only and path.exists() else {}
+    sheets.update({n: render_sheet(n, out, a.samples) for n in a.only or SHEETS})
+    path.write_text(json.dumps({"headings": HEADINGS, "pxPerM": round(SPRITE_PX_PER_M, 4),
         "source": "scripts/render-iso-fieldworks.py (Blender, original procedural models)", "sheets": sheets}) + "\n")
     return 0
 
