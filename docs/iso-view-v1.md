@@ -136,9 +136,11 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   In de iso-weergave staat er een schild boven het regiment: open terwijl het zich
   ingraaft, gevuld zodra het ingegraven is. De Britse commandant graaft zijn regimenten
   in zolang hij verdedigt of hergroepeert.
-- **Fortdelen** (`fieldworks-v1.js`, tekening in `fieldworks-art-v1.js`, getallen in
+- **Fortdelen** (`fieldworks-v1.js`, tekening in `fieldworks-art-v1.js`, beelden uit
+  `scripts/render-iso-fieldworks.py` (zelfde Blender-studio als huizen en torens), getallen in
   `NRTS_CONFIG.fieldworks`): met boeren geselecteerd *Muur* kiezen en een lijn slepen;
-  lijnen sluiten op elkaar aan. *Poort* vervangt twee stukken muur. Elk stuk van zo'n
+  lijnen sluiten op elkaar aan. Op een helling buigt elk stuk met de grond mee.
+  *Poort* vervangt twee stukken muur. Elk stuk van zo'n
   30 px heeft eigen sterkte. Wie achter zijn eigen muur staat krijgt 45% van een schot
   dat de muur kruist (niet van houwitsers en granaten). Niemand kan opgesloten raken:
   een muur vertraagt (vijand sterker dan eigen troepen, paard en kanon het meest) en

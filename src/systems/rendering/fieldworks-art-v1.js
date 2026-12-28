@@ -1,70 +1,86 @@
 'use strict';
-// Drawing of the fieldworks (fieldworks-v1) in the 2.5D view: a field-stone
-// wall with an earth foot, a timber gate, rubble, and the line being dragged.
-// All procedural, no picture to load. `v` is the view: at(wx, wy, metres up)
-// gives a screen point, zoom the scale, hash a fixed 0..1 number.
+// Drawing of the fieldworks (fieldworks-v1) in the 2.5D view. The stones come
+// from the same Blender studio as the houses, bridges and towers
+// (scripts/render-iso-fieldworks.py); the sheets load when the first wall is
+// planned. `v` is the view: at(wx, wy, metres up) gives a screen point, zoom
+// the scale, scale(pxPerM) the size of a sprite.
 (function installFieldworksArt(root) {
-  const HALF = 6, WALL = 1.25, GATE = 2.5;
+  const HALF = 6, SUN = 0.345 * 22.5;   // px of shadow per metre of height, to the lower right
+  const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6 };
+  let set = null, loading = null;
   function poly(g, pts, fill) { g.fillStyle = fill; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
-  // Corners of a block along the piece: u from..to (px along), v (px across), up in metres.
-  function block(g, s, v, u0, u1, half, low, high, tones) {
-    const c = Math.cos(s.angle), n = Math.sin(s.angle), at = (u, w, h) => v.at(s.x + c * u - n * w, s.y + n * u + c * w, h);
-    // The long side and the end that face the viewer (the south).
-    const side = c >= 0 ? half : -half, end = n >= 0 ? u1 : u0;
-    poly(g, [at(end, -half, low), at(end, half, low), at(end, half, high), at(end, -half, high)], tones[1]);
-    poly(g, [at(u0, side, low), at(u1, side, low), at(u1, side, high), at(u0, side, high)], tones[0]);
-    poly(g, [at(u0, -half, high), at(u1, -half, high), at(u1, half, high), at(u0, half, high)], tones[2]);
-    return { at, side };
+  function load(dir, loadImage) {
+    return loading ||= fetch(dir + 'fieldworks.json').then(r => r.json()).then(m => Promise.all(Object.values(m.sheets).map(q => loadImage(dir + q.image).then(image => { q.image = image; }))).then(() => { set = m; }))
+      .catch(e => { console.warn('fieldworks', e); setTimeout(() => { loading = null; }, 5000); });
   }
-  const STONE = ['#8d8371', '#766c5c', '#b5aa92'], TIMBER = ['#74522f', '#5f4225', '#94703f'];
-  function wall(g, s, v) {
-    const L = s.length / 2, worn = s.complete ? 1 - s.hp / s.maxHp : 0, up = WALL * Math.max(0.12, s.complete ? 1 - worn * 0.35 : s.construction);
-    // Bank of earth along the foot.
-    const c = Math.cos(s.angle), n = Math.sin(s.angle), foot = (u, w) => v.at(s.x + c * u - n * w, s.y + n * u + c * w, 0);
-    poly(g, [foot(-L, -HALF - 4), foot(L, -HALF - 4), foot(L, HALF + 4), foot(-L, HALF + 4)], 'rgba(96,78,50,.75)');
-    const { at, side } = block(g, s, v, -L, L, HALF, 0, up, STONE);
-    if (v.zoom < 0.7) return;
-    // Courses of stone, staggered; the same stones every frame.
-    g.strokeStyle = 'rgba(52,45,35,.55)'; g.lineWidth = Math.max(0.6, 0.7 * v.zoom); g.beginPath();
-    for (let row = 1; row < 3; row++) { const a = at(-L, side, up * row / 3), b = at(L, side, up * row / 3); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) {
-      const u = -L + (i + 0.5 * (row % 2) + 0.25 + v.hash(s.id * 5 + row, i) * 0.35) * s.length / 4; if (u > L) continue;
-      const a = at(u, side, up * row / 3), b = at(u, side, up * (row + 1) / 3); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]);
-    }
-    g.stroke();
-    // Knocked about: dark gaps in the crest.
-    for (let i = 0; i < Math.floor(worn * 5); i++) {
-      const u = (v.hash(s.id, i + 11) - 0.5) * s.length * 0.8, a = at(u - 3, side, up), b = at(u + 3, side, up), d = at(u, side, up * 0.55);
-      poly(g, [a, b, d], '#4d4436');
-    }
+  function frameOf(s) {
+    if (s.type === 'pier') return ['wall', 'pier'];
+    if (s.ruin) return ['wall', 'rubble'];
+    if (s.type === 'fieldgate') return ['gate', !s.complete && s.construction < 0.6 ? 'posts' : s.open ? 'open' : 'closed'];
+    if (!s.complete) return ['wall', s.construction < 0.4 ? 'low' : s.construction < 0.8 ? 'mid' : 'a'];
+    return ['wall', s.hp < s.maxHp * 0.6 ? 'worn' : (s.id * 7 >> 2) % 3 ? 'a' : 'b'];
   }
-  function gate(g, s, v) {
-    const L = s.length / 2, up = GATE * Math.max(0.12, s.complete ? 1 : s.construction), post = 4.5;
-    const c = Math.cos(s.angle), n = Math.sin(s.angle), at = (u, w, h) => v.at(s.x + c * u - n * w, s.y + n * u + c * w, h);
-    // Farther post first, so the nearer one covers the door.
-    const posts = n >= 0 ? [[-L, -L + post * 2], [L - post * 2, L]] : [[L - post * 2, L], [-L, -L + post * 2]];
-    block(g, s, v, posts[0][0], posts[0][1], HALF + 1, 0, up, STONE);
-    if (s.complete || s.construction > 0.6) for (const e of [-1, 1]) {
-      // Two leaves, swung inwards when the gate stands open.
-      const hinge = e * (L - post * 2), reach = L - post * 2, far = s.open ? [hinge, -reach] : [0, 0], high = up * 0.8;
-      poly(g, [at(hinge, 0, 0), at(far[0], far[1], 0), at(far[0], far[1], high), at(hinge, 0, high)], TIMBER[e < 0 ? 0 : 1]);
-      if (v.zoom < 0.7) continue;
-      g.strokeStyle = 'rgba(40,26,12,.7)'; g.lineWidth = Math.max(0.6, 0.8 * v.zoom); g.beginPath();
-      for (let i = 1; i < 4; i++) { const u = hinge + (far[0] - hinge) * i / 4, w = far[1] * i / 4, a = at(u, w, 0), b = at(u, w, high); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
-      for (const q of [0.25, 0.75]) { const a = at(hinge, 0, high * q), b = at(far[0], far[1], high * q); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
-      g.stroke();
+  // On a slope a piece bends with the ground, so it meets its neighbours
+  // without a step: every column of the sprite is shifted by the ground under
+  // it. The top is stretched from its far to its near edge; the face below
+  // keeps its height. Ground does not move, so each piece is bent once.
+  const TOP = { a: 1.27, b: 1.27, worn: 1.27, mid: 0.71, low: 0.32, closed: 2.14, open: 2.14, posts: 1.14, rubble: 0.1 }, PPM = 22.5;
+  const bent = new WeakMap(), stats = { bent: 0 };
+  function bend(s, sheet, frame, fx, fy, v, ppm) {
+    const [a, b] = [-0.5, 0.5].map(e => v.rise(s.x + Math.cos(s.angle) * s.length * e, s.y + Math.sin(s.angle) * s.length * e)), mid = v.rise(s.x, s.y);
+    if (Math.max(Math.abs(a - mid), Math.abs(b - mid)) < 0.3) return null;
+    const key = frame + fx + ':' + fy + ':' + s.x + ':' + s.y, old = bent.get(s);
+    if (old?.key === key) return old;
+    const n = set.headings, angle = Math.round(s.angle / Math.PI * n) / n * Math.PI, c = Math.cos(angle), q = Math.sin(angle), k = ppm / PPM;
+    const L = s.length / 2 + 1, W = s.type === 'fieldgate' ? 8.5 : 7.5, pad = Math.ceil(Math.max(Math.abs(a - mid), Math.abs(b - mid)) * k) + 4;
+    const canvas = document.createElement('canvas'); canvas.width = sheet.w; canvas.height = sheet.h + pad * 2;
+    const g = canvas.getContext('2d'), top = TOP[frame] * 0.866 * ppm, cx = Math.abs(c) * L + Math.abs(q) * W;
+    // Ground offset (sprite pixels, up) below a point of the footprint.
+    const shift = (x, y) => { const u = Math.max(-L, Math.min(L, x * c + y * q)); return (v.rise(s.x + c * u, s.y + q * u) - mid) * k; };
+    for (let col = 0; col < sheet.w; col++) {
+      const x = Math.max(-cx + 0.01, Math.min(cx - 0.01, (col + 0.5 - sheet.pivot.x) / k));
+      // The stretch of ground (far y0 to near y1) the piece covers in this column.
+      let y0 = -1e9, y1 = 1e9;
+      for (const [along, across, half] of [[c, q, L], [-q, c, W]]) {
+        if (Math.abs(across) < 1e-6) continue;
+        const p = (-half - x * along) / across, r = (half - x * along) / across; y0 = Math.max(y0, Math.min(p, r)); y1 = Math.min(y1, Math.max(p, r));
+      }
+      if (y1 < y0) y0 = y1 = (y0 + y1) / 2;
+      const far = shift(x, y0), near = shift(x, y1), r0 = Math.max(0, Math.floor(sheet.pivot.y + y0 * 0.5 * k - top) - 3), r1 = Math.min(sheet.h, Math.max(r0 + 1, Math.round(sheet.pivot.y + y1 * 0.5 * k - top)));
+      if (r0) g.drawImage(sheet.image, fx + col, fy, 1, r0, col, pad - far, 1, r0);
+      const from = r0 + pad - far, to = r1 + pad - near;
+      if (to > from) g.drawImage(sheet.image, fx + col, fy + r0, 1, r1 - r0, col, from, 1, to - from + 0.5);
+      if (r1 < sheet.h) g.drawImage(sheet.image, fx + col, fy + r1, 1, sheet.h - r1, col, to, 1, sheet.h - r1);
     }
-    block(g, s, v, posts[1][0], posts[1][1], HALF + 1, 0, up, STONE);
-    if (s.complete) block(g, s, v, -L, L, 3, up, up + 0.22, TIMBER);
+    const made = { key, canvas, pad }; bent.set(s, made); stats.bent++; return made;
   }
-  function rubble(g, s, v) {
-    const c = Math.cos(s.angle), n = Math.sin(s.angle);
-    for (let i = 0; i < 9; i++) {
-      const u = (v.hash(s.id, i) - 0.5) * s.length, w = (v.hash(i, s.id + 3) - 0.5) * 26, [x, y] = v.at(s.x + c * u - n * w, s.y + n * u + c * w, 0), r = (1.8 + v.hash(s.id + i, 5) * 2.6) * v.zoom;
-      g.fillStyle = i % 3 ? '#857b69' : '#5d5344'; g.beginPath(); g.ellipse(x, y - r * 0.4, r, r * 0.7, i, 0, 7); g.fill();
+  // `paint(image, sx, sy, sw, sh, dx, dy, dw, dh)`: the view's own sprite painter.
+  function draw(paint, s, v) {
+    if (!set) return false;
+    const [name, frame] = frameOf(s), sheet = set.sheets[name], n = set.headings;
+    const [fx, fy] = sheet.frames[frame][((Math.round(s.angle / Math.PI * n) % n) + n) % n], k = v.scale(set.pxPerM), [x, y] = v.at(s.x, s.y, 0);
+    const slope = s.type === 'pier' ? null : bend(s, sheet, frame, fx, fy, v, set.pxPerM);
+    if (slope) { const h = sheet.h + slope.pad * 2; paint(slope.canvas, 0, 0, sheet.w, h, x - sheet.pivot.x * k, y - (sheet.pivot.y + slope.pad) * k, sheet.w * k, h * k); return true; }
+    paint(sheet.image, fx, fy, sheet.w, sheet.h, x - sheet.pivot.x * k, y - sheet.pivot.y * k, sheet.w * k, sheet.h * k);
+    return true;
+  }
+  // One shadow for all of them together, so joints do not darken twice.
+  function shadows(g, list, v) {
+    if (!set || !list.length) return;
+    g.fillStyle = 'rgba(16,20,10,.42)'; g.beginPath();
+    for (const s of list) {
+      const c = Math.cos(s.angle), n = Math.sin(s.angle), L = s.length / 2 + 1, W = s.type === 'pier' ? 8 : HALF, up = s.ruin ? 0.25 : (HEIGHT[s.type] || 1) * (s.complete ? 1 : Math.max(0.2, s.construction)), d = up * SUN, pts = [];
+      for (const [u, w] of [[-L, -W], [L, -W], [L, W], [-L, W]]) { const x = s.x + c * u - n * w, y = s.y + n * u + c * w; pts.push([x, y], [x + d, y + d]); }
+      hull(pts).forEach((p, i) => { const q = v.at(p[0], p[1], 0); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+      g.closePath();
     }
+    g.fill();
   }
-  const draw = (g, s, v) => (s.ruin ? rubble : s.type === 'fieldgate' ? gate : wall)(g, s, v);
+  function hull(pts) {
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const half = list => { const h = []; for (const p of list) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+    return [...half(pts), ...half([...pts].reverse())];
+  }
   // The line under the finger: green where it can be built, red where not.
   function preview(g, p, v) {
     if (!p) return;
@@ -75,5 +91,5 @@
       poly(g, [at(-L, -HALF), at(L, -HALF), at(L, HALF), at(-L, HALF)], bad ? 'rgba(214,60,44,.6)' : 'rgba(120,205,96,.6)');
     }
   }
-  root.__FIELDWORKS_ART_V1__ = Object.freeze({ draw, preview });
+  root.__FIELDWORKS_ART_V1__ = Object.freeze({ load, draw, shadows, preview, ready: () => !!set, stats: () => ({ ...stats }) });
 })(window);

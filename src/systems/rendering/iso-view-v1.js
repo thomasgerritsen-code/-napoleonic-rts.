@@ -2674,7 +2674,12 @@
     for (const b of buildings) { const d = buildingDrawable(b); if (d) list.push(d); }
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
-    for (const s of global.__FIELDWORKS_V1__?.works() || []) { const d = fieldworkDrawable(s); if (d) list.push(d); }
+    if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
+      const art = global.__FIELDWORKS_ART_V1__, seen = [];
+      art?.load(ASSETS + 'iso/fieldworks/', loadImage);
+      for (const s of [...global.__FIELDWORKS_V1__.works(), ...global.__FIELDWORKS_V1__.corners()]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
+      art?.shadows(ctx, seen, artView());
+    }
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing();
     for (const it of view.dressing || []) { const d = dressingDrawable(it); if (d) list.push(d); }
@@ -3193,12 +3198,12 @@
     } };
   }
   // Walls and gates of a fort (fieldworks-v1), drawn by fieldworks-art-v1.
-  const artView = () => ({ at: (wx, wy, up) => [sx(wx), gy(wx, wy) - up * LIFT * PPM * z()], zoom: z(), hash });
+  const artView = () => ({ rise: (wx, wy) => heightPx(wx, wy) * LIFT, scale: ppm => PPM * z() / ppm, at: (wx, wy, up) => [sx(wx), gy(wx, wy) - up * LIFT * PPM * z()], zoom: z(), hash });
   function fieldworkDrawable(s) {
     const X = sx(s.x), Y = gy(s.x, s.y), art = global.__FIELDWORKS_ART_V1__;
     if (!art || X < -60 || X > innerWidth + 60 || Y < -60 || Y > innerHeight + 100) return null;
     if (s.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(s)) return null;
-    return { y: s.y, draw: () => { art.draw(ctx, s, artView()); view.stats.fieldworks++; } };
+    return { gpu: true, y: s.y, draw: () => { if (art.draw(drawScenery, s, artView()) && s.type !== 'pier') view.stats.fieldworks++; } };
   }
   // Gabions (wicker baskets of earth) in a row along the inside of the
   // parapet, gaps between them for the muskets; on a parapet running across

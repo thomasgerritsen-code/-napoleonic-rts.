@@ -66,7 +66,7 @@
   }
   function planLine(a, b) {
     a = snap(a); b = snap(b);
-    const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.round(d / cfg.pieceLength)), angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / cfg.pieceLength - .15)), angle = Math.atan2(b.y - a.y, b.x - a.x);
     const plan = { a, b, angle, pieces: [], cost: times(cfg.wall.cost, n), problem: null };
     if (d < cfg.pieceLength * 0.6) { plan.problem = 'sleep een langere lijn'; return plan; }
     const own = works.filter(s => s.side === 'france').length;
@@ -322,8 +322,25 @@
     resetGame = function resetGameClearingFieldworks(...args) { works.length = 0; if (mode) setMode(null); return base(...args); };
   }
   refreshButtons();
-  const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, preview, planLine, buildWall, buildGate, repair, batter, coverFor,
+  const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, corners, preview, planLine, buildWall, buildGate, repair, batter, coverFor,
     make, mode: () => mode, stats: () => ({ ...stats, pieces: works.length, standing: works.filter(stands).length }) });
+  // Where the wall turns or stops stands a pier: {x, y, angle}, worked out
+  // again only when a piece is added, finished or battered down.
+  let cornerKey = '', cornerList = [];
+  function corners() {
+    let key = ''; for (const s of works) key += s.id + (s.ruin ? 'r' : s.complete ? 'c' : 'b');
+    if (key === cornerKey) return cornerList;
+    cornerKey = key; const spots = [];
+    for (const s of works) for (const e of ends(s)) {
+      let spot = spots.find(q => q.side === s.side && Math.hypot(q.x - e.x, q.y - e.y) < 10);
+      if (!spot) spots.push(spot = { side: s.side, x: e.x, y: e.y, of: [] });
+      spot.of.push(s);
+    }
+    const turn = (a, b) => { const d = Math.abs(a - b) % Math.PI; return Math.min(d, Math.PI - d); };
+    cornerList = spots.filter(q => q.of.every(s => s.complete && !s.ruin && s.type === 'fieldwall') && (q.of.length === 1 || q.of.some(s => turn(s.angle, q.of[0].angle) > .3)))
+      .map((q, i) => ({ id: i, type: 'pier', side: q.side, x: q.x, y: q.y + .5, angle: q.of[0].angle, length: 16, hp: 1, maxHp: 1, construction: 1, complete: true }));
+    return cornerList;
+  }
   root.__FIELDWORKS_V1__ = api;
   root.NRTS?.subsystems?.register?.('fieldworks-v1', api, { phase: 'combat', legacyBridge: false,
     responsibility: 'fort parts: breast-high walls dragged as a line, gates, cover, passage, battering and repair' });
