@@ -23,9 +23,10 @@ from mathutils import Euler, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from infantry_atlas_png import read_rgba, write_rgba  # noqa: E402
+import iso_building_kit as kit  # noqa: E402
 from iso_building_kit import (chimney, clutter, door, gable_roof, house, ivy, quoins, slope,  # noqa: E402,F401
                               weathered, windows)
-from iso_foliage import broadleaf, bush as foliage_bush, conifer, leaves, limb  # noqa: E402
+from iso_foliage import broadleaf, bush as foliage_bush, conifer, leaves, limb, stalks  # noqa: E402
 from iso_blender_common import (RIGHT, SPRITE_PX_PER_M, camera, empty, material, part,  # noqa: E402
                                 prism, screen_up, setup_render, shadow_catcher)
 
@@ -58,60 +59,120 @@ def flag(root, x, y, colors, union=False):
 def build_barracks(root, side):
     w, d, h = 15.0, 7.0, 6.6
     french = side == "fr"
-    wall = "#d9cfb6" if french else "#9c4c38"
-    house(root, w, d, h, wall, "#58606c", roof_pat="slate", roof_h=3.0,
-          wall_pat="plaster" if french else "wall", chimneys=(-4.5, 4.5))
-    if not french:
-        for x in (-w / 2, w / 2):
-            part("box", (0.5, d + 0.1, h - 0.7), (x, 0, 0.7 + (h - 0.7) / 2), M("#cfc6b0", "wall", scale=2), root, name="quoin")
-    part("box", (w + 0.1, d + 0.1, 0.25), (0, 0, 3.6), M("#cfc6b0", "plain", 0.8), root, name="cornice")
-    windows(root, w, d, (2.3, 4.9), 6, shutters="#3f5a46" if french else None)
-    door(root, 0, -d / 2 - 0.05, 1.6, 2.4)
-    flag(root, 0, -d / 2 - 1.3, ("#24315c", "#efeee8", "#b02a2e"), union=not french)
+    if french:
+        house(root, w, d, h, "#ddd2b8", "#5a636e", roof_pat="slate", roof_h=3.2, chimneys=(-4.6, 4.6), hip=2.6, corners=True, bare=0.06)
+    else:
+        house(root, w, d, h, "#93503f", "#5a636e", roof_pat="slate", roof_h=3.2, wall_pat="wall", chimneys=(-4.6, 4.6), hip=2.6, corners=True)
+    pale = M("#cfc4aa", "plaster", 0.9)
+    part("box", (w + 0.18, d + 0.18, 0.2), (0, 0, 3.6), pale, root, name="string")
+    part("box", (w + 0.3, d + 0.3, 0.26), (0, 0, h - 0.15), pale, root, name="cornice")
+    shut = "#4a6552" if french else None
+    for y, s in ((-d / 2, -1), (d / 2, 1)):
+        for x in (-6.4, -4.4, -2.6, 2.6, 4.4, 6.4):
+            for z in (2.1, 4.95):
+                kit._window(root, x, y, z, 0, s, "#ece5d4", shut)
+        kit._window(root, 0, y, 4.95, 0, s, "#ece5d4", None, w=1.0, h=1.5)
+    for sx in (-1, 1):
+        for y in (-1.8, 0.0, 1.8):
+            for z in (2.1, 4.95):
+                kit._window(root, sx * w / 2, y, z, sx, 0, "#ece5d4", None, w=0.75, h=1.15)
+    # The middle bay steps forward a little under a pediment, with the clock.
+    part("box", (3.7, 0.35, h - 0.3), (0, -d / 2 - 0.12, 0.3 + (h - 0.3) / 2), M("#e4dac2" if french else "#a86552", "plaster", 0.92), root, name="bay")
+    door(root, 0, -d / 2 - 0.3, 1.7, 2.5)
+    kit._window(root, 0, -d / 2 - 0.3, 4.95, 0, -1, "#ece5d4", None, w=1.0, h=1.5)
+    front_y = -d / 2 - 0.42
+    kit.poly(root, [(-2.1, front_y, h - 0.02), (2.1, front_y, h - 0.02), (0, front_y, h + 1.35), (-2.1, 0, h - 0.02), (2.1, 0, h - 0.02), (0, 0, h + 1.35)],
+             [(0, 1, 2), (1, 4, 5, 2), (3, 0, 2, 5)], pale, "pediment")
+    kit.gable_roof(root, 4.5, 3.6, h + 0.04, 1.42, "#5a636e", "slate", seed=5, at=(0, -d / 2 + 1.3), turn=True) if False else None
+    for a, x in ((32.6, -1.07), (-32.6, 1.07)):
+        part("box", (2.75, 3.4, 0.09), (x, -d / 2 + 1.15, h + 0.74), M("#59626d", "slate", 0.6), root, rot=(0, -a, 0), name="pedroof")
+    part("cyl", (0.42, 0.08), (0, front_y - 0.02, h + 0.48), M("#f2ecdc", "plain", 0.5), root, rot=(90, 0, 0), name="clock", segments=24)
+    part("cyl", (0.47, 0.05), (0, front_y, h + 0.48), M("#8d6c33", "plain", 0.4, metal=0.7), root, rot=(90, 0, 0), name="rim", segments=24)
+    for size, dx, dz in (((0.04, 0.03, 0.3), 0.0, 0.12), ((0.24, 0.03, 0.04), 0.1, 0.0)):
+        part("box", size, (dx, front_y - 0.075, h + 0.48 + dz), M("#1b1b1b", "plain", 0.5), root, name="hand")
+    # A sentry box in the national stripes, muskets piled, and the colours.
+    bands = ("#24315c", "#efeee8", "#b02a2e") if french else ("#c0282d", "#efeee8", "#22336b")
+    for i in range(9):
+        part("box", (0.95, 0.95, 0.27), (2.6, -d / 2 - 1.1, 0.14 + i * 0.26), M(bands[i % 3], "planks", 0.85), root, name="sentrybox")
+    part("box", (0.6, 0.06, 1.85), (2.6, -d / 2 - 1.58, 1.0), M("#17120e", "plain", 0.9), root, name="opening")
+    kit.pyramid(root, 1.25, 2.45, 0.55, "shingle", "#4a4038", at=(2.6, -d / 2 - 1.1))
+    for k in range(5):
+        a = k / 5 * math.tau
+        part("cyl", (0.025, 1.5), (-3.4 + math.cos(a) * 0.2, -d / 2 - 1.3 + math.sin(a) * 0.2, 0.72), M("#4a3423", "plain", 0.6), root,
+             rot=(math.sin(a) * 15, -math.cos(a) * 15, 0), name="musket", segments=6)
+    flag(root, 0, -d / 2 - 1.9, ("#24315c", "#efeee8", "#b02a2e"), union=not french)
 
 
 def build_farmhouse(root):
-    w, d, h = 9.0, 6.0, 4.4
-    house(root, w, d, h, "#e3d8bf", "#9e4b2f", roof_h=3.4, chimneys=(2.6,))
-    # Dark half-timber frame on the long walls.
-    for y in (-d / 2 - 0.03, d / 2 + 0.03):
-        for x in (-w / 2 + 0.15, -1.5, 1.5, w / 2 - 0.15):
-            part("box", (0.22, 0.08, h - 0.7), (x, y, 0.7 + (h - 0.7) / 2), M("#4b3424", "planks", 0.8), root, name="post")
-        part("box", (w, 0.08, 0.22), (0, y, h - 0.1), M("#4b3424", "planks", 0.8), root, name="beam")
-        part("box", (w, 0.08, 0.22), (0, y, 2.5), M("#4b3424", "planks", 0.8), root, name="beam")
-    windows(root, w, d, (1.8, 3.4), 3, frame="#d8cfb8", shutters="#5f3b2b")
-    door(root, -3.0, -d / 2 - 0.08, 1.1, 2.0)
+    w, d, h = 9.0, 6.0, 4.6
+    house(root, w, d, h, "#ddd2b8", "#92503a", roof_h=3.5, chimneys=(2.6,), bare=0.16)
+    oak = M("#4b3626", "planks", 0.85)
+    for y, s in ((-d / 2 - 0.02, -1), (d / 2 + 0.02, 1)):
+        for x in (-w / 2 + 0.75, -1.3, 1.3, w / 2 - 0.75):
+            part("box", (0.2, 0.07, h - 0.7), (x, y, 0.6 + (h - 0.7) / 2), oak, root, name="post")
+        for z in (2.62, h - 0.12):
+            part("box", (w - 1.2, 0.07, 0.2), (0, y, z), oak, root, name="beam")
+        for x, z in ((0, 1.7), (2.5, 1.7), (-2.5, 3.6), (0, 3.6), (2.5, 3.6)):
+            kit._window(root, x, y, z, 0, s, "#d8cfb8", "#6b4030")
+    for sx in (-1, 1):
+        for y in (-1.4, 1.4):
+            kit._window(root, sx * w / 2, y, 1.8, sx, 0, "#d8cfb8", None, w=0.7, h=1.05)
+    door(root, -2.5, -d / 2 - 0.04, 1.1, 1.75)
+    clutter(root, 3.9, -d / 2 - 0.5, "barrel")
+    clutter(root, 0.9, -d / 2 - 0.5, "logs")
+    ivy(root, w / 2 - 0.6, -d / 2, 0.4, 1.0, 3.4, 8)
 
 
 def build_barn(root):
-    w, d, h = 10.0, 7.0, 4.6
-    house(root, w, d, h, "#6f4b2d", "#a38c55", roof_pat="thatch", roof_h=4.0, wall_pat="planks", plinth="#7d776a")
-    part("box", (3.4, 0.12, 3.4), (0, -d / 2 - 0.06, 2.4), M("#4f3420", "planks", 0.8), root, name="bigdoor")
-    for a in (40, -40):
-        part("box", (4.4, 0.14, 0.18), (0, -d / 2 - 0.12, 2.4), M("#3b2717", "planks"), root, rot=(0, a, 0), name="brace")
+    w, d, h = 10.0, 7.0, 4.4
+    house(root, w, d, h, "#77573a", "#8f8160", roof_pat="thatch", roof_h=4.2, wall_pat="planks", plinth="#7d776a")
+    y = -d / 2
+    part("box", (3.3, 0.12, 3.4), (0, y - 0.05, 2.15), M("#4c3524", "planks", 0.85), root, name="bigdoor")
+    pale = M("#8a7050", "planks", 0.9)
+    for x in (-0.82, 0.82):
+        for a in (24, -24):
+            part("box", (3.6, 0.1, 0.14), (x, y - 0.13, 2.15), pale, root, rot=(0, 90 + a, 0), name="brace")
+        for dz in (-1.55, 1.55):
+            part("box", (1.55, 0.1, 0.16), (x, y - 0.13, 2.15 + dz), pale, root, name="ledge")
+    clutter(root, -3.7, y - 1.0, "cart")
 
 
 def build_cottage(root):
-    w, d, h = 6.5, 5.0, 3.4
-    house(root, w, d, h, "#a59e90", "#a69058", roof_pat="thatch", roof_h=3.2, wall_pat="wall", chimneys=(-2.0,), overhang=0.6)
-    windows(root, w, d, (1.9,), 2, frame="#d7cfbb", shutters="#3e5a6b")
-    door(root, 0.9, -d / 2 - 0.08, 1.0, 1.9)
+    w, d, h = 6.5, 5.0, 3.3
+    house(root, w, d, h, "#ddd3bc", "#94845c", roof_pat="thatch", roof_h=3.2, chimneys=(-1.8,), overhang=0.55, bare=0.2)
+    for y, s in ((-d / 2, -1), (d / 2, 1)):
+        for x in (-2.0, 2.1):
+            kit._window(root, x, y, 1.85, 0, s, "#e6dfcc", "#4d6b63")
+    for sx in (-1, 1):
+        kit._window(root, sx * w / 2, 0, 1.85, sx, 0, "#e6dfcc", None, w=0.7, h=1.05)
+    door(root, 0.1, -d / 2 - 0.02, 1.0, 1.9)
+    clutter(root, -0.95, -d / 2 - 0.5, "barrel")
+    ivy(root, 1.05, -d / 2, 0.4, 0.8, 2.3, 3)
 
 
 def build_well(root):
-    part("cyl", (1.0, 0.9), (0, 0, 0.45), M("#99928a", "wall", 0.9, scale=3), root, name="ring", segments=20)
+    part("cyl", (1.0, 0.9), (0, 0, 0.45), weathered(None, stone="#a39b8c", scale=1.2), root, name="ring", segments=20)
     part("cyl", (0.82, 0.92), (0, 0, 0.48), M("#1e2427", "plain", 0.2), root, name="water", segments=20)
     for x in (-0.9, 0.9):
         part("box", (0.14, 0.14, 2.0), (x, 0, 1.4), M("#5a3c25", "bark", 0.9), root, name="post")
-    prism("wellroof", 2.4, 1.8, 0.8, M("#8c4630", "tiles", 0.8, scale=2), (0, 0, 2.35), root)
+    gable_roof(root, 2.5, 1.9, 2.35, 0.8, "#92503a", "tiles", seed=4)
+    part("cyl", (0.17, 0.25, 0.14), (0.35, 0, 1.45), M("#6b4c2f", "planks", 0.9), root, name="bucket", segments=12)
+    part("cyl", (0.015, 0.5), (0.35, 0, 1.75), M("#c9b68c", "plain", 0.9), root, name="rope", segments=5)
     part("cyl", (0.1, 1.7), (0, 0, 1.9), M("#5a3c25", "bark"), root, rot=(0, 90, 0), name="winch")
 
 
 def build_haystack(root):
-    straw = M("#bca35d", "straw", 0.95)
-    part("cyl", (1.3, 1.3, 1.45), (0, 0, 0.65), straw, root, name="stack", segments=20)
-    part("cyl", (1.5, 1.7, 0.12), (0, 0, 2.15), M("#ad9452", "straw", 0.95), root, name="top", segments=20)
-    part("cyl", (0.06, 0.6), (0, 0, 3.1), M("#5a3c25", "bark"), root, name="pole", segments=6)
+    """A round rick: straw laid in layers, thatched to a point round its pole."""
+    rng = np.random.default_rng(6)
+    part("cyl", (1.25, 1.3, 1.4), (0, 0, 0.65), M("#8f7a42", "straw", 0.95), root, name="stack", segments=20)
+    part("cyl", (1.42, 1.6, 0.1), (0, 0, 2.1), M("#83703f", "straw", 0.95), root, name="top", segments=20)
+    clumps = []
+    for k in range(170):
+        a, z = k * 2.4, 0.1 + 2.7 * k / 169
+        r = 1.27 + z * 0.09 if z < 1.3 else 1.5 * (2.95 - z) / 1.65 + 0.06
+        clumps.append((np.array([math.cos(a) * r, math.sin(a) * r, z]), (0.24, 0.24, 0.12)))
+    leaves(root, rng, clumps, 240, 0.32, ("#6e5a2c", "#b09852", "#dcc67e"), droop=1.8, narrow=0.09, core=False, spread=1)
+    part("cyl", (0.05, 0.6), (0, 0, 3.05), M("#5a3c25", "bark"), root, name="pole", segments=6)
 
 
 def blob(root, r, loc, color, alt, strength=0.75):
@@ -391,12 +452,12 @@ def build_tower(root, side):
     timber fighting room with firing slits and musket barrels poking out, a
     pyramid roof and the nation's flag on a short mast."""
     french = side == "fr"
-    stone = M("#a39b8b", "wall", 0.92, scale=2.2, alt="#7d766a")
+    stone = weathered(None, stone="#a9a08d")
     timber = M("#6b4a2d", "planks", 0.8)
     dark = M("#3b2717", "planks", 0.8)
     slit = M("#16130f", "plain", 0.4)
     b, base_h = 4.6, 4.4
-    part("box", (b + 0.5, b + 0.5, 0.6), (0, 0, 0.3), M("#837c6f", "wall", 0.9, alt="#6a645a"), root, name="plinth")
+    part("box", (b + 0.5, b + 0.5, 0.6), (0, 0, 0.3), weathered(None, stone="#8c8577"), root, name="plinth")
     # Battered (slightly tapering) stone base.
     part("cyl", (b * 0.74, base_h, b * 0.7), (0, 0, base_h / 2 + 0.3), stone, root, rot=(0, 0, 45), name="base", segments=4, smooth=False)
     part("box", (b + 0.3, b + 0.3, 0.28), (0, 0, base_h + 0.3), M("#cfc6b0", "plain", 0.8), root, name="course")
@@ -429,8 +490,7 @@ def build_tower(root, side):
                      rot=(90 if ny else 0, 90 if nx else 0, 0), name="barrel")
     # Pyramid roof of shingles, a little overhang, with a mast and the flag.
     rz = z0 + up_h
-    part("cyl", ((u + 1.0) * 0.72, 2.6, 0.08), (0, 0, rz + 1.3), M("#55504a", "slate", 0.8), root, rot=(0, 0, 45), name="roof",
-         segments=4, smooth=False)
+    kit.pyramid(root, u + 0.9, rz, 2.6, "shingle", "#665a4c")
     part("cyl", (0.06, 3.0, 0.04), (0, 0, rz + 2.6 + 1.3), M("#d8d2c4", "plain", 0.5), root, name="pole")
     part("ball", (0.12,), (0, 0, rz + 2.6 + 2.85), M("#c9a33c", "plain", 0.3, metal=0.9), root, name="finial")
     fw, fh, fz = 1.8, 1.2, rz + 2.6 + 2.2
@@ -544,8 +604,7 @@ def build_lumbercamp(root, side):
     trunks, a chopping block with its axe, a sawhorse and chips on the ground."""
     rng = random.Random(41)
     # A trodden patch of bare earth (round-edged, not a slab).
-    part("cyl", (1.0, 0.03), (0, 0.2, 0.015), M("#7a6347", "dirt", 0.95, alt="#6f6a45"), root, name="yard", segments=28)
-    bpy.context.object.scale = (3.2, 2.35, 1.0)
+    kit.yard(root, 3.2, 2.35, (0, 0.2), "#7a6347")
     # The shed: four posts, a plank roof sloping to the front.
     wood = M("#6e4c2e", "planks", 0.85)
     for x in (-1.7, 1.7):
@@ -586,8 +645,7 @@ def build_sawmill(root, side):
     on a frame saw with a trunk in it, planks stacked to dry under a little
     roof of their own, trunks waiting, sawdust on a trodden yard."""
     rng = random.Random(53)
-    part("cyl", (1.0, 0.03), (0, 0.1, 0.015), M("#7a6347", "dirt", 0.95, alt="#6f6a45"), root, name="yard", segments=28)
-    bpy.context.object.scale = (3.4, 2.6, 1.0)
+    kit.yard(root, 3.4, 2.6, (0, 0.1), "#7a6347")
     timber = M("#5d3f25", "planks", 0.85)
     # The shed: a plank back wall, sides of timber posts, a pitched tiled roof.
     part("box", (3.6, 0.14, 2.4), (0, 1.75, 1.2), M("#7b5636", "planks", 0.85, scale=1.3), root, name="backwall")
@@ -598,10 +656,7 @@ def build_sawmill(root, side):
         part("box", (3.8, 0.2, 0.2), (0, y, 2.5), timber, root, name="beam")
     for x in (-1.85, 1.85):
         part("box", (0.12, 1.6, 2.4), (x, 0.95, 1.2), M("#7b5636", "planks", 0.85, scale=1.3), root, name="sidewall")
-    tiles = M("#8f4a33", "tiles", 0.8, alt="#7c3f2c")
-    part("box", (4.2, 1.15, 0.1), (0, 0.55, 2.82), tiles, root, rot=(-30, 0, 0), name="roof")
-    part("box", (4.2, 1.15, 0.1), (0, 1.35, 2.82), tiles, root, rot=(30, 0, 0), name="roof")
-    part("box", (4.25, 0.16, 0.14), (0, 0.95, 3.12), M("#6e4c2e", "plain", 0.8), root, name="ridge")
+    gable_roof(root, 4.3, 2.4, 2.55, 0.95, "#92503a", "tiles", seed=6, at=(0, 0.95))
     # The frame saw in the open front: two uprights, a cross bar, a blade,
     # the trunk laid through it on trestles.
     for x in (-0.35, 0.35):
@@ -636,12 +691,11 @@ def build_windmill(root, side):
     """A tower mill: a tapering whitewashed stone tower, a thatched cap
     turned to the wind, four lattice sails, a door and a sack or two."""
     rng = random.Random(61)
-    part("cyl", (1.0, 0.03), (0, 0, 0.015), M("#7a6347", "dirt", 0.95, alt="#6f6a45"), root, name="yard", segments=28)
-    bpy.context.object.scale = (2.6, 2.6, 1.0)
-    wall = M("#ddd5c2", "plaster", 0.9, alt="#c9bfa8")
+    kit.yard(root, 2.6, 2.6, (0, 0), "#7a6347")
+    wall = weathered("#ddd5c2", stone="#a3957b", bare=0.15)
     part("cyl", (1.55, 5.6, 1.15), (0, 0, 2.8), wall, root, name="tower", segments=20)
     part("cyl", (1.65, 0.35), (0, 0, 0.17), M("#9c9585", "wall", 0.9, alt="#7d766a"), root, name="footing", segments=20)
-    part("cyl", (1.35, 1.6, 0.25), (0, 0, 6.35), M("#a08a52", "thatch", 0.95, alt="#8b7444"), root, name="cap", segments=16)
+    kit.cone_roof(root, 1.42, 5.5, 1.75, "thatch", "#94845c", sides=12)
     door(root, 0, -1.48, 0.95, 1.8, color="#4a3220")
     for z in (2.6, 4.3):
         part("box", (0.4, 0.12, 0.55), (0.0, -1.38 + (z - 2.6) * 0.12, z), M("#2b2e31", "plain", 0.5), root, name="window")
@@ -667,15 +721,10 @@ def build_smithy(root, side):
     open front under a lean-to where the anvil stands, a quench tub, a pile
     of iron bars and a grindstone."""
     rng = random.Random(67)
-    part("cyl", (1.0, 0.03), (0, 0, 0.015), M("#6b5a46", "dirt", 0.95, alt="#5d5040"), root, name="yard", segments=28)
-    bpy.context.object.scale = (3.1, 2.5, 1.0)
-    stone = M("#9a9384", "wall", 0.92, scale=2.0, alt="#7d766a")
-    part("box", (3.8, 2.6, 2.4), (0, 0.6, 1.2), stone, root, name="forge")
-    slate = M("#4f5660", "slate", 0.8, alt="#434a52")
-    part("box", (4.1, 1.55, 0.1), (0, 0.05, 2.75), slate, root, rot=(-32, 0, 0), name="roof")
-    part("box", (4.1, 1.55, 0.1), (0, 1.15, 2.75), slate, root, rot=(32, 0, 0), name="roof")
-    part("box", (0.7, 0.7, 2.4), (1.4, 1.2, 3.1), stone, root, name="chimney")
-    part("box", (0.75, 0.75, 0.12), (1.4, 1.2, 4.32), M("#2a2622", "plain", 0.7), root, name="chimneytop")
+    kit.yard(root, 3.1, 2.5, (0, 0), "#6b5a46")
+    forge = empty("forge", root, loc=(0, 0.6, 0))
+    house(forge, 3.8, 2.6, 2.4, "#a0988a", "#59626d", roof_pat="slate", roof_h=1.3, wall_pat="wall", overhang=0.25)
+    chimney(root, 1.4, 1.1, 1.2, 4.5, 0.85, 0.8, pots=1)
     door(root, -0.9, -0.72, 1.0, 1.9, color="#3d2a1a")
     # The forge's glow through its arch.
     part("box", (0.9, 0.06, 0.8), (0.7, -0.72, 0.85), M("#ff7a2a", "plain", 0.4), root, name="glow")
@@ -713,14 +762,16 @@ def build_headquarters(root, side):
     """A staff headquarters: a two-storey stone house under a hipped roof,
     a map table under a striped awning before it, couriers' horses saddled
     at a hitching rail, the side's colours on a tall staff."""
-    part("cyl", (1.0, 0.03), (0, 0, 0.015), M("#7a6347", "dirt", 0.95, alt="#6f6a45"), root, name="yard", segments=28)
-    bpy.context.object.scale = (3.4, 2.7, 1.0)
-    stone = M("#cdc3ac", "wall", 0.92, scale=2.0, alt="#b3a990")
-    part("box", (3.6, 2.6, 3.6), (0.3, 0.9, 1.8), stone, root, name="house")
-    part("cyl", (2.9, 1.5, 0.15), (0.3, 0.9, 4.35), M("#4f5660", "slate", 0.8, alt="#434a52"), root, rot=(0, 0, 45), name="roof",
-         segments=4, smooth=False)
-    door(root, 0.3, -0.42, 1.0, 2.0, color="#3d2a1a")
-    windows(root, 3.6, 2.6, (2.8,), 3, shutters="#2f4a3a" if side == "fr" else "#3a2f4a")
+    kit.yard(root, 3.4, 2.7, (0, 0), "#7a6347")
+    hall = empty("hall", root, loc=(0.3, 0.9, 0))
+    house(hall, 3.6, 2.6, 3.7, "#d8cdb4", "#5a636e", roof_pat="slate", roof_h=1.5, chimneys=(1.0,), overhang=0.25, hip=1.0, corners=True)
+    door(hall, 0, -1.32, 0.8, 1.6, color="#3d2a1a")
+    for y, s in ((-1.3, -1), (1.3, 1)):
+        for x, z in ((-1.2, 3.0), (0, 3.0), (1.2, 3.0), (-1.25, 1.35), (1.25, 1.35)):
+            kit._window(hall, x, y, z, 0, s, "#e6dfcc", "#3f5f4c" if side == "fr" else "#4a3f5c", w=0.5, h=0.8)
+    for sx in (-1, 1):
+        for z in (1.35, 3.0):
+            kit._window(hall, sx * 1.8, 0, z, sx, 0, "#e6dfcc", None, w=0.5, h=0.8)
     # The map table under a striped awning.
     stripe = ("#24315c", "#efeee8") if side == "fr" else ("#c0282d", "#efeee8")
     for i in range(6):
@@ -745,12 +796,10 @@ def build_telegraph(root, side):
     """A Chappe semaphore post: a small stone hut and, above it, a tall mast
     with the regulator beam and its two indicator arms, set at an angle as
     if passing a signal; a ladder up the mast."""
-    part("cyl", (1.0, 0.03), (0, 0, 0.015), M("#7a6347", "dirt", 0.95, alt="#6f6a45"), root, name="yard", segments=28)
-    bpy.context.object.scale = (2.2, 2.2, 1.0)
-    stone = M("#b0a895", "wall", 0.92, scale=2.0, alt="#8e8778")
-    part("box", (2.4, 2.0, 2.2), (0, 0.2, 1.1), stone, root, name="hut")
-    part("cyl", (1.9, 1.0, 0.1), (0, 0.2, 2.7), M("#8f4a33", "tiles", 0.8, alt="#7c3f2c"), root, rot=(0, 0, 45), name="roof", segments=4, smooth=False)
-    door(root, -0.5, -0.82, 0.8, 1.6, color="#3d2a1a")
+    kit.yard(root, 2.2, 2.2, (0, 0), "#7a6347")
+    part("box", (2.4, 2.4, 2.2), (0, 0.2, 1.1), weathered(None, stone="#aca492"), root, name="hut")
+    kit.pyramid(root, 2.85, 2.2, 1.05, "tiles", "#92503a", at=(0, 0.2))
+    door(root, -0.5, -1.02, 0.8, 1.45, color="#3d2a1a")
     dark = M("#2f2a25", "planks", 0.8)
     part("box", (0.22, 0.22, 7.2), (0.6, 0.2, 4.4), M("#5d3f25", "planks", 0.85), root, name="mast")
     for z in range(1, 12):
@@ -775,27 +824,20 @@ def build_field(root, stage):
     rng = random.Random(7)
     w, d = FIELD_W, FIELD_D
     part("box", (w, d, 0.05), (0, 0, 0.025), M("#6b5236", "dirt", 0.95, alt="#5d4a33"), root, name="soil")
-    rows = 13
+    grow = np.random.default_rng(7)
+    rows = 13 if stage != "ripe" else 26
     for i in range(rows):
-        y = -d / 2 + 0.3 + i * (d - 0.6) / (rows - 1)
-        part("box", (w - 0.35, 0.16, 0.07), (0, y, 0.07), M("#7d6142", "dirt", 0.95, alt="#6e5539"), root, name="furrow")
-        if stage != "young":
+        y = -d / 2 + 0.25 + i * (d - 0.5) / (rows - 1)
+        if stage != "ripe":
+            part("box", (w - 0.35, 0.2, 0.08), (0, y, 0.06), M("#7d6142" if i % 2 else "#755a3d", "dirt", 0.95, alt="#5f4830"), root, name="furrow")
+        if stage == "bare":
             continue
-        n = 24
-        for k in range(n):
-            x = -w / 2 + 0.3 + k * (w - 0.6) / (n - 1) + rng.uniform(-0.05, 0.05)
-            if stage == "young":
-                part("ico", (0.11, 1.0, 1.0, 0.7), (x, y + rng.uniform(-0.03, 0.03), 0.16),
-                     M("#6f9a3e" if rng.random() < 0.7 else "#86ab4a", "leaves", 0.9), root, name="shoot")
-    if stage == "ripe":
-        # Ripe wheat: a golden band along each furrow, its ears nodding on top.
-        for i in range(rows):
-            y = -d / 2 + 0.3 + i * (d - 0.6) / (rows - 1)
-            part("box", (w - 0.45, 0.3, 0.42), (0, y, 0.27), M("#c9a14e", "straw", 0.95), root, name="wheat")
-            for k in range(46):
-                x = -w / 2 + 0.3 + k * (w - 0.6) / 45 + rng.uniform(-0.04, 0.04)
-                part("ball", (0.05, 1.0, 1.0, 1.7), (x, y + rng.uniform(-0.1, 0.1), 0.5 + rng.uniform(-0.03, 0.05)),
-                     M("#dcbd6c" if rng.random() < 0.7 else "#cda75a", "straw", 0.95), root, name="ear", segments=6)
+        n = 260 if stage == "young" else 620
+        base = np.stack([grow.uniform(-w / 2 + 0.2, w / 2 - 0.2, n), y + grow.normal(0, 0.05 if stage == "young" else 0.07, n), np.full(n, 0.05)], 1)
+        if stage == "young":
+            stalks(root, grow, base, 0.24, ("#3f6424", "#8db24a"), lean=0.35, width=0.022)
+        else:
+            stalks(root, grow, base, 0.72, ("#75602f", "#d3bd80"), lean=0.13, width=0.02, ear=0.5)
     # Wattle fence along the far and the left side.
     fence = M("#6a4a2c", "bark", 0.9)
     for x in [(-w / 2) + k * w / 8 for k in range(9)]:

@@ -2,45 +2,45 @@
  "props": {
   "barn": {
    "footprint": {
-    "d": 12.29,
-    "w": 13.39
+    "d": 12.82,
+    "w": 13.25
    },
-   "h": 575,
-   "heightM": 8.67,
+   "h": 590,
+   "heightM": 8.82,
    "image": "barn.webp",
    "pivot": {
-    "x": 303,
-    "y": 371
+    "x": 301,
+    "y": 373
    },
-   "w": 731
+   "w": 728
   },
   "barracks_br": {
    "footprint": {
     "d": 15.13,
-    "w": 17.67
+    "w": 17.66
    },
-   "h": 706,
-   "heightM": 10.82,
+   "h": 716,
+   "heightM": 11.24,
    "image": "barracks_br.webp",
    "pivot": {
-    "x": 392,
-    "y": 457
+    "x": 391,
+    "y": 465
    },
-   "w": 939
+   "w": 944
   },
   "barracks_fr": {
    "footprint": {
-    "d": 15.13,
-    "w": 17.67
+    "d": 15.12,
+    "w": 17.66
    },
-   "h": 706,
-   "heightM": 10.82,
+   "h": 716,
+   "heightM": 11.24,
    "image": "barracks_fr.webp",
    "pivot": {
-    "x": 392,
-    "y": 457
+    "x": 391,
+    "y": 465
    },
-   "w": 939
+   "w": 944
   },
   "beech": {
    "footprint": {
@@ -128,31 +128,31 @@
   },
   "cottage": {
    "footprint": {
-    "d": 9.63,
-    "w": 9.88
+    "d": 9.45,
+    "w": 9.67
    },
-   "h": 462,
-   "heightM": 7.82,
+   "h": 458,
+   "heightM": 7.94,
    "image": "cottage.webp",
    "pivot": {
-    "x": 231,
-    "y": 292
+    "x": 227,
+    "y": 290
    },
-   "w": 574
+   "w": 567
   },
   "farmhouse": {
    "footprint": {
-    "d": 10.74,
-    "w": 11.98
+    "d": 10.67,
+    "w": 11.79
    },
-   "h": 524,
-   "heightM": 9.02,
+   "h": 536,
+   "heightM": 9.53,
    "image": "farmhouse.webp",
    "pivot": {
-    "x": 274,
-    "y": 334
+    "x": 270,
+    "y": 343
    },
-   "w": 678
+   "w": 677
   },
   "fascine_wall": {
    "h": 166,
@@ -205,10 +205,10 @@
   },
   "field_ripe": {
    "footprint": {
-    "d": 5.44,
-    "w": 7.1
+    "d": 5.5,
+    "w": 7.11
    },
-   "h": 197,
+   "h": 199,
    "heightM": 1.96,
    "image": "field_ripe.webp",
    "pivot": {
@@ -261,17 +261,17 @@
   },
   "haystack": {
    "footprint": {
-    "d": 3.0,
-    "w": 3.0
+    "d": 3.54,
+    "w": 3.58
    },
-   "h": 195,
-   "heightM": 3.4,
+   "h": 199,
+   "heightM": 3.35,
    "image": "haystack.webp",
    "pivot": {
-    "x": 89,
-    "y": 125
+    "x": 97,
+    "y": 123
    },
-   "w": 227
+   "w": 250
   },
   "hazel": {
    "footprint": {
@@ -317,31 +317,31 @@
   },
   "lumbercamp_br": {
    "footprint": {
-    "d": 5.12,
-    "w": 7.34
+    "d": 8.23,
+    "w": 9.04
    },
-   "h": 229,
+   "h": 261,
    "heightM": 3.2,
    "image": "lumbercamp_br.webp",
    "pivot": {
-    "x": 163,
+    "x": 209,
     "y": 142
    },
-   "w": 403
+   "w": 473
   },
   "lumbercamp_fr": {
    "footprint": {
-    "d": 6.11,
-    "w": 6.05
+    "d": 8.23,
+    "w": 9.04
    },
-   "h": 277,
+   "h": 302,
    "heightM": 3.2,
    "image": "lumbercamp_fr.webp",
    "pivot": {
-    "x": 156,
+    "x": 217,
     "y": 183
    },
-   "w": 350
+   "w": 473
   },
   "oak": {
    "footprint": {
@@ -415,45 +415,45 @@
   },
   "tower_br": {
    "footprint": {
-    "d": 8.74,
-    "w": 8.74
+    "d": 8.56,
+    "w": 8.54
    },
-   "h": 675,
+   "h": 673,
    "heightM": 13.22,
    "image": "tower_br.webp",
    "pivot": {
-    "x": 207,
+    "x": 203,
     "y": 475
    },
-   "w": 604
+   "w": 596
   },
   "tower_fr": {
    "footprint": {
-    "d": 8.74,
-    "w": 8.74
+    "d": 8.56,
+    "w": 8.56
    },
-   "h": 682,
+   "h": 679,
    "heightM": 13.22,
    "image": "tower_fr.webp",
    "pivot": {
-    "x": 207,
+    "x": 204,
     "y": 482
    },
-   "w": 604
+   "w": 597
   },
   "well": {
    "footprint": {
-    "d": 2.51,
-    "w": 2.87
+    "d": 2.79,
+    "w": 3.05
    },
-   "h": 186,
-   "heightM": 3.15,
+   "h": 196,
+   "heightM": 3.28,
    "image": "well.webp",
    "pivot": {
-    "x": 86,
-    "y": 123
+    "x": 90,
+    "y": 129
    },
-   "w": 218
+   "w": 227
   },
   "willow": {
    "footprint": {
