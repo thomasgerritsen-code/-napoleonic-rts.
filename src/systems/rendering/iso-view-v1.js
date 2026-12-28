@@ -1058,11 +1058,11 @@
     if (u.type === 'cavalry' || u.type === 'drummer' || u.type === 'worker' || u.attackMode === 'bayonet') return;
     if (u.side !== 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(u)) return;
     global.__LIGHTING_V1__?.flash(u.x, u.y, u.type, now);
-    const reach = gun ? 2.4 : 1.1, height = gun ? 0.9 : 1.45, n = gun ? 5 : 1;
+    const reach = gun ? 2.4 : 1.1, height = gun ? 0.9 : 1.45, n = gun ? 6 : 1;
     for (let i = 0; i < n; i++) {
       const s = hash(u.id + i * 7, Math.floor(now * 10));
       view.smoke.push({ wx: u.x + Math.cos(a) * (reach + i * 0.6) * PPM, wy: u.y + Math.sin(a) * (reach + i * 0.6) * PPM,
-        h: height, born: now, facing:a, life: (gun ? 5 : 3) + s * 1.5, size: (gun ? 1.1 : 0.35) + s * (gun ? 0.8 : 0.25), seed: s, musket: !gun });
+        h: height, born: now, facing:a, life: (gun ? 5 : 3) + s * 1.5, size: (gun ? 1.35 : 0.35) + s * (gun ? 1 : 0.25), seed: s, musket: !gun, flame: gun && !i });
     }
     if (gun) view.gunFire.set(u.regimentId || u.id, now);
     if (view.smoke.length > SMOKE_MAX) view.smoke.splice(0, view.smoke.length - SMOKE_MAX);
@@ -1130,7 +1130,7 @@
     const since = now - m.firedAt, step = (_stride, n) => Math.floor(m.motion.phase * n) % n;
     if (u.type === 'cavalry' || mountedKey(u, p)) {
       // Period regiments have their own riders (troops-v1); huzaren ride the bays.
-      const key = cavalryKey(u, p);
+      const key = cavalryKey(u, p); if (!looseDone.has(key)) wantLoose(key, p === 'fr' ? 'france' : 'britain');
       if (action === 'recoil' || action === 'brace') return [key, 'rear_' + actionDir, Math.min(1, Math.floor(actionAge / .2))];
       if (action === 'parry') return [key, 'slash_' + actionDir, actionAge < .12 ? 0 : 2];
       if (action === 'strike') {
@@ -1237,23 +1237,51 @@
   }
   // Fall: the man's own look and a fall chosen by his id; it plays once and stays.
   // The atlas and fall of a man going down facing d (null for guns and peasants).
+  // Struck from the front he goes over backwards or doubles up, from behind he pitches
+  // on his face, from the side he spins round; a shell throws him on his back.
+  function fallWay(u) {
+    const h = hash(u.id, 4), blow = u.fellV1;
+    if (!Number.isFinite(blow?.dir)) return ['die', 'diefwd', 'dieside'][Math.floor(h * 3)];
+    if (blow.shell) return h < .7 ? 'die' : 'dieside';
+    const off = Math.abs(Math.atan2(Math.sin(blow.dir - (u.facing || 0)), Math.cos(blow.dir - (u.facing || 0))));
+    return off > 2.2 ? (h < .7 ? 'die' : 'diefwd') : off < .9 ? 'diefwd' : 'dieside';
+  }
   function fallOf(u, d) {
-    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br', fall = ['die', 'diefwd', 'dieside'][Math.floor(hash(u.id, 4) * 3)] + '_' + d;
+    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br', fall = fallWay(u) + '_' + d;
     if (u.type === 'cavalry') return { key: cavalryKey(u, p), anim: 'die_' + d };
     if (mountedKey(u, p)) return { key: mountedKey(u, p), anim: 'die_' + d };
     if (u.type === 'artillery' || u.type === 'worker') return null;
     if (crewIds.has(u.id)) return { key: p + 'a', anim: fall };
     return { key: u.type === 'officer' || u.type === 'drummer' ? p : lookOf(u), anim: fall };
   }
+  // The sheets of a rider thrown and of a horse alone; they come when horse first ride on the field.
+  const thrownKey = key => key.replace(/[2o]$/, '') + 'f';
+  const looseKey = side => (side === 'france' ? 'fr' : 'br') + 'ch';
+  const looseWanted = new Set(), looseDone = new Set();
+  function wantLoose(key, side) {
+    if (LIGHT || !assetState.ready || assetState.background) return;
+    looseDone.add(key);
+    for (const [k, kind] of [[thrownKey(key), 'thrown'], [looseKey(side), 'loose']]) if (!looseWanted.has(k)) { looseWanted.add(k); load(k, [kind]).catch(error => console.warn('iso: los paard', k, error)); }
+  }
   function addCorpse(m, now) {
-    const f = fallOf(m.u, DIRS[m.dir]); if (!f) return;
+    const blow = m.u.fellV1, R = global.__BATTLE_REMAINS_V1__;
+    // Thrown by a shell, he falls facing the burst.
+    const f = fallOf(m.u, DIRS[blow?.shell && Number.isFinite(blow.dir) ? dirOf(blow.dir + Math.PI) : m.dir]); if (!f) return;
+    // A rider shot from the saddle: the man falls, the horse bolts.
+    // (Only bays so far: a black or a grey would change colour, so those go down together.)
+    if (R && !LIGHT && /^(fr|br)c[lo]?$/.test(f.key) && !blow?.shell && R.parts(m.u)) {
+      const side = m.u.nativeSide || m.u.side, k = thrownKey(f.key);
+      if (view.atlases[k] && view.atlases[looseKey(side)]) { R.bolt(m.u, m.x, m.y, m.u.facing || 0, elapsed); f.key = k; f.anim = 'thrown_' + DIRS[m.dir]; }
+    }
     // A wounded man (medics-v1) lies there alive: he is drawn with the wounded, not as a corpse.
     const w = global.__MEDICS_V1__?.byId?.(m.u.id);
     if (w) { w.iso = { ...f, t0: now }; return; }
-    pushCorpse(m.x, m.y, f, now, m.u.id);
+    pushCorpse(m.x, m.y, f, now, m.u.id, blow);
   }
-  function pushCorpse(x, y, f, t0, id = 0) {
-    view.corpses.push({ x, y, key: f.key, anim: f.anim, t0, id });
+  function pushCorpse(x, y, f, t0, id = 0, blow = null) {
+    // Carried on by the blow: a ball knocks him back a step, a shell flings him.
+    const far = Number.isFinite(blow?.dir) ? (blow.shell ? 16 + 34 * blow.power : 5) : 0;
+    view.corpses.push({ x: x + Math.cos(blow?.dir || 0) * far, y: y + Math.sin(blow?.dir || 0) * far, key: f.key, anim: f.anim, t0, id, far, dir: blow?.dir || 0, up: blow?.shell ? .5 + .9 * blow.power : 0 });
     if (view.corpses.length > CORPSE_MAX) view.corpses.splice(0, view.corpses.length - CORPSE_MAX);
   }
   // ---- the wounded and the stretcher teams (medics-v1) ----
@@ -1323,6 +1351,30 @@
     }
     st().wildlife = n;
   }
+  // Horses without their riders (battle-remains-v1).
+  function looseHorseDrawables(list, t, k) {
+    const R = global.__BATTLE_REMAINS_V1__; if (!R) return;
+    R.update(elapsed); let n = 0;
+    for (const h of R.horses()) {
+      const X = sx(h.x), Y = gy(h.x, h.y), atlas = view.atlases[looseKey(h.side)];
+      if (!atlas || X < -80 || X > innerWidth + 80 || Y < -40 || Y > innerHeight + 90) continue;
+      if (typeof isVisibleToFrance === 'function' && !isVisibleToFrance({ side: 'wild', x: h.x, y: h.y })) continue;
+      const [anim, f] = R.frame(h, elapsed);
+      list.push({ gpu: true, y: h.y, draw: () => drawSprite(atlas, anim + '_' + DIRS[dirOf(h.facing)], f, X, Y, k) }); n++;
+    }
+    st().looseHorses = n;
+  }
+  // Muskets, shakos and drums men threw away as they ran, flat on the grass.
+  function drawKit() {
+    const R = global.__BATTLE_REMAINS_V1__; if (!R || z() < .55) return;
+    const k = PPM * z() / R.scale; let n = 0;
+    for (const q of R.kit()) {
+      const X = sx(q.x), Y = gy(q.x, q.y); if (X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 40) continue;
+      if (typeof isVisibleToFrance === 'function' && !isVisibleToFrance({ side: 'wild', x: q.x, y: q.y })) continue;
+      const [c, x, y, s] = R.cell(q); drawImage(c, x, y, s, s, X - s / 2 * k, Y - s / 2 * k, s * k, s * k); n++;
+    }
+    st().kit = n;
+  }
   const seenTeam = tm => tm.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance({ side: tm.side, x: tm.x, y: tm.y });
   const st = () => view.stats;
   // ---- hand grenades (grenades-v1): the lit grenade in its arc, the burst, the scorch ----
@@ -1340,7 +1392,7 @@
     const now = performance.now() / 1000;
     for (const b of G.bursts()) {
       const age = elapsed - b.t; if (age < 0 || age > 0.5) continue;
-      const X = sx(b.x), Y = gy(b.x, b.y), big = b.size || 1, R = G.config.radius * z() * (0.4 + age * 1.4) * big;
+      const X = sx(b.x), Y = gy(b.x, b.y), big = b.size || 1;
       if (!burstSeen.has(b)) {
         burstSeen.add(b);
         // Smoke from the burst, and the bang.
@@ -1348,9 +1400,7 @@
         if (view.smoke.length > SMOKE_MAX) view.smoke.splice(0, view.smoke.length - SMOKE_MAX);
         try { labAudio.ctl?.cannon?.(panOf(X), true); } catch (_) {}
       }
-      const a = 1 - age / 0.5, gr = ctx.createRadialGradient(X, Y - R * 0.3, 0, X, Y - R * 0.3, R);
-      gr.addColorStop(0, `rgba(255,244,200,${a})`); gr.addColorStop(0.35, `rgba(255,160,60,${0.85 * a})`); gr.addColorStop(1, 'rgba(255,90,20,0)');
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(X, Y - R * 0.3, R, R * 0.8, 0, 0, 7); ctx.fill();
+      marks.fire(ctx, X, Y, PPM * z(), 5 * big, age / 0.5, hash(b.x, b.y));
     }
   }
   function drawScorches() {
@@ -1617,6 +1667,8 @@
     const shapes = [puff('p0'), puff('p1'), puff('p2')], burst = puff('b'), wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || {x:.72,y:-.28,strength:1};
     const thin = view.overview ? .52 : 1;
     let drawn = 0;
+    // The tongue of fire at a gun's mouth, under its smoke.
+    for (const s of view.smoke) if (s.flame && now - s.born < .16) { const fx = Math.cos(s.facing), fy = Math.sin(s.facing) * SQ; marks.flame(ctx, sx(s.wx - fx * PPM), gy(s.wx, s.wy - Math.sin(s.facing) * PPM) - s.h * LIFT * PPM * z(), fx, fy, 3.4 * PPM * z(), 1 - (now - s.born) / .2); }
     for (const s of view.smoke) {
       atmosphere.advanceSmoke(s,now,wind);
       // Smoke stays thin enough to see the men through it (thinner still in Overzicht).
@@ -2035,11 +2087,7 @@
       marks.crater(ctx, X, Y, r, a, hash(c.x, c.y));
       if (age < 0.9) {
         // Earth thrown up, and the ball skipping on along its line.
-        ctx.fillStyle = `rgba(120,96,62,${0.8 * (1 - age / 0.9)})`;
-        for (let i = 0; i < 7; i++) {
-          const ang = hash(c.t * 10 + i, 3) * 7, sp = (0.6 + hash(i, c.t) * 0.8) * PPM * z() * age * 2.2;
-          ctx.beginPath(); ctx.arc(X + Math.cos(ang) * sp, Y + Math.sin(ang) * sp * SQ - Math.sin(Math.min(1, age / 0.9) * Math.PI) * 0.9 * PPM * z(), Math.max(1, 1.6 * z()), 0, 7); ctx.fill();
-        }
+        marks.earth(ctx, X, Y, PPM * z(), 3.6, age / 0.9, hash(c.x, c.y));
         if (age < 0.6) {
           const run = age / 0.6, bx = c.x + c.dx * run * 3.5 * PPM, by = c.y + c.dy * run * 3.5 * PPM, bh = Math.sin(run * Math.PI) * 0.8 * LIFT * PPM * z();
           ctx.fillStyle = '#1d1c1a'; ctx.beginPath(); ctx.arc(sx(bx), gy(bx, by) - bh, Math.max(1.6, 2.4 * z()), 0, 7); ctx.fill();
@@ -2536,7 +2584,7 @@
     for (const f of forts) global.__FORTRESS_ART_V1__.ground(ctx, f, artView(), innerWidth, innerHeight);
     const ditch = global.__FORT_DITCH_V1__, ditchRuns = ditch?.stats().pieces ? ditch.runs().filter(r => !r.pieces[0].fortress) : [];
     if (ditchRuns.length) global.__FIELDWORKS_ART_V1__?.ditches(ctx, ditchRuns, ditch.config, artView(), innerWidth, innerHeight);
-    drawCraters();
+    drawCraters(); drawKit();
     drawRiverGlints(t);
     drawRainRings(t);
     const k = spriteK(), seen = new Set(), list = [], trackWetness = Math.max(weather()?.wetness || 0,(seasonState()?.snow || 0)*.8);
@@ -2565,6 +2613,7 @@
       const orders = global.__REGIMENT_ORDERS_V1__, deck = deckAt(u.x, u.y);
       const sunk = !deck && (orders?.trenchAt?.(u.x, u.y) || orders?.diggingAt?.(u.x, u.y));
       const musketeer = u.type === 'infantry' && !crewIds.has(u.id);
+      if (u.routing && !m.fled) { m.fled = true; global.__BATTLE_REMAINS_V1__?.flees(u, u.x, u.y); } else if (m.fled && !u.routing) m.fled = false;
       // Musketeers in a trench being dug are at work with the spade, deeper as it grows.
       // ...also while they revet or fortify a finished one (an upgrade bought for resources).
       m.digging = sunk && (sunk.progress < 1 || sunk.upgrade) && musketeer && orders?.diggingAt?.(u.x, u.y) ? sunk : null;
@@ -2648,13 +2697,14 @@
       view.info.delete(id);
     }
     for (const c of view.corpses) {
-      const X = sx(c.x), Y = gy(c.x, c.y);
+      const age = t - c.t0, fly = c.far && age < .6 ? 1 - age / .6 : 0, back = c.far * fly * fly;
+      const X = sx(c.x - Math.cos(c.dir) * back), Y = gy(c.x, c.y - Math.sin(c.dir) * back) - Math.sin(fly * Math.PI) * c.up * LIFT * PPM * z();
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
-      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { bloodPool(X, Y, t - c.t0, hash(c.x, c.y)); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); } });
+      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { if (!fly) bloodPool(X, Y, age, hash(c.x, c.y)); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); } });
     }
     st.corpses = view.corpses.length;
     medicsDrawables(list, t, k);
-    if (!LIGHT) wildlifeDrawables(list, t, k);
+    if (!LIGHT) { wildlifeDrawables(list, t, k); looseHorseDrawables(list, t, k); }
     for (const b of buildings) { const d = buildingDrawable(b); if (d) list.push(d); }
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
@@ -3325,6 +3375,7 @@
     // Unit ids restart at one; no animation, corpse or shot may refer to the
     // previous battle. Keep the loaded artwork and static terrain caches.
     for (const map of [view.info, view.regFire, view.gunFire, view.towerFired, view.trenchLips, view.trenchCrests]) map.clear();
+    global.__BATTLE_REMAINS_V1__?.reset();
     view.corpses.length = view.smoke.length = view.impacts.length = 0;
     groundDetail.reset(); detailRelief = null;
     wetTracks.reset(); clearTrackPaths(); global.__SEASONAL_PROPS_V1__?.reset(); view.stats.tracks = view.stats.rainDrops = view.stats.trackDrawCalls = 0;

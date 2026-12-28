@@ -4,6 +4,9 @@
 //   crater   - a shot hole: thrown-out earth, a lip that catches the light, a dark pit
 //   scorch   - the soot of a grenade
 //   blood    - an uneven pool instead of a plain oval
+//   earth    - a ball striking the ground: a column of soil and clods, eight pictures
+//   fire     - a shell or grenade bursting: a ball of flame that turns to smoke, eight pictures
+//   flame    - the tongue of fire at a gun's muzzle
 //   plaque   - the morale of a regiment, a small framed gauge with its colours
 // Each is painted once on a sheet and only copied after that: no cost per frame.
 (function installFieldMarksV1(root) {
@@ -69,6 +72,44 @@
   }
   const mark = (g, row, x, y, r, alpha, seed) => { const k = r / 44, i = Math.abs(Math.floor(seed * 997)) % KINDS, old = g.globalAlpha; g.globalAlpha = old * alpha; g.drawImage(craters(), i * CW, row * CH, CW, CH, x - CW / 2 * k, y - CH / 2 * k, CW * k, CH * k); g.globalAlpha = old; };
 
+  // ---- bursts: eight pictures each, foot in the middle of the lower edge less FOOT ----
+  const FW = 160, FH = 200, FOOT = 40, STEPS = 8; let burstSheet = null, flameSheet = null;
+  function bursts() {
+    if (burstSheet) return burstSheet;
+    const c = burstSheet = sheet(FW * STEPS, FH * 2), g = c.getContext('2d');
+    const soft = (x, y, r, rgb, a, flat = 1) => { if (a <= .01 || r < 1) return; g.save(); g.translate(x, y); g.scale(1, flat); const q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, `rgba(${rgb},${a})`); q.addColorStop(.55, `rgba(${rgb},${a * .55})`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore(); };
+    for (let f = 0; f < STEPS; f++) {
+      const t = (f + .6) / STEPS, X = FW * f + FW / 2, Y = FH - FOOT, fade = 1 - t * t;
+      g.save(); g.beginPath(); g.rect(FW * f, 0, FW, FH); g.clip();
+      // Soil: a dark spout, wider and thinner as it falls back, and clods on their own arcs.
+      let rnd = dice(88);
+      for (let i = 0; i < 26; i++) { const up = rnd(), out = (rnd() - .5) * (1.5 - up), v = 60 + up * 95, h = v * 2.6 * t * (1.05 - t), r = (7 + rnd() * 13) * (.6 + t); soft(X + out * 62 * Math.sqrt(t), Y - Math.max(0, h), r, rnd() < .5 ? '92,70,45' : '120,96,64', .5 * fade); }
+      soft(X, Y, 52 * (.5 + t * .7), '128,106,76', .5 * fade, .42);
+      for (let i = 0; i < 30; i++) { const a = rnd() * TAU, out = (12 + rnd() * 58) * t, v = 40 + rnd() * 130, h = v * 2.8 * t * (1 - t), s = 1.4 + rnd() * 3.2, x = X + Math.cos(a) * out, y = Y + Math.sin(a) * out * .5 - h; g.globalAlpha = Math.min(1, 2.2 * (1 - t)); g.fillStyle = rnd() < .5 ? '#3c2a19' : '#5d4529'; g.beginPath(); g.ellipse(x, y, s, s * .8, a, 0, TAU); g.fill(); g.globalAlpha = 1; }
+      g.restore(); g.save(); g.beginPath(); g.rect(FW * f, FH, FW, FH); g.clip();
+      // Fire: a white heart, orange lobes, then soot and sparks.
+      const Q = Y + FH; rnd = dice(99); const hot = Math.max(0, 1 - t * 1.75), open = .35 + .65 * Math.sqrt(t);
+      soft(X, Q, 66 * open, '255,176,84', .55 * hot, .45);
+      for (let i = 0; i < 16; i++) { const a = rnd() * TAU, d = rnd() * 34 * open, y = Q - 14 - rnd() * 26 * open - t * 26; soft(X + Math.cos(a) * d, y + Math.sin(a) * d * .7, (12 + rnd() * 14) * open, '58,50,44', .55 * Math.min(1, t * 2.4) * fade); }
+      for (let i = 0; i < 14; i++) { const a = rnd() * TAU, d = rnd() * 27 * open, r = (10 + rnd() * 15) * open; soft(X + Math.cos(a) * d, Q - 18 - 14 * t + Math.sin(a) * d * .75, r, rnd() < .5 ? '255,138,40' : '255,196,92', .8 * hot); }
+      soft(X, Q - 18, 26 * open, '255,250,226', Math.max(0, 1 - t * 2.6));
+      for (let i = 0; i < 22; i++) { const a = rnd() * TAU, d = (18 + rnd() * 58) * Math.sqrt(t), h = (20 + rnd() * 70) * 2.4 * t * (1.1 - t), x = X + Math.cos(a) * d, y = Q - 12 + Math.sin(a) * d * .5 - h; g.strokeStyle = `rgba(255,${160 + rnd() * 80 | 0},90,${.95 * Math.max(0, 1 - t * 1.2)})`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(a) * 6, y - Math.sin(a) * 3 + 5 * (1 - t)); g.stroke(); }
+      g.restore();
+    }
+    return c;
+  }
+  // t runs 0..1 over the burst; m: pixels to a metre on the screen, size in metres across.
+  const burst = (g, row, x, y, m, size, t, seed) => { const f = Math.min(STEPS - 1, Math.max(0, Math.floor(t * STEPS))), k = m * size / FW, flip = seed > .5 ? -1 : 1; g.save(); g.translate(x, y); g.scale(flip, 1); g.drawImage(bursts(), f * FW, row * FH, FW, FH, -FW / 2 * k, -(FH - FOOT) * k, FW * k, FH * k); g.restore(); };
+  // The flame of a gun (dx, dy: the way it points on the screen, length 1 = level ground across).
+  function flame(g, x, y, dx, dy, length, alpha) {
+    if (!flameSheet) {
+      const c = flameSheet = sheet(192, 96), h = c.getContext('2d'), rnd = dice(1805); h.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 34; i++) { const u = rnd(), px = 18 + u * 140, py = 48 + (rnd() - .5) * 44 * u, r = 9 + (1 - Math.abs(u - .35)) * 15, q = h.createRadialGradient(px, py, 0, px, py, r), a = .5 * (1 - u * .75); q.addColorStop(0, `rgba(255,${210 - u * 110 | 0},${130 - u * 100 | 0},${a})`); q.addColorStop(1, 'rgba(255,90,20,0)'); h.fillStyle = q; h.fillRect(px - r, py - r, 2 * r, 2 * r); }
+      const q = h.createRadialGradient(26, 48, 0, 26, 48, 34); q.addColorStop(0, 'rgba(255,252,232,1)'); q.addColorStop(1, 'rgba(255,220,140,0)'); h.fillStyle = q; h.fillRect(0, 10, 70, 76);
+    }
+    const old = g.globalAlpha, k = length / 192, stretch = Math.hypot(dx, dy); g.save(); g.globalAlpha = old * alpha; g.translate(x, y); g.rotate(Math.atan2(dy, dx)); g.drawImage(flameSheet, -14 * k, -48 * k, 192 * k * stretch, 96 * k); g.restore();
+  }
+
   // One pool on a cell of the caller's sheet: the wet edge (row 0) or its dark middle (row 1).
   function blood(g, x, y, r, turn, dark, seed) {
     const rnd = dice(seed * 31 + (dark ? 7 : 1)); g.fillStyle = dark ? 'rgb(43,7,5)' : 'rgb(88,20,15)';
@@ -89,5 +130,6 @@
     const f = Math.max(0, Math.min(1, share)), n = Math.round((W - 1) * f), hue = 8 + f * 82;
     g.fillStyle = `hsl(${hue},${62 - f * 12}%,${40 + f * 4}%)`; g.fillRect(L, T, n, h); g.fillStyle = 'rgba(255,246,210,.28)'; g.fillRect(L, T, n, Math.max(1, h >> 1));
   }
-  root.__FIELD_MARKS_V1__ = Object.freeze({ version: '1.0', grain, crater: (g, x, y, r, a, seed) => mark(g, 0, x, y, r, a, seed), scorch: (g, x, y, r, a, seed) => mark(g, 1, x, y, r, a, seed), blood, plaque });
+  root.__FIELD_MARKS_V1__ = Object.freeze({ version: '1.0', grain, crater: (g, x, y, r, a, seed) => mark(g, 0, x, y, r, a, seed), scorch: (g, x, y, r, a, seed) => mark(g, 1, x, y, r, a, seed), blood, plaque, flame,
+    earth: (g, x, y, m, size, t, seed) => burst(g, 0, x, y, m, size, t, seed), fire: (g, x, y, m, size, t, seed) => burst(g, 1, x, y, m, size, t, seed) });
 })(window);

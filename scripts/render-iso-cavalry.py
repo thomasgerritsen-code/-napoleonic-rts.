@@ -15,6 +15,8 @@ Same camera, sun and 30° view as the infantry (render-iso-infantry.py).
 States in 8 directions, 224x192 cells with the hooves' centre at (112,152):
   cavalry:  idle 2, walk 6, trot 6
   cavfight: gallop 6, slash 3, rear 2, die 4 (horse and rider go down together)
+--thrown renders the rider alone, falling from the saddle (thrown 4).
+--loose renders the horse alone (idle 2, graze 2, walk 6, gallop 6).
 --role officer / trumpeter renders the squadron's officer and trumpeter.
 --kind renders a period regiment instead of the light trooper:
   cuirassier (France): steel cuirass, crested helmet with horsehair mane, black horse;
@@ -45,6 +47,8 @@ _spec.loader.exec_module(infantry)
 
 CELL, PIVOT = (224, 192), (112, 152)
 STATES = [("idle", 2), ("walk", 6), ("trot", 6), ("gallop", 6), ("slash", 3), ("rear", 2), ("die", 4)]
+THROWN = [("thrown", 4)]
+LOOSE = [("idle", 2), ("graze", 2), ("walk", 6), ("gallop", 6)]
 # Squadron roles: the officer has gold lace and epaulettes; the trumpeter rides a
 # grey in reversed colours and sounds the charge instead of cutting.
 ROLES = {"trooper": "", "officer": "o", "trumpeter": "t"}
@@ -359,7 +363,57 @@ def gait(horse, t, phases, swing, lift):
         leg(horse, key, upper, -fold if fore else fold * 0.8, fold * 0.5 if fore else -fold * 0.4)
 
 
+def pose_thrown(rider, frame, direction) -> None:
+    """Out of the saddle: he pitches off sideways, strikes the ground and lies still."""
+    infantry.pose(rider, "dieside", frame, 4, direction)
+    rider["root"].location = (0, 0, (0.95, 0.5, 0.0, 0.0)[frame])
+    rider["sabre"].rotation_euler = Euler((math.radians((60, 30, 10, 0)[frame]), 0, 0))
+    if frame == 0:
+        # Still astride, knocked over backwards.
+        rider["fall"].rotation_euler = Euler((math.radians(26), math.radians(14), 0))
+        for key, out in (("R", -26), ("L", 26)):
+            _, _, thigh, knee = rider["joints"][key]
+            thigh.rotation_euler = Euler((math.radians(46), math.radians(out), 0))
+            knee.rotation_euler = Euler((math.radians(-52), 0, 0))
+
+
+def pose_loose(horse, state, frame, frames) -> None:
+    """The horse alone: head thrown up at the gallop, nose to the grass when it has calmed down."""
+    rad = math.radians
+    t = frame / max(1, frames)
+    body, neck, head, tail = horse["body"], horse["neck"], horse["head"], horse["tail"]
+    body.rotation_euler, body.location = Euler((0, 0, 0)), (0, 0, HIP_Z)
+    head.rotation_euler = Euler((rad(HEAD_TILT), 0, 0))
+    tail.rotation_euler = Euler((rad(170), 0, 0))
+    for key in LEGS:
+        leg(horse, key, 0, 0)
+    if state == "idle":
+        # Looks round, ears up.
+        neck.rotation_euler = Euler((rad(-32), 0, rad((-14, 16)[frame])))
+        tail.rotation_euler = Euler((rad(168), rad((-12, 12)[frame]), 0))
+        leg(horse, "HR", 5, 8, -5)
+    elif state == "graze":
+        neck.rotation_euler = Euler((rad((-143, -148)[frame]), 0, rad((-5, 7)[frame])))
+        head.rotation_euler = Euler((rad(-44), 0, 0))
+        body.rotation_euler = Euler((rad(-3), 0, 0))
+        tail.rotation_euler = Euler((rad(172), rad((8, -12)[frame]), 0))
+        leg(horse, "FL", 12, -4, 2)
+    elif state == "walk":
+        gait(horse, t, {"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}, 18, 38)
+        neck.rotation_euler = Euler((rad(-52 - 5 * math.sin(t * math.tau * 2)), 0, 0))
+        body.location = (0, 0, HIP_Z - 0.02 * abs(math.sin(t * math.tau * 2)))
+    else:
+        gait(horse, t, {"HL": 0.0, "HR": 0.12, "FL": 0.42, "FR": 0.54}, 41, 78)
+        body.rotation_euler = Euler((rad(7 * math.sin(t * math.tau)), 0, 0))
+        body.location = (0, 0, HIP_Z + 0.07 * max(0.0, math.sin(t * math.tau + 1.2)))
+        neck.rotation_euler = Euler((rad(-20 - 10 * math.sin(t * math.tau)), 0, 0))
+        tail.rotation_euler = Euler((rad(126), 0, 0))
+
+
 def pose(horse, rider, state, frame, frames, direction) -> None:
+    if rider is None:
+        pose_loose(horse, state, frame, frames)
+        return
     rad = math.radians
     t = frame / max(1, frames)
     infantry.pose(rider, "idle", 0, 2, direction)
@@ -503,6 +557,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--variant", type=int, choices=sorted(COATS), default=1)
     ap.add_argument("--role", choices=sorted(ROLES), default="trooper")
     ap.add_argument("--kind", choices=sorted(KINDS), default="light")
+    ap.add_argument("--thrown", action="store_true", help="the rider alone, falling from the saddle")
+    ap.add_argument("--loose", action="store_true", help="the horse alone, its rider shot from the saddle")
     ap.add_argument("--out", default="art/frames/iso-proof")
     ap.add_argument("--samples", type=int, default=64)
     ap.add_argument("--states", nargs="*", help="render only these states (review)")
@@ -512,26 +568,38 @@ def main(argv: list[str]) -> int:
     setup_render(args.samples)
     ss = args.supersample
     camera(CELL[0] * ss, CELL[1] * ss, SPRITE_PX_PER_M * ss, (PIVOT[0] * ss, PIVOT[1] * ss))
-    shadow_catcher("ground", [(1.6 * math.cos(a / 32 * math.tau), 1.6 * math.sin(a / 32 * math.tau)) for a in range(32)])
+    reach = 1.85 if args.loose else 1.6   # a stretched neck throws a longer shadow
+    shadow_catcher("ground", [(reach * math.cos(a / 32 * math.tau), reach * math.sin(a / 32 * math.tau)) for a in range(32)])
     if KINDS[args.kind].get("side", args.side) != args.side:
         ap.error(f"{args.kind} rides for {KINDS[args.kind]['side']}")
     horse = build_horse(args.side, args.variant, args.role, args.kind)
-    rider = build_rider(args.side, horse, args.role, args.kind)
+    rider = None if args.loose else build_rider(args.side, horse, args.role, args.kind)
     suffix = KINDS[args.kind]["suffix"] or ROLES[args.role] or ("" if args.variant == 1 else str(args.variant))
+    if args.loose:
+        suffix = "h" + suffix
+    if args.thrown:
+        suffix += "f"
+        rider["root"].parent = None
+        hide_tree(horse["root"])
     prefix = ("fr" if args.side == "france" else "br") + "c" + suffix
     out = Path(args.out).resolve() / "cavalry" / f"{args.side}{suffix}"
     out.mkdir(parents=True, exist_ok=True)
+    states = LOOSE if args.loose else THROWN if args.thrown else STATES
     for d, name in enumerate(infantry.DIRECTIONS):
         horse["root"].rotation_euler = Euler((0, 0, math.radians(-45 * d - 90)))
-        for state, frames in STATES:
+        for state, frames in states:
             if args.states and state not in args.states:
                 continue
             for f in range(frames):
-                pose(horse, rider, state, f, frames, d)
+                if args.thrown:
+                    rider["root"].rotation_euler = horse["root"].rotation_euler
+                    pose_thrown(rider, f, d)
+                else:
+                    pose(horse, rider, state, f, frames, d)
                 bpy.context.view_layer.update()
                 bpy.context.scene.render.filepath = str(out / f"{prefix}_iso_{state}_{name}_{f + 1:02d}.png")
                 bpy.ops.render.render(write_still=True)
-    print(f"{args.side} cavalry {args.variant}: {len(infantry.DIRECTIONS) * sum(n for _, n in STATES)} frames -> {out}")
+    print(f"{args.side} cavalry {args.variant}: {len(infantry.DIRECTIONS) * sum(n for _, n in states)} frames -> {out}")
     return 0
 
 
