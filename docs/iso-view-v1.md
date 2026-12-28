@@ -153,6 +153,9 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   dek voor één bemand kanon (bereik × 1,15). *Muurtoren* komt op een hoek, einde of naad
   en vuurt vanzelf. Een door vuur verjaagd garnizoen hergroepeert en keert terug zodra die muur
   niet meer beschoten wordt. Een post vervalt zodra het regiment een ander bevel krijgt.
+- **Door de poort** (`fort-gates-v1.js`): eigen troepen lopen niet meer over hun eigen muur maar
+  door de poort of een bres, of om het einde heen. Alleen zonder opening, of als de omweg meer
+  dan 1400 px is, klimmen ze nog.
 - **Belegering** (`siege-v1.js`, `NRTS_CONFIG.ai.siege`): staat het doel van de Britten
   achter een muur, dan wacht hun infanterie buiten schootsafstand terwijl bemande kanonnen
   vanaf 275 px twee stukken muur of de poort kapotschieten, liefst niet onder een toren.

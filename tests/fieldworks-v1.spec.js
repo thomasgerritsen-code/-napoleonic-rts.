@@ -88,7 +88,7 @@ test('the enemy climbs over slowly, own men go through the gate, and nobody is l
   for (const v of [r.gateOwn, r.gateEnemy, r.wallOwn, r.wallEnemy, r.wallHorse]) expect(v).not.toBeNull();
   expect(r.gateOwn).toBeLessThan(r.open.enemy + 0.5);
   expect(r.wallOwn).toBeGreaterThan(r.gateOwn + 0.4);
-  expect(r.wallEnemy).toBeGreaterThan(r.wallOwn + 0.4);
+  expect(r.wallEnemy).toBeGreaterThan(r.open.enemy + 0.4);      // own men walk round the end (fort-gates-v1)
   expect(r.gateEnemy).toBeGreaterThan(r.gateOwn + 1);
   expect(r.wallHorse).toBeGreaterThan(r.open.horse + 1);
 });
