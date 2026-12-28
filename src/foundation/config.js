@@ -236,6 +236,12 @@
       // Dry ditch before the wall (fort-ditch-v1): from and to (px out from the wall), depth in metres, digging
       // speed against building, bridge width, and the pace of foot soldiers and of horses and guns in it.
       ditch:Object.freeze({ label:'Droge gracht', cost:Object.freeze({ wood:5 }), hp:200, from:17, to:53, depth:0.62, pace:0.45, bridge:46, foot:0.3, heavy:0.12 }),
+      // Obstacles and the palisade (fort-obstacles-v1). Pace of enemy foot and of horses and guns, of own men;
+      // clearing: strength one enemy takes away in a second. palisade.pace: raised so much sooner than stone.
+      palisade:Object.freeze({ label:'Palissade', cost:Object.freeze({ wood:6 }), hp:130, pace:2, cover:Object.freeze({ damage:0.65, shock:0.6 }) }),
+      obstacles:Object.freeze({ max:80, own:0.6, clearing:3,
+        abatis:Object.freeze({ label:'Verhakking', cost:Object.freeze({ wood:14 }), hp:320, length:44, depth:32, foot:0.25, heavy:0.08 }),
+        cheval:Object.freeze({ label:'Spaanse ruiters', cost:Object.freeze({ wood:12 }), hp:180, length:44, depth:24, foot:0.5, heavy:0.05 }) }),
       coverRaised:Object.freeze({ damage:0.35, shock:0.3 }),
       // Behind his own wall a man takes this share of a shot that must cross it; an enemy on top takes more.
       coverDepth:56, cover:Object.freeze({ damage:0.45, shock:0.45 }), exposed:1.3,

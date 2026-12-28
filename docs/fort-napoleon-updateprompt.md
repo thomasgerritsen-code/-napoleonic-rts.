@@ -82,19 +82,25 @@ voordat er iets op gebaseerd wordt.
 
 ### Volgorde
 
+De volgorde is die van de eigenaar (28 december).
+
 - [x] Muur, poort, weergang, muurtoren, kanonplatform
 - [x] Britse belegering: kanonnen, bres, bestorming
 - [x] Eigen troepen lopen door de poort of een bres
 - [x] Droge gracht voor de muur: vertraagt en laat de aanvaller langer in het vuur; brug bij de poort; puin van een bres vult hem
-- [ ] **Hindernissen:** verhakking (infanterie), spaanse ruiters (ruiterij; ook om een bres of poort te sluiten)
+- [x] Hindernissen: verhakking (infanterie), spaanse ruiters (ruiterij; ook om een bres of weg te sluiten), palissade
+- [ ] **Kruitmagazijn:** vult kanonnen in de buurt bij, maar ontploft als het kapotgeschoten wordt
+- [ ] **Commandopost** op de binnenplaats: troepen in de buurt herstellen hun moreel sneller
+- [ ] **Versterken:** muren (palissade naar steen, steen naar dikker) en muurtorens in stappen, zoals de losse schiettorens
+- [ ] **Bastion:** hoekwerk voor meer kanonnen dat de muur ernaast bestrijkt
+- [ ] **Scenario "Verdedig het fort"** met aanvalsgolven die zwaarder worden
+- [ ] **Een Brits fort veroveren:** het omgekeerde, met een bevel om een muurstuk te beschieten
+- [ ] **Forten in online partijen**
 - [ ] **Bres verdedigen:** boeren en soldaten versperren de bres; reserve sluit er vanzelf achter aan
 - [ ] **Bestorming:** ladders en takkenbossen voor de Britten, vrijwilligers voorop
 - [ ] **Aarden veldwerk:** goedkope borstwering met vuurtrede en schanskorven; redoute en flèche als kant-en-klaar ontwerp
-- [ ] **Bastion:** hoekwerk voor meer kanonnen dat de muur ernaast bestrijkt
 - [ ] **Belegeringswerk:** Britse batterij achter schanskorven, loopgraaf die in stappen nadert
-- [ ] **Leven in het fort:** kruitmagazijn (aanvulling, maar explosief), tweede linie, versterkte hoeve met schietgaten
-- [ ] **Scenario "Verdedig het fort"** met golven die zwaarder worden; daarna een Brits fort om te veroveren
-- [ ] Forten in online partijen
+- [ ] **Versterkte hoeve** met schietgaten, tweede linie binnen het fort
 
 ## 5. Bronnen
 

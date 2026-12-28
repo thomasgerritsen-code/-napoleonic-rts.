@@ -20,11 +20,12 @@
   const works = [];
   const stats = { placed: 0, gates: 0, covered: 0, climbing: 0, chargesBroken: 0, shellHits: 0, ruined: 0, repairs: 0 };
   // The builders' own code reads a site's label here.
-  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch };
+  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch, fieldabatis: cfg.obstacles.abatis, fieldcheval: cfg.obstacles.cheval };
   for (const [type, k] of Object.entries(KINDS)) BUILDINGS[type] = { w: 32, h: 32, hp: k.hp, label: k.label, cost: { ...k.cost } };
-  const kindOf = s => KINDS[s.type];
-  // A walkway lies behind the wall and a ditch before it: neither is part of its line.
-  const barrier = s => s.type !== 'fieldwalk' && s.type !== 'fieldditch', round = s => s.type === 'forttower';
+  const kindOf = s => s.palisade ? cfg.palisade : KINDS[s.type];
+  // A walkway lies behind the wall and a ditch and obstacles before it: none is part of its line.
+  const LOOSE = new Set(['fieldwalk', 'fieldditch', 'fieldabatis', 'fieldcheval']);
+  const barrier = s => !LOOSE.has(s.type), round = s => s.type === 'forttower';
   // Filled in by fort-posts-v1: is this man up on a walkway or platform of his own?
   const ext = { raised: () => false };
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
@@ -70,10 +71,10 @@
     for (const s of works) if (s.side === 'france' && barrier(s)) for (const e of round(s) ? [s] : ends(s)) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
     return { x: best.x, y: best.y };
   }
-  function planLine(a, b) {
+  function planLine(a, b, k = cfg.wall) {
     a = snap(a); b = snap(b);
     const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / cfg.pieceLength - .15)), angle = Math.atan2(b.y - a.y, b.x - a.x);
-    const plan = { a, b, angle, pieces: [], cost: times(cfg.wall.cost, n), problem: null };
+    const plan = { a, b, angle, pieces: [], cost: times(k.cost, n), problem: null };
     if (d < cfg.pieceLength * 0.6) { plan.problem = 'sleep een langere lijn'; return plan; }
     const own = works.filter(s => s.side === 'france' && barrier(s)).length;
     if (own + n > cfg.maxPieces) plan.problem = `hoogstens ${cfg.maxPieces} stukken muur`;
@@ -87,7 +88,7 @@
     return plan;
   }
   function make(side, type, x, y, angle, length, complete = false, more = null) {
-    const k = KINDS[type];
+    const k = more?.palisade ? cfg.palisade : KINDS[type];
     const s = { id: nextId++, kind: 'fieldwork', type, side, x, y, w: 32, h: 32, angle, length, maxHp: k.hp, hp: complete ? k.hp : k.hp * 0.05,
       construction: complete ? 1 : 0.05, complete, dead: false, ruin: false, open: false, ...more };
     works.push(s); return s;
@@ -108,14 +109,14 @@
       taken.set(best, (taken.get(best) || 0) + 1); sendTo(u, best);
     }
   }
-  function buildWall(a, b, workers = chosenWorkers()) {
+  function buildWall(a, b, workers = chosenWorkers(), palisade = false) {
     if (!workers.length || online() || gameOver) return 0;
-    const plan = planLine(a, b);
-    if (plan.problem) { say(`Muur kan hier niet: ${plan.problem}.`); return 0; }
+    const plan = planLine(a, b, palisade ? cfg.palisade : cfg.wall), label = palisade ? 'Palissade' : 'Muur';
+    if (plan.problem) { say(`${label} kan hier niet: ${plan.problem}.`); return 0; }
     pay('france', plan.cost);
-    for (const p of plan.pieces) make('france', 'fieldwall', p.x, p.y, plan.angle, p.length);
+    for (const p of plan.pieces) make('france', 'fieldwall', p.x, p.y, plan.angle, p.length, false, palisade ? { palisade } : null);
     stats.placed += plan.pieces.length; assign(workers); updateHud(true);
-    say(`Muur van ${plan.pieces.length} ${plan.pieces.length === 1 ? 'stuk' : 'stukken'} uitgezet (${costText(plan.cost)}).`);
+    say(`${label} van ${plan.pieces.length} ${plan.pieces.length === 1 ? 'stuk' : 'stukken'} uitgezet (${costText(plan.cost)}).`);
     return plan.pieces.length;
   }
   // A gate takes the place of the piece pointed at and the one next to it.
@@ -166,7 +167,7 @@
     if (!s.complete) s.construction = Math.max(0.05, s.hp / s.maxHp);
     if (s.hp > 0) return;
     s.hp = 0; s.construction = 0; s.ruin = true; s.complete = true; s.open = false; stats.ruined++;
-    if (s.side === 'france') say(s.type === 'fieldwall' ? 'Er is een bres in de muur geschoten!' : `${kindOf(s).label} kapotgeschoten!`);
+    if (s.side === 'france') say(s.type === 'fieldwall' ? `Er is een bres in de ${s.palisade ? 'palissade' : 'muur'} geschoten!` : `${kindOf(s).label} kapotgeschoten!`);
   }
 
   // ---- once in a while: free hands to the next piece, gates open and close ----
@@ -232,7 +233,8 @@
     if (works.length && victim && victim.kind === 'unit' && !victim.dead) {
       const top = workAt(victim.x, victim.y);
       if (top && top.side !== victim.side) damage *= cfg.exposed;
-      else if (coverFor(victim)) { const c = ext.raised(victim) ? cfg.coverRaised : cfg.cover; stats.covered++; damage *= c.damage; shock *= c.shock; }
+      const wall = top && top.side !== victim.side ? null : coverFor(victim);
+      if (wall) { const c = ext.raised(victim) ? cfg.coverRaised : wall.palisade ? cfg.palisade.cover : cfg.cover; stats.covered++; damage *= c.damage; shock *= c.shock; }
     }
     return baseDamage(victim, damage, shock);
   };
@@ -356,7 +358,7 @@
       spot.of.push(s);
     }
     const turn = (a, b) => { const d = Math.abs(a - b) % Math.PI; return Math.min(d, Math.PI - d); };
-    cornerList = spots.filter(q => !works.some(t => round(t) && Math.hypot(t.x - q.x, t.y - q.y) < 30) && q.of.every(s => s.complete && !s.ruin && s.type === 'fieldwall') && (q.of.length === 1 || q.of.some(s => turn(s.angle, q.of[0].angle) > .3)))
+    cornerList = spots.filter(q => !works.some(t => round(t) && Math.hypot(t.x - q.x, t.y - q.y) < 30) && q.of.every(s => s.complete && !s.ruin && s.type === 'fieldwall' && !s.palisade) && (q.of.length === 1 || q.of.some(s => turn(s.angle, q.of[0].angle) > .3)))
       .map((q, i) => ({ id: i, type: 'pier', side: q.side, x: q.x, y: q.y + .5, angle: q.of[0].angle, length: 16, hp: 1, maxHp: 1, construction: 1, complete: true }));
     return cornerList;
   }
