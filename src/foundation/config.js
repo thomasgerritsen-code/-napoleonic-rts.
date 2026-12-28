@@ -221,6 +221,15 @@
     }) }) : null,
     // Grouped, context-sensitive bottom menu (open map only).
     actionMenu: OPEN_MAP ? Object.freeze({ version:1 }) : null,
+    // Fort parts (open map only, fieldworks-v1): walls in short pieces and gates; distances in game px.
+    fieldworks: OPEN_MAP ? Object.freeze({ pieceLength:30, thickness:9, snap:26, gateReach:40, maxPieces:160, repairReach:500,
+      wall:Object.freeze({ label:'Muur', cost:Object.freeze({ wood:12 }), hp:300 }),
+      gate:Object.freeze({ label:'Poort', cost:Object.freeze({ wood:60, iron:10 }), hp:420 }),
+      // Behind his own wall a man takes this share of a shot that must cross it; an enemy on top takes more.
+      coverDepth:56, cover:Object.freeze({ damage:0.45, shock:0.45 }), exposed:1.3,
+      // Pace while climbing over: own men, the enemy, horses and guns.
+      pace:Object.freeze({ own:0.35, enemy:0.2, heavy:0.12 }),
+      shellDamage:45, shellReach:30 }) : null,
     // Buildable musketry tower (open map only): range and vision in game px.
     towers: OPEN_MAP ? Object.freeze({ cost:Object.freeze({ wood:260 }), hp:1100, range:240, reload:2.6, shots:2, damage:18,
       vision:420, aiAfter:300, aiMax:2,

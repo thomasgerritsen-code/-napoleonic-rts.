@@ -136,6 +136,14 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   In de iso-weergave staat er een schild boven het regiment: open terwijl het zich
   ingraaft, gevuld zodra het ingegraven is. De Britse commandant graaft zijn regimenten
   in zolang hij verdedigt of hergroepeert.
+- **Fortdelen** (`fieldworks-v1.js`, tekening in `fieldworks-art-v1.js`, getallen in
+  `NRTS_CONFIG.fieldworks`): met boeren geselecteerd *Muur* kiezen en een lijn slepen;
+  lijnen sluiten op elkaar aan. *Poort* vervangt twee stukken muur. Elk stuk van zo'n
+  30 px heeft eigen sterkte. Wie achter zijn eigen muur staat krijgt 45% van een schot
+  dat de muur kruist (niet van houwitsers en granaten). Niemand kan opgesloten raken:
+  een muur vertraagt (vijand sterker dan eigen troepen, paard en kanon het meest) en
+  breekt een charge. Kanonnen schieten bressen; *Herstel muur* bouwt ze weer op. Nog
+  niet in online partijen, en de Britse computer bouwt ze nog niet.
 - **Loopgraven**: een ingegraven regiment in linie begint 3 seconden later een loopgraaf
   te graven langs zijn front (ongeveer 25 seconden, onder vijandelijk vuur binnen
   ~12 m ruim twee keer zo lang). De hele lijn wordt meteen uitgezet en wordt
