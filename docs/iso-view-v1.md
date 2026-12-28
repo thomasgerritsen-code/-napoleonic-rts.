@@ -168,6 +168,10 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   worstelend op, artillerie schiet ze stuk, boeren herstellen ze. De **Palissade** is een
   `fieldwall` met `palisade`: half zo duur, sneller, maar minder dan de helft zo sterk en minder
   dekking; poort, weergang, toren en gracht passen er gewoon bij.
+- **Binnenplaats** (`fort-yard-v1.js`), met één tik neergezet. **Kruitmagazijn**: kanonnen binnen
+  320 krijgen elke 4 seconden een kogel (en om de beurt een kartets) tot hun gewone voorraad vol
+  is; kapotgeschoten vliegt het de lucht in en raakt alles binnen 135, eigen troepen en muur
+  inbegrepen. **Commandopost**: eigen troepen binnen 260 krijgen 1,6 moreel per seconde terug.
 - **Belegering** (`siege-v1.js`, `NRTS_CONFIG.ai.siege`): staat het doel van de Britten
   achter een muur, dan wacht hun infanterie buiten schootsafstand terwijl bemande kanonnen
   vanaf 275 px twee stukken muur of de poort kapotschieten, liefst niet onder een toren.
