@@ -50,7 +50,7 @@
   // The side pointed at; right on the wall, the side the rest of the fort lies.
   function innerOf(s, p) {
     const w = local(s, p.x, p.y).w; if (Math.abs(w) > 9) return Math.sign(w);
-    const mine = works().filter(q => q.side === s.side && q.type !== 'fieldwalk'), c = centroid(mine);
+    const mine = works().filter(q => q.side === s.side && F.barrier(q)), c = centroid(mine);
     return Math.sign(local(s, c.x, c.y).w) || 1;
   }
   const turn = (a, b) => { const d = Math.abs(a - b) % Math.PI; return Math.min(d, Math.PI - d); };

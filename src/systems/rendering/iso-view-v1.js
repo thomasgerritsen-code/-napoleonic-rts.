@@ -2557,6 +2557,8 @@
     view.stats.trenches = 0;
     if (!LIGHT) drawWetGround(t);
     drawTrenchBeds(t);
+    const ditch = global.__FORT_DITCH_V1__, ditchRuns = ditch?.stats().pieces ? ditch.runs() : [];
+    if (ditchRuns.length) global.__FIELDWORKS_ART_V1__?.ditches(ctx, ditchRuns, ditch.config, artView(), innerWidth, innerHeight);
     drawCraters();
     drawRiverGlints(t);
     drawRainRings(t);
@@ -2622,7 +2624,8 @@
       const step = m.parapet ? (Math.sin(sunk.facing) > 0.3 ? FIRE_STEP_NEAR : FIRE_STEP) : TRENCH_SINK;
       const X = sx(wx), depth = sunk ? step * Math.min(1, sunk.progress) : 0;
       // Up on the walkway of a fort, or on a gun platform: a step up, not a jump.
-      m.stand = (m.stand || 0) + ((global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
+      const inDitch = ditchRuns.length && !deck && !sunk ? ditch.ditchAt(u.x, u.y) : null;
+      m.stand = (m.stand || 0) + ((inDitch ? -ditch.config.depth * PPM * inDitch.construction : global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
       if (m.stand > 1) st.onWalls++;
       const up = deck ? deck.h * LIFT * z() : sunk ? -depth * PPM * LIFT * z() : m.stand * LIFT * z(), Y = gy(wx, wy) - up;
       const lift = (u.type === 'cavalry' ? 1.6 : u.type === 'artillery' ? 0.5 : 0.9) * LIFT * PPM * z();
@@ -2638,9 +2641,10 @@
       // Leaning over a bank on the near side: drawn after the bank, but cut off
       // along its crest, so chest, arms and musket hang over it.
       const crest = m.parapet && Math.sin(sunk.facing) > 0 ? view.trenchCrests.get(sunk.id) : null;
-      const lip = !crest && sunk && view.trenchLips.get(sunk.id);
+      const lip = !crest && (sunk ? view.trenchLips.get(sunk.id) : inDitch && global.__FIELDWORKS_ART_V1__.lip(inDitch, ditch.config, artView()));
       const rr = (u.type === 'cavalry' ? 0.95 : u.type === 'artillery' ? 1.1 : 0.42) * PPM * z(), ring = rings[u.side] || rings.britain;
-      ring.moveTo(X + rr, Y); ring.ellipse(X, Y, rr, rr * SQ, 0, 0, Math.PI * 2);
+      // (Down in a ditch it would lie on the grass before it.)
+      if (!inDitch) ring.moveTo(X + rr, Y), ring.ellipse(X, Y, rr, rr * SQ, 0, 0, Math.PI * 2);
       list.push({ gpu: !crest && !lip && (u.type !== 'worker' || !!view.atlases[((u.nativeSide || u.side) === 'france' ? 'fr' : 'br') + 'w']), y: key, unit: { x: X, y: Y - lift, wy: key, u }, draw: () => {
         if (crest) { ctx.save(); const dy = CREST_OVERHANG * PPM * LIFT * z(); clipBelowLine(crest.map(q => [q[0], q[1] + dy])); }
         else if (lip) { ctx.save(); clipAboveLip(lip); }
@@ -2680,7 +2684,7 @@
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
       const art = global.__FIELDWORKS_ART_V1__, seen = [];
       art?.load(ASSETS + 'iso/fieldworks/', loadImage);
-      for (const s of [...global.__FIELDWORKS_V1__.works(), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_POSTS_V1__?.platforms() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
+      for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch'), ...(ditchRuns.length ? ditch.bridges() : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_POSTS_V1__?.platforms() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
       art?.shadows(ctx, seen, artView());
     }
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
@@ -3210,7 +3214,7 @@
     if (s.type === 'forttower' && s.firedAt) towerSmoke({ ...s, w: s.length, h: s.length }, null, 3.4 / 6.3 * PPM * z() / SPRITE_PPM);
     // A deck lies under everyone who stands on it.
     const key = s.depth ? s.y - (Math.abs(Math.cos(s.angle)) * s.depth + Math.abs(Math.sin(s.angle)) * s.length) / 2 + 1 : s.y;
-    return { gpu: true, y: key, draw: () => { if (art.draw(drawScenery, s, artView()) && s.type !== 'pier' && s.type !== 'platform') view.stats.fieldworks++; } };
+    return { gpu: true, y: key, draw: () => { if (art.draw(drawScenery, s, artView()) && s.type !== 'pier' && s.type !== 'platform' && s.type !== 'ditchbridge') view.stats.fieldworks++; } };
   }
   // Gabions (wicker baskets of earth) in a row along the inside of the
   // parapet, gaps between them for the muskets; on a parapet running across

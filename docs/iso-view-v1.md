@@ -156,6 +156,12 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
 - **Door de poort** (`fort-gates-v1.js`): eigen troepen lopen niet meer over hun eigen muur maar
   door de poort of een bres, of om het einde heen. Alleen zonder opening, of als de omweg meer
   dan 1400 px is, klimmen ze nog.
+- **Droge gracht** (`fort-ditch-v1.js`): **Gracht**, daarna een tik op een muur graaft eromheen
+  (alles wat eraan vastzit), slepen alleen langs een deel. Voetvolk komt er op 0,3 van zijn
+  tempo doorheen, ruiters en kanonnen op 0,12 en een charge breekt erin; de gracht doet zelf
+  geen schade. Voor een poort komt vanzelf een houten brug (Blender). Ligt de muur erachter in
+  puin, dan is de gracht daar gevuld. Kost weinig hout, maar graven duurt ruim twee keer zo
+  lang als metselen. Eigen troepen lopen over de brug.
 - **Belegering** (`siege-v1.js`, `NRTS_CONFIG.ai.siege`): staat het doel van de Britten
   achter een muur, dan wacht hun infanterie buiten schootsafstand terwijl bemande kanonnen
   vanaf 275 px twee stukken muur of de poort kapotschieten, liefst niet onder een toren.

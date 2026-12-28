@@ -133,6 +133,21 @@ def deck(root, length, depth, height, seed, done=1.0):
         part("box", (length / n - 0.014, depth + 0.04 + rnd.uniform(-0.04, 0.04), 0.06), (-length / 2 + length * (i + 0.5) / n, 0, height - 0.03), planks[rnd.randrange(3)], root, name="plank")
 
 
+def bridge(root):
+    """Before the gate: planks over two beams across the ditch, with a low rail."""
+    rnd, wide, reach = random.Random(41), 46 / GAME_PPM, 46 / GAME_PPM
+    planks, dark = [M(c, "planks", 0.9, alt=a) for c, a in (("#8a6c4b", "#73593c"), ("#7a6243", "#644f35"), ("#937a59", "#7b6447"))], M("#5a4630", "bark", 0.95)
+    for x in (-wide * 0.36, wide * 0.36):
+        part("box", (0.15, reach + 0.1, 0.13), (x, 0, 0.0), dark, root, name="beam")
+    n = 11
+    for i in range(n):
+        part("box", (wide + rnd.uniform(-0.05, 0.05), reach / n - 0.014, 0.06), (0, -reach / 2 + reach * (i + 0.5) / n, 0.09), planks[rnd.randrange(3)], root, rot=(0, 0, rnd.uniform(-0.8, 0.8)), name="plank")
+    for side in (-1, 1):
+        for y in (-reach / 2 + 0.1, 0, reach / 2 - 0.1):
+            part("box", (0.09, 0.09, 0.62), (side * (wide / 2 - 0.05), y, 0.36), dark, root, name="post")
+        part("box", (0.07, reach, 0.08), (side * (wide / 2 - 0.05), 0, 0.64), planks[0], root, name="rail")
+
+
 def embrasure(root, done=True):
     """Two pieces of wall with a gap in the crest for the muzzle, lined with timber."""
     rnd, half, gap, sill = random.Random(11), GATE / 2, 0.52, 0.5
@@ -221,6 +236,7 @@ SHEETS = {
     "walk": (84, 100, (42, 64), [("walk", lambda r: deck(r, PIECE, WALK_DEPTH, WALK_HIGH, 1)), ("walklow", lambda r: deck(r, PIECE, WALK_DEPTH, WALK_HIGH, 2, 0.5))]),
     "battery": (160, 136, (80, 82), [("battery", lambda r: embrasure(r)), ("batterylow", lambda r: embrasure(r, False)),
                 ("platform", lambda r: deck(r, GATE, GUN_DEPTH, GUN_HIGH, 3)), ("platformlow", lambda r: deck(r, GATE, GUN_DEPTH, GUN_HIGH, 4, 0.5))]),
+    "bridge": (120, 120, (60, 74), [("bridge", bridge)]),
     # Round: one heading serves every wall.
     "tower": (168, 336, (84, 272), [("tower_fr", lambda r: tower(r, "fr")), ("tower_br", lambda r: tower(r, "br")), ("towerlow", lambda r: tower(r, None, 0.8)),
               ("towermid", lambda r: tower(r, None, 2.2)), ("towerruin", tower_ruin)]),
