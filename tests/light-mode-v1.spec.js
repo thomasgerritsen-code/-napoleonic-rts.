@@ -82,7 +82,9 @@ test('light mode: horse at the gallop trots until its gallop sheet is in, then g
     for (const u of men) { u.chargeStartedAt = elapsed; u.charging = true; u.targetX = u.x + 400; u.targetY = u.y; }
     window.__ISO_VIEW_V1__.stats().missing = 0;
   });
-  await page.waitForTimeout(1500);
+  // The gallop sheet is fetched once a rider needs it; how long that takes depends on the machine.
+  await page.waitForFunction(() => (window.__ISO_VIEW_V1__.stats().lateSheets || 0) > 0, null, { timeout: 20_000 });
+  await page.waitForTimeout(300);
   const r = await page.evaluate(() => ({ late: window.__ISO_VIEW_V1__.stats().lateSheets || 0, missing: [...(window.__ISO_VIEW_V1__.stats().missingNames || [])] }));
   expect(r.missing.filter(n => /gallop|slash|rear/.test(n))).toEqual([]);
   expect(r.late).toBeGreaterThan(0);                  // the gallop sheet came
