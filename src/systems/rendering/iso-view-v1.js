@@ -127,6 +127,10 @@
   // on a grid in game metres, stored as cm). A point h metres up shows h*LIFT
   // higher on screen, so everything standing on the ground is lifted by it.
   function heightPx(wx, wy) {
+    const h = naturalPx(wx, wy), fort = global.__FORTRESS_V1__;
+    return fort && view.relief ? fort.level(wx, wy, h, naturalPx) : h;
+  }
+  function naturalPx(wx, wy) {
     const R = view.relief; if (!R) return 0;
     const fj = (wx / PPM - R.x0) / R.cell, fi = (wy / PPM - R.y0) / R.cell;
     const j = Math.min(Math.max(Math.floor(fj), 0), R.cols - 2), i = Math.min(Math.max(Math.floor(fi), 0), R.rows - 2);
@@ -2526,7 +2530,10 @@
     view.stats.trenches = 0;
     if (!LIGHT) drawWetGround(t);
     drawTrenchBeds(t);
-    const ditch = global.__FORT_DITCH_V1__, ditchRuns = ditch?.stats().pieces ? ditch.runs() : [];
+    const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts() || [];
+    if (forts.length) global.__FORTRESS_ART_V1__.load(ASSETS + 'iso/fortress/', loadImage);
+    for (const f of forts) global.__FORTRESS_ART_V1__.ground(ctx, f, artView(), innerWidth, innerHeight);
+    const ditch = global.__FORT_DITCH_V1__, ditchRuns = ditch?.stats().pieces ? ditch.runs().filter(r => !r.pieces[0].fortress) : [];
     if (ditchRuns.length) global.__FIELDWORKS_ART_V1__?.ditches(ctx, ditchRuns, ditch.config, artView(), innerWidth, innerHeight);
     drawCraters();
     drawRiverGlints(t);
@@ -2593,8 +2600,8 @@
       const step = m.parapet ? (Math.sin(sunk.facing) > 0.3 ? FIRE_STEP_NEAR : FIRE_STEP) : TRENCH_SINK;
       const X = sx(wx), depth = sunk ? step * Math.min(1, sunk.progress) : 0;
       // Up on the walkway of a fort, or on a gun platform: a step up, not a jump.
-      const inDitch = ditchRuns.length && !deck && !sunk ? ditch.ditchAt(u.x, u.y) : null;
-      m.stand = (m.stand || 0) + ((inDitch ? -ditch.config.depth * PPM * inDitch.construction : global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
+      const inDitch = (ditchRuns.length || forts.length) && !deck && !sunk ? ditch.ditchAt(u.x, u.y) : null;
+      m.stand = (m.stand || 0) + ((inDitch && !inDitch.fortress ? -ditch.config.depth * PPM * inDitch.construction : global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
       if (m.stand > 1) st.onWalls++;
       const up = deck ? deck.h * LIFT * z() : sunk ? -depth * PPM * LIFT * z() : m.stand * LIFT * z(), Y = gy(wx, wy) - up;
       const lift = (u.type === 'cavalry' ? 1.6 : u.type === 'artillery' ? 0.5 : 0.9) * LIFT * PPM * z();
@@ -2653,15 +2660,17 @@
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
       const art = global.__FIELDWORKS_ART_V1__, seen = [];
       art?.load(ASSETS + 'iso/fieldworks/', loadImage);
-      for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch'), ...(ditchRuns.length ? ditch.bridges() : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_POSTS_V1__?.platforms() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
+      for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch' && (!s.fortress || s.slice === undefined && s.type !== 'fieldwalk')), ...(ditchRuns.length ? ditch.bridges().filter(b => !b.fortress) : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_POSTS_V1__?.platforms() || []).filter(p => !p.battery.fortress)]) { const d = fieldworkDrawable(s); if (d) { list.push(d); seen.push(s); } }
       art?.shadows(ctx, seen, artView());
+      for (const f of forts) list.push(...global.__FORTRESS_ART_V1__.parts(f, artView(), drawScenery, global.__FORTRESS_V1__.gate, innerWidth, innerHeight));
     }
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing();
-    for (const it of view.dressing || []) { const d = dressingDrawable(it); if (d) list.push(d); }
+    for (const it of view.dressing || []) { const d = forts.length && global.__FORTRESS_V1__.covers(it.x, it.y) ? null : dressingDrawable(it); if (d) list.push(d); }
     if (view.props.oak && !view.woodTrees) view.woodTrees = buildWoodTrees();
     linkWoodTrees();
-    for (const tr of treesInView()) { const d = woodTreeDrawable(tr); if (d) list.push(d); }
+    const cleared = forts.length ? global.__FORTRESS_V1__.covers : null;
+    for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }
     for (const r of resources) {
       const X = sx(r.x), Y = gy(r.x, r.y);
       if (X < -120 || X > innerWidth + 120 || Y < -30 || Y > innerHeight + 260) continue;

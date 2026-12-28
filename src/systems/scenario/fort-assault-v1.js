@@ -25,11 +25,12 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
   }
 
   function setup() {
-    raise('britain', -1); posts = []; reserve = []; relief = []; clock = 0; told = false;
+    raise('britain'); posts = []; reserve = []; relief = []; clock = 0; told = false;
     Object.assign(state, { wave: 0, phase: 'beleg', next: elapsed + A.relief, start: elapsed, held: 0, over: null });
     const foot = (side, x, y, n) => makeInfantryRegimentScenarioV062(side, x, y, n);
-    for (const y of [-110, 20]) posts.push([foot('britain', X - W + 60, Y + y, A.garrison), X - W + 22, Y + y + 20]);
-    for (const p of P.platforms().slice().sort((a, b) => a.x - b.x).slice(0, A.guns)) posts.push([battery('britain', '', X - 90, Y + 60 + posts.length * 34), p.x, p.y]);
+    const west = X - 540 + 24;      // the rampart that looks at him
+    for (const y of [-120, 110]) posts.push([foot('britain', X - W + 40, Y + y, A.garrison), west, Y + y]);
+    for (const p of P.platforms().slice().sort((a, b) => a.x - b.x).slice(0, A.guns)) posts.push([battery('britain', '', X - 200, Y - 40 + posts.length * 34), p.x, p.y]);
     for (let i = 0; i < A.reserve; i++) { const reg = foot('britain', X + 60, Y - 90 + i * 130, A.garrison); if (reg) { reserve.push(reg); order(reg, X + 80, Y - 60 + i * 130, 'line', Math.PI); } }
     for (const [reg, x, y] of posts) if (reg) P.post(reg, x, y);
     const back = X - A.distance;
@@ -55,12 +56,12 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
       const hole = near(foes.length ? near(c, foes) : c, holes); if (!hole) return;
       // Behind the breach, out of the line of the guns that made it.
       const nx = -Math.sin(hole.angle), ny = Math.cos(hole.angle), side = (X - hole.x) * nx + (Y - hole.y) * ny < 0 ? -1 : 1;
-      order(reg, hole.x + nx * side * (110 + i * 45), hole.y + ny * side * (110 + i * 45), 'line', Math.atan2(-ny * side, -nx * side));
+      order(reg, hole.x + nx * side * (190 + i * 45), hole.y + ny * side * (190 + i * 45), 'line', Math.atan2(-ny * side, -nx * side));
     });
     if (elapsed >= state.next) {
       state.next = elapsed + A.again; state.wave++;
-      for (let i = 0; i < A.reliefFoot; i++) relief.push(foot2(X + 1150, Y + (i - (A.reliefFoot - 1) / 2) * 220));
-      relief.push(horse('britain', X + 1200, Y + 420, 8)); recalcPopCap('britain'); say('Een Brits ontzettingsleger nadert uit het oosten!');
+      for (let i = 0; i < A.reliefFoot; i++) relief.push(foot2(X + 1500, Y + (i - (A.reliefFoot - 1) / 2) * 220));
+      relief.push(horse('britain', X + 1560, Y + 420, 8)); recalcPopCap('britain'); say('Een Brits ontzettingsleger nadert uit het oosten!');
     }
     for (const reg of relief.filter(alive)) { if (shaken(reg)) { reg.fortOrder = null; continue; } const c = middle(reg), foe = near(c, foes); if (foe) { const d = dist(foe, c) || 1, k = Math.min(110, d); order(reg, foe.x + (c.x - foe.x) / d * k, foe.y + (c.y - foe.y) / d * k, d > 500 ? 'column' : 'line', Math.atan2(foe.y - c.y, foe.x - c.x)); } }
     if (!told && holes.length) { told = true; say('Er is een bres! Stuur je infanterie erdoorheen.'); }
@@ -85,5 +86,5 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
   visionRadius = function visionOfScout(e) { return e === scout ? A.sight : baseRadius(e); };
   // The garrison has its orders; the field commander has none to give.
   const baseMilitary = aiMilitaryOrder; aiMilitaryOrder = function garrisonHolds() { if (state.over) baseMilitary(); };
-  return { setup, look, line, outcome, choose: () => 'DEFEND', focus: { x: X - W - 190, y: Y }, command, parts: () => ({ posts: posts.map(p => p[0]), reserve, relief }) };
+  return { setup, look, line, outcome, choose: () => 'DEFEND', focus: { x: X - W - 330, y: Y }, command, parts: () => ({ posts: posts.map(p => p[0]), reserve, relief }) };
 };

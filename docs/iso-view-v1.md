@@ -176,16 +176,31 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
 - **Bastion** (`fort-bastion-v1.js`), tik op een hoek: een pijlpunt met vier schietgaten, twee op het
   veld en twee langs de muur. Het bestaat uit gewone muurstukken en kanonplatforms. Eerst het
   bastion, dan pas de gracht.
+- **Vesting** (`fortress-v1.js`, tekening `fortress-art-v1.js`, beelden uit `scripts/render-iso-
+  fortress.py` en `scripts/cut-iso-fortress.py`, `fieldworks.fortress`): een compleet gebastioneerd fort
+  in één keer: vier bastions met schietgaten, aarden wallen achter een stenen voorkant, kazematten, een
+  poortgebouw, gracht met bedekte weg en glacis, en een binnenplaats met huizen. Het is opgebouwd uit
+  97 gewone stukken (`fortress`, `slice`), dus belegeren, bezetten, een bres schieten en herstellen werken
+  als bij losse werken. Python en JS leggen het met dezelfde getallen aan; `tests/fortress-v1.spec.js`
+  bewaakt dat. Beide fortscenario's gebruiken het.
 - **Verdedig het fort** (`fort-scenario-v1.js`, `play.html?scenario=verdedig`, knop in het startmenu):
   een kant-en-klaar fort met garnizoen tegen acht golven (`fortScenario.waves`). Na elke golf komt er
   hout en ijzer, na elke tweede een vers regiment. Het fort valt als vijf Britten tien seconden alleen
   op de binnenplaats staan, of als er geen verdediger meer is.
 - **Verover het fort** (`fort-assault-v1.js`, `play.html?scenario=verover`, `fortScenario.assault`): het
-  omgekeerde. Een Brits fort met garnizoen, de poort aan de achterkant; de speler heeft infanterie,
-  ruiters en vier 12-ponders. De reserve in het fort sluit de bres. Na negen minuten komt er ontzet.
+  omgekeerde. Een Britse vesting met garnizoen; de speler heeft infanterie,
+  ruiters en vijf 12-ponders. De reserve in het fort sluit de bres. Na negen minuten komt er ontzet.
 - **Een muur beschieten** (`fort-breach-v1.js`): met een bemand kanon geselecteerd wijst een tik een
   vijandelijke muur, poort of toren aan. Het kanon rijdt tot binnen bereik en neemt daarna het stuk
   ernaast. Eigen infanterie die het fort in moet, loopt door de bres (`fort-gates-v1.js`, `foe`).
+- **Soldaten met karakter** (`troop-traits-v1.js`, `troopTraits`): naast de cijfers uit `troops-v1` heeft
+  elke soort iets wat alleen hij kan en iets waar hij aan onderdoor gaat. Voorbeelden: de Garde geeft
+  buren moed maar schrikt het leger af als zij wijkt, de rifle kiest officieren, de sapeur hakt een muur
+  open, de lansier is gevaarlijk voor een carré, de Scots Greys zijn na hun charge losgeslagen, een
+  houwitser kan niet dichtbij schieten en een 12-ponder rolt door naar de rijen erachter.
+- **Gewicht** (`troop-physics-v1.js`, `troopPhysics`): losse mannen en paarden komen op gang en verliezen
+  vaart in een bocht, zwaardere paarden meer; een inslag gooit mannen opzij of omver en wie door een
+  kogel geraakt wordt, wankelt.
 - **Forten online** (`fieldwork` in `command-protocol.js`): de speler stuurt gereedschap en lijn, de
   server bouwt (`byHand` in `fieldworks-v1.js`). Muren gaan mee in de momentopname (`works`): die van
   jezelf altijd, die van de ander alleen in zicht. Bemannen en beschieten gaan als gewone marsorder.
