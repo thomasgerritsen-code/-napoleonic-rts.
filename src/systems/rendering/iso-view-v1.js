@@ -1257,10 +1257,11 @@
   // The sheets of a rider thrown and of a horse alone; they come when horse first ride on the field.
   const thrownKey = key => key.replace(/[2o]$/, '') + 'f';
   const looseKey = side => (side === 'france' ? 'fr' : 'br') + 'ch';
+  const PARTS = /^(fr|br)co?$/;   // riders with sheets for both
   const looseWanted = new Set(), looseDone = new Set();
   function wantLoose(key, side) {
     if (LIGHT || !assetState.ready || assetState.background) return;
-    looseDone.add(key);
+    looseDone.add(key); if (!PARTS.test(key)) return;
     for (const [k, kind] of [[thrownKey(key), 'thrown'], [looseKey(side), 'loose']]) if (!looseWanted.has(k)) { looseWanted.add(k); load(k, [kind]).catch(error => console.warn('iso: los paard', k, error)); }
   }
   function addCorpse(m, now) {
@@ -1269,7 +1270,7 @@
     const f = fallOf(m.u, DIRS[blow?.shell && Number.isFinite(blow.dir) ? dirOf(blow.dir + Math.PI) : m.dir]); if (!f) return;
     // A rider shot from the saddle: the man falls, the horse bolts.
     // (Only bays so far: a black or a grey would change colour, so those go down together.)
-    if (R && !LIGHT && /^(fr|br)c[lo]?$/.test(f.key) && !blow?.shell && R.parts(m.u)) {
+    if (R && !LIGHT && PARTS.test(f.key) && !blow?.shell && R.parts(m.u)) {
       const side = m.u.nativeSide || m.u.side, k = thrownKey(f.key);
       if (view.atlases[k] && view.atlases[looseKey(side)]) { R.bolt(m.u, m.x, m.y, m.u.facing || 0, elapsed); f.key = k; f.anim = 'thrown_' + DIRS[m.dir]; }
     }

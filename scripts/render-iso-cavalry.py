@@ -581,6 +581,8 @@ def main(argv: list[str]) -> int:
         suffix += "f"
         rider["root"].parent = None
         hide_tree(horse["root"])
+        if args.kind == "lancer":
+            hide_tree(rider["sabre"])   # his lance flies from his hand
     prefix = ("fr" if args.side == "france" else "br") + "c" + suffix
     out = Path(args.out).resolve() / "cavalry" / f"{args.side}{suffix}"
     out.mkdir(parents=True, exist_ok=True)
