@@ -888,6 +888,81 @@ def build_market(root):
         part("ball", (0.3, 1.0, 0.8, 1.15), (-2.1 + i * 0.12, -0.7 + i * 0.5, 0.32), M("#c7b38a", "cloth", 0.95), root, name="sack")
 
 
+def build_markethall(root):
+    """The market of a small town: an open hall of oak posts under a broad tiled roof with a bell
+    turret, stalls with striped awnings before it, baskets, sacks, barrels and a scale."""
+    rng = random.Random(101)
+    kit.yard(root, 6.6, 5.0, (0, 0), "#80745f")
+    oak, board = M("#5d3f25", "planks", 0.85), M("#8a6641", "planks", 0.85)
+    hall = empty("hall", root, (0, 1.1, 0))
+    part("box", (8.4, 4.4, 0.16), (0, 0, 0.08), M("#a39a86", "wall", 0.95), hall, name="floor")
+    for x in (-3.8, -1.27, 1.27, 3.8):
+        for y in (-1.9, 1.9):
+            part("box", (0.36, 0.36, 0.4), (x, y, 0.32), M("#b3aa95", "wall", 0.95), hall, name="base")
+            part("box", (0.22, 0.22, 2.5), (x, y, 1.6), oak, hall, name="post")
+            for s in (-1, 1):
+                if abs(x + s * 0.6) < 4: part("box", (0.12, 0.12, 0.95), (x + s * 0.32, y, 2.45), oak, hall, rot=(0, s * 42, 0), name="brace")
+    for y in (-1.9, 1.9): part("box", (8.0, 0.26, 0.26), (0, y, 2.86), oak, hall, name="plate")
+    kit.gable_roof(hall, 8.6, 4.8, 2.95, 2.3, "#96553d", kind="tiles", seed=17, hip=1.5)
+    part("box", (0.9, 0.9, 0.9), (0, 0, 5.35), M("#d9ceb4", "wall", 0.9), hall, name="turret")
+    part("ball", (0.2, 1, 1, 1.1), (0, -0.47, 5.45), M("#b08a3a", "plain", 0.35, metal=0.9), hall, name="bell", segments=14)
+    kit.pyramid(empty("cap", hall, (0, 0, 0)), 1.25, 5.8, 1.1, "slate", "#59626d")
+    for x in (-2.5, 0.0, 2.5):                                  # tables in the shade of the hall
+        part("box", (1.9, 0.9, 0.09), (x, -0.9, 0.98), board, hall, name="table")
+        part("box", (1.7, 0.7, 0.8), (x, -0.9, 0.55), M("#6d4f35", "planks", 0.9), hall, name="trestle")
+        for _ in range(9):
+            part("ball", (0.13, 1.2, 0.9, 0.7), (x + rng.uniform(-0.8, 0.8), -0.9 + rng.uniform(-0.3, 0.3), 1.1), M(rng.choice(("#c98b3f", "#d8b35a", "#7f9a4a", "#b8c0b2")), "plain", 0.7), hall, name="ware", segments=10)
+    for x, y, turn, a, b in ((-3.6, -2.5, 6, "#8f4034", "#cdc2a6"), (0.2, -2.9, -4, "#3f587c", "#d2c8ae"), (3.9, -2.4, -10, "#6f7a45", "#d2c8ae")):
+        stall = empty("stall", root, (x, y, 0), (0, 0, turn))
+        part("box", (2.5, 1.0, 0.1), (0, 0, 0.9), board, stall, name="board")
+        part("box", (2.4, 0.06, 0.7), (0, -0.46, 0.5), M("#75553a", "planks", 0.9), stall, name="front")
+        for sx in (-1.15, 1.15):
+            part("box", (0.09, 0.09, 1.85), (sx, -0.7, 0.92), oak, stall, name="post"); part("box", (0.09, 0.09, 2.35), (sx, 0.7, 1.17), oak, stall, name="post")
+        for i in range(6):
+            tone = M(a if i % 2 else b, "cloth", 0.9)
+            part("box", (0.43, 1.75, 0.05), (-1.08 + i * 0.43, -0.04, 2.14), tone, stall, rot=(17, 0, 0), name="awning"); part("box", (0.43, 0.04, 0.2), (-1.08 + i * 0.43, -0.87, 1.8), tone, stall, name="valance")
+        for bx, tone, r in ((-0.75, "#b23a2c", 0.07), (0.0, "#7f9a4a", 0.12), (0.75, "#d8b35a", 0.1)):
+            part("cyl", (0.28, 0.2, 0.3), (bx, -0.12, 1.04), M("#a37c48", "straw", 0.9), stall, name="basket", segments=14)
+            for _ in range(9): part("ball", (r, 1, 1, 0.85), (bx + rng.uniform(-0.18, 0.18), -0.12 + rng.uniform(-0.18, 0.18), 1.17 + rng.uniform(0, 0.08)), M(tone, "plain", 0.7), stall, name="ware", segments=10)
+    clutter(root, 5.4, -0.6, "barrel"); clutter(root, -5.3, 0.2, "barrel")
+    for i in range(5): part("ball", (0.3, 1.0, 0.8, 1.15), (-5.2 + i * 0.3, -1.1 + (i % 2) * 0.5, 0.32), M("#c7b38a", "cloth", 0.95), root, name="sack")
+
+
+def build_church(root):
+    """The parish church: a nave of pale stone under slate, buttresses and tall windows, a square
+    west tower with louvred bell openings and a slate spire, a low churchyard wall with graves."""
+    rng = random.Random(103)
+    stone, trim, slate = "#cfc4a8", M("#e2dac3", "wall", 0.9), "#56606b"
+    kit.yard(root, 6.6, 4.4, (0, 0), "#7b7454")
+    nave = empty("nave", root, (1.5, 0.6, 0))
+    house(nave, 7.2, 4.2, 4.0, stone, slate, roof_pat="slate", roof_h=2.9, wall_pat="wall", overhang=0.22)
+    glass = M("#33465a", "plain", 0.8)
+    for s in (-1, 1):
+        for x in (-2.3, -0.4, 1.5):
+            part("box", (0.72, 0.1, 1.9), (x, s * 2.12, 2.3), trim, nave, name="frame"); part("cyl", (0.36, 0.1), (x, s * 2.12, 3.25), trim, nave, rot=(90, 0, 0), name="arch", segments=20)
+            part("box", (0.46, 0.14, 1.75), (x, s * 2.13, 2.3), glass, nave, name="glass"); part("cyl", (0.23, 0.14), (x, s * 2.14, 3.18), glass, nave, rot=(90, 0, 0), name="glass", segments=18)
+        for x in (-3.3, -1.35, 0.55, 2.5, 3.4):
+            part("box", (0.36, 0.55, 2.9), (x, s * 2.3, 1.45), M("#bfb497", "wall", 0.95), nave, name="buttress"); part("box", (0.42, 0.6, 0.12), (x, s * 2.3, 2.94), trim, nave, rot=(s * -24, 0, 0), name="cope")
+    tower = empty("tower", root, (-3.5, 0.6, 0))
+    part("box", (3.0, 3.0, 7.0), (0, 0, 3.5), weathered(None, stone=stone), tower, name="walls")
+    for z in (0.35, 4.7, 7.0): part("box", (3.2, 3.2, 0.2), (0, 0, z), trim, tower, name="course")
+    for dx, dy, rot in ((0, -1.5, 0), (0, 1.5, 0), (-1.5, 0, 90), (1.5, 0, 90)):
+        o = empty("bells", tower, (dx, dy, 0), (0, 0, rot))
+        for x in (-0.45, 0.45):
+            part("box", (0.6, 0.12, 1.35), (x, 0, 5.75), M("#33302c", "plain", 0.9), o, name="opening")
+            for k in range(5): part("box", (0.58, 0.16, 0.05), (x, 0, 5.25 + k * 0.25), M("#7a6a52", "planks", 0.9), o, rot=(24, 0, 0), name="louvre")
+    door(tower, 0, -1.54, 1.3, 2.3, color="#5a2f22")
+    part("cyl", (0.62, 0.14), (0, -1.52, 3.75), trim, tower, rot=(90, 0, 0), name="clock", segments=24); part("cyl", (0.5, 0.18), (0, -1.52, 3.75), M("#27324a", "plain", 0.5), tower, rot=(90, 0, 0), name="dial", segments=24)
+    for r, ln in ((0, 0.4), (70, 0.3)): part("box", (0.05, 0.03, ln), (math.sin(math.radians(r)) * ln / 2, -1.63, 3.75 + math.cos(math.radians(r)) * ln / 2), M("#d8b45a", "plain", 0.4, metal=0.8), tower, rot=(0, r, 0), name="hand")
+    kit.pyramid(tower, 3.3, 7.1, 4.4, "slate", slate)
+    gold = M("#c9a24a", "plain", 0.35, metal=0.9)
+    part("box", (0.07, 0.07, 1.0), (0, 0, 11.9), gold, tower, name="cross"); part("box", (0.5, 0.07, 0.07), (0, 0, 12.1), gold, tower, name="arm")
+    wall = M("#a59b84", "wall", 0.95)
+    for x, ln in ((-4.9, 1.7), (1.4, 8.4)): part("box", (ln, 0.3, 0.7), (x, -3.6, 0.35), wall, root, name="yardwall")
+    for x, y in ((0.3, -2.7), (1.4, -2.6), (2.5, -2.8), (3.6, -2.6), (4.6, -2.8)):
+        part("box", (0.42, 0.12, 0.7), (x, y, 0.35), M("#b7b1a2", "wall", 0.95), root, rot=(rng.uniform(-6, 6), rng.uniform(-5, 5), 0), name="stone")
+
+
 def build_camp(root, side):
     """A camp of the line: four white ridge tents about a fire with its kettle, muskets stacked,
     sacks and a cask, a bench of logs, and the colours on a pole."""
@@ -1205,7 +1280,7 @@ BUILDERS = {
     "smithy_fr": lambda r: build_smithy(r, "fr"),
     "smithy_br": lambda r: build_smithy(r, "br"),
     # The trades of the villages (village-trades-v1), kept in their own folder: --out .../iso/trades
-    "smithy": build_smithy, "woodpile": build_woodpile, "market": build_market, "lodge": build_lodge, "fishery": build_fishery, "harbour": build_harbour, "ranch": build_ranch,
+    "smithy": build_smithy, "woodpile": build_woodpile, "market": build_market, "markethall": build_markethall, "church": build_church, "lodge": build_lodge, "fishery": build_fishery, "harbour": build_harbour, "ranch": build_ranch,
     "camp_fr": lambda r: build_camp(r, "fr"), "camp_br": lambda r: build_camp(r, "br"),
     **{f"windmill{i}": (lambda r, i=i: build_windmill(r, turn=5 + i * 15)) for i in range(6)},
     "telegraph_fr": lambda r: build_telegraph(r, "fr"),
@@ -1236,7 +1311,7 @@ def world_points():
 
 
 # Buildings turn to the camera at an angle so two facades and a gable show.
-YAW = {"smithy": 26, "woodpile": -24, "market": 22, "lodge": 24, "fishery": -20, "harbour": -22, "ranch": 18, **{f"windmill{i}": 24 for i in range(6)}, "lumbercamp_fr": 28, "lumbercamp_br": -28, "sawmill_fr": 28, "sawmill_br": -28, "windmill_fr": 20, "windmill_br": -20, "smithy_fr": 26, "smithy_br": -26, "telegraph_fr": 24, "telegraph_br": -24, "headquarters_fr": 30, "headquarters_br": -30, "tower_fr": 20, "tower_br": -20, "hospital_fr": 24, "hospital_br": -24, "barracks_fr": 32, "barracks_br": -32, "farmhouse": -28, "barn": 30, "cottage": 38, "well": 20}
+YAW = {"markethall": -24, "church": -28, "smithy": 26, "woodpile": -24, "market": 22, "lodge": 24, "fishery": -20, "harbour": -22, "ranch": 18, **{f"windmill{i}": 24 for i in range(6)}, "lumbercamp_fr": 28, "lumbercamp_br": -28, "sawmill_fr": 28, "sawmill_br": -28, "windmill_fr": 20, "windmill_br": -20, "smithy_fr": 26, "smithy_br": -26, "telegraph_fr": 24, "telegraph_br": -24, "headquarters_fr": 30, "headquarters_br": -30, "tower_fr": 20, "tower_br": -20, "hospital_fr": 24, "hospital_br": -24, "barracks_fr": 32, "barracks_br": -32, "farmhouse": -28, "barn": 30, "cottage": 38, "well": 20}
 
 
 for _name, _yaw in iso_town_buildings.YAW.items():

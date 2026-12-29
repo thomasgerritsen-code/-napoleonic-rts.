@@ -76,6 +76,22 @@ def snow_material() -> bpy.types.Material:
     t.links.new(geo.outputs["Position"], place.inputs[0])
     low = math("LESS_THAN", place.outputs[2], 0.12)
     lies = math("MULTIPLY", lies, math("SUBTRACT", 1.0, math("MULTIPLY", low, 0.2)))
+    # And towards its rim it runs out, or the square of the yard would show in the snow.
+    own = t.nodes.new("ShaderNodeTexCoord")
+    off = t.nodes.new("ShaderNodeVectorMath")
+    off.operation = "SUBTRACT"
+    off.inputs[1].default_value = (0.5, 0.5, 0.0)
+    t.links.new(own.outputs["Generated"], off.inputs[0])
+    flat = t.nodes.new("ShaderNodeVectorMath")
+    flat.operation = "MULTIPLY"
+    flat.inputs[1].default_value = (1, 1, 0)
+    t.links.new(off.outputs[0], flat.inputs[0])
+    r = t.nodes.new("ShaderNodeVectorMath")
+    r.operation = "LENGTH"
+    t.links.new(flat.outputs[0], r.inputs[0])
+    ragged = math("ADD", r.outputs["Value"], math("MULTIPLY", math("SUBTRACT", noise.outputs["Factor"], 0.5), 0.25))
+    rim = math("MULTIPLY_ADD", ragged, -6.0, 2.75)
+    lies = math("MULTIPLY", lies, math("SUBTRACT", 1.0, math("MULTIPLY", low, math("SUBTRACT", 1.0, rim))))
     dot = t.nodes.new("ShaderNodeVectorMath")
     dot.operation = "DOT_PRODUCT"
     dot.inputs[1].default_value = SUN

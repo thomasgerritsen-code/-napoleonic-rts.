@@ -166,6 +166,17 @@
       trades:Object.freeze({ farmer:Object.freeze({ goods:'food', rate:7 }), baker:Object.freeze({ goods:'food', rate:5 }), woodcutter:Object.freeze({ goods:'wood', rate:9 }), smith:Object.freeze({ goods:'iron', rate:4 }),
         innkeeper:Object.freeze({}), priest:Object.freeze({}) }),
       levels:Object.freeze([ { label:'gehucht', yield:1, after:0 }, { label:'dorp', yield:1.3, after:240 }, { label:'marktstadje', yield:1.7, after:720 } ].map(Object.freeze)) }) : null,
+    // The settlement round the town hall (town-v1): `hall` people live there, a step wants people in houses and different works; what
+    // it gives a minute and the share of the worth the market pays. grain: harvest with a mill; speed: training with a smithy, in `arms`.
+    town: OPEN_MAP ? Object.freeze({ hall:30, lot:100, worth:Object.freeze({ food:1, wood:1, iron:2 }), grain:1.25, speed:1.25, arms:Object.freeze(['barracks', 'stable', 'foundry']),
+      church:Object.freeze({ radius:420, rest:.8 }), ai:Object.freeze({ from:420, every:45, spare:220, low:60, much:600, order:Object.freeze(['mill', 'smithy', 'church', 'market']) }),
+      levels:Object.freeze([ { label:'gehucht', people:0, works:0, trade:.6, gift:{} }, { label:'dorp', people:75, works:2, trade:.65, gift:{ food:14, wood:10 } },
+        { label:'marktstadje', people:135, works:4, trade:.75, gift:{ food:32, wood:24, iron:8 } } ].map(Object.freeze)),
+      kinds:Object.freeze({
+        market:Object.freeze({ label:'Markt', w:104, h:74, hp:420, cost:Object.freeze({ wood:160 }), title:'Ruil hier voedsel, hout en ijzer tegen elkaar.', does:'Ruil voorraad die je over hebt. Een groter dorp krijgt een betere prijs.' }),
+        mill:Object.freeze({ label:'Korenmolen', w:62, h:58, hp:340, cost:Object.freeze({ wood:170 }), title:'Elke oogst brengt een kwart meer op.', does:'Al je graan gaat door de molen: een kwart meer voedsel van elke oogst.' }),
+        smithy:Object.freeze({ label:'Smederij', w:66, h:54, hp:380, cost:Object.freeze({ wood:150, iron:30 }), title:'Soldaten, ruiters en kanonnen zijn een kwart sneller klaar.', does:'De wapens liggen klaar: kazerne, stal en gieterij werken een kwart sneller.' }),
+        church:Object.freeze({ label:'Kerk', w:104, h:76, hp:800, cost:Object.freeze({ wood:220, iron:40 }), title:'Troepen in de buurt krijgen hun moed terug.', does:'Eigen troepen in de omtrek krijgen hier hun moed terug.' }) }) }) : null,
     storehouse: OPEN_MAP ? Object.freeze({ w:112, h:74, hp:700, from:200, cost:Object.freeze({ wood:140 }) }) : null,
     // Food from hunt, river and cattle (larder-v1). A man brings `load` in `seconds` of work, at `winter` of the pace while snow lies.
     // hunt: how far from the lodge, how far he shoots, seconds to aim and to load, the share of shots that hit, meat of each.

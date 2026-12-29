@@ -4,7 +4,7 @@
 // winter comes and the building it belongs to is on screen. Drawing only.
 (function installSnowCover(root) {
   if (!root.NRTS_CONFIG?.seasons || root.__SNOW_COVER_V1__) return;
-  const DIR = 'graphics-lab/assets/iso/snow/', REV = '?v=1', known = new WeakMap(), files = new Map();
+  const DIR = 'graphics-lab/assets/iso/snow/', REV = '?v=2', known = new WeakMap(), files = new Map();
   let loads = 0, draws = 0;
   // The art `image` is covered by the snow picture `name`.
   function register(image, name) { if (image) known.set(image, name); }

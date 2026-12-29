@@ -1626,9 +1626,9 @@
   }
 
   // ---- props for buildings and resources ----
-  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', hunt: 'lodge', fishery: 'fishery', harbour: 'harbour', ranch: 'ranch', tower: 'tower', hospital: 'hospital' };
-  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, harbour: 2.3, ranch: 1.8 };      // drawn width against the footprint: these stand in a yard of their own
-  const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'harbour', 'ranch']);      // in iso/trades, fetched with the first of them
+  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', hunt: 'lodge', fishery: 'fishery', harbour: 'harbour', ranch: 'ranch', market: 'markethall', mill: 'windmill0', smithy: 'smithy', church: 'church', tower: 'tower', hospital: 'hospital' };
+  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, harbour: 2.3, ranch: 1.8, market: 2.1, mill: 2.6, smithy: 2.1, church: 2.3 };      // drawn width against the footprint: these stand in a yard of their own
+  const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'harbour', 'ranch', 'market', 'mill', 'smithy', 'church']);      // in iso/trades, fetched with the first of them
   const HOUSE_PROP = { 2: 'farmhouse', 3: 'farmhouse' };
   const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store', 'camp']);
   // Two tiny cached overlays; upgraded towers still use the GPU sprite batch.
@@ -1659,7 +1659,8 @@
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
     const base = b.type === 'house' && b.houseLevel > 1 ? HOUSE_PROP[b.houseLevel] : BUILDING_PROP[b.type] || 'cottage', kind = SIDED_PROPS.has(base) ? base + '_' + ((b.nativeSide || b.side) === 'france' ? 'fr' : 'br') : base;
     let prop = view.props[kind]; if (!prop) { if (TRADE_BUILDINGS.has(b.type)) loadTrades(); return null; }
-    if(z()>=.85&&!view.overview){const plain=prop;prop=buildingPresentation?.decorate(b.houseLevel>1?'house-large':b.type,b.nativeSide||b.side,prop)||prop;global.__SNOW_COVER_V1__?.link(prop.image,plain.image);}
+    if (b.type === 'mill' && b.complete) prop = view.props['windmill' + Math.floor(elapsed * 3.2 + b.id) % 6] || prop;      // the sails turn
+    else if(z()>=.85&&!view.overview){const plain=prop;prop=buildingPresentation?.decorate(b.houseLevel>1?'house-large':b.type,b.nativeSide||b.side,prop)||prop;global.__SNOW_COVER_V1__?.link(prop.image,plain.image);}
     // Fit the rendered building to the game's footprint (a little larger: the
     // props carry their eaves and yard beyond the walls).
     // A tower stands tall over the men (a bit over half true size, like a

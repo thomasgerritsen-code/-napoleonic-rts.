@@ -19,7 +19,10 @@
       owed[side] += n[side] * cfg.foodPerMinute * dt / 60;
       const want = Math.floor(owed[side]), e = economies[side], eaten = Math.min(want, Math.max(0, Math.floor(e.food)));
       owed[side] -= want; e.food -= eaten;
-      hungry[side] = want ? (eaten < want ? hungry[side] + dt : 0) : hungry[side] && hungry[side] + dt;
+      // A cartload stays the hunger for as long as it lasts; only half a minute of bread in store ends it.
+      if (e.food >= n[side] * cfg.foodPerMinute / 2) hungry[side] = 0;
+      else if (want) hungry[side] = eaten < want ? hungry[side] + dt : Math.max(0, hungry[side] - dt);
+      else if (hungry[side]) hungry[side] += dt;
     }
     if (hungry.france <= cfg.grace && hungry.britain <= cfg.grace) return;
     // Nobody stays braver than his stomach allows; the longer without bread, the lower.

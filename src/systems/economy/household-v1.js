@@ -117,8 +117,8 @@
     for (const u of units) {
       if (u.type !== 'worker' || u.side !== 'france' || u.dead) continue;
       const was = carried.get(u.id), now = u.carry || 0;
-      if (was && now < was.n) brought.push({ at: elapsed, kind: was.kind, n: was.n });
-      if (now) carried.set(u.id, { n: now, kind: u.carryType }); else carried.delete(u.id);
+      if (was && now < was.n) brought.push({ at: elapsed, kind: was.kind, n: was.n * (was.field ? root.__TOWN_V1__?.grain('france') ?? 1 : 1) });
+      if (now) carried.set(u.id, { n: now, kind: u.carryType, field: !!u.farmId }); else carried.delete(u.id);
     }
     while (brought.length && elapsed - brought[0].at > 60) brought.shift();
   }
@@ -126,6 +126,7 @@
     const span = Math.max(15, Math.min(60, elapsed - since)), sum = { food: 0, wood: 0, iron: 0 };
     for (const b of brought) if (b.kind in sum) sum[b.kind] += b.n * 60 / span;
     for (const p of root.__TERRITORIES__?.state()?.points || []) if (p.owner === 'france' && p.incomeActive) sum[p.resource] += p.rate * 60;
+    for (const [k, n] of Object.entries(root.__TOWN_V1__?.gift('france') || {})) sum[k] += n;
     return sum;
   }
 

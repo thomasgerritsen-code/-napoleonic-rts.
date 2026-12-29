@@ -28,6 +28,20 @@
    },
    "w": 725
   },
+  "church": {
+   "footprint": {
+    "d": 16.06,
+    "w": 18.15
+   },
+   "h": 761,
+   "heightM": 12.4,
+   "image": "church.webp",
+   "pivot": {
+    "x": 402,
+    "y": 491
+   },
+   "w": 981
+  },
   "fishery": {
    "footprint": {
     "d": 9.2,
@@ -41,6 +55,20 @@
     "y": 143
    },
    "w": 545
+  },
+  "harbour": {
+   "footprint": {
+    "d": 11.21,
+    "w": 12.74
+   },
+   "h": 375,
+   "heightM": 4.71,
+   "image": "harbour.webp",
+   "pivot": {
+    "x": 290,
+    "y": 210
+   },
+   "w": 647
   },
   "lodge": {
    "footprint": {
@@ -69,6 +97,20 @@
     "y": 128
    },
    "w": 281
+  },
+  "markethall": {
+   "footprint": {
+    "d": 16.68,
+    "w": 18.55
+   },
+   "h": 509,
+   "heightM": 6.94,
+   "image": "markethall.webp",
+   "pivot": {
+    "x": 410,
+    "y": 272
+   },
+   "w": 919
   },
   "ranch": {
    "footprint": {
@@ -195,20 +237,6 @@
     "y": 92
    },
    "w": 235
-  },
-  "harbour": {
-   "footprint": {
-    "d": 11.21,
-    "w": 12.74
-   },
-   "h": 375,
-   "heightM": 4.71,
-   "image": "harbour.webp",
-   "pivot": {
-    "x": 290,
-    "y": 210
-   },
-   "w": 647
   }
  },
  "pxPerM": 41.2903,

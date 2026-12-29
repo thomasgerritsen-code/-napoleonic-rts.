@@ -21,7 +21,7 @@
   // Lanterns by building type: [radius in world px, strength 0..1, warmth hue].
   const LAMPS = { towncenter: [120, 1, 'lamp'], barracks: [95, .9, 'lamp'], stable: [80, .75, 'lamp'],
     hospital: [85, .85, 'lamp'], house: [60, .7, 'window'], tower: [70, .8, 'lamp'], foundry: [125, 1, 'forge'],
-    storehouse: [75, .75, 'lamp'], camp: [95, .85, 'lamp'], hunt: [60, .6, 'lamp'], fishery: [60, .6, 'lamp'], harbour: [85, .8, 'lamp'], ranch: [65, .65, 'lamp'], mine: [70, .7, 'lamp'], lumbercamp: [60, .6, 'lamp'] };
+    storehouse: [75, .75, 'lamp'], camp: [95, .85, 'lamp'], hunt: [60, .6, 'lamp'], fishery: [60, .6, 'lamp'], harbour: [85, .8, 'lamp'], ranch: [65, .65, 'lamp'], market: [85, .8, 'lamp'], mill: [55, .55, 'lamp'], smithy: [90, .95, 'lamp'], church: [80, .75, 'lamp'], mine: [70, .7, 'lamp'], lumbercamp: [60, .6, 'lamp'] };
   const GLOW = { lamp: '255,178,92', window: '255,196,120', forge: '255,120,48', musket: '255,214,150', gun: '255,190,110' };
 
   // A shot at time `now` (render seconds), from the iso renderer's shot hook.

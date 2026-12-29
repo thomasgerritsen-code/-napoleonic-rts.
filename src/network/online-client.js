@@ -76,7 +76,7 @@
   const baseRally=finishRallyPlacementV06;
   finishRallyPlacementV06=function(x,y,b=rallyPlacementBuilding){if(!online.active)return baseRally(x,y,b);const ok=send(selection('rally',{x,y},b));if(ok){rallyPlacementBuilding=null;buildHintEl.classList.add('hidden');}return ok;};
   const remoteActions=new Set(['fort-man','burn-wood','larder-assign','quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment','defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','resume-construction','skirmish']);
-  actionsEl.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!online.active||!b||b.disabled||!(remoteActions.has(b.dataset.action)||b.dataset.action.startsWith('train-regiment')))return;e.preventDefault();e.stopImmediatePropagation();send(selection('action',{action:b.dataset.action}));},true);
+  actionsEl.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!online.active||!b||b.disabled||!(remoteActions.has(b.dataset.action)||b.dataset.action.startsWith('train-regiment')||b.dataset.action.startsWith('trade-')))return;e.preventDefault();e.stopImmediatePropagation();send(selection('action',{action:b.dataset.action}));},true);
   // Keyboard shortcuts belonging to closure-based tactical modules must also
   // use the command path rather than mutate the local read-only view.
   addEventListener('keydown',e=>{if(!online.active||e.target.closest?.('input,textarea,select,[contenteditable="true"]')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key.toLowerCase()==='v'){e.preventDefault();e.stopImmediatePropagation();send(selection('action',{action:'defend-stance'}));}},true);
