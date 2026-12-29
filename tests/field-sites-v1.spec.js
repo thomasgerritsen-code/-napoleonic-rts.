@@ -61,3 +61,19 @@ test('the British farm the fields of the landscape too, and soldiers walk throug
   expect(r.built).toBe(true); expect(r.onField).toBe(true); expect(r.far).toBeLessThan(500); expect(r.within).toBeGreaterThan(20); expect(r.left).toBeLessThan(40);
   expect(errors).toEqual([]);
 });
+
+test('a field further off feeds as well, and the free fields light up over the mist', async ({ page }) => {
+  const errors = await boot(page);
+  const food = await page.evaluate(() => {
+    const tc = home('france'), s = S.sites.filter(q => S.free(q) && Math.hypot(q.x - tc.x, q.y - tc.y) > 700).sort((a, b) => Math.hypot(a.x - tc.x, a.y - tc.y) - Math.hypot(b.x - tc.x, b.y - tc.y))[0];
+    const b = createBuilding('france', 'farm', s.x, s.y, true); men.slice(0, 3).forEach(u => __FARMING_V314__.assignWorker(u, b)); run(30);
+    const before = economies.france.food; run(60); return economies.france.food - before;
+  });
+  expect(food).toBeGreaterThan(270);
+  const glow = () => page.evaluate(() => { const c = document.getElementById('iso-top'); if (c.style.display === 'none') return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 400) if (d[i] > 200 && d[i + 2] < 170 && d[i + 3] > 60) n++; return n; });
+  // In the mist, away from every man.
+  await page.evaluate(() => { const s = S.nearest(3000, 3000, Infinity); camera.x = s.x; camera.y = s.y; }); await page.waitForTimeout(400);
+  const flags = await glow();   // the flag of a territory may stand there
+  await page.evaluate(() => { buildMode = 'farm'; }); await expect.poll(glow).toBeGreaterThan(flags + 100);
+  expect(errors).toEqual([]);
+});

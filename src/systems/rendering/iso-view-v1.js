@@ -2727,7 +2727,6 @@
     const choosing = typeof buildMode !== 'undefined' && buildMode === 'farm', fields = global.__FIELD_ART_V1__ && global.__FIELD_SITES_V1__ ? buildings.filter(b => b.type === 'farm' && !b.dead && (b.side !== 'britain' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b))) : [];
     if (choosing || fields.length) global.__FIELD_ART_V1__?.load(ASSETS + 'iso/field/', loadImage);
     for (const f of fields) global.__FIELD_ART_V1__.ground(ctx, f, artView());
-    if (choosing) global.__FIELD_ART_V1__?.choose(ctx, artView(), t);
     const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts() || [];
     if (forts.length) global.__FORTRESS_ART_V1__.load(ASSETS + 'iso/fortress/', loadImage);
     for (const f of forts) global.__FORTRESS_ART_V1__.ground(ctx, f, artView(), innerWidth, innerHeight);
@@ -2947,10 +2946,11 @@
     drawFog();
     // Over the fog layer: territory flags, rain and snow, the night (desktop).
     const top = topLayer.begin();
+    if (choosing) global.__FIELD_ART_V1__?.choose(top, artView(), t);
     drawTerritories(top);
     drawWeather(t, top);
     drawDayNight(top);
-    topLayer.end(view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
+    topLayer.end(choosing || view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
     drawDragBox();
     drawFacingArrow();
     global.__FIELDWORKS_ART_V1__?.preview(ctx, global.__FIELDWORKS_V1__?.preview(), artView());

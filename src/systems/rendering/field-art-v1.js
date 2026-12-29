@@ -104,8 +104,8 @@
       const [x, y] = v.at(s.x, s.y, 0), r = Math.max(s.w, s.h) * v.zoom; if (x < -r || y < -r || x > innerWidth + r || y > innerHeight + r || !F.free(s)) continue;
       g.beginPath();
       for (let i = 0; i < 26; i++) { const k = i < 13 ? i : 25 - i, u = -s.half + 2 * s.half * k / 12, p = F.point(s, u, F.across(s, u)[i < 13 ? 0 : 1]), [a, b] = v.at(p.x, p.y, 0); if (i) g.lineTo(a, b); else g.moveTo(a, b); }
-      g.closePath(); g.fillStyle = `rgba(255,226,130,${0.2 + 0.08 * Math.sin(now * 3)})`; g.fill();
-      g.strokeStyle = 'rgba(60,42,12,.55)'; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#ffe28a'; g.lineWidth = 2; g.stroke();
+      g.closePath(); g.fillStyle = `rgba(255,226,130,${0.38 + 0.1 * Math.sin(now * 3)})`; g.fill();
+      g.strokeStyle = 'rgba(60,42,12,.55)'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#ffe28a'; g.lineWidth = 3; g.stroke();
     }
     g.restore();
   }
