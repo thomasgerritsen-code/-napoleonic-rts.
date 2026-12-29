@@ -137,9 +137,11 @@ refreshRegiment = function refreshRegimentV06(reg) {
   const combat = members.filter(u => kind === 'cavalry' ? ['cavalry','officer'].includes(u.type) : ['infantry','officer','drummer'].includes(u.type));
   if (!combat.length) { dissolveGroupV06(reg, 'geen gevechtseenheden', false); return; }
   const average = combat.reduce((s, u) => s + u.morale, 0) / combat.length;
-  reg.morale = Math.max(0, Math.min(100, average + (officerAlive ? 5 : -20) + (kind === 'infantry' ? (drummerAlive ? 5 : -8) : 0)));
-  if (reg.officerId && !officerAlive && !reg.officerLost) { reg.officerLost = true; combat.forEach(u => { u.morale = Math.max(0, u.morale - 25); }); }
-  if (kind === 'infantry' && reg.drummerId && !drummerAlive && !reg.drummerLost) { reg.drummerLost = true; combat.forEach(u => { u.morale = Math.max(0, u.morale - 10); }); }
+  // Behind the walls of a house a sergeant can hold the men together (strongpoint-v1).
+  const loss = reg.housePost ? .4 : 1;
+  reg.morale = Math.max(0, Math.min(100, average + (officerAlive ? 5 : -20 * loss) + (kind === 'infantry' ? (drummerAlive ? 5 : -8 * loss) : 0)));
+  if (reg.officerId && !officerAlive && !reg.officerLost) { reg.officerLost = true; combat.forEach(u => { u.morale = Math.max(0, u.morale - 25 * loss); }); }
+  if (kind === 'infantry' && reg.drummerId && !drummerAlive && !reg.drummerLost) { reg.drummerLost = true; combat.forEach(u => { u.morale = Math.max(0, u.morale - 10 * loss); }); }
   const breakMorale = kind === 'cavalry' ? CAVALRY_BREAK_MORALE : GROUP_BREAK_MORALE;
   if (reg.morale < breakMorale) dissolveGroupV06(reg, `moraal gebroken (${Math.round(reg.morale)}%)`, true);
   else if (combat.length <= reg.initialStrength / 3) dissolveGroupV06(reg, `nog ${combat.length}/${reg.initialStrength} over`, true);

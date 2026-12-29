@@ -149,7 +149,7 @@
     // Fine material wear is baked once and clipped to the existing opaque art.
     g.save();g.globalCompositeOperation='source-atop';
     for(let i=0;i<420;i++){g.fillStyle=i%2?'rgba(236,225,188,.08)':'rgba(45,43,30,.08)';g.fillRect((i*97%c.width),(i*59%c.height),1+(i%3),.7);}
-    g.restore();g.save();g.scale(c.width/256,c.height/224);details(g,type,side);g.restore();
+    g.restore();g.save();g.scale(c.width/256,c.height/224);if(!prop.site)details(g,type,side);g.restore();
     const result={...prop,image:c};delete result.rows;
     cache.set(key,{source:prop.image,prop:result,bytes:cost});bytes+=cost;builds++;return result;
   }
@@ -178,7 +178,7 @@
     let shown=progress.get(b);
     if(!shown||actual<shown.p){shown={p:actual,at:now};progress.set(b,shown);}
     const dt=Math.max(0,Math.min(.1,now-shown.at));shown.p+=(actual-shown.p)*(1-Math.exp(-dt/.075));shown.at=now;
-    const p=shown.p,shape=shapeOf(b),kind=shape?.kind||'frame',S=q=>[X+q[0]*k,Y+q[1]*k],u=k;
+    const p=shown.p,shape=prop.site||shapeOf(b),kind=shape?.kind||'frame',S=q=>[X+q[0]*k,Y+q[1]*k],u=k;
     const left=X-prop.pivot.x*k,top=Y-prop.pivot.y*k,w=prop.w*k,h=prop.h*k;
     // The footing: measured, or a plot centred on the pivot for unknown art.
     let L,F,R;

@@ -212,6 +212,9 @@
        !PRODUCTION_BUILDINGS_V06.has(b.type)||!Number.isFinite(b.rallyX)||
        !Number.isFinite(b.rallyY))return null;
     const p=worldToScreen(b.rallyX,b.rallyY);
+    // On the open map a mast stands there (rally-mast-v1): it can be taken by the pole and the flag as well.
+    const mast=window.__RALLY_MAST_V1__?.stands(b)?6*22.5*camera.zoom:0;
+    if(mast&&clientX>p.x-22&&clientX<p.x+62*camera.zoom+14&&clientY<p.y+20&&clientY>p.y-mast-14)return b;
     return Math.hypot(clientX-p.x,clientY-(p.y-3))<=30?b:null;
   }
   function pairMetrics() {

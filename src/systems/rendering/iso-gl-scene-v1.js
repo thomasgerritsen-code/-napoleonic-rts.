@@ -42,7 +42,7 @@
   let gl = null, sprite = null, plain = null, arrayTexture = null, insertTexture = null, lost = false, failed = false;
   let freeLayers = [], slots = new Map(), layers = new Map(), pending = [], frame = 0, uploaded = 0, width = 0, height = 0, dpr = 1;
   const textures = new Map(), sourceIds = new WeakMap(); let nextSourceId = 1;
-  const vertices = new Float32Array(6 * 6 * 2048);
+  const vertices = new Float32Array(6 * 7 * 2048);
 
   function shader(type, source) {
     const sh = gl.createShader(type); gl.shaderSource(sh, source); gl.compileShader(sh);
@@ -66,9 +66,13 @@
     in vec2 position; in ${uv} uv; in float opacity; uniform vec2 resolution; out ${uv} vUv; out float vOpacity;
     void main(){gl_Position=vec4(position.x*2.0/resolution.x-1.0,1.0-position.y*2.0/resolution.y,0.0,1.0);vUv=uv;vOpacity=opacity;}`;
   function setup() {
-    sprite = programOf(VS('vec3'), `#version 300 es
-      precision mediump float; in vec3 vUv; in float vOpacity; uniform highp sampler2DArray image; out vec4 color;
-      void main(){color=texture(image,vUv)*vOpacity;}`, [['position', 2], ['uv', 3], ['opacity', 1]]);
+    // 'wear' (-1..1, 0 as painted): darker below nought, above it lighter, dusty and less bright of colour.
+    sprite = programOf(VS('vec3').replace('uniform vec2', 'in float wear; out float vWear; uniform vec2').replace('vOpacity=opacity;', 'vOpacity=opacity;vWear=wear;'), `#version 300 es
+      precision mediump float; in vec3 vUv; in float vOpacity; in float vWear; uniform highp sampler2DArray image; out vec4 color;
+      void main(){vec4 c=texture(image,vUv);
+        if(vWear!=0.0){float d=max(vWear,0.0);vec3 dust=vec3(dot(c.rgb,vec3(.33,.5,.17)))*vec3(1.1,1.02,.86);
+          c.rgb=min(mix(c.rgb,dust,d*.3)*(1.0+vWear*.17)+c.a*d*vec3(.035,.03,.018),vec3(c.a));}
+        color=c*vOpacity;}`, [['position', 2], ['uv', 3], ['opacity', 1], ['wear', 1]]);
     plain = programOf(VS('vec2'), `#version 300 es
       precision mediump float; in vec2 vUv; in float vOpacity; uniform sampler2D image; out vec4 color;
       void main(){color=texture(image,vUv)*vOpacity;}`, [['position', 2], ['uv', 2], ['opacity', 1]]);
@@ -172,7 +176,7 @@
   // Queue a drawImage (4 or 8 arguments after the image, css px) at this opacity.
   // False when it cannot (yet): the caller draws it by hand. 'before' runs just
   // before it is queued (what was drawn by hand until now goes first).
-  function draw(image, args, alpha = 1, before = null) {
+  function draw(image, args, alpha = 1, before = null, wear = 0) {
     if (!active()) return false;
     let sx = 0, sy = 0, sw = image.width, sh = image.height, dx, dy, dw, dh;
     if (args.length === 4) [dx, dy, dw, dh] = args;
@@ -191,7 +195,7 @@
         if (!entry) { stats.fallbacks++; return false; }
         const x0 = Math.max(sx, tx), y0 = Math.max(sy, ty), x1 = Math.min(endX, tx + tw), y1 = Math.min(endY, ty + th);
         pieces.push({ layer: entry.layer, x: dx + (x0 - sx) / sw * dw, y: dy + (y0 - sy) / sh * dh, w: (x1 - x0) / sw * dw, h: (y1 - y0) / sh * dh,
-          u0: (entry.x + x0 - tx + 1) / STORAGE, v0: (entry.y + y0 - ty + 1) / STORAGE, u1: (entry.x + x1 - tx + 1) / STORAGE, v1: (entry.y + y1 - ty + 1) / STORAGE, a: alpha });
+          u0: (entry.x + x0 - tx + 1) / STORAGE, v0: (entry.y + y0 - ty + 1) / STORAGE, u1: (entry.x + x1 - tx + 1) / STORAGE, v1: (entry.y + y1 - ty + 1) / STORAGE, a: alpha, wear });
       }
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
     before?.();
@@ -200,7 +204,7 @@
     return true;
   }
   function vertex(offset, x, y, u, v, p) {
-    vertices[offset] = x; vertices[offset + 1] = y; vertices[offset + 2] = u; vertices[offset + 3] = v; vertices[offset + 4] = p.layer; vertices[offset + 5] = p.a;
+    vertices[offset] = x; vertices[offset + 1] = y; vertices[offset + 2] = u; vertices[offset + 3] = v; vertices[offset + 4] = p.layer; vertices[offset + 5] = p.a; vertices[offset + 6] = p.wear;
   }
   function flush() {
     if (!pending.length || !active()) { pending = []; return; }
@@ -212,12 +216,12 @@
       while (cursor < pending.length) {
         let count = 0;
         while (cursor < pending.length && count < 2048) {
-          const p = pending[cursor++], o = count * 36;
-          vertex(o, p.x, p.y, p.u0, p.v0, p); vertex(o + 6, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 12, p.x, p.y + p.h, p.u0, p.v1, p);
-          vertex(o + 18, p.x, p.y + p.h, p.u0, p.v1, p); vertex(o + 24, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 30, p.x + p.w, p.y + p.h, p.u1, p.v1, p);
+          const p = pending[cursor++], o = count * 42;
+          vertex(o, p.x, p.y, p.u0, p.v0, p); vertex(o + 7, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 14, p.x, p.y + p.h, p.u0, p.v1, p);
+          vertex(o + 21, p.x, p.y + p.h, p.u0, p.v1, p); vertex(o + 28, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 35, p.x + p.w, p.y + p.h, p.u1, p.v1, p);
           count++;
         }
-        gl.bufferData(gl.ARRAY_BUFFER, vertices.subarray(0, count * 36), gl.STREAM_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, vertices.subarray(0, count * 42), gl.STREAM_DRAW);
         gl.drawArrays(gl.TRIANGLES, 0, count * 6); stats.draws++;
       }
     } catch (error) { failed = true; stats.lastError = error.message; }

@@ -22,6 +22,7 @@ import numpy as np
 from mathutils import Euler, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import iso_town_buildings  # noqa: E402
 from infantry_atlas_png import read_rgba, write_rgba  # noqa: E402
 import iso_building_kit as kit  # noqa: E402
 from iso_building_kit import (chimney, clutter, door, gable_roof, house, ivy, quoins, slope,  # noqa: E402,F401
@@ -939,6 +940,11 @@ BUILDERS = {
 }
 
 
+for _name, _build in iso_town_buildings.TOWN.items():
+    for _side in ("fr", "br"):
+        BUILDERS[f"{_name}_{_side}"] = lambda r, b=_build, s=_side: b(r, s)
+
+
 def world_points():
     deps = bpy.context.evaluated_depsgraph_get()
     pts = []
@@ -953,6 +959,10 @@ def world_points():
 
 # Buildings turn to the camera at an angle so two facades and a gable show.
 YAW = {"lumbercamp_fr": 28, "lumbercamp_br": -28, "sawmill_fr": 28, "sawmill_br": -28, "windmill_fr": 20, "windmill_br": -20, "smithy_fr": 26, "smithy_br": -26, "telegraph_fr": 24, "telegraph_br": -24, "headquarters_fr": 30, "headquarters_br": -30, "tower_fr": 20, "tower_br": -20, "hospital_fr": 24, "hospital_br": -24, "barracks_fr": 32, "barracks_br": -32, "farmhouse": -28, "barn": 30, "cottage": 38, "well": 20}
+
+
+for _name, _yaw in iso_town_buildings.YAW.items():
+    YAW[f"{_name}_fr"], YAW[f"{_name}_br"] = _yaw, -_yaw
 
 
 def normal_override() -> bpy.types.Material:
@@ -981,11 +991,34 @@ def normal_override() -> bpy.types.Material:
     return mat
 
 
+def building_site(root, info):
+    """Where the walls (or a mine's portal) stand in the picture, for the stages of building:
+    pixels from the pivot, y down (building-presentation-v1.js)."""
+    turn = root.matrix_world
+
+    def at(x, y, z=0.0):
+        p = turn @ Vector((x, y, z))
+        return [round(p.dot(RIGHT) * SPRITE_PX_PER_M), round(-screen_up(p) * SPRITE_PX_PER_M)]
+    if "posts" in info:
+        rx, ry, cy = info["pad"]
+        q = [at(sx * rx, cy + sy * ry) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        left, right = min(q, key=lambda e: e[0]), max(q, key=lambda e: e[0])
+        front = max(q, key=lambda e: e[1])
+        return {"kind": "portal", "pad": [left, front, right],
+                "posts": [[*at(x, y), at(x, y, info["ph"])[1]] for x, y in sorted(info["posts"], key=lambda e: at(*e)[0])]}
+    cx, cy = info.get("at", (0, 0))
+    w, d = info["w"] / 2, info["d"] / 2
+    q = [at(cx + sx * w, cy + sy * d) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    ends = sorted((at(cx - w * 0.75, cy, info["top"]), at(cx + w * 0.75, cy, info["top"])))
+    return {"walls": [min(q, key=lambda e: e[0]), max(q, key=lambda e: e[1]), max(q, key=lambda e: e[0])],
+            "eave": round(at(0, 0)[1] - at(0, 0, info["h"])[1]), "ridge": ends}
+
+
 def render_prop(kind: str, out: Path, samples: int, normals: bool = False) -> dict:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     setup_render(samples)
     root = empty("root", rot=(0, 0, YAW.get(kind, 0)))
-    BUILDERS[kind](root)
+    info = BUILDERS[kind](root)
     bpy.context.view_layer.update()
     pts = world_points()
     xs, ys, zs = [p.x for p in pts], [p.y for p in pts], [p.z for p in pts]
@@ -1037,7 +1070,8 @@ def render_prop(kind: str, out: Path, samples: int, normals: bool = False) -> di
         if buf[i] < ALPHA_FLOOR:
             buf[i - 3:i + 1] = b"\0\0\0\0"
     write_rgba(path, pw, ph, bytes(buf))
-    return {"image": path.name, "w": pw, "h": ph, "pivot": {"x": pivot[0], "y": pivot[1]},
+    site = {"site": building_site(root, info)} if isinstance(info, dict) else {}
+    return {**site, "image": path.name, "w": pw, "h": ph, "pivot": {"x": pivot[0], "y": pivot[1]},
             "footprint": {"w": round(max(xs) - min(xs), 2), "d": round(max(ys) - min(ys), 2)},
             "heightM": round(height, 2)}
 

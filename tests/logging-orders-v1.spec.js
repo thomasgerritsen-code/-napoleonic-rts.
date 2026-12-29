@@ -10,17 +10,22 @@ async function open(page){
  return errors;
 }
 async function rightClickNearestTree(page,count){
- const at=await page.evaluate(count=>{
-  const ws=livingUnits('france').filter(u=>u.type==='worker').slice(0,count),w=ws[0];
-  // A tree the right-click will hit: nearest to the peasants with a site in reach.
-  const trees=resources.filter(r=>r.type==='wood'&&!r.dead).sort((a,b)=>Math.hypot(a.x-w.x,a.y-w.y)-Math.hypot(b.x-w.x,b.y-w.y));
-  const tree=trees.find(t=>__LOGGING_ORDERS_V1__.siteFor(t,w));
-  selectedUnits.clear();ws.forEach(u=>selectedUnits.add(u));selectedBuilding=null;updateHud(true);
-  camera.x=tree.x;camera.y=tree.y;camera.zoom=1.2;window.__tree=tree;window.__ws=ws;
-  return null;
- },count);
- await page.waitForTimeout(400);
- const p=await page.evaluate(()=>{const s=__ISO_VIEW_V1__.screenOf(__tree.x,__tree.y);const w=screenToWorld(s.x,s.y);return{...s,hit:resourceAt(w.x,w.y)?.id===__tree.id};});
+ let p=null;
+ // The nearest trees with a site in reach, in turn: the click counts once the view has
+ // reached the tree and no neighbour stands in front of it.
+ for(let n=0;n<6&&!p?.hit;n++){
+  await page.evaluate(([count,n])=>{
+   const ws=livingUnits('france').filter(u=>u.type==='worker').slice(0,count),w=ws[0];
+   const trees=resources.filter(r=>r.type==='wood'&&!r.dead).sort((a,b)=>Math.hypot(a.x-w.x,a.y-w.y)-Math.hypot(b.x-w.x,b.y-w.y));
+   const tree=trees.filter(t=>__LOGGING_ORDERS_V1__.siteFor(t,w))[n];
+   selectedUnits.clear();ws.forEach(u=>selectedUnits.add(u));selectedBuilding=null;updateHud(true);
+   camera.x=tree.x;camera.y=tree.y;camera.zoom=1.2;window.__tree=tree;window.__ws=ws;
+   window.__hit=()=>{const s=__ISO_VIEW_V1__.screenOf(__tree.x,__tree.y),w=screenToWorld(s.x,s.y);return{...s,hit:resourceAt(w.x,w.y)?.id===__tree.id};};
+  },[count,n]);
+  await page.waitForTimeout(400);
+  await page.waitForFunction(()=>__hit().hit,null,{timeout:3000}).catch(()=>{});
+  p=await page.evaluate(()=>__hit());
+ }
  await page.mouse.click(p.x,p.y,{button:'right'});
  return p;
 }
@@ -40,12 +45,12 @@ test('peasants sent to a wood without a camp build one there, then fell trees',a
  expect(r.status).toContain('houthakkerskamp');expect(r.complete).toBe(true);expect(r.felling).toBe(2);
  expect(r.wood).toBeGreaterThan(wood0-120);expect(errors).toEqual([]);
 });
-test('without the wood for a camp the click says what is missing',async({page})=>{
+test('without the wood for a first camp the click has one put up from branches',async({page})=>{
  const errors=await open(page);
  await page.evaluate(()=>{economies.france.wood=50;});
  await rightClickNearestTree(page,1);
- const r=await page.evaluate(()=>({status:statusEl.textContent,camps:buildings.filter(b=>b.type==='lumbercamp'&&b.side==='france').length}));
- expect(r.camps).toBe(0);expect(r.status).toContain('120 hout');expect(errors).toEqual([]);
+ const r=await page.evaluate(()=>({status:statusEl.textContent,camps:buildings.filter(b=>b.type==='lumbercamp'&&b.side==='france').map(b=>!!b.fromBranches),wood:economies.france.wood}));
+ expect(r.camps).toEqual([true]);expect(r.wood).toBe(50);expect(errors).toEqual([]);
 });
 test('the gather command itself still needs a finished camp',async({page})=>{
  const errors=await open(page);

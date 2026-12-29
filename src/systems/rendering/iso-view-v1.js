@@ -57,16 +57,17 @@
   // ('dirty'), and that is laid into the WebGL layer before the next sprite.
   // Each time that is a copy to the graphics chip, so hand drawings that follow
   // each other go together ('area': the part of the screen they cover).
-  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null };
+  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null, wear: 0 };
   function glSprite(image, args) {
     if (glFrame.dirty) glNote(glFrame.current);
-    if (glFrame.scene.draw(image, args, ctx.globalAlpha, glBefore)) return true;
+    if (glFrame.scene.draw(image, args, ctx.globalAlpha, glBefore, glFrame.wear)) return true;
     // Not in the chip's memory (yet): by hand, and only the part it covers is copied.
     const m = ctx.getTransform(); if (m.b || m.c || m.e || m.f) return false;
     const [x, y, w, h] = args.slice(-4); glCover([x - 2, y - 2, x + w + 2, y + h + 2]);
     ctx.drawImage(image, ...args); glFrame.dirty = false;
     return true;
   }
+  const shape = { scaleX: 1, scaleY: 1 };                   // reused for every man drawn (army-character-v1)
   const glBefore = () => { if (glFrame.area) glInsert(); };
   function glCover(r) {
     const a = glFrame.area;
@@ -592,9 +593,20 @@
       const q = r / 0.13, kind = q < 0.3 ? 'bush' : q < 0.5 ? 'hazel' : q < 0.65 ? 'hawthorn' : q < 0.8 ? 'fern' : q < 0.9 ? 'birch' : 'beech';
       trees.push({ x: px, y: py, kind: tree(kind), scale: q >= 0.8 ? 0.45 + q * 0.1 : 0.6 + q * 0.3 }); field++;
     }
-    view.stats.willows = willows; view.stats.fieldPlants = field;
+    // The green strips between the fields and the scrub, as painted on the ground (greenery-data.js).
+    const G = global.__GREENERY__; let strips = 0;
+    for (const [x, y, k, s] of G?.rows || []) {
+      if (blocked(x, y) || inWood(x, y) || bases.some(b => Math.hypot(x - b.x, y - b.y) < 330)) continue;
+      trees.push({ x, y, kind: tree(G.kinds[k]), scale: s / 100, strip: true }); strips++;
+    }
+    view.stats.willows = willows; view.stats.fieldPlants = field; view.stats.greenery = strips;
     return trees;
   }
+  // A tree of the green strips makes way for what is built on its place.
+  const builtOver = tr => {
+    if (tr.seen !== buildings.length) { tr.seen = buildings.length; tr.gone = buildings.some(b => !b.dead && b.type !== 'farm' && Math.abs(b.x - tr.x) < b.w / 2 + 26 && Math.abs(b.y - tr.y) < b.h / 2 + 26); }
+    return tr.gone;
+  };
   // ---- felling ----
   // Most of a wood is scenery; the trees peasants fell (wood resources) stand
   // among it. Each scenery tree of a wood belongs to the nearest such tree and
@@ -1188,7 +1200,7 @@
   }
   // Animation for one live unit: [atlas key, animation, frame].
   function frameFor(u, m, now) {
-    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br', d = DIRS[m.dir];
+    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br'; let d = DIRS[m.dir];
     if (global.__CHARGE_STUMBLE_V1__?.down(u)) {
       const age = elapsed - u.chargeFallAt, duration = u.chargeFallUntil - u.chargeFallAt;
       const f = fallOf(u, DIRS[dirOf(u.chargeFallFacing || 0)]);
@@ -1277,7 +1289,9 @@
     if (u.routing) return [key, 'rout_' + d, step(1.6, 6)];
     if (m.moving) return [key, (u.chargeTimer > 0 ? 'charge_' : 'march_') + d, step(MARCH_STRIDE, 6)];
     if (u.attackMode === 'bayonet') return [key, 'aim_' + d, 1];
-    const kneel = u.volleyRank === 0 && u.volleyRanks > 1;
+    // In square he looks out over his own face of it; the front rank is down on one knee.
+    const ranks = global.__RANK_POSES_V1__?.pose(u, now), kneel = (u.volleyRank === 0 && u.volleyRanks > 1) || (!!ranks?.kneel && !!view.atlases[key]?.byAnim.has('kaim_' + d));
+    if (Number.isFinite(ranks?.facing) && !(since < 0.42)) d = DIRS[dirOf(ranks.facing)];
     if (Number.isFinite(u.misfiredAt) && elapsed-u.misfiredAt>=0 && elapsed-u.misfiredAt<.42) return [key,'misfire_'+d,Math.min(2,Math.floor((elapsed-u.misfiredAt)/.14))];
     if (Number.isFinite(u.musketShotAt)) {
       const age=elapsed-u.musketShotAt;
@@ -1286,10 +1300,11 @@
     }
     if(Number.isFinite(u.musketReload)&&u.reload>0){const p=Math.max(0,Math.min(1,1-u.reload/u.musketReload));return[key,'reload_'+d,Math.min(3,Math.floor(p*4))];}
     if(u.volleyFireAt>=elapsed&&u.volleyFireAt-elapsed<.45)return[key,(kneel?'kaim_':'aim_')+d,1];
-    if (since < 0.42) return [key, 'fire_' + d, Math.min(2, Math.floor(since / 0.14))];
+    if (since < 0.42) return [key, (kneel ? 'kfire_' : 'fire_') + d, Math.min(2, Math.floor(since / 0.14))];
     if (since < 2.1) return [key, 'reload_' + d, Math.min(3, Math.floor((since - 0.42) / 0.42))];
     const quiet = now - (view.regFire.get(u.regimentId) ?? -99);
-    if (quiet < 6) return [key, 'aim_' + d, 1];
+    if (kneel) { view.stats.kneeling = (view.stats.kneeling || 0) + 1; return [key, 'kaim_' + d, 0]; }
+    if (quiet < 6 || Number.isFinite(ranks?.facing)) return [key, 'aim_' + d, 1];
     // At rest each man keeps his own time: now and then he grounds his musket
     // beside his foot (order arms) for a few seconds, then shoulders it again,
     // and his small shifts of weight come at his own pace, not the line's.
@@ -1538,8 +1553,9 @@
   }
 
   // ---- props for buildings and resources ----
-  const BUILDING_PROP = { towncenter: 'barracks', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'barn', tower: 'tower', hospital: 'hospital' };
-  const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital']);
+  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', tower: 'tower', hospital: 'hospital' };
+  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5 };      // drawn width against the footprint: these stand in a yard of their own
+  const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store']);
   // Two tiny cached overlays; upgraded towers still use the GPU sprite batch.
   const towerWorks = new Map();
   function towerWorksSprite(level) {
@@ -1566,15 +1582,6 @@
     if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) return null;
     const margin=Math.max(180,b.w*z()*2,b.h*z()*3),cx=sx(b.x),cy=gy(b.x,b.y);
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
-    const siteArt=b.type==='mine'?global.__MINING_ART_V1__:b.type==='lumbercamp'?global.__LUMBER_ART_V1__:null;
-    if (siteArt) {
-      const image=siteArt.sprite(b.type,b.nativeSide||b.side),base={image,w:256,h:224,pivot:{x:128,y:144}},prop=z()>=.85&&!view.overview?buildingPresentation?.decorate(b.type,b.nativeSide||b.side,base)||base:base,k=b.w*z()*1.5/256;
-      return {gpu:b.complete!==false,y:b.y+b.h*.3,cover:b.complete!==false||(b.construction||0)>=.6,box:box(sx(b.x),gy(b.x,b.y),128,144,256,224,k),draw:()=>{
-        if(b.complete===false)drawConstruction(b,prop,k);
-        else drawScenery(prop.image,sx(b.x)-128*k,gy(b.x,b.y)-144*k,256*k,224*k);
-        view.stats.props++;
-      }};
-    }
     const base = BUILDING_PROP[b.type] || 'cottage', kind = SIDED_PROPS.has(base) ? base + '_' + ((b.nativeSide || b.side) === 'france' ? 'fr' : 'br') : base;
     let prop = view.props[kind]; if (!prop) return null;
     if(z()>=.85&&!view.overview)prop=buildingPresentation?.decorate(b.type,b.nativeSide||b.side,prop)||prop;
@@ -1582,7 +1589,7 @@
     // props carry their eaves and yard beyond the walls).
     // A tower stands tall over the men (a bit over half true size, like a
     // house's miniature footprint would make it a stump next to them).
-    const k = b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * 1.45 / prop.w;
+    const k = b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * (WIDE[b.type] || 1.45) / prop.w;
     if (b.type === 'tower') towerSmoke(b, prop, k);
     // A site whose walls are still low hides no one behind it: no see-through yet.
     return { gpu: b.complete !== false, y: b.y + b.h * 0.3, cover: b.complete !== false || (b.construction || 0) >= 0.6, box: box(sx(b.x), gy(b.x, b.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
@@ -1671,9 +1678,9 @@
   }
   function resourceDrawable(r) {
     if(r.deposit&&!r.dead&&global.__MINING_ART_V1__){
-      const image=global.__MINING_ART_V1__.sprite(r.amount>0?'deposit':'empty'),k=r.radius*2*z()/256;
+      const rich=r.amount>0,rocks=view.props[rich?'deposit_fr':'deposit_br'],image=global.__MINING_ART_V1__.sprite(rich?'deposit':'empty','neutral',rocks),q=image.width/256,k=r.radius*2*z()/256;
       const h=buildings.some(b=>!b.dead&&b.type==='mine'&&Math.hypot(b.x-r.x,b.y-r.y)<2)?188:224;
-      return {gpu:true,y:r.y-.01,box:box(sx(r.x),gy(r.x,r.y),128,144,256,h,k),draw:()=>{drawScenery(image,0,0,256,h,sx(r.x)-128*k,gy(r.x,r.y)-144*k,256*k,h*k);view.stats.props++;}};
+      return {gpu:true,y:r.y-.01,box:box(sx(r.x),gy(r.x,r.y),128,144,256,h,k),draw:()=>{drawScenery(image,0,0,256*q,h*q,sx(r.x)-128*k,gy(r.x,r.y)-144*k,256*k,h*k);view.stats.props++;}};
     }
     if (r.type === 'wood') {
       const kind=tree(['oak', 'beech', 'birch', 'pine', 'spruce', 'oak', 'poplar'][Math.floor(hash(r.id, 3) * 7)]),prop=view.props[kind]; if (!prop) return null;
@@ -1887,10 +1894,17 @@
   // ---- cloud shadows: on a fair day the shadows of a few clouds drift over the field ----
   // Drawing only. One soft, lumpy blob is baked once; each frame draws at most
   // a few of it, stretched over the ground (a fixed field of clouds that repeats
-  // every CLOUD_TILE world units, carried downwind by the frame clock: no state).
+  // every CLOUD_TILE world units, carried downwind step by step: wind times the whole clock would throw
+  // the field about at every shift of the wind, the wilder the longer one plays).
   // They thin out as the sky clouds over and are gone in rain, fog, Overzicht or
   // far zoomed out.
   const CLOUD_TILE = 2600, CLOUDS = [[.1, .2, 1], [.55, .05, .8], [.35, .6, 1.15], [.85, .7, .9], [.7, .4, .7]];
+  const drift = { at: null, x: 0, y: 0, rain: 0 };
+  function driftOn(now) {
+    const dt = drift.at === null ? 0 : Math.max(0, Math.min(.25, now - drift.at)); drift.at = now; if (!dt) return;
+    const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 }, x = Math.max(-1, Math.min(1, wind.x)), y = Math.max(-1, Math.min(1, wind.y));
+    drift.x += x * 2.2 * PPM * dt; drift.y += y * 2.2 * PPM * dt; drift.rain += x * 160 * dt;
+  }
   let cloudBlob = null;
   function cloudShadowBlob() {
     if (cloudBlob) return cloudBlob;
@@ -1913,17 +1927,18 @@
   sky.style.cssText = 'position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none';
   (global.__ISO_GL_SCENE_V1__?.fx || canvas).insertAdjacentElement('afterend', sky);
   function drawCloudShadows(now) {
-    view.stats.cloudShadows = 0;
-    paintCloudShadows(now);
+    view.stats.cloudShadows = 0; driftOn(now); view.stats.cloudDrift = [drift.x, drift.y];
+    paintCloudShadows();
     const display = view.stats.cloudShadows ? 'block' : 'none';
     if (sky.style.display !== display) sky.style.display = display;
   }
-  function paintCloudShadows(now) {
+  function paintCloudShadows() {
     const w = weather(); if (!w || view.overview || z() < .5) return;
-    const strength = Math.max(0, Math.min(1, 1 - w.dark * 6 - w.rain * 2 - w.fog * 3));
+    // By night there is no sun to throw them: gone by dark, back with the morning.
+    const night = global.__DAY_NIGHT_V1__?.state()?.night || 0;
+    const strength = Math.max(0, Math.min(1, 1 - w.dark * 6 - w.rain * 2 - w.fog * 3)) * Math.max(0, 1 - night * 2);
     if (strength < .05) return;
-    const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 };
-    const speed = 9 * PPM, ox = Math.max(-1, Math.min(1, wind.x)) * speed * now, oy = Math.max(-1, Math.min(1, wind.y)) * speed * now;
+    const ox = drift.x, oy = drift.y;
     const W = frameWidth || innerWidth, H = frameHeight || innerHeight, a = flatScreenToWorld(0, 0), b = flatScreenToWorld(W, H), zz = z(), blob = cloudShadowBlob();
     const pw = Math.ceil(W * CLOUD_S), ph = Math.ceil(H * CLOUD_S);
     if (sky.width !== pw || sky.height !== ph) { sky.width = pw; sky.height = ph; sky.style.width = `${pw / CLOUD_S}px`; sky.style.height = `${ph / CLOUD_S}px`; }
@@ -2539,7 +2554,8 @@
     for (const u of selectedUnits) {
       if (u.dead || u.housePost) continue;
       const r = (u.type === 'cavalry' ? 1.2 : u.type === 'artillery' ? 1.4 : 0.5) * PPM * z();
-      ctx.moveTo(sx(u.x) + r, gy(u.x, u.y)); ctx.ellipse(sx(u.x), gy(u.x, u.y), r, r * SQ, 0, 0, 7);
+      const m = view.info.get(u.id), x = u.x + (m?.ox || 0), y = u.y + (m?.oy || 0);
+      ctx.moveTo(sx(x) + r, gy(x, y)); ctx.ellipse(sx(x), gy(x, y), r, r * SQ, 0, 0, 7);
     }
     for (const id of new Set([...selectedUnits].map(u => !u.dead && u.housePost?.id).filter(Boolean))) {
       const S = global.__STRONGPOINT_V1__, h = S?.find(id); if (!h) continue; const k = S.half(h);
@@ -2758,6 +2774,8 @@
       if (v > (frontV.get(tr.id) ?? -Infinity)) frontV.set(tr.id, v);
     }
     inHouses.clear();
+    // Character of each man, and the regiments' colours (army-character-v1).
+    const C = global.__ARMY_CHARACTER_V1__, companies = new Map(), bearers = new Set(); C?.begin();
     for (const u of units) {
       if (u.dead) continue;
       seen.add(u.id);
@@ -2765,6 +2783,7 @@
       if (onScreen) { const ux = sx(u.x); onScreen = ux >= -80 && ux <= innerWidth + 80; }
       if (onScreen) { const uy = gy(u.x, u.y); onScreen = uy >= -40 && uy <= innerHeight + 140; }
       const m = infoOf(u); track(u, m, t, dt, onScreen);
+      if (C && u.type === 'infantry' && u.regimentId) { const c = companies.get(u.regimentId); if (c) c.push(u); else companies.set(u.regimentId, [u]); }
       // Inside a house (strongpoint-v1) only his musket shows: houseDrawable draws those.
       if (u.housePost && global.__STRONGPOINT_V1__) { (inHouses.get(u.housePost.id) || inHouses.set(u.housePost.id, []).get(u.housePost.id)).push([u, m]); continue; }
       if (!onScreen) {
@@ -2781,6 +2800,7 @@
       if (!LIGHT) wetTracks.sample(u, m, trackWetness, elapsed, !deck && !sunk);
       // The front rank of a finished trench steps up to the parapet and leans on it.
       let wx = u.x, wy = u.y;
+      if (C) { C.drift(u, m, t, dt, !!deck || !!sunk || m.stand > 1 || crewIds.has(u.id)); wx += m.ox; wy += m.oy; }
       m.parapet = null;
       // An officer on foot, while his men are quiet, walks a few paces along
       // his line, stops, and walks back (drawing only: his place is unchanged).
@@ -2822,7 +2842,7 @@
       // order (a tiny share of their own y). The near wall hides their legs.
       const ridge = sunk && sunk.y + Math.sin(sunk.facing) * (sunk.width / 2 + 7);
       const key = deck ? Math.max(u.y, deck.b.y + deck.b.width / 2 + 1)
-        : sunk ? ridge + (Math.sin(sunk.facing) > 0 && !m.parapet ? -0.5 : 0.5) + (u.y - sunk.y) * 0.002 + (m.parapet ? 0.001 : 0) : u.y;
+        : sunk ? ridge + (Math.sin(sunk.facing) > 0 && !m.parapet ? -0.5 : 0.5) + (u.y - sunk.y) * 0.002 + (m.parapet ? 0.001 : 0) : u.y + (m.oy || 0);
       if (sunk) st.inTrench = (st.inTrench || 0) + 1;
       // Leaning over a bank on the near side: drawn after the bank, but cut off
       // along its crest, so chest, arms and musket hang over it.
@@ -2840,7 +2860,12 @@
         const buildPose=u.type==='worker'&&!m.moving?buildingPresentation?.worker(u,t):null;
         const pose = buildPose||(!anim.startsWith('die') && !m.digging && !m.parapet && u.type !== 'artillery' ? m.motion : null);
         const dx = (pose?.dx || 0) * z(), dy = (pose?.dy || 0) * z();
-        if (drawSprite(view.atlases[key], anim, f, X + dx, Y + dy, k, pose)) st.sprites++;
+        // His own build and the wear of his coat; none on the canvas path: there only his build shows.
+        const own = C?.traits(u);
+        if (own) { shape.scaleX = own.scaleX * (pose?.scaleX || 1); shape.scaleY = own.scaleY * (pose?.scaleY || 1); glFrame.wear = own.wear; }
+        const drawn = drawSprite(view.atlases[key], anim, f, X + dx, Y + dy, k, own ? shape : pose); glFrame.wear = 0;
+        if (drawn) st.sprites++;
+        if (bearers.has(u.id)) C.flag(drawImage, u, X + dx, Y + dy, PPM * z() * LIFT, t);
         if(buildPose?.contact){gpu?.end();buildingPresentation.drawWork(ctx,u,buildPose,X,Y,z());}
         if(u.injuryLevel||(Number.isFinite(u.bandagedAt)&&elapsed-u.bandagedAt<45)){
           const by=Y+dy-(u.type==='cavalry'?1.9:1.1)*LIFT*PPM*z()*(pose?.scaleY || 1);
@@ -2850,6 +2875,7 @@
       } });
       st.drawn++;
     }
+    if (C) for (const [id, men] of companies) { const reg = getRegiment(id), man = reg && !reg.destroyed && C.bearerOf(reg, men); if (man) bearers.add(man.id); }
     // Men who fell (or left the list) since the last frame.
     for (const [id, m] of view.info) {
       if (seen.has(id)) continue;
@@ -2884,7 +2910,13 @@
     for (const it of view.dressing || []) { const d = cleared?.(it.x, it.y) ? null : dressingDrawable(it); if (d) list.push(d); }
     if (view.props.oak && !view.woodTrees) view.woodTrees = buildWoodTrees();
     linkWoodTrees();
-    for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }
+    for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y) || tr.strip && builtOver(tr)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }
+    const M = global.__RALLY_MAST_V1__; M?.begin();
+    if (M) for (const b of buildings) {
+      if (!M.stands(b) || !visible({ side: b.side, x: b.rallyX, y: b.rallyY })) continue;
+      const X = sx(b.rallyX), Y = gy(b.rallyX, b.rallyY); if (X < -160 || X > innerWidth + 160 || Y < -30 || Y > innerHeight + 260) continue;
+      list.push(M.drawable(b, X, Y, PPM * z(), t, drawScenery));
+    }
     for (const r of resources) {
       const X = sx(r.x), Y = gy(r.x, r.y);
       if (X < -120 || X > innerWidth + 120 || Y < -30 || Y > innerHeight + 260) continue;
@@ -2960,10 +2992,12 @@
     drawTerritories(top);
     drawWeather(t, top);
     drawDayNight(top);
-    topLayer.end(choosing || view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
+    // What the player is laying out, over the fog too: a whole fort reaches past what his peasants see.
+    const laying = global.__FIELDWORKS_V1__?.preview();
+    if (laying) global.__FIELDWORKS_ART_V1__?.preview(top, laying, artView());
+    topLayer.end(choosing || !!laying || view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
     drawDragBox();
     drawFacingArrow();
-    global.__FIELDWORKS_ART_V1__?.preview(ctx, global.__FIELDWORKS_V1__?.preview(), artView());
     soundTick(t);
     if (now - view.miniAt > 200 && typeof drawMinimap === 'function') { view.miniAt = now; try { drawMinimap(); } catch (_) {} }
   }
@@ -3196,7 +3230,7 @@
       const n = Math.round((W * H / 3600) * w.rain),snow=seasonState()?.snow||0,flakes=Math.round(n*snow),drops=n-flakes;
       g.strokeStyle = 'rgba(205,214,228,.38)'; g.lineWidth = 1; g.beginPath();
       for (let i = 0; i < drops; i++) {
-        const x = ((hash(i, 1) * (W + 200) + now * vx * (0.8 + hash(i, 2) * 0.4)) % (W + 200) + (W + 200)) % (W + 200) - 100;
+        const x = ((hash(i, 1) * (W + 200) + drift.rain * (0.8 + hash(i, 2) * 0.4)) % (W + 200) + (W + 200)) % (W + 200) - 100;
         const y = ((hash(i, 3) * (H + 100) + now * vy * (0.8 + hash(i, 4) * 0.4)) % (H + 100)) - 50;
         g.moveTo(x, y); g.lineTo(x - nx * len, y - ny * len);
       }
@@ -3204,7 +3238,7 @@
       if(flakes){
         g.fillStyle='rgba(244,248,252,.82)';g.beginPath();
         for(let i=0;i<flakes;i++){
-          const x=((hash(i,21)*(W+100)+now*vx*.25+Math.sin(now*.7+i)*9)%(W+100)+(W+100))%(W+100)-50;
+          const x=((hash(i,21)*(W+100)+drift.rain*.25+Math.sin(now*.7+i)*9)%(W+100)+(W+100))%(W+100)-50;
           const y=(hash(i,23)*(H+40)+now*(45+hash(i,24)*35))%(H+40)-20,r=1+hash(i,25)*1.2;
           g.moveTo(x+r,y);g.arc(x,y,r,0,Math.PI*2);
         }g.fill();
@@ -3571,6 +3605,7 @@
     presentationOf: id => { const p = view.info.get(id)?.motion; return p ? { ...p } : null; },
     plantKinds: () => (view.woodTrees || []).reduce((n, tr) => (n[tr.kind] = (n[tr.kind] || 0) + 1, n), {}),
     mapSources: () => ({ data: view.mapData, ground: view.ground }),
+    hasProp: name => !!view.props[name],
     stats: () => ({ ...view.stats, assets: { ...assetState }, sceneryCache: global.__STATIC_SPRITE_CACHE_V1__?.stats(), gpu: global.__ISO_GPU_V1__?.stats(), on: view.on, atlases: Object.keys(view.atlases).length, props: Object.keys(view.props).length,
       tiles: view.tiles.size, info: view.info.size, woodTrees: view.woodTrees ? view.woodTrees.length : 0,
       wetTracks: wetTracks.stats(), groundDetail:groundDetail.stats(), seasonalProps: global.__SEASONAL_PROPS_V1__?.stats(), buildingPresentation:buildingPresentation?.stats(),

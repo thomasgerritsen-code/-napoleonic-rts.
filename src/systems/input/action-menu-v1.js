@@ -22,7 +22,7 @@
     'rotate-left': 'formatie', 'rotate-right': 'formatie', skirmish: 'formatie',
     'create-regiment': 'regiment', 'reinforce-regiment': 'regiment', 'select-nearby-infantry': 'regiment', 'add-nearest-regiment': 'regiment',
     'toggle-regiment-tap-selection': 'regiment', 'create-cavalry-regiment': 'regiment', 'create-battery': 'regiment', 'crew-gun': 'regiment',
-    'farm-assign': 'werk', 'mine-assign': 'werk', 'lumber-assign': 'werk', 'resume-construction': 'werk', 'set-rally': 'productie', 'tower-upgrade': 'productie', 'fieldwork-repair': 'werk', 'fort-strengthen': 'bouwen', 'fort-hold': 'bevel',
+    'farm-assign': 'werk', 'mine-assign': 'werk', 'lumber-assign': 'werk', 'resume-construction': 'werk', 'set-rally': 'productie', 'tower-upgrade': 'productie', 'fieldwork-repair': 'werk', 'fieldwork-resume': 'werk', 'fort-strengthen': 'bouwen', 'fort-hold': 'bevel', 'fort-man': 'bevel',
     'quick-regiment': 'regiment', 'quick-regiment-barracks': 'productie', 'train-missing': 'productie', 'auto-regiment': 'productie'
   };
   function groupOf(el) {
@@ -36,8 +36,8 @@
   // Order inside a group: the main choices first (formations, training,
   // standing orders), then the finer ones.
   const RANK = { line: 1, column: 2, square: 3, skirmish: 4, 'rotate-left': 6, 'rotate-right': 7, halt: 1, bayonet: 2, charge: 2, 'artillery-mode': 3,
-    'defend-stance': 4, 'fort-hold': 4, 'to-hospital': 5, 'trench-upgrade': 5, 'create-cavalry-regiment': 0, 'quick-cavalry-stable': 0, 'train-cavalry-missing': 1, 'create-regiment': 1, 'quick-regiment': 0, 'reinforce-regiment': 2, 'quick-regiment-barracks': 5, 'train-missing': 6, 'auto-regiment': 7, 'set-rally': 9, 'farm-assign': 1, 'resume-construction': 2,
-    'build-house': 1, 'build-farm': 2, 'build-barracks': 3, 'build-tower': 4, 'build-fieldwall': 4, 'build-fieldgate': 4, 'build-fieldwalk': 4, 'build-forttower': 4, 'build-fieldbattery': 4, 'build-palisade': 4, 'build-fieldearth': 4, 'build-redoubt': 4, 'build-fleche': 4, 'build-fieldditch': 4, 'build-fieldabatis': 4, 'build-fieldcheval': 4, 'build-fieldbarricade': 4, 'build-fieldmagazine': 4, 'build-fieldpost': 4, 'build-bastion': 4, 'fort-strengthen': 4, 'build-stable': 5, 'build-foundry': 6 };
+    'defend-stance': 4, 'fort-hold': 4, 'fort-man': 4, 'to-hospital': 5, 'trench-upgrade': 5, 'create-cavalry-regiment': 0, 'quick-cavalry-stable': 0, 'train-cavalry-missing': 1, 'create-regiment': 1, 'quick-regiment': 0, 'reinforce-regiment': 2, 'quick-regiment-barracks': 5, 'train-missing': 6, 'auto-regiment': 7, 'set-rally': 9, 'farm-assign': 1, 'resume-construction': 2,
+    'build-house': 1, 'build-farm': 2, 'build-storehouse': 2.5, 'build-barracks': 3, 'build-tower': 4, 'build-fieldwall': 4, 'build-fieldgate': 4, 'build-fieldwalk': 4, 'build-forttower': 4, 'build-fieldbattery': 4, 'build-palisade': 4, 'build-fieldearth': 4, 'build-fort': -4, 'build-starfort': -3, 'build-fortress': -2, 'build-redoubt': -1, 'build-fleche': 0, 'build-fieldditch': 4, 'build-fieldabatis': 4, 'build-fieldcheval': 4, 'build-fieldbarricade': 4, 'build-fieldmagazine': 4, 'build-fieldpost': 4, 'build-bastion': 4, 'fort-strengthen': 4, 'build-stable': 5, 'build-foundry': 6 };
   const rank = el => 10 + (RANK[el.dataset.formation || el.dataset.action] ?? (el.dataset.action?.startsWith('train-') ? 0 : 8));
   function context() {
     const sel = [...selectedUnits].filter(u => !u.dead && u.side === 'france');
@@ -87,17 +87,19 @@
   `;
   document.head.appendChild(style);
   actionsEl.classList.add('menu-v1');
-  // A peasant's many buttons lie on three tabs. On a phone every selection gets
+  // A peasant's many buttons lie on four tabs. On a phone every selection gets
   // tiles (period-hud.css, .tiles) and a building or a mixed group has tabs too,
   // so what you need is in view instead of somewhere along one long row.
   const media = q => root.matchMedia ? root.matchMedia(q) : { matches: false };
   const desk = media('(pointer:fine) and (min-width:861px) and (min-height:481px)'), phone = media('(pointer:coarse),(max-width:860px)');
-  const TABS = [['leger', 'Bevelen'], ['bouwen', 'Gebouwen'], ['vesting', 'Vestingwerken'], ['werk', 'Werk'], ['opleiden', 'Opleiden'], ['aanvullen', 'Regiment']];
-  const SETS = { boer: ['bouwen', 'vesting', 'werk'], gemengd: ['leger', 'bouwen', 'vesting', 'werk'], gebouw: ['opleiden', 'aanvullen'] };
-  const FORT = /^(build-(field\w+|palisade|redoubt|fleche|forttower|tower|bastion|fortress)|fort-strengthen|fieldwork-repair)$/;
+  const TABS = [['leger', 'Bevelen'], ['bouwen', 'Gebouwen'], ['forten', 'Forten'], ['vesting', 'Muren'], ['werk', 'Werk'], ['opleiden', 'Opleiden'], ['aanvullen', 'Regiment']];
+  const SETS = { boer: ['bouwen', 'forten', 'vesting', 'werk'], gemengd: ['leger', 'bouwen', 'forten', 'vesting', 'werk'], gebouw: ['opleiden', 'aanvullen'] };
+  const FORT = /^(build-(field\w+|palisade|forttower|tower|bastion)|fort-strengthen|fieldwork-repair)$/;
+  const WHOLE = /^build-(fort|starfort|fortress|redoubt|fleche)$/;                 // laid out in one go
   const FILL = /^(quick-regiment-barracks|quick-cavalry-stable|train-missing|train-cavalry-missing|auto-regiment|set-rally)$/;
   function tabOf(el) {
     const a = el.dataset.action || '', g = groupOf(el);
+    if (WHOLE.test(a)) return 'forten';
     if (FORT.test(a)) return 'vesting';
     if (g === 'productie') return FILL.test(a) ? 'aanvullen' : 'opleiden';
     return g === 'bouwen' || g === 'werk' ? g : g === 'overig' ? '' : 'leger';
@@ -123,6 +125,8 @@
     if (on && tabs.parentNode !== actionsEl) actionsEl.appendChild(tabs); else if (!on) tabs.remove();
     for (const t of tabs.children) { t.setAttribute('aria-selected', String(t.dataset.tab === tab)); t.hidden = !ids.includes(t.dataset.tab); }
     for (const el of buttons) { const q = on && tabOf(el); el.classList.toggle('menu-off-tab', !!q && q !== tab); }
+    // More than two rows of four: narrower tiles, so nothing hides below the edge.
+    actionsEl.classList.toggle('many', small && !!c.workers && shown.filter(el => !el.classList.contains('menu-off-tab')).length > 8);
   }
   // How high the bar reaches, for what stands on top of it on a phone.
   const bar = actionsEl.closest('.bottombar');

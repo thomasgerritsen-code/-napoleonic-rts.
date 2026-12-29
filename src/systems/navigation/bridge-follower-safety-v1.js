@@ -12,7 +12,7 @@
   const advanceStep=Math.max(12,Number(cfg.memberAdvanceStep)||28);
   const releasePadding=Math.max(35,Number(cfg.memberReleasePadding)||90);
   const releaseMemberMargin=Math.max(14,Number(cfg.memberReleaseMargin)||24);
-  const stats={corrections:0,resumes:0,preventedEarlyReleases:0,acceptedLocalAxisReleases:0,waterRecoveries:0,postReleaseGuards:0,motionGuards:0,memoryReleases:0,forwardCorrections:0,regiments:new Set()};
+  const stats={drawnIn:0,waded:0,corrections:0,resumes:0,preventedEarlyReleases:0,acceptedLocalAxisReleases:0,waterRecoveries:0,postReleaseGuards:0,motionGuards:0,memoryReleases:0,forwardCorrections:0,regiments:new Set()};
 
   function legalSegment(u,point){
     return point&&Number.isFinite(point.x)&&Number.isFinite(point.y)&&
@@ -152,8 +152,27 @@
     return legalSegment(u,centered)?centered:{x:u.x,y:u.y};
   }
 
+  // Drawn up beside a river, part of a line would stand in it or beyond it. As long as the
+  // regiment is not crossing and the man can walk to its middle, his place is drawn in to
+  // the bank on this side. (He was sent back to the bridge instead, and the whole regiment
+  // walked out and home again without end.)
+  function drawnIn(reg,u){
+    if(!global.NRTS_CONFIG?.fieldworks||reg.crossingTrafficV068||waterAtV067(u.x,u.y))return null;
+    const m=reg.marchV063?.v064?reg.marchV063:null,cx=m?m.anchorX:reg.targetX,cy=m?m.anchorY:reg.targetY;
+    if(!Number.isFinite(cx)||!Number.isFinite(cy)||waterAtV067(cx,cy)||segmentCrossesBlockedWaterV067(u.x,u.y,cx,cy))return null;
+    // From his place towards the middle; not all to the same foot of ground.
+    const own=(u.id%4)*.04;
+    for(let t=.95;t>=0;t-=.05){
+      const k=Math.max(0,t-own),x=cx+(u.targetX-cx)*k,y=cy+(u.targetY-cy)*k;
+      if(!waterAtV067(x,y)&&!segmentCrossesBlockedWaterV067(cx,cy,x,y)&&!segmentCrossesBlockedWaterV067(u.x,u.y,x,y)){stats.drawnIn++;return{x,y};}
+    }
+    return null;
+  }
   function recoverBlockedWaterMember(reg,u){
     if(!u||u.dead||u.type==='artillery')return false;
+    if(Number.isFinite(u.targetX)&&Number.isFinite(u.targetY)&&segmentCrossesBlockedWaterV067(u.x,u.y,u.targetX,u.targetY)){
+      const p=drawnIn(reg,u);if(p){u.targetX=p.x;u.targetY=p.y;return false;}
+    }
     const remembered=crossingMemory(u);
     if(!remembered)return false;
     const {memory,c}=remembered;
@@ -174,6 +193,16 @@
     if(inWater){
       const rescue=crossingPointArchitectureV2(c,Math.max(-c.length/2-releaseMemberMargin,Math.min(c.length/2+releaseMemberMargin,local.along)),0);
       u.x=rescue.x;u.y=rescue.y;stats.waterRecoveries++;
+    }
+    // Wedged in the corner between the bank and the bridge for two seconds: he wades the
+    // last steps to the middle of the way across, or he would hold up his regiment for good.
+    const w=u.bridgeWedgedV1;
+    if(!w||Math.hypot(w.x-u.x,w.y-u.y)>4||elapsed<w.at)u.bridgeWedgedV1={x:u.x,y:u.y,at:elapsed,then:elapsed};
+    else if(elapsed-w.at>2){
+      const mid=crossingPointArchitectureV2(c,Math.max(-c.length/2-12,Math.min(c.length/2+12,local.along)),0);
+      const d=Math.hypot(mid.x-u.x,mid.y-u.y),step=Math.min(d,Math.max(0,Math.min(.1,elapsed-w.then))*45);
+      w.then=elapsed;
+      if(d>2&&d<140){u.x+=(mid.x-u.x)/d*step;u.y+=(mid.y-u.y)/d*step;w.x=u.x;w.y=u.y;u.targetX=u.x;u.targetY=u.y;stats.waded++;return true;}
     }
     const next=recoveryPoint(u,c,memory);
     u.targetX=next.x;u.targetY=next.y;u.arrivedAtTarget=false;
@@ -211,7 +240,7 @@
     return previousMoveToward(u,safe.x,safe.y,dt,speed);
   };
 
-  const api=Object.freeze({
+  const api=Object.freeze({drawnIn,
     version:'bridge-follower-safety-v1.3',deckCorridor:true,fordCorridor:true,formationResume:true,memberReleaseGate:true,directionalMemoryRelease:true,localAxisReleaseCompatible:true,waterStragglerRecovery:true,postReleaseGuard:true,motionGuard:true,forwardProgressGuard:true,
     stats:()=>({corrections:stats.corrections,resumes:stats.resumes,preventedEarlyReleases:stats.preventedEarlyReleases,acceptedLocalAxisReleases:stats.acceptedLocalAxisReleases,waterRecoveries:stats.waterRecoveries,postReleaseGuards:stats.postReleaseGuards,motionGuards:stats.motionGuards,memoryReleases:stats.memoryReleases,forwardCorrections:stats.forwardCorrections,regiments:stats.regiments.size}),
     config:Object.freeze({deckClearance,advanceStep,releasePadding,releaseMemberMargin})

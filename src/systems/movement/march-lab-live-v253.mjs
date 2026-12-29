@@ -71,6 +71,17 @@ function bridgeFor(reg,state) {
   const b=WATER_CROSSINGS_V067.find(x=>x.id===state.bridgeId);
   if(!b){state.bridgeId=null;state.bridgeProgress=null;state.laneOverrides.clear();return null;}
   const direction=-(state.bridgeSide||1);
+  // Turned back before it: the anchor and every man are off the deck at this end again.
+  const near=(x,y)=>crossingLocalV068(b,x,y).along*direction< -(b.length/2+35)&&!waterAtV067(x,y);
+  if(near(reg.marchV063.anchorX,reg.marchV063.anchorY)&&living(reg).every(u=>near(u.x,u.y))){
+    state.bridgeId=null;state.bridgeProgress=null;state.laneOverrides.clear();return null;
+  }
+  // Three in four over for five seconds: they no longer wait on the deck for the last few.
+  const all=living(reg),over=all.filter(u=>crossingLocalV068(b,u.x,u.y).along*direction>b.length/2+35).length;
+  if(over<all.length*.75)state.overSince=null;
+  else if(elapsed-(state.overSince??=elapsed)>5){
+    state.bridgeId=null;state.bridgeProgress=null;state.overSince=null;state.laneOverrides.clear();return null;
+  }
   if(living(reg).every(u=>{
     const local=crossingLocalV068(b,u.x,u.y);
     return local.along*direction>b.length/2+35&&!waterAtV067(u.x,u.y);

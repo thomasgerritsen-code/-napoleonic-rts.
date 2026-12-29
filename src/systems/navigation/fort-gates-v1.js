@@ -29,7 +29,7 @@
     key += cuts.length;
     if (nets[slot]?.key === key) return nets[slot];
     const mine = F.works().filter(s => s.side === side && F.barrier(s) && (foe || !s.siege)), walls = mine.filter(s => (foe || s.type !== 'fieldgate') && F.stands(s));
-    const n = nets[slot] = { key, walls, cuts, nodes: [], near: [], posts: [], box: null };
+    const n = nets[slot] = { key, walls, cuts, nodes: [], near: [], posts: [], gates: foe ? [] : mine.filter(s => s.type === 'fieldgate' && s.complete && !s.ruin), before, box: null };
     stats.plans++;
     if (!walls.length) return n;
     const edge = ditched ? 90 : 40, xs = walls.map(s => s.x), ys = walls.map(s => s.y);
@@ -82,7 +82,7 @@
       for (let j = 0; j < N; j++) if (n.near[i][j] && best[i] + n.near[i][j] < best[j]) { best[j] = best[i] + n.near[i][j]; from[j] = i; }
     }
     if (end < 0 || total > dist(a, b) + G.detour) return null;
-    const out = []; for (let i = end; i >= 0; i = from[i]) out.unshift({ x: n.nodes[i].x, y: n.nodes[i].y });
+    const out = []; for (let i = end; i >= 0; i = from[i]) out.unshift(n.gates.length ? { x: n.nodes[i].x, y: n.nodes[i].y, gate: 1 } : { x: n.nodes[i].x, y: n.nodes[i].y });
     return out;
   }
 
@@ -118,14 +118,23 @@
     } else if (typeof setGroupWaypointV06 === 'function') setGroupWaypointV06(reg);
   }
 
+  // A gun turns the corner on the spot: with its crew already past the point before the gate
+  // it would else be driven slantwise into the wall beside it.
+  const baseGuns = updateArtilleryPathV063;
+  updateArtilleryPathV063 = function updateArtilleryPathThroughGates(reg) {
+    const p = reg.path?.[reg.pathIndex];
+    if (p?.gate) { const guns = regimentMembers(reg).filter(u => u.type === 'artillery' && !u.dead); if (guns.length && dist(centroid(guns), p) > G.gun) return; }
+    return baseGuns(reg);
+  };
+
   // ---- each man for himself ----
   // While there is a way through, the wall is closed to its own side: whoever
   // is pushed against it in the crowd slides along the face he came from.
-  function keepOff(u, n) {
+  function keepOff(u, n, over) {
     const [x0, y0, x1, y1] = n.box; if (u.x < x0 || u.x > x1 || u.y < y0 || u.y > y1) { u.gateOff = null; return; }
     const s = F.workAt(u.x, u.y), off = u.gateOff, ditch = n.cuts.length && off ? root.__FORT_DITCH_V1__ : null;
-    // Nor is he pushed into his own ditch.
-    if (ditch && dist(off, u) < 60 && ditch.ditchAt(u.x, u.y) && !ditch.ditchAt(off.x, off.y)) {
+    // Nor is he pushed into his own ditch, unless he stands at the foot of the wall and has to get out.
+    if (ditch && !over && dist(off, u) < 60 && ditch.ditchAt(u.x, u.y) && !ditch.ditchAt(off.x, off.y)) {
       // Along the edge of it, or, from the side of a bridge, on across.
       const d = ditch.ditchAt(u.x, u.y), nx = -Math.sin(d.angle), ny = Math.cos(d.angle), k = (u.x - off.x) * nx + (u.y - off.y) * ny;
       const fits = p => dist(p, off) < 12 && !ditch.ditchAt(p.x, p.y) && !F.workAt(p.x, p.y), p = [ditch.aside(u, off), { x: off.x + nx * k, y: off.y + ny * k }].find(fits) || off;
@@ -149,26 +158,50 @@
     const c = Math.cos(s.angle), q = Math.sin(s.angle), along = (p.x - s.x) * c + (p.y - s.y) * q, w = ((u.y - s.y) * c - (u.x - s.x) * q < 0 ? -1 : 1) * (cfg.thickness + 4);
     return { x: s.x + c * along - q * w, y: s.y + q * along + c * w };
   }
+  // A gun of a ton and a half on its way in keeps its track: the men on the rampart beside
+  // the gate do not shove it into the jamb or the ditch, they make room for it.
+  const inBox = (n, u) => u.x > n.box[0] && u.x < n.box[2] && u.y > n.box[1] && u.y < n.box[3];
+  function keepTrack(u) { const p = u.gateAt; if (p && elapsed - p.t < 0.3 && dist(p, u) < 20) { u.x = p.x; u.y = p.y; } }
+  function markTrack(u, n) { u.gateAt = getRegiment(u.regimentId)?.path && inBox(n, u) ? { x: u.x, y: u.y, t: elapsed } : null; }
+  // A team of horses turns wide: led by hand it comes to the middle of the bridge before it goes in.
+  // Nor does it scrape along the wall: there it would hardly move at all.
+  function lead(u, n, dt, from) {
+    if (!n.gates.length || !inBox(n, u)) return;
+    // Hemmed in by men it drives on instead of edging away from each of them.
+    const goal = u.gateWay?.via?.[0] || { x: u.targetX, y: u.targetY }, d = dist(goal, from), step = Math.min(d, TYPES.artillery.speed * dt);
+    if (d > 4 && !u.gateWay?.climb && ((u.x - from.x) * (goal.x - from.x) + (u.y - from.y) * (goal.y - from.y)) / d < step * 0.5 && nearbyNavUnits(u).some(q => q !== u && !q.dead && q.side === u.side && q.regimentId !== u.regimentId && dist(q, u) < 30)) { u.x = from.x + (goal.x - from.x) / d * step; u.y = from.y + (goal.y - from.y) / d * step; }
+    const wall = F.workAt(u.x, u.y); if (wall && wall.side === u.side && wall.type !== 'fieldgate') { const p = beside(from, u); u.x = p.x; u.y = p.y; }
+    const to = u.gateWay?.via?.[0] || { x: u.targetX, y: u.targetY };
+    for (const s of n.gates) {
+      const c = Math.cos(s.angle), q = Math.sin(s.angle), dx = u.x - s.x, dy = u.y - s.y, a = dx * c + dy * q, w = dy * c - dx * q;
+      if (Math.abs(a) > 60 || Math.abs(w) > n.before || Math.abs(w) > cfg.thickness + 2 && ((to.y - s.y) * c - (to.x - s.x) * q) * w > 0) continue;
+      const step = Math.sign(a) * Math.min(Math.max(0, Math.abs(a) - 4), (u.speed || 30) * dt * 1.5); u.x -= c * step; u.y -= q * step; return;
+    }
+  }
   const baseUnit = updateUnit;
-  updateUnit = function updateUnitThroughGates(u, dt) {
+  updateUnit = function updateGunOrManThroughGates(u, dt) {
+    const n = u.type === 'artillery' ? nets[u.side] : null; if (!n?.box || u.dead) return throughGates(u, dt); if (!n.gates.length) return baseUnit(u, dt);
+    keepTrack(u); const from = { x: u.x, y: u.y }, r = throughGates(u, dt); if (getRegiment(u.regimentId)?.path) lead(u, n, dt, from); markTrack(u, n); return r;
+  };
+  function throughGates(u, dt) {
     const n = nets[u.side];
-    if (!n?.box || !n.nodes.length || u.dead || u.routing || u.type === 'worker' || u.type === 'artillery') return baseUnit(u, dt);
+    if (!n?.box || !n.nodes.length || u.dead || u.routing || u.type === 'worker') return baseUnit(u, dt);
     if (n.cuts.length && !u.fortFacing) { const p = { x: u.targetX, y: u.targetY }, q = root.__FORT_DITCH_V1__.aside(p, u); if (q !== p) { u.targetX = q.x; u.targetY = q.y; } }
     let tx = u.targetX, ty = u.targetY; const moving = Number.isFinite(tx) && Math.abs(tx - u.x) + Math.abs(ty - u.y) > 6;
     if (!moving) { u.gateWay = null; return baseUnit(u, dt); }
     let g = u.gateWay;
     if (!g || elapsed > g.next || elapsed < g.next - 1) {
       const from = u.gateOff || u, goal = { x: tx, y: ty }, to = F.workAt(tx, ty)?.side === u.side ? beside(from, goal) : goal, via = way(u.side, from, to);
-      g = u.gateWay = { next: elapsed + G.look + (u.id % 5) * 0.03, via, climb: !via && !clear(n, from, to, true) }; if (via) stats.men++;
+      g = u.gateWay = { next: elapsed + G.look + (u.id % 5) * 0.03, via, over: atDitch(n, from), climb: !via && !clear(n, from, to, true) }; if (via) stats.men++;
       if (!g.climb) { u.targetX = tx = to.x; u.targetY = ty = to.y; }
     }
     if (g.via?.length && Math.hypot(g.via[0].x - u.x, g.via[0].y - u.y) < 12) g.via.shift();
     const to = g.via?.[0]; if (to) { u.targetX = to.x; u.targetY = to.y; }
     try { return baseUnit(u, dt); } finally {
       if (to && u.targetX === to.x && u.targetY === to.y) { u.targetX = tx; u.targetY = ty; }
-      if (g.climb) u.gateOff = null; else keepOff(u, n);
+      if (g.climb) u.gateOff = null; else keepOff(u, n, g.over);
     }
-  };
+  }
   // The net is brought up to date by the building tick, not by every man.
   let clock = 0;
   const baseBuildings = updateBuildings;

@@ -6,7 +6,7 @@ test('logging requires a paid completed camp by the forest, delivers finite wood
  const r=await page.evaluate(()=>{
   const api=__LUMBER_V1__,ws=livingUnits('france'),u=ws[0],site=api.findSite('france'),wood=economies.france.wood;
   const trees=resources.filter(r=>r.type==='wood'&&!r.dead),total=()=>trees.reduce((n,r)=>n+r.amount,0),initial=total();
-  const near=trees.filter(r=>Math.hypot(r.x-site.x,r.y-site.y)<=api.radius)[0];selectedUnits.clear();selectedUnits.add(u);
+  const away=r=>Math.hypot(r.x-site.x,r.y-site.y),near=trees.filter(r=>away(r)<=api.radius).sort((a,b)=>away(a)-away(b))[0];selectedUnits.clear();selectedUnits.add(u);
   const bare=assignGather(near);u.task='gather';u.resourceTarget=near;u.x=near.x;u.y=near.y;updateWorker(u,1);const bypass=total()===initial&&u.carry===0;
   let empty=null;for(let x=200;x<WORLD.width&&!empty;x+=400)for(let y=200;y<WORLD.height&&!empty;y+=400)if(!trees.some(r=>Math.hypot(r.x-x,r.y-y)<=api.radius))empty={x,y};
   const off=empty&&constructBuilding('france','lumbercamp',empty.x,empty.y,ws),onTree=constructBuilding('france','lumbercamp',near.x,near.y,ws),beforeBuild=economies.france.wood;
@@ -76,7 +76,20 @@ for(const gpu of['off','on'])test(`mobile camp construction, logging action and 
   const site=await p.evaluate(()=>{const s=__LUMBER_V1__.findSite('france');selectedUnits.clear();for(const u of livingUnits('france'))selectedUnits.add(u);selectedBuilding=null;updateHud(true);camera.x=s.x;camera.y=s.y;camera.zoom=2;return s;});
   await p.locator('[data-action="build-lumbercamp"]').click();expect(await p.evaluate(()=>buildMode)).toBe('lumbercamp');const xy=await p.evaluate(s=>worldToScreen(s.x,s.y),site);await p.touchscreen.tap(xy.x,xy.y);
   const built=await p.evaluate(()=>{const b=__LUMBER_V1__.camps('france')[0];if(!b)throw Error('No mobile camp');for(let i=0;i<800&&!b.complete;i++)RTS_SIM.step(.25);for(const u of livingUnits('france')){stopWorkerAtCurrentPosition(u);u.preferredResourceType=null;}selectedUnits.clear();selectedUnits.add(livingUnits('france')[0]);updateHud(true);camera.x=b.x;camera.y=b.y;camera.zoom=2.4;return b.complete;});expect(built).toBe(true);
-  await p.evaluate(()=>window.__ACTION_MENU_V1__.openTab('werk'));await p.locator('[data-action="lumber-assign"]').click();expect(await p.evaluate(()=>[...selectedUnits][0].task)).toMatch(/gather|lumber-deliver/);await p.waitForFunction(()=>__LUMBER_ART_V1__.stats().textures>0);await p.screenshot({path:test.info().outputPath(`lumber-mobile-${gpu}.png`)});
+  await p.evaluate(()=>window.__ACTION_MENU_V1__.openTab('werk'));await p.locator('[data-action="lumber-assign"]').click();expect(await p.evaluate(()=>[...selectedUnits][0].task)).toMatch(/gather|lumber-deliver/);await p.waitForFunction(()=>window.__ISO_VIEW_V1__.hasProp('woodyard_fr'));await p.screenshot({path:test.info().outputPath(`lumber-mobile-${gpu}.png`)});
   const art=await p.evaluate(()=>__LUMBER_ART_V1__.stats());expect(art.textures).toBeLessThanOrEqual(2);expect(art.bytes).toBeLessThan(500000);expect(errors).toEqual([]);
  }finally{await c.close();}
+});
+
+test('out of wood without a camp: the peasants build one from branches for nothing, only slower',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/play.html?view=iso&gpu=off&test=stranded');await page.waitForFunction(()=>window.__LUMBER_V1__&&window.__ISO_VIEW_V1__?.stats().assets.ready);
+ const r=await page.evaluate(()=>{
+  window.__NRTS_HUMAN_BRITAIN__=true;const e=economies.france,cost=BUILDINGS.lumbercamp.cost,rich=__LUMBER_V1__.stranded('france');e.wood=30;
+  const ws=livingUnits('france').filter(u=>u.type==='worker');selectedUnits.clear();ws.forEach(u=>selectedUnits.add(u));updateHud(true);
+  const button=document.querySelector('[data-action="build-lumbercamp"]'),label=button.textContent,open=!button.disabled,told=statusEl.textContent,house=canAfford('france',BUILDINGS.house.cost);
+  const p=__LUMBER_V1__.findSite('france');placeBuilding('lumbercamp',p.x,p.y);const b=__LUMBER_V1__.camps('france')[0],paid=30-e.wood,again=canAfford('france',cost);
+  for(let i=0;i<4000&&e.wood<=30;i++)RTS_SIM.step(.1);
+  return{rich,label,open,told,house,free:!!b?.fromBranches,paid,again,complete:b?.complete,wood:e.wood};
+ });
+ expect(r).toMatchObject({rich:false,open:true,house:false,free:true,paid:0,again:false,complete:true});expect(r.label).toContain('gratis');expect(r.told).toContain('sprokkelhout');expect(r.wood).toBeGreaterThan(30);expect(errors).toEqual([]);
 });

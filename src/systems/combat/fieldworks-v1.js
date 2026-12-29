@@ -105,7 +105,7 @@
     for (const u of units) if (!u.dead && u.task === 'build' && u.buildingTarget?.kind === 'fieldwork' && !workers.includes(u)) taken.set(u.buildingTarget, (taken.get(u.buildingTarget) || 0) + 1);
     for (const u of workers) {
       let best = null, bd = Infinity;
-      for (const s of sites(u.side)) { const d = Math.hypot(s.x - u.x, s.y - u.y) + (taken.get(s) || 0) * 400; if (d < bd) { bd = d; best = s; } }
+      for (const s of sites(u.side)) { const d = Math.hypot(s.x - u.x, s.y - u.y) + (taken.get(s) || 0) * 400 + (s.later || 0) * 4000; if (d < bd) { bd = d; best = s; } }
       if (!best) { u.fieldworker = false; continue; }
       taken.set(best, (taken.get(best) || 0) + 1); sendTo(u, best);
     }
@@ -315,6 +315,7 @@
   }
   // The same by command (the server, for the side it has made the local one).
   function byHand(tool, a, b) {
+    if (tool === 'resume') return (root.__FORT_RESUME_V1__?.at(b.x, b.y) || 0) > 0;
     const { wood, iron } = economies.france;
     if (tool === 'wall') buildWall(a, b); else if (tool === 'gate') buildGate(b.x, b.y); else if (tool === 'repair') repair(); else tools.get(tool)?.place(a, b);
     return economies.france.wood !== wood || economies.france.iron !== iron;

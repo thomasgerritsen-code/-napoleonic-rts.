@@ -17,6 +17,12 @@
     for(const r of resources){if(r===excluded||!tree(r)||!own.some(b=>covered(r,b)))continue;const d=(r.x-x)**2+(r.y-y)**2;if(d<distance){best=r;distance=d;}}
     return best;
   }
+  // Out of wood and without a camp by standing trees nobody could ever go on: then the peasants
+  // put one up from fallen branches. It costs nothing, but takes twice as long.
+  const cost=BUILDINGS.lumbercamp.cost,baseAfford=canAfford,basePay=pay;let branches=false;
+  const stranded=side=>economies[side].wood<cost.wood&&!camps(side).some(b=>!b.complete||resources.some(r=>covered(r,b)));
+  canAfford=function canAffordOrGather(side,c){return baseAfford(side,c)||c===cost&&stranded(side);};
+  pay=function payOrGather(side,c){if(c===cost&&!baseAfford(side,c)){branches=true;return;}return basePay(side,c);};
   const baseValid=validBuildingSpot,baseCreate=createBuilding;
   function validSite(x,y){
     if(!baseValid('lumbercamp',x,y)||waterAtV067(x,y))return false;
@@ -29,7 +35,7 @@
     return count>=cfg.minTrees;
   }
   validBuildingSpot=function validCamp(type,x,y){return type==='lumbercamp'?validSite(x,y):baseValid(type,x,y);};
-  createBuilding=function createCamp(side,type,x,y,complete=true){if(type==='lumbercamp'&&!validSite(x,y))return null;return baseCreate(side,type,x,y,complete);};
+  createBuilding=function createCamp(side,type,x,y,complete=true){if(type!=='lumbercamp')return baseCreate(side,type,x,y,complete);const free=branches;branches=false;if(!validSite(x,y))return null;const b=baseCreate(side,type,x,y,complete);if(b&&free)b.fromBranches=true;return b;};
   function findSite(side){
     const home=livingBuildings(side).find(b=>b.type==='towncenter');if(!home)return null;
     const nearby=resources.filter(tree).sort((a,b)=>Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y));
@@ -77,13 +83,13 @@
         if(b.dead||b.side!==u.side){stopWorkerAtCurrentPosition(u);return;}
         if(b.complete){startCampWork(u,b);return;}
         if(edgeDistance(u,b)>64){const p=approach(u,b);walk(u,p.x,p.y,dt);return;}
-        b.construction=Math.min(1,b.construction+dt*.20);b.hp=b.maxHp*b.construction;
+        b.construction=Math.min(1,b.construction+dt*(b.fromBranches?.10:.20));b.hp=b.maxHp*b.construction;
         if(b.construction>=1){b.complete=true;recalcPopCap(b.side);actionSignature='';startCampWork(u,b);}
         return;
       }
       if(u.task==='return'&&u.lumberCampId)u.task='lumber-deliver';
       if(u.task==='lumber-deliver'){
-        let destination=u.carryType==='wood'?camps(u.side).filter(b=>b.complete).sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0]:null;
+        let destination=u.carryType==='wood'?[...camps(u.side),...root.__STOREHOUSE_V1__?.stores(u.side)||[]].filter(b=>b.complete).sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0]:null;
         destination=destination||nearestTownCenter(u.side,u.x,u.y);if(!destination){stopWorkerAtCurrentPosition(u);return;}
         if(edgeDistance(u,destination)>64){const p=approach(u,destination);walk(u,p.x,p.y,dt);return;}
         if(u.carry>0&&u.carryType)economies[u.side][u.carryType]+=u.carry;
@@ -123,7 +129,7 @@
   autoAssignAIWorkers=function assignCampAI(){const prior=workerSide;workerSide='britain';try{developCamps();return baseAI();}finally{workerSide=prior;}};
   const baseDevelop=aiDevelop;
   aiDevelop=function developCampAI(){const prior=workerSide;workerSide='britain';try{return baseDevelop();}finally{workerSide=prior;}};
-  const api={camps,campFor,nearestTree,findSite,validSite,assign,radius:cfg.radius,
+  const api={camps,stranded,campFor,nearestTree,findSite,validSite,assign,radius:cfg.radius,
     stats:()=>({camps:camps().length,workers:units.filter(u=>!u.dead&&u.lumberCampId&&['gather','lumber-deliver'].includes(u.task)).length})};
   root.__LUMBER_V1__=Object.freeze(api);
   if(root.__NRTS_SERVER__)return;
@@ -133,6 +139,7 @@
     for(const[action,label]of[['build-lumbercamp',`Houthakkerskamp<br><small>${cfg.wood} 🪵 · bij bos</small>`],['lumber-assign','Hout hakken<br><small>via eigen kamp</small>']]){
       let button=actionsEl.querySelector(`[data-action="${action}"]`);if(!ws.length){button?.remove();continue;}
       if(!button){button=makeDynamicButton(action,label);actionsEl.appendChild(button);}
+      if(action==='build-lumbercamp'){const free=!baseAfford('france',cost)&&stranded('france'),text=free?'gratis · van sprokkelhout':`${cfg.wood} 🪵 · bij bos`,small=button.querySelector('small');if(small&&small.textContent!==text)small.textContent=text;}
       button.disabled=action==='build-lumbercamp'?!canAfford('france',BUILDINGS.lumbercamp.cost):!nearestTree('france',ws[0].x,ws[0].y);
     }
   };
@@ -145,8 +152,11 @@
     if(buildMode||![...selectedUnits].some(u=>u.type==='worker'))return;const p=screenToWorld(e.clientX,e.clientY),b=buildingAt(p.x,p.y,'france');
     if(b?.type!=='lumbercamp')return;e.preventDefault();e.stopImmediatePropagation();const r=nearestTree('france',b.x,b.y,b);if(r)assignGather(r);
   },true);
-  const baseHud=updateHud;
+  const baseHud=updateHud;let told=false;
   updateHud=function lumberHud(...args){const result=baseHud(...args),b=selectedBuilding;
+    const stuck=!gameOver&&stranded('france');
+    if(stuck&&!told)statusEl.textContent='Je hout is bijna op en je hebt geen houthakkerskamp: je boeren kunnen er nu gratis een bouwen van sprokkelhout.';
+    told=stuck;
     if(b?.type==='lumbercamp'){
       const stock=resources.filter(r=>covered(r,b)).reduce((n,r)=>n+r.amount,0),n=units.filter(u=>!u.dead&&u.lumberCampId===b.id&&['gather','lumber-deliver'].includes(u.task)).length;
       setSelectionDetails(`${b.complete?'Hout in omgeving':'Bouwplaats'} · ${Math.floor(stock)} hout · ${n} houthakkers${stock?'':' · bos uitgeput'}`);

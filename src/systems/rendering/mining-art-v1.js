@@ -4,10 +4,19 @@
 (function miningArt(root){
   if(!root.NRTS_CONFIG?.mining||root.__NRTS_SERVER__||root.__MINING_ART_V1__)return;
   const cache=new Map();
-  function sprite(kind,side='france'){
-    const key=kind+':'+(kind==='mine'?side:'neutral');if(cache.has(key))return cache.get(key);
-    const c=document.createElement('canvas');c.width=256;c.height=224;
-    const g=c.getContext('2d'),mine=kind==='mine',empty=kind==='empty';
+  // Readable labels are baked into the texture, never redrawn each frame.
+  function label(g,c,key,kind){
+    g.font='bold 12px Georgia';g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(25,29,20,.85)';g.fillStyle='#f0e5c9';
+    const text=kind==='mine'?'IJzermijn':kind==='empty'?'Uitgeputte afzetting':'Steenrijk gebied';g.strokeText(text,128,205);g.fillText(text,128,205);
+    cache.set(key,c);return c;
+  }
+  // rocks: the rendered outcrop (props deposit_fr / deposit_br) once it is loaded; before that, or without it, the drawn one.
+  function sprite(kind,side='france',rocks=null){
+    const key=kind+':'+(kind==='mine'?side:rocks?'rocks':'neutral');if(cache.has(key))return cache.get(key);
+    const c=document.createElement('canvas'),fine=rocks?2:1;c.width=256*fine;c.height=224*fine;
+    const g=c.getContext('2d');g.scale(fine,fine);
+    if(rocks){const k=250/rocks.w;g.imageSmoothingQuality='high';g.drawImage(rocks.image,128-rocks.pivot.x*k,146-rocks.pivot.y*k,rocks.w*k,rocks.h*k);return label(g,c,key,kind);}
+    const mine=kind==='mine',empty=kind==='empty';
     const polygon=(points,fill,stroke)=>{g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.stroke();}};
     const line=(points,color,width)=>{g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=color;g.lineWidth=width;g.stroke();};
     g.fillStyle='rgba(35,30,20,.2)';g.beginPath();g.ellipse(128,151,118,43,0,0,Math.PI*2);g.fill();
@@ -35,12 +44,9 @@
       polygon([[190,65],[218,70],[216,87],[190,82]],side==='britain'?'#a8483b':'#426995');
       polygon([[190,65],[199,67],[199,84],[190,82]],'#e4dcc2');
     }
-    // Readable labels are baked into the texture, never redrawn each frame.
-    g.font='bold 12px Georgia';g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(25,29,20,.85)';g.fillStyle='#f0e5c9';
-    const label=mine?'IJzermijn':empty?'Uitgeputte afzetting':'Steenrijk gebied';g.strokeText(label,128,205);g.fillText(label,128,205);
-    cache.set(key,c);return c;
+    return label(g,c,key,kind);
   }
-  root.__MINING_ART_V1__=Object.freeze({sprite,stats:()=>({textures:cache.size,bytes:cache.size*256*224*4})});
+  root.__MINING_ART_V1__=Object.freeze({sprite,stats:()=>({textures:cache.size,bytes:[...cache.values()].reduce((n,c)=>n+c.width*c.height*4,0)})});
   const baseResource=drawResource;
   drawResource=function drawDeposit(r){if(!r.deposit)return baseResource(r);if(r.dead)return;const image=sprite(r.amount>0?'deposit':'empty'),w=r.radius*2;ctx.drawImage(image,r.x-w/2,r.y-w*.6,w,w*.875);};
   const baseBuilding=drawBuilding;

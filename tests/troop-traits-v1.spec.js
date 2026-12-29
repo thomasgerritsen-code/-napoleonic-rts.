@@ -27,7 +27,7 @@ test('horse against horse, against guns, against men in flight and against a ste
     return { ...out, squares: ['lancer', 'cuirassier'].map(k => T.squareHold({ kind: 'unit', type: 'cavalry', troop: k }, { troop: null })), light: T.squareHold({ kind: 'unit', type: 'cavalry' }, { troop: 'voltigeur' }) };
   });
   expect(r.cuirassier.horse).toBeGreaterThan(r.lancer.horse * 1.4); expect(r.hussar.gun).toBeGreaterThan(r.cuirassier.gun * .85); expect(r.hussar.flee).toBeGreaterThan(r.cuirassier.flee);
-  expect(r.squares).toEqual([.6, 1]); expect(r.light).toBeLessThan(.5); expect(errors).toEqual([]);
+  expect(r.squares).toEqual([expect.closeTo(.54, 5), expect.closeTo(1.08, 5)]); expect(r.light).toBeLessThan(.5); expect(errors).toEqual([]);
 });
 
 test('the greys are out of hand after their charge, and riflemen pick the officer', async ({ page }) => {

@@ -72,6 +72,8 @@
         if(!u||u.dead||u.type==='artillery'||!finiteTarget(u))continue;
         stats.checked++;
         if(!targetBlocked(u))continue;
+        const bank=global.__BRIDGE_FOLLOWER_SAFETY_V1__?.drawnIn?.(reg,u);
+        if(bank){u.targetX=bank.x;u.targetY=bank.y;stats.corrected++;continue;}
         const context=crossingContext(reg,u);
         if(!context){stats.rejected++;continue;}
         const safe=safeCorridorTarget(u,context.c,context.initialSide);

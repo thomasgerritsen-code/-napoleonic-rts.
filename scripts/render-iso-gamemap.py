@@ -548,6 +548,8 @@ def scatter(wm, hm, mask, land, rnd, relief):
                     [(0, 1, 2, 3)], material(c, 0.8, pattern="plain")) for c in ("#f0dc62", "#f6f3e6", "#c58bcb", "#d4523a")]
     ferns = [mesh(f"fern{c}", blades, faces, material(c, 0.9, pattern="plain")) for c in ("#47662c", "#5f7a34", "#7b6a35")]
 
+    heather = [mesh(f"heather{c}", blades, faces, material(c, 0.9, pattern="plain")) for c in ("#8f6484", "#a77796", "#6f7440")]
+
     def blob(seed, col, alt):
         """A ragged bush: a lumpy ball of leaves."""
         r = random.Random(seed)
@@ -593,9 +595,17 @@ def scatter(wm, hm, mask, land, rnd, relief):
         q = look(x, y)
         if land["wood"][q] > -0.5:
             place(rnd.choice(ferns), x, y, rnd.uniform(0.9, 2.0), 1.1)
+        elif land["nature"]["thicket"][q] > 0.45:      # scrub, thick in the middle
+            if rnd.random() < 0.75:
+                place(rnd.choice(bushes), x, y, rnd.uniform(0.35, 0.95), rnd.uniform(0.75, 1.05))
+            else:
+                place(rnd.choice(ferns), x, y, rnd.uniform(1.0, 1.9), 1.1)
+        elif land["nature"]["heath"][q] > 0.4:         # tussocks of heather
+            for _ in range(3):
+                place(rnd.choice(heather), x + rnd.gauss(0, 0.5), y + rnd.gauss(0, 0.5), rnd.uniform(0.7, 1.5), 0.8)
         elif land["farmed"][q] < 0.3:
             place(rnd.choice(tufts), x, y, rnd.uniform(0.6, 1.4))
-            if rnd.random() < 0.12:
+            if rnd.random() < (0.6 if land["nature"]["meadow"][q] > 0.4 else 0.12):
                 me = rnd.choice(flowers[:3])
                 for _ in range(rnd.randint(3, 9)):
                     fx, fy = x + rnd.gauss(0, 0.6), y + rnd.gauss(0, 0.6)
@@ -604,15 +614,17 @@ def scatter(wm, hm, mask, land, rnd, relief):
             place(flowers[3], x, y, rnd.uniform(0.8, 1.2), 3.5)
     # The margins: long grass everywhere, scrub here and there.
     mi, mj = np.where(land["margin"][::3, ::3] > 0.75)
-    for n in rnd.sample(range(len(mi)), min(len(mi), int(area * 0.45))):
+    for n in rnd.sample(range(len(mi)), min(len(mi), int(area * 0.60))):
         x, y = mj[n] * 3 / res + x0 + rnd.uniform(-0.2, 0.2), -(mi[n] * 3 / res + y0) + rnd.uniform(-0.2, 0.2)
         if not (0 < x < wm and -hm < y < 0) or not mask.free(x, y):
             continue
         r = rnd.random()
-        if r < 0.11:
-            place(rnd.choice(bushes), x, y, rnd.uniform(0.28, 0.62), rnd.uniform(0.7, 0.95))
+        if r < 0.20:
+            place(rnd.choice(bushes), x, y, rnd.uniform(0.30, 0.75), rnd.uniform(0.7, 0.95))
         else:
             place(rnd.choice(tufts), x, y, rnd.uniform(1.0, 1.9), 1.2)
+            if r > 0.8:
+                place(rnd.choice(flowers), x, y, rnd.uniform(0.8, 1.3), 2.0)
     # Stooks: sheaves leaning together, in rows on some of the stubble.
     si, sj = np.where(land["crop"][::36, ::36] == crop["stubble"])
     for i, j in zip(si, sj):

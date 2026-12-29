@@ -75,6 +75,17 @@
     const close = baseNearest(unit, Math.min(range, cfg.danger)); if (close?.kind === 'unit') return close;
     return dist(s, unit) <= range ? s : reg.path ? null : baseNearest(unit, range);
   };
+  // Laid on the wall it stands fast: guns side by side would else nudge each other without
+  // end, and a gun that moves does not fire.
+  const baseUnit = updateUnit;
+  updateUnit = function updateGunLaidOnWall(u, dt) {
+    if (u.type !== 'artillery' || u.dead) return baseUnit(u, dt);
+    const reg = getRegiment(u.regimentId), s = reg?.wallMark && !reg.path ? F.works().find(q => q.id === reg.wallMark.id) : null;
+    if (!s || dist(s, u) > reach(u)) { if (u.laidAt) u.laidAt = null; return baseUnit(u, dt); }
+    const p = u.laidAt && dist(u.laidAt, u) < 20 ? u.laidAt : (u.laidAt = { x: u.x, y: u.y });
+    u.x = u.targetX = p.x; u.y = u.targetY = p.y; const r = baseUnit(u, dt); u.x = p.x; u.y = p.y; return r;
+  };
+
   const api = Object.freeze({ version: '1.0', config: cfg, pick, wants, bombard, order, markOf, stats: () => ({ ...stats }) });
   root.__FORT_BREACH_V1__ = api;
   root.NRTS?.subsystems?.register?.('fort-breach-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'the player lays guns on a chosen piece of enemy wall' });

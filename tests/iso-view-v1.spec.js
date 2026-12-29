@@ -1652,10 +1652,14 @@ test('on a fair day cloud shadows drift over the field; none in rain or in Overz
     const look = clock => { renderStableFrameV1(() => {}, clock * 1000); return __ISO_VIEW_V1__.stats().cloudShadows || 0; };
     // The field repeats every 2600 world units, so over a minute of wind every view sees some.
     sky('clear'); let fair = 0; for (let s = 0; s < 600; s += 20) fair = Math.max(fair, look(s));
+    // After hours of play they still drift at a walking pace, whatever the wind does; and there are none by night.
+    let fastest = 0, last = null; for (let s = 7200; s < 7260; s += .1) { elapsed = s; look(s); const [x, y] = __ISO_VIEW_V1__.stats().cloudDrift; if (last) fastest = Math.max(fastest, Math.hypot(x - last[0], y - last[1]) / .1); last = [x, y]; }
+    const midnight = Array.from({ length: 200 }, (_, i) => i * 10).find(s => { elapsed = s; return __DAY_NIGHT_V1__.state().night > .95; }), night = look(7300); elapsed = 0;
     sky('rain'); const rain = look(40);
     sky('clear'); document.querySelector('#isoOverviewToggle').click(); const overview = look(41); document.querySelector('#isoOverviewToggle').click();
-    return { fair, rain, overview };
+    return { fair, rain, overview, fastest, midnight, night };
   });
+  expect(r.fastest).toBeGreaterThan(10); expect(r.fastest).toBeLessThan(80); expect(r.midnight).toBeGreaterThan(0); expect(r.night).toBe(0);
   expect(r.fair).toBeGreaterThan(0);
   expect(r.fair).toBeLessThanOrEqual(12);
   expect(r.rain).toBe(0);

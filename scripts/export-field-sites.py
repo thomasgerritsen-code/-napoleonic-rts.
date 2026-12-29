@@ -39,8 +39,33 @@ def ground():
     return iso_farmland.paint(data, wm, hm, grid), wm, hm
 
 
+def greenery(land, wm, hm):
+    """Trees and tall shrubs for the green strips and the scrub: [x, y, kind, size in %], kinds as in the game's file."""
+    rnd, res, out, taken = np.random.default_rng(1816), land["res"], [], []
+    kinds = ["oak", "beech", "birch", "hawthorn", "hazel", "bush"]
+    thicket = land["nature"]["thicket"]
+    for n in range(26000):
+        x, y = rnd.uniform(3, wm - 3), rnd.uniform(3, hm - 3)
+        q = int((y - land["y0"]) * res), int((x - land["x0"]) * res)
+        scrub, hedge = thicket[q] > 0.7, land["margin"][q] > 0.85
+        if not (scrub or hedge) or land["road"][q] < 3 or land["river"][q] < 8 or land["town"][q] < 9 or land["wood"][q] > -4:
+            continue
+        gap = 4.5 if scrub else 7.0
+        if any(abs(x - a) < gap and np.hypot(x - a, y - b) < gap for a, b in taken):
+            continue
+        taken.append((x, y))
+        k = rnd.choice(6, p=[.16, .08, .16, .24, .2, .16] if scrub else [.2, .07, .08, .32, .2, .13])
+        out.append([round(x * PPM), round(y * PPM), int(k), int(rnd.integers(40, 62) if k < 3 else rnd.integers(50, 85))])
+    out.sort(key=lambda e: e[1])
+    path = HERE.parent / "src/systems/world/greenery-data.js"
+    path.write_text("'use strict';\n// Made by scripts/export-field-sites.py: trees and shrubs in the green strips between the fields.\n"
+                    f"window.__GREENERY__ = {{ kinds: {json.dumps(kinds)}, rows: {json.dumps(out, separators=(',', ':'))} }};\n")
+    print(len(out), "trees and shrubs")
+
+
 def main() -> int:
     land, wm, hm = ground()
+    greenery(land, wm, hm)
     ids, res, out = land["field"], land["res"], []
     order = np.argsort(ids, axis=None, kind="stable")
     flat = ids.ravel()[order]

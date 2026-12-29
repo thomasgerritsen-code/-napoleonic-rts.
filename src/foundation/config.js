@@ -152,6 +152,8 @@
     balancedStart: OPEN_MAP ? Object.freeze({ food:1100, wood:1100, iron:100,
       workers:6, infantry:0, cavalry:0 }) : null,
     mining: OPEN_MAP ? Object.freeze({ wood:250, hp:700, depositRadius:80 }) : null,
+    // The general store where the peasants bring everything; from: distance to the town hall at the start.
+    storehouse: OPEN_MAP ? Object.freeze({ w:112, h:74, hp:700, from:200, cost:Object.freeze({ wood:140 }) }) : null,
     logging: OPEN_MAP ? Object.freeze({ wood:120, hp:500, radius:420, minTrees:3 }) : null,
     // The household (household-v1, farming, logging): a field feeds as many hands as a wood does. chop = seconds per five wood,
     // grow = grain a second for a field, perFarm = hands on a field; share = how peasants divide themselves.
@@ -250,23 +252,24 @@
     // What only this kind of soldier can do, and its undoing (troop-traits-v1). Factors on damage unless
     // noted; 'vs' by what it strikes, 'takes' by what strikes it.
     troopTraits: OPEN_MAP ? Object.freeze({ kinds:Object.freeze({
-      infantry: Object.freeze({ volley:0.92, label:'Linie-infanterie', pro:'staat vast: laadt in linie 8% sneller en maakt een hecht carré tegen ruiters', con:'geen bijzondere gave: verliest van dichtbij van elitetroepen' }),
-      grenadier: Object.freeze({ vs:{ foot:1.15 }, hews:{ gate:1.2 }, takes:{ ball:1.1 } }),
-      voltigeur: Object.freeze({ takes:{ ball:0.75, horse:1.5 }, square:0.45 }),
-      guard: Object.freeze({ vs:{ cavalry:1.25 }, aura:{ reach:420, shock:0.7, breaks:0.5, dismay:28 } }),
-      sapper: Object.freeze({ hews:{ wall:2.2, gate:3 }, takes:{ horse:1.25 } }),
-      rifle: Object.freeze({ picks:true, takes:{ horse:1.6, melee:1.35 }, square:0.4 }),
-      cavalry: Object.freeze({ vs:{ routing:1.2 }, label:'Lichte cavalerie', pro:'snel ter plaatse; 20% harder tegen vluchtenden', con:'loopt stuk op een carré en verliest van zware ruiters' }),
-      cuirassier: Object.freeze({ vs:{ cavalry:1.25 }, takes:{ melee:0.75 }, spent:{ seconds:6, takes:1, stamina:45 } }),
-      lancer: Object.freeze({ vs:{ routing:1.25 }, reach:0.6, takes:{ horse:1.2 } }),
-      hussar: Object.freeze({ vs:{ routing:1.7, guns:1.5, steady:0.65 } }),
-      greys: Object.freeze({ terror:1.6, spent:{ seconds:10, takes:1.4, stamina:35 } }),
-      artillery: Object.freeze({ setUp:2, label:'Veldgeschut', pro:'schiet het verst; van dichtbij kartets tegen dichte rijen', con:'2 seconden nodig om op te stellen; weerloos als de vijand bij het kanon komt' }),
-      heavy12: Object.freeze({ bowls:0.45, setUp:5, takes:{ horse:1.3 } }),
-      howitzer: Object.freeze({ dead:110, setUp:3 }),
-      horseart: Object.freeze({ setUp:0.5, takes:{ ball:1.25 } }),
-      mounted: Object.freeze({ takes:{ ball:1.3 } })
+      infantry: Object.freeze({ good:['ruiters (in carré)', 'een vuurgevecht in linie'], bad:['grenadiers en Garde van dichtbij', 'kartets'], volley:0.88, square:1.08, label:'Linie-infanterie', pro:'staat vast: laadt in linie 12% sneller en maakt een hecht carré tegen ruiters', con:'verliest van dichtbij van elitetroepen en schiet niet verder dan een ander' }),
+      grenadier: Object.freeze({ good:['voetvolk van dichtbij', 'poorten', 'loopgraven'], bad:['musketvuur op afstand', 'artillerie', 'snelle ruiters'], vs:{ foot:1.25 }, hews:{ gate:1.2 }, takes:{ ball:1.2 } }),
+      voltigeur: Object.freeze({ good:['linies op afstand', 'artillerie'], bad:['alle ruiters', 'grenadiers van dichtbij'], takes:{ ball:0.65, horse:1.7 }, square:0.45 }),
+      guard: Object.freeze({ good:['voetvolk van dichtbij', 'ruiters'], bad:['artillerie', 'scherpschutters', 'eigen verliezen'], vs:{ cavalry:1.25 }, aura:{ reach:420, shock:0.7, breaks:0.5, dismay:28 } }),
+      sapper: Object.freeze({ good:['muren en poorten', 'bouwen en graven'], bad:['ruiters', 'een vuurgevecht'], hews:{ wall:2.2, gate:3 }, takes:{ horse:1.25 } }),
+      rifle: Object.freeze({ good:['officieren en tamboers', 'kanonniers', 'langzame troepen'], bad:['alle ruiters', 'de bajonet'], picks:true, takes:{ horse:1.6, melee:1.5 }, square:0.4 }),
+      cavalry: Object.freeze({ good:['vluchtenden', 'losse schutters'], bad:['carrés', 'zware ruiters'], vs:{ routing:1.2 }, label:'Lichte cavalerie', pro:'snel ter plaatse; 20% harder tegen vluchtenden', con:'loopt stuk op een carré en verliest van zware ruiters' }),
+      cuirassier: Object.freeze({ good:['andere ruiters', 'musketvuur'], bad:['carrés', 'een tegenaanval na de charge'], vs:{ cavalry:1.35 }, takes:{ melee:0.75 }, spent:{ seconds:6, takes:1, stamina:45 } }),
+      lancer: Object.freeze({ good:['carrés', 'vluchtenden', 'voetvolk'], bad:['andere ruiters'], vs:{ routing:1.25 }, reach:0.5, takes:{ horse:1.35 } }),
+      hussar: Object.freeze({ good:['vluchtenden', 'kanonnen', 'losse schutters'], bad:['een vaste linie', 'zware ruiters'], vs:{ routing:1.7, guns:1.5, steady:0.65 } }),
+      greys: Object.freeze({ good:['wankelende regimenten', 'voetvolk in colonne'], bad:['een tegenaanval na de charge', 'carrés'], terror:1.6, spent:{ seconds:10, takes:1.4, stamina:35 } }),
+      artillery: Object.freeze({ good:['dichte rijen', 'gebouwen'], bad:['ruiters in de flank', 'wie dichtbij komt'], setUp:2, label:'Veldgeschut', pro:'schiet het verst; van dichtbij kartets tegen dichte rijen', con:'2 seconden nodig om op te stellen; weerloos als de vijand bij het kanon komt' }),
+      heavy12: Object.freeze({ good:['diepe colonnes', 'muren', 'dichte rijen'], bad:['ruiters', 'snel verplaatsen'], bowls:0.45, setUp:5, takes:{ horse:1.3 } }),
+      howitzer: Object.freeze({ good:['loopgraven en torens', 'troepen achter dekking'], bad:['wie dichtbij staat', 'snelle ruiters'], dead:110, setUp:3 }),
+      horseart: Object.freeze({ good:['verrassen in de flank', 'trage troepen'], bad:['musketvuur', 'zwaar geschut'], setUp:0.5, takes:{ ball:1.4 } }),
+      mounted: Object.freeze({ good:['een regiment bijhouden', 'ver vooruit kijken'], bad:['scherpschutters', 'musketvuur'], takes:{ ball:1.5 } })
     }) }) : null,
+    // (good and bad: whom to send them against and whom to keep them from, on the card of troop-card-v1.)
     // Weight and momentum (troop-physics-v1): seconds to full speed, speed lost in a turn, px/s thrown by a
     // shell of this much damage, the odds to be felled by it or to stagger from a ball.
     troopPhysics: OPEN_MAP ? Object.freeze({ start:Object.freeze({ infantry:0.45, officer:0.45, drummer:0.45, cavalry:1.1 }), least:0.3, turnLoss:0.6, steps:30,
@@ -328,7 +331,15 @@
       // a ring may be (px squared) to have a yard and a rampart.
       ring:Object.freeze({ join:14, least:6000, most:600000 }),
       // A complete fort in one go (fortress-v1): strength of 60 px of its rampart and of its gate, and how many a side may have.
-      fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:1200, iron:260 }), hp:640, gateHp:640, sight:430, max:1 }),
+      fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:1200, iron:260 }), hp:640, gateHp:640, sight:430, max:1, slide:1500 }),
+      // Whole forts of ordinary walls in one go (fort-design-v1): half the side of the square; of the star also how far its
+      // bastions take up the walls, how long their flanks are and how far their points lie out (px).
+      designs:Object.freeze({
+        fort:Object.freeze({ label:'Klein fort', cost:Object.freeze({ wood:560, iron:80 }), half:150, slide:600 }),
+        starfort:Object.freeze({ label:'Sterfort', cost:Object.freeze({ wood:860, iron:160 }), half:180, gorge:90, flank:60, point:82, slide:900 }) }),
+      // Manning a fort in one order (fort-garrison-v1): how far the button works and enemies are looked for, room per man
+      // along the parapet, the widest gap in one stretch of it, and from how many regiments of foot one stays behind as a reserve.
+      garrison:Object.freeze({ call:900, watch:1100, slot:15, gap:76, reserveFrom:4 }),
       // The player's guns on a chosen piece of enemy wall (fort-breach-v1): how near a tap must fall, where the gun
       // stands (share of its range), and how near an enemy draws its fire instead.
       breach:Object.freeze({ tap:26, stand:0.9, danger:130 }),
@@ -338,8 +349,8 @@
       // Pace while climbing over: own men, the enemy, horses and guns.
       pace:Object.freeze({ own:0.35, enemy:0.04, heavy:0.03 }),
       // Own troops go through an opening (fort-gates-v1): points before it and round corners, the longest way
-      // round worth it, clearance from the wall, and seconds between looks.
-      gates:Object.freeze({ before:46, corner:58, ditchBefore:74, ditchCorner:98, clear:20, detour:1400, look:0.4 }),
+      // round worth it, clearance from the wall, seconds between looks, and how near a gun comes to a point.
+      gates:Object.freeze({ before:46, corner:58, ditchBefore:74, ditchCorner:98, clear:20, detour:1400, look:0.4, gun:24 }),
       shellDamage:45, shellReach:30 }) : null,
     // Scenario "Verdedig het fort" (fort-scenario-v1): where, half its size, the garrison, and the waves (regiments
     // of foot with so many men, of horse, and guns; `from`: direction in radians, 0 is east). Seconds, game px.
