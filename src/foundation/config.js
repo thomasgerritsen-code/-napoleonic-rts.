@@ -120,7 +120,7 @@
       vegetation: Object.freeze({ buildingPadding:18, villageHousePadding:12, resourceGap:8, relocationStep:22, relocationRings:18, treeCanopyScale:1.18, berryRadius:19 })
     }),
     artillery: Object.freeze({ crewApproach:Object.freeze({ speedFactor:0.90, arrivalDistance:8, stagingBack:19, stagingLateral:18 }) }),
-    ai: Object.freeze({ minWorkers:OPEN_MAP ? 18 : 10, desiredInfantryRegiments:4, desiredCavalry:8, desiredArtillery:3, attackStartSeconds:32, productionQueueLimit:2,
+    ai: Object.freeze({ minWorkers:OPEN_MAP ? 8 : 10, desiredInfantryRegiments:4, desiredCavalry:8, desiredArtillery:3, attackStartSeconds:32, productionQueueLimit:2,
       // Open map: attack waves on a clock (src/systems/ai/campaign-pressure-v1.js); seconds.
       pressure: OPEN_MAP ? Object.freeze({ firstWave:150, interval:180, jitter:30, minWaveUnits:12, minRatio:0.8, maxDelay:120, maxAttack:150, breakRatio:0.5, breakAfter:12, minFight:25, maxMarch:300, contactRange:420, holdShift:180 }) : null,
       // Open map: the siege of a walled enemy (src/systems/ai/siege-v1.js). Distances in game px from the
@@ -148,6 +148,9 @@
       workers:6, infantry:0, cavalry:0 }) : null,
     mining: OPEN_MAP ? Object.freeze({ wood:250, hp:700, depositRadius:80 }) : null,
     logging: OPEN_MAP ? Object.freeze({ wood:120, hp:500, radius:420, minTrees:3 }) : null,
+    // The household (household-v1, farming, logging): a field feeds as many hands as a wood does. chop = seconds per five wood,
+    // grow = grain a second for a field, perFarm = hands on a field; share = how peasants divide themselves.
+    economy: OPEN_MAP ? Object.freeze({ chop:1.8, grow:7, crop:400, perFarm:3, bushes:700, ironEnough:500, share:Object.freeze({ food:3, wood:2, iron:1 }) }) : null,
     territories: OPEN_MAP ? Object.freeze({ captureSeconds:15, radius:160, updateSeconds:.25, minSeparation:1700, searchRadius:240,
       sites:Object.freeze([
         Object.freeze({id:'estate', label:'Noordelijke graanpost', resource:'food', rate:3}),

@@ -160,7 +160,9 @@
         for(const u of livingUnits('britain').filter(u=>u.type==='worker'&&u.task!=='build'&&!u.carry).slice(-2))Object.assign(u,{task:'build',buildingTarget:b,targetX:b.x,targetY:b.y});
       }
       const site=deposits().find(r=>usable(r,'britain'));
-      if(site&&units.filter(u=>!u.dead&&u.side==='britain'&&u.task==='mine').length<2){
+      // Two at the mine, the one under way with a load counted, and none while there is iron enough.
+      const enough=root.NRTS_CONFIG?.economy?.ironEnough??Infinity;
+      if(site&&economies.britain.iron<=enough&&units.filter(u=>!u.dead&&u.side==='britain'&&u.preferredResourceType==='iron'&&['mine','return'].includes(u.task)).length<2){
         const u=livingUnits('britain').find(u=>u.type==='worker'&&u.task!=='build'&&u.task!=='mine'&&!u.carry);if(u)assign(u,site);
       }
     }finally{workerSide=prior;}

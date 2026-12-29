@@ -419,7 +419,13 @@ eigen commandant (verzamelen → opmars → aanval → flank) en voegt toe:
 - **Vluchters vluchten naar huis**, over de dichtstbijzijnde brug als dat over de
   rivier is (ze bleven tegen de oever of midden tussen de vijand staan), en herstellen
   zich thuis of waar ze vastlopen buiten schot. Voor beide kanten.
-- **Economie**: 18 boeren in plaats van 10, verdeeld over voedsel en hout naar wat
+- **Huishouding** (`household-v1.js`, `NRTS_CONFIG.economy`): een tik op de voorraden opent een
+  overzicht met voorraad, opbrengst per minuut en boeren per grondstof; met - en + verzet je
+  boeren. Nieuwe boeren gaan vanzelf aan het werk waar handen tekort zijn, tenzij je zelf een
+  verzamelpunt koos. Boeren leveren af bij de muur van het hoofdgebouw, aan elke kant. Een
+  graanakker voedt drie boeren (420 per minuut); hout hakken gaat langzamer dan eerst.
+- **Economie van de tegenstander**: 8 boeren (eerder 18, waarvan de meeste vastliepen), hooguit
+  500 ijzer op voorraad, verdeeld over voedsel en hout naar wat
   ontbreekt, boeren op de graanakkers als voedsel krap is, en musketiers, officieren
   en tamboers in opleiding terwijl hij voor een gebouw spaart.
 - `window.__AI_PRESSURE_V1__.stats()`: golven, volgende golf, stand van de commandant

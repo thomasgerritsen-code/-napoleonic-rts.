@@ -263,7 +263,8 @@ fire = function fireV06(unit, enemy) { if (unit.type==='artillery' && !canArtill
 const assignWorkerToResourceV05ForV06 = assignWorkerToResource;
 assignWorkerToResource = function assignWorkerToResourceV06(worker, resource) { if (worker&&resource) worker.preferredResourceType=resource.type; assignWorkerToResourceV05ForV06(worker,resource); };
 const updateWorkerV05ForV06 = updateWorker;
-updateWorker = function updateWorkerV06(u,dt) { const remembered=u.preferredResourceType||u.resourceTarget?.type||u.returnResource?.type||null; updateWorkerV05ForV06(u,dt); const wanted=u.preferredResourceType||remembered; if (!u.dead&&!u.task&&wanted) { const next=nearestResource(wanted,u.x,u.y); if (next) assignWorkerToResource(u,next); } };
+// Between two pieces of a wall (fieldworks-v1) a builder waits for the next one instead of going back to the bushes.
+updateWorker = function updateWorkerV06(u,dt) { const walling=u.fieldworker&&(!u.task||u.task==='build'),remembered=u.preferredResourceType||u.resourceTarget?.type||u.returnResource?.type||null; updateWorkerV05ForV06(u,dt); const wanted=u.preferredResourceType||remembered; if (!u.dead&&!u.task&&wanted&&!walling) { const next=nearestResource(wanted,u.x,u.y); if (next) assignWorkerToResource(u,next); } };
 
 const createBuildingV05ForV06 = createBuilding;
 createBuilding = function createBuildingV06(side,type,x,y,complete=true) { const b=createBuildingV05ForV06(side,type,x,y,complete); b.rallyX=x+sideDir(side)*Math.max(120,b.w+55); b.rallyY=y; b.rallyRadius=78; b.spawnSerial=0; return b; };
