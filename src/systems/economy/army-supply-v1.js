@@ -55,6 +55,7 @@
     for (const b of buildings) if (!b.dead && b.complete && b.side === side && b.type === 'towncenter') out.push({ x: b.x, y: b.y + b.h / 2 + 46, cx: b.x, cy: b.y, r: cfg.homeReach });
     for (const s of root.__FIELDWORKS_V1__?.works() || []) if (s.type === 'fieldmagazine' && s.complete && !s.ruin && s.side === side) out.push({ x: s.x, y: s.y + 50, cx: s.x, cy: s.y, r: cfg.magazineReach });
     for (const p of root.__TERRITORIES__?.state()?.points || []) if (p.owner === side && !p.contested) out.push({ x: p.x, y: p.y + 30, cx: p.x, cy: p.y, r: p.radius || root.NRTS_CONFIG.territories.radius });
+    out.push(...(root.__VILLAGE_TRADES_V1__?.depots(side) || []));
     return out;
   }
   const nearest = (list, p) => list.reduce((best, d) => { const l = Math.hypot(d.x - p.x, d.y - p.y); return l < best.l ? { d, l } : best; }, { d: null, l: Infinity }).d;

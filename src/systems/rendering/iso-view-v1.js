@@ -3048,7 +3048,7 @@
     // Over the fog layer: territory flags, rain and snow, the night (desktop).
     const top = topLayer.begin();
     if (choosing) global.__FIELD_ART_V1__?.choose(top, artView(), t);
-    drawTerritories(top);
+    drawTerritories(top); view.stats.villages = global.__VILLAGE_SIGNS_V1__?.draw(top, { sx, gy, z: z() }) || 0;
     drawWeather(t, top);
     drawDayNight(top);
     // What the player is laying out, over the fog too: a whole fort reaches past what his peasants see.

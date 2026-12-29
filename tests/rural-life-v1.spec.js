@@ -10,14 +10,14 @@ test('flocks and herds stand on dry open grass, off the roads and out of the cor
   await open(page);
   const r = await page.evaluate(() => {
     const L = __RURAL_LIFE_V1__; L.items(); let wet = 0, road = 0, corn = 0, n = 0;
-    for (const g of L.groups()) if (g.kind !== 'gang') for (const a of g.animals) {
+    for (const g of L.groups()) if (g.kind !== 'gang') for (const a of g.animals) {   // the villagers start at their work, beside the road
       n++; if (waterAtV067(a.x, a.y)) wet++; if (roadNetworkAtV066(a.x, a.y)) road++;
       if (__FIELD_SITES_V1__.sites.some(s => __FIELD_SITES_V1__.inside(s, a.x, a.y))) corn++;
     }
     return { n, wet, road, corn, kinds: [...new Set(L.groups().map(g => g.kind))].sort(), props: [...new Set(L.items().map(i => i.prop))].sort() };
   });
   expect(r.n).toBeGreaterThan(90);
-  expect(r).toMatchObject({ wet: 0, road: 0, corn: 0, kinds: ['flock', 'gang', 'herd'] });
+  expect(r).toMatchObject({ wet: 0, road: 0, corn: 0, kinds: ['flock', 'gang', 'herd', 'village'] });
   expect(r.props).toEqual(['haycart', 'scarecrow', 'sheepfold', 'stooks', 'trough', 'wayside_cross']);
 });
 

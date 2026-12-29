@@ -65,6 +65,28 @@
         groups.push(g);
       });
     }
+    people();
+  }
+
+  // The people of the villages at their trade (village-trades-v1): out of the door, to the work, to the well and back.
+  const WORK = { farmer: 'farm', woodcutter: 'work', smith: 'build', baker: 'idle', innkeeper: 'idle', priest: 'idle' };
+  const LOOKS = { baker: 'woman', innkeeper: 'woman', priest: 'shepherd' };
+  // The place to work: in the yard, beside the house and off the road.
+  function beside(f, ux, uy) {
+    const free = p => !(typeof roadNetworkAtV066 === 'function' && roadNetworkAtV066(p.x, p.y)) && !(typeof waterAtV067 === 'function' && waterAtV067(p.x, p.y));
+    for (const along of [34, 14, -10, -34]) for (const out of [-34, 34, -48, 48]) { const p = { x: f.x + ux * along - uy * out, y: f.y + uy * along + ux * out + 14 }; if (free(p)) return p; }
+    return { x: f.x - ux * 40, y: f.y - uy * 40 + 14 };
+  }
+  function people() {
+    for (const v of root.__VILLAGE_TRADES_V1__?.villages() || []) {
+      const g = { kind: 'village', village: v, x: v.x, y: v.y, r: 230, animals: [], home: { x: v.x, y: v.y }, scared: -1e9, moveAt: Infinity };
+      for (const f of v.folk) {
+        const d = Math.hypot(v.x - f.x, v.y - f.y) || 1, ux = (v.x - f.x) / d, uy = (v.y - f.y) / d;
+        const door = { x: f.x + ux * 20, y: f.y + uy * 20 + 12 }, bench = beside(f, ux, uy), well = { x: v.x + (rnd() - .5) * 60, y: v.y + 18 + rnd() * 26 };
+        add(g, LOOKS[f.trade] || 'reaper', bench, { trade: f.trade, work: WORK[f.trade], home: door, spots: [bench, bench, bench, well, door], at: 0, state: WORK[f.trade] });
+      }
+      groups.push(g);
+    }
   }
 
   // ---- what frightens them ----
@@ -87,7 +109,7 @@
     stats.frights++;
     const way = Math.atan2(g.y - from.y, g.x - from.x);
     for (const a of g.animals) {
-      if (beast(a) === 'man') { a.away = false; if (g.home) go(a, g.home.x, g.home.y, true); continue; }
+      if (beast(a) === 'man') { const h = a.home || g.home; a.away = false; if (h) go(a, h.x, h.y, true); continue; }
       // To the far side of their own pasture: they do not leave it for the crops.
       const to = place({ x: g.x + Math.cos(way) * g.r * 0.7, y: g.y + Math.sin(way) * g.r * 0.7, r: g.r * 0.35 });
       go(a, to.x, to.y, true);
@@ -114,6 +136,12 @@
   function rest(a) {
     if (a.follow) { a.follow = false; go(a, a.hx, a.hy, false); return; }
     const man = beast(a) === 'man', r = rnd();
+    if (a.spots) {
+      // Most of the day at the work; now and then a walk to the well or home.
+      const to = a.spots[a.at = Math.floor(r * a.spots.length)];
+      if (Math.hypot(to.x - a.x, to.y - a.y) > 6) { a.hx = to.x; a.hy = to.y; go(a, to.x, to.y, false); } else { a.state = a.at < 3 ? a.work : 'idle'; a.until = last + 6 + rnd() * 12; }
+      return;
+    }
     if (man) { a.state = a.row === undefined || r < 0.15 ? 'idle' : 'farm'; a.until = last + 4 + rnd() * 9; return; }
     if (r < 0.62) a.state = 'graze'; else if (r < 0.82) a.state = 'idle';
     else { const d = beast(a) === 'cow' ? 26 : 15; go(a, a.hx + (rnd() - 0.5) * d * 2, a.hy + (rnd() - 0.5) * d * 2, false); return; }
@@ -123,7 +151,7 @@
     const kind = beast(a), dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), s = (a.hurry ? HURRY : WALK)[kind] * dt;
     if (d > 0.5) a.facing = Math.atan2(dy, dx);
     if (d > s) { a.x += dx / d * s; a.y += dy / d * s; return; }
-    a.x = a.tx; a.y = a.ty; a.state = kind === 'man' && a.row !== undefined ? 'farm' : kind === 'man' ? 'idle' : 'graze'; a.until = last + 3 + rnd() * 7;
+    a.x = a.tx; a.y = a.ty; a.state = a.spots ? (a.at < 3 ? a.work : 'idle') : kind === 'man' && a.row !== undefined ? 'farm' : kind === 'man' ? 'idle' : 'graze'; a.until = last + 3 + rnd() * 7;
     if (kind === 'man' && a.hurry) a.away = true;               // indoors
     else if (kind !== 'man') { a.hx = a.tx; a.hy = a.ty; }
     a.hurry = false;
@@ -140,7 +168,7 @@
         const from = danger(g); if (from) fright(g, from);
         const quiet = last - g.scared > CALM && !night;
         if (quiet && !g.quiet) settle(g);
-        if (night && g.quiet && g.home) for (const a of g.animals) if (beast(a) === 'man') go(a, g.home.x, g.home.y, true);
+        if (night && g.quiet && g.home) for (const a of g.animals) if (beast(a) === 'man') { const h = a.home || g.home; go(a, h.x, h.y, true); }
         g.quiet = quiet;
       }
       if (g.quiet && now >= g.moveAt) moveOn(g);
@@ -155,8 +183,8 @@
   // [state, frame] of the sheet for one of them.
   function frame(a, now) {
     const man = beast(a) === 'man', state = a.state === 'walk' ? (man ? 'march' : 'walk') : a.state;
-    const n = state === 'march' || state === 'walk' ? 6 : state === 'farm' ? 4 : 2;
-    const rate = state === 'march' ? (a.hurry ? 0.08 : 0.15) : state === 'walk' ? (a.hurry ? 0.09 : 0.19) : state === 'farm' ? 0.34 : 1.3;
+    const n = state === 'march' || state === 'walk' ? 6 : state === 'farm' || state === 'work' || state === 'build' ? 4 : 2;
+    const rate = state === 'march' ? (a.hurry ? 0.08 : 0.15) : state === 'walk' ? (a.hurry ? 0.09 : 0.19) : state === 'farm' || state === 'work' || state === 'build' ? 0.34 : 1.3;
     return [state, Math.floor(now / rate + a.id * 2.7) % n];
   }
   // [atlas, sheet kind] a kind is drawn from; the reaper is the hoeing peasant's, which the view always has.

@@ -157,6 +157,12 @@
       workers:6, infantry:0, cavalry:0 }) : null,
     mining: OPEN_MAP ? Object.freeze({ wood:250, hp:700, depositRadius:80 }) : null,
     // The general store where the peasants bring everything; from: distance to the town hall at the start.
+    // The villages (village-trades-v1): who makes what in a minute; `radius` px round the middle that counts as in it, seconds alone in it to
+    // hold it, courage a second at rest, the least a cart leaves with, and how a village grows after seconds of peace.
+    villages: OPEN_MAP ? Object.freeze({ radius:230, homeReach:1700, holdSeconds:8, rest:.8, load:24, keep:80, speed:46, capture:46, guard:110, replaceSeconds:60,
+      trades:Object.freeze({ farmer:Object.freeze({ goods:'food', rate:7 }), baker:Object.freeze({ goods:'food', rate:5 }), woodcutter:Object.freeze({ goods:'wood', rate:9 }), smith:Object.freeze({ goods:'iron', rate:4 }),
+        innkeeper:Object.freeze({}), priest:Object.freeze({}) }),
+      levels:Object.freeze([ { label:'gehucht', yield:1, after:0 }, { label:'dorp', yield:1.3, after:240 }, { label:'marktstadje', yield:1.7, after:720 } ].map(Object.freeze)) }) : null,
     storehouse: OPEN_MAP ? Object.freeze({ w:112, h:74, hp:700, from:200, cost:Object.freeze({ wood:140 }) }) : null,
     logging: OPEN_MAP ? Object.freeze({ wood:120, hp:500, radius:420, minTrees:3 }) : null,
     // The household (household-v1, farming, logging): a field feeds as many hands as a wood does. chop = seconds per five wood,
