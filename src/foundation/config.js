@@ -329,6 +329,14 @@
       ring:Object.freeze({ join:14, least:6000, most:600000 }),
       // A complete fort in one go (fortress-v1): strength of 60 px of its rampart and of its gate, and how many a side may have.
       fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:1200, iron:260 }), hp:640, gateHp:640, sight:430, max:1 }),
+      // Whole forts of ordinary walls in one go (fort-design-v1): half the side of the square; of the star also how far its
+      // bastions take up the walls, how long their flanks are and how far their points lie out (px).
+      designs:Object.freeze({
+        fort:Object.freeze({ label:'Klein fort', cost:Object.freeze({ wood:560, iron:80 }), half:150 }),
+        starfort:Object.freeze({ label:'Sterfort', cost:Object.freeze({ wood:860, iron:160 }), half:180, gorge:90, flank:60, point:82 }) }),
+      // Manning a fort in one order (fort-garrison-v1): how far the button works and enemies are looked for, room per man
+      // along the parapet, the widest gap in one stretch of it, and from how many regiments of foot one stays behind as a reserve.
+      garrison:Object.freeze({ call:900, watch:1100, slot:15, gap:76, reserveFrom:4 }),
       // The player's guns on a chosen piece of enemy wall (fort-breach-v1): how near a tap must fall, where the gun
       // stands (share of its range), and how near an enemy draws its fire instead.
       breach:Object.freeze({ tap:26, stand:0.9, danger:130 }),
@@ -338,8 +346,8 @@
       // Pace while climbing over: own men, the enemy, horses and guns.
       pace:Object.freeze({ own:0.35, enemy:0.04, heavy:0.03 }),
       // Own troops go through an opening (fort-gates-v1): points before it and round corners, the longest way
-      // round worth it, clearance from the wall, and seconds between looks.
-      gates:Object.freeze({ before:46, corner:58, ditchBefore:74, ditchCorner:98, clear:20, detour:1400, look:0.4 }),
+      // round worth it, clearance from the wall, seconds between looks, and how near a gun comes to a point.
+      gates:Object.freeze({ before:46, corner:58, ditchBefore:74, ditchCorner:98, clear:20, detour:1400, look:0.4, gun:24 }),
       shellDamage:45, shellReach:30 }) : null,
     // Scenario "Verdedig het fort" (fort-scenario-v1): where, half its size, the garrison, and the waves (regiments
     // of foot with so many men, of horse, and guns; `from`: direction in radians, 0 is east). Seconds, game px.

@@ -143,7 +143,8 @@
   }
   const taken = except => { const t = []; for (const r of regiments) if (r.fortPost && r !== except && !r.destroyed) t.push(...r.fortPost.slots); return t; };
   function slotsFor(first, n, origin, busy) {
-    const out = [], free = p => ![...busy, ...out].some(q => Math.hypot(q.x - p.x, q.y - p.y) < SLOT * 0.72);
+    // No place where a wall tower stands.
+    const out = [], free = p => !F.workAt(p.x, p.y) && ![...busy, ...out].some(q => Math.hypot(q.x - p.x, q.y - p.y) < SLOT * 0.72);
     const line = chain(first), from = local(first, origin.x, origin.y).u;
     // Both rows of the stretch that faces the same way first, only then round the corner: in a
     // closed fort the wall runs on for ever, and the men belong where they were sent. Sent to
@@ -254,6 +255,8 @@
     if (reg.destroyed) { reg.fortPost = null; return; }
     // No player moves this one: arrived, it stays for as long as its spirits hold.
     if (reg.side !== 'france' && !root.__NRTS_HUMAN_BRITAIN__ && !reg.path && !FELL_BACK.has(cohesion(reg)?.phase)) { reg.targetX = p.x; reg.targetY = p.y; reg.formation = 'line'; }
+    // It made way for another regiment just as its march ended, and stands a few paces off: this is still its post.
+    if (!p.reached && !reg.path && reg.movementPhaseV063 === 'formed' && reg.finalTarget && Math.hypot(reg.finalTarget.x - p.x, reg.finalTarget.y - p.y) < 2) { reg.targetX = p.x; reg.targetY = p.y; }
     // Another order (or halt, or a new formation) has given the regiment a new goal.
     const goal = reg.path ? reg.finalTarget : { x: reg.targetX, y: reg.targetY };
     if (goal && Math.hypot(goal.x - p.x, goal.y - p.y) > 2 || reg.formation !== 'line') { if (reg.path || p.reached) { if (p.kind === 'walk' && FELL_BACK.has(cohesion(reg)?.phase)) { reg.fortLost = { deck: p.deck, origin: p.origin, goal: null }; reg.fortDriven = elapsed; } reg.fortPost = null; return; } }

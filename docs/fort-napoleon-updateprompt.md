@@ -106,6 +106,8 @@ De volgorde is die van de eigenaar (28 december).
 - [x] **Britten bezetten dorpshuizen:** een voorpost op de weg als er regimenten over zijn, en een achterhoede die een afgebroken golf dekt (nog open: tijdens een aanval grijpen ze geen huis vlak bij het gevecht)
 - [x] **Eén geheel:** muren die een ring sluiten zijn één fort (`fort-ring-v1`): aarden wal rondom, binnenplaats, wegen vanaf de poort; getekend als doorlopende vlakken in steen, baksteen en gras van de vesting (`fort-ring-art-v1`, `scripts/make-fort-skin.py`), torens en kruitmagazijn in dezelfde kleuren, geen naden meer in de vestingmuren
 - [x] **Bevoorrading van het leger** (`army-supply-v1`): patronen per man, bijvullen bij het stadscentrum, eigen gebieden en kruitmagazijnen, en twee munitiekarren per kant die zelf naar het regiment rijden dat het hardst nodig heeft; een onbewaakte kar valt in vijandelijke handen
+- [x] **Complete forten in één tik** (`fort-design-v1`): klein fort (vier muurtorens, vier schietgaten) en sterfort (vier bastions, acht schietgaten, kruitmagazijn), te draaien met een sleep; eerst de muren, dan torens, gracht en binnenplaats
+- [x] **Bezet fort** (`fort-garrison-v1`): één knop verdeelt regimenten en kanonnen over wallen en schietgaten, de bedreigde kant eerst, met een reserve; kanonnen en achterblijvers blijven niet meer bij poort of gracht hangen
 
 ## 5. Bronnen
 

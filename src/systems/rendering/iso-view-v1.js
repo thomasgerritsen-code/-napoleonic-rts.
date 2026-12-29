@@ -2960,10 +2960,12 @@
     drawTerritories(top);
     drawWeather(t, top);
     drawDayNight(top);
-    topLayer.end(choosing || view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
+    // What the player is laying out, over the fog too: a whole fort reaches past what his peasants see.
+    const laying = global.__FIELDWORKS_V1__?.preview();
+    if (laying) global.__FIELDWORKS_ART_V1__?.preview(top, laying, artView());
+    topLayer.end(choosing || !!laying || view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
     drawDragBox();
     drawFacingArrow();
-    global.__FIELDWORKS_ART_V1__?.preview(ctx, global.__FIELDWORKS_V1__?.preview(), artView());
     soundTick(t);
     if (now - view.miniAt > 200 && typeof drawMinimap === 'function') { view.miniAt = now; try { drawMinimap(); } catch (_) {} }
   }

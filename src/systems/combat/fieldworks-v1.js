@@ -105,7 +105,7 @@
     for (const u of units) if (!u.dead && u.task === 'build' && u.buildingTarget?.kind === 'fieldwork' && !workers.includes(u)) taken.set(u.buildingTarget, (taken.get(u.buildingTarget) || 0) + 1);
     for (const u of workers) {
       let best = null, bd = Infinity;
-      for (const s of sites(u.side)) { const d = Math.hypot(s.x - u.x, s.y - u.y) + (taken.get(s) || 0) * 400; if (d < bd) { bd = d; best = s; } }
+      for (const s of sites(u.side)) { const d = Math.hypot(s.x - u.x, s.y - u.y) + (taken.get(s) || 0) * 400 + (s.later || 0) * 4000; if (d < bd) { bd = d; best = s; } }
       if (!best) { u.fieldworker = false; continue; }
       taken.set(best, (taken.get(best) || 0) + 1); sendTo(u, best);
     }
