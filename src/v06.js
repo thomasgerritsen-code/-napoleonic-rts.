@@ -138,7 +138,8 @@ refreshRegiment = function refreshRegimentV06(reg) {
   if (!combat.length) { dissolveGroupV06(reg, 'geen gevechtseenheden', false); return; }
   const average = combat.reduce((s, u) => s + u.morale, 0) / combat.length;
   // Behind the walls of a house a sergeant can hold the men together (strongpoint-v1).
-  const loss = reg.housePost ? .4 : 1;
+  // A full regiment has other officers to step in (nerve-v1).
+  const loss = reg.housePost ? .4 : window.__NERVE_V1__ && reg.initialStrength >= 20 ? .6 : 1;
   reg.morale = Math.max(0, Math.min(100, average + (officerAlive ? 5 : -20 * loss) + (kind === 'infantry' ? (drummerAlive ? 5 : -8 * loss) : 0)));
   if (reg.officerId && !officerAlive && !reg.officerLost) { reg.officerLost = true; combat.forEach(u => { u.morale = Math.max(0, u.morale - 25 * loss); }); }
   if (kind === 'infantry' && reg.drummerId && !drummerAlive && !reg.drummerLost) { reg.drummerLost = true; combat.forEach(u => { u.morale = Math.max(0, u.morale - 10 * loss); }); }

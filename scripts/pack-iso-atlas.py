@@ -10,6 +10,8 @@ cells plus a Pixi-compatible JSON:
 - idlex:    look around 4, set shako 4, lean on musket 2 -> 1760x1024
 - dig:      spade work in a trench 6 (set, push, lever, lift, throw, back), leaning on
             the parapet 2 and firing over it 3 -> 1936x1024
+- hurt:     wounded men making for the rear: limping 6, hopping on one leg 6, on hands
+            and knees 6, hauling themselves along by the arms 6 -> 4224x1024
 Frames rendered N x larger (--supersample) are averaged back down first. The
 renderer's muzzle.json (screen pixel of the muzzle on the shot frame, per
 direction) goes into the infantry (standing fire) and combat (kneeling fire)
@@ -51,6 +53,7 @@ SHEETS = {
     "morale": [("rout", 6), ("crawl", 4), ("cheer", 2)],
     "idlex": [("look", 4), ("adjust", 4), ("lean", 2)],
     "dig": [("dig", 6), ("rest", 2), ("rfire", 3)],
+    "hurt": [("limp", 6), ("hop", 6), ("knees", 6), ("drag", 6)],
 }
 MUZZLE_STATE = {"infantry": "fire", "combat": "kfire"}
 # Folder -> sprite prefix; folders 2 and 3 hold the alternative soldier looks.

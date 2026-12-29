@@ -6,6 +6,7 @@
   let states=new WeakMap(),offsets=new WeakMap(),active=new Set(),internal=0,ai=0;
   const stats={wavers:0,breaks:0,withdrawals:0,rallies:0,reformed:0,interrupted:0,blocked:0};
   const labels={steady:'',wavering:'AARZELT',broken:'LINIE GEBROKEN',withdrawing:'TREKT TERUG',regrouping:'VERZAMELT',threatened:'ONDER DRUK',reforming:'FORMEERT',ready:'GEREED'};
+  const full=reg=>!!root.__NERVE_V1__&&(reg.initialStrength||0)>=20;
   const living=reg=>regimentMembers(reg).filter(u=>!u.dead&&!u.routing);
   const phaseActive=s=>s&&['broken','withdrawing','regrouping','threatened','reforming'].includes(s.phase);
   const crossing=(reg,m)=>reg.crossingTrafficV068?.forcedColumn||m.some(u=>crossingAtV067(u.x,u.y)||waterAtV067(u.x,u.y));
@@ -41,13 +42,16 @@
   }
   function withdraw(reg,s,m,threats){
     if(crossing(reg,m))return false;
-    const c=centroid(m),enemy=threats.sort((a,b)=>distance(a,c)-distance(b,c))[0];
-    const heading=enemy?Math.atan2(enemy.y-c.y,enemy.x-c.x):(reg.engagementV069?.heading??reg.facing??0);
+    const c=centroid(m);
+    // Away from all of them together, not only from the nearest man.
+    const foe=threats.length?centroid(threats):null;
+    const heading=foe&&distance(foe,c)>40?Math.atan2(foe.y-c.y,foe.x-c.x):foe?(reg.facing??0):(reg.engagementV069?.heading??reg.facing??0);
     const goal=safeGoal(reg,m,c,heading);if(!goal)return false;
-    s.goal=goal;s.originalFormation=reg.formation;s.heading=heading;s.startedAt=elapsed;s.rallyAt=null;
+    s.goal=goal;s.originalFormation=reg.formation;s.heading=heading;s.startedAt=elapsed;s.rallyAt=null;s.boundAt=elapsed;s.bounds=0;
     s.cohesion=Math.min(s.cohesion,34);setPhase(reg,s,'broken');stats.breaks++;stats.withdrawals++;active.add(reg);
     delete reg.orderlyFallbackV289;delete reg.regroupV290;
-    clearContact(reg);order(reg,goal,'column',heading);
+    clearContact(reg);// A full regiment steps back in line, facing the enemy; a handful simply gets away.
+    order(reg,goal,full(reg)?'line':'column',heading);
     return true;
   }
   function recoverable(reg,m){return m.length>Math.max(3,(reg.initialStrength||reg.memberIds.length)/3)&&m.some(u=>u.id===reg.officerId);}
@@ -67,7 +71,15 @@
       const arrived=distance(c,s.goal)<75&&inSlots;
       if(near||elapsed-s.lastHit<1.5){
         if(s.phase==='regrouping'||s.phase==='reforming')setPhase(reg,s,'threatened');
-        s.rallyAt=null;return;
+        s.rallyAt=null;
+        // Still under their guns after stepping back: another bound to the rear, or turn and fight.
+        if(arrived&&full(reg)&&elapsed-(s.boundAt??s.startedAt)>3){
+          const foe=threats.length?centroid(threats):null,next=foe&&(s.bounds||0)<3?safeGoal(reg,m,c,Math.atan2(foe.y-c.y,foe.x-c.x)):null;
+          s.boundAt=elapsed;
+          if(next){s.bounds=(s.bounds||0)+1;s.goal=next;order(reg,next,'line',Math.atan2(foe.y-c.y,foe.x-c.x));setPhase(reg,s,'withdrawing');}
+          else if(foe){s.bounds=0;interrupt(reg);}
+        }
+        return;
       }
       if(!arrived)return;
       if(!officer||distance(officer,c)>95){setPhase(reg,s,'threatened');s.rallyAt=null;return;}
@@ -101,7 +113,7 @@
     const hp=victim?.hp,result=baseDamage(victim,...args);
     const reg=victim?.regimentId?getRegiment(victim.regimentId):null;
     if(reg&&hp>victim.hp&&(groupKindV06(reg)==='infantry'||groupKindV06(reg)==='cavalry')){
-      const s=state(reg);s.pressure=Math.min(90,s.pressure+Math.min(hp,hp-victim.hp)/Math.max(1,victim.maxHp)*9+(victim.dead?9:0));s.lastHit=elapsed;
+      const s=state(reg);s.pressure=Math.min(90,s.pressure+Math.min(hp,hp-victim.hp)/Math.max(1,victim.maxHp)*9*(reg.nerveV1??1)+(victim.dead?9*(reg.nerveV1??1):0));s.lastHit=elapsed;
     }
     return result;
   };
@@ -167,7 +179,7 @@
     for(const reg of active){
       const s=states.get(reg),m=living(reg);if(reg.destroyed||!s){active.delete(reg);continue;}
       if(crossing(reg,m))continue;
-      const spread=Math.min(26,(100-s.cohesion)*.4),rise=Math.min(1,(elapsed-(s.startedAt??s.since))/1.2);
+      const spread=Math.min(26,(100-s.cohesion)*(full(reg)?.12:.4)),rise=Math.min(1,(elapsed-(s.startedAt??s.since))/1.2);
       for(const u of m){
         if(u.id===reg.officerId||u.id===reg.drummerId||!Number.isFinite(u.targetX))continue;
         const baseX=u.targetX,baseY=u.targetY;
