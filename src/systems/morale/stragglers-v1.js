@@ -91,7 +91,8 @@
       if (reg) { for (const u of fall) strays.delete(u); reg.reformedAt = elapsed; stats.reformed++; broken.delete(b.id); tell(b, `${b.name} heeft zich hersteld bij ${b.home.mast ? 'de mast' : 'het hoofdkwartier'}: ${fighters.length} man staan weer aangetreden.`); return; }
     }
     // Too few for a regiment: fill up one of their own kind that is short.
-    for (const u of fighters) {
+    // Those still on the way as well: they come after it like any straggler.
+    for (const u of coming.filter(u => !u.routing && u.type === (b.kind === 'cavalry' ? 'cavalry' : 'infantry'))) {
       const reg = regiments.find(r => !r.destroyed && r.side === b.side && groupKindV06(r) === b.kind && !r.path && dist(centroid(regimentMembers(r)), b.home) < 700 && (m => m.length < (b.kind === 'cavalry' ? 12 : cfg.room) && (m[0]?.troop || '') === (u.troop || ''))(regimentMembers(r).filter(q => q.type === u.type)));
       if (!reg) continue;
       reg.memberIds.push(u.id); u.regimentId = reg.id; strays.delete(u); stats.joined++;
