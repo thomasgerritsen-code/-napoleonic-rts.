@@ -6,56 +6,114 @@
 // covered, better still once loopholes are cut. Against it: it takes time to
 // get in, no more men fit than there is wall, ordinary shells and storming
 // parties count, and guns shoot the house to pieces, after which nobody can
-// use it. Any other order brings them out again.
+// use it. Enough enemy foot at the walls breaks the door in and drives the
+// garrison out. Any other order brings them out again.
+// The stone houses in the yard of a fortress serve the same way, as its second
+// line: a regiment driven off the ramparts goes there by itself once the enemy
+// stands in the yard.
 (function installStrongpointV1(root) {
   const cfg = root.NRTS_CONFIG?.strongpoint;
   if (!cfg) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => installStrongpointV1(root), { once: true }); return; }
   if (root.__STRONGPOINT_V1__ || !root.VILLAGE_SCENERY_V4) return;
   const houses = root.VILLAGE_SCENERY_V4.flatMap(v => v.houses || []), byId = new Map(houses.map(h => [h.id, h]));
+  // Barracks, governor's house, chapel, forge and stores (fortress-v1, `houses`): name, which way the door looks, strength.
+  const YARD = [['barracks', -1, 0, 900], ['governor', 0, 1, 800], ['chapel', 1, 0, 700], ['forge', 0, 1, 500], ['stores', 0, 1, 350]], yards = new Map();
+  const forts = () => root.__FORTRESS_V1__?.forts() || [];
+  function yardOf(f) {
+    const key = f.pieces.find(Boolean)?.fortress ?? `${f.x}:${f.y}`; let list = yards.get(key);
+    if (!list) yards.set(key, list = YARD.map(([kind, dx, dy, hp], i) => { const [x, y, w, h] = root.__FORTRESS_V1__.houses[i], house = { id: `${key}-${kind}`, kind, x: f.x + x, y: f.y + y, w: (w - 2) * 2 / cfg.scale, h: (h - 2) * 2 / cfg.scale, angle: 0, hp, out: { x: dx, y: dy } }; byId.set(house.id, house); return house; }));
+    return list;
+  }
   const held = new Map();                       // house id -> { id, hp, cut, ruin, side }: only houses that were ever used or hit
-  const stats = { orders: 0, entered: 0, left: 0, shells: 0, ruined: 0 }, say = text => { statusEl.textContent = text; };
+  const stats = { orders: 0, entered: 0, left: 0, shells: 0, ruined: 0, fellBack: 0, forced: 0 }, say = text => { statusEl.textContent = text; };
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
   const alive = u => !u.dead && !u.routing, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const NAME = { farmhouse: 'de hoeve', barn: 'de schuur', inn: 'de herberg', chapel: 'de kapel' }, nameOf = h => NAME[h.kind] || 'het huis';
+  const NAME = { farmhouse: 'de hoeve', barn: 'de schuur', inn: 'de herberg', chapel: 'de kapel', barracks: 'de kazerne', governor: 'het gouverneurshuis', forge: 'de smederij', stores: 'het magazijn' }, nameOf = h => NAME[h.kind] || 'het huis';
   // Half length and width of the walls as drawn.
   const half = h => ({ a: h.w * cfg.scale / 2, b: h.h * cfg.scale / 2 });
   const local = (h, x, y) => { const c = Math.cos(h.angle), s = Math.sin(h.angle), dx = x - h.x, dy = y - h.y; return { u: dx * c + dy * s, v: -dx * s + dy * c }; };
   const world = (h, u, v) => { const c = Math.cos(h.angle), s = Math.sin(h.angle); return { x: h.x + u * c - v * s, y: h.y + u * s + v * c }; };
   function houseAt(x, y, room = 0) {
     for (const h of houses) { if (Math.abs(x - h.x) > 90 || Math.abs(y - h.y) > 90) continue; const q = local(h, x, y), k = half(h); if (Math.abs(q.u) <= k.a + room && Math.abs(q.v) <= k.b + room) return h; }
+    for (const f of forts()) if (Math.abs(x - f.x) < 420 && Math.abs(y - f.y) < 320) for (const h of yardOf(f)) { const k = half(h); if (Math.abs(x - h.x) <= k.a + room && Math.abs(y - h.y) <= k.b + room) return h; }
     return null;
   }
-  const stateOf = h => { let s = held.get(h.id); if (!s) held.set(h.id, s = { id: h.id, hp: cfg.hp, cut: 0, ruin: false, side: null }); return s; };
+  const full = h => h.hp || cfg.hp;
+  const stateOf = h => { let s = held.get(h.id); if (!s) held.set(h.id, s = { id: h.id, hp: full(h), cut: 0, ruin: false, side: null }); return s; };
   // The places along the walls, those on the side of the enemy first.
   function slots(h, facing) {
     const { a, b } = half(h), out = [], put = (n, f) => { for (let i = 0; i < n; i++) out.push(f(((i + .5) / n - .5) * 2)); };
-    const nu = Math.max(2, Math.floor(2 * (a - 5) / cfg.spacing)), nv = Math.max(1, Math.floor(2 * (b - 8) / cfg.spacing));
+    const wide = Math.max(cfg.spacing, 4 * (a + b) / cfg.most), nu = Math.max(2, Math.floor(2 * (a - 5) / wide)), nv = Math.max(1, Math.floor(2 * (b - 8) / wide));
     for (const k of [-1, 1]) { put(nu, t => ({ ...world(h, t * (a - 5), k * (b - 4)), facing: h.angle + k * Math.PI / 2 })); put(nv, t => ({ ...world(h, k * (a - 4), t * (b - 8)), facing: h.angle + (k < 0 ? Math.PI : 0) })); }
     return out.sort((p, q) => Math.cos(q.facing - facing) - Math.cos(p.facing - facing));
   }
-  const door = h => { const { b } = half(h); let side = h.side > 0 ? -1 : 1; if (Number.isFinite(h.accessX)) { const q = local(h, h.accessX, h.accessY); if (Math.abs(q.v) > 1) side = Math.sign(q.v); } return { ...world(h, 0, side * (b + 7)), facing: h.angle + side * Math.PI / 2 }; };
+  const door = h => { const { a, b } = half(h); if (h.out) return { x: h.x + h.out.x * (a + 11), y: h.y + h.out.y * (b + 11), facing: Math.atan2(h.out.y, h.out.x) }; let side = h.side > 0 ? -1 : 1; if (Number.isFinite(h.accessX)) { const q = local(h, h.accessX, h.accessY); if (Math.abs(q.v) > 1) side = Math.sign(q.v); } return { ...world(h, 0, side * (b + 7)), facing: h.angle + side * Math.PI / 2 }; };
   const inside = h => units.filter(u => !u.dead && u.housePost?.id === h.id);
 
   // ---- going in ----
   function take(reg, h, facing) {
     const enemy = facing ?? (() => { let best = null, bd = 1400; for (const r of regiments) if (!r.destroyed && r.side !== reg.side) { const c = centroid(regimentMembers(r).filter(alive)), d = dist(c, h); if (d < bd) { bd = d; best = c; } } return best ? Math.atan2(best.y - h.y, best.x - h.x) : reg.side === 'france' ? 0 : Math.PI; })();
     // The reserve stands behind the house, seen from the enemy.
-    const back = Math.hypot(h.w, h.h) / 2 + 34, want = { x: h.x - Math.cos(enemy) * back, y: h.y - Math.sin(enemy) * back }, goal = root.__VILLAGE_NAVIGATION_V7__?.nearestOpenPoint(want, 'infantry') || want;
+    const back = Math.hypot(h.w, h.h) / 2 + 34, way = door(h), want = h.out ? { x: way.x + h.out.x * 26, y: way.y + h.out.y * 26 } : { x: h.x - Math.cos(enemy) * back, y: h.y - Math.sin(enemy) * back }, goal = root.__VILLAGE_NAVIGATION_V7__?.nearestOpenPoint(want, 'infantry') || want;
     if (reg.side === 'france') {
       const keep = [...selectedUnits]; selectedUnits.clear(); for (const u of regimentMembers(reg)) selectedUnits.add(u);
       try { baseMoveFacing(goal.x, goal.y, enemy); } finally { selectedUnits.clear(); keep.forEach(u => selectedUnits.add(u)); }
-    } else orderGroupPathV06(reg, goal.x, goal.y, 'line', enemy);
+    } else { reg.housePost = null; orderGroupPathV06(reg, goal.x, goal.y, 'line', enemy); }
     const end = reg.path ? reg.finalTarget : { x: reg.targetX, y: reg.targetY };
     reg.housePost = { id: h.id, x: end.x, y: end.y, facing: enemy }; stats.orders++;
   }
   const baseMoveFacing = issueMoveWithFacingV06;
+  issueMoveWithFacingV06 = function issueFacingForgetsDriven(...args) { for (const reg of selectedRegiments()) { reg.fortDriven = reg.houseMark = null; calledOff(reg); } return baseMoveFacing(...args); };
+  // A house in enemy hands: guns fire at it, foot goes for the door.
+  const reach = gun => TYPES.artillery.range * (root.NRTS_CONFIG.troops?.kinds?.[gun.troop]?.range || 1), gunOf = reg => regimentMembers(reg).find(u => u.type === 'artillery' && !u.dead);
+  function attack(h, x, y) {
+    const regs = selectedRegiments().filter(r => r.side === 'france' && !r.destroyed), guns = regs.filter(r => r.kind === 'artillery' && gunOf(r)), foot = regs.filter(r => (r.kind || 'infantry') === 'infantry'); if (!guns.length && !foot.length) return false;
+    guns.forEach((reg, i) => {
+      const gun = gunOf(reg), d = dist(gun, h), far = reach(gun) * 0.85; reg.wallMark = null; reg.houseMark = h.id; if (d <= reach(gun) - 40) return;
+      const a = Math.atan2(gun.y - h.y, gun.x - h.x), w = (i - (guns.length - 1) / 2) * 70; orderGroupPathV06(reg, h.x + Math.cos(a) * far - Math.sin(a) * w, h.y + Math.sin(a) * far + Math.cos(a) * w, 'line', a + Math.PI);
+    });
+    const way = door(h);
+    foot.forEach((reg, i) => { const px = way.x + Math.cos(way.facing) * i * 34, py = way.y + Math.sin(way.facing) * i * 34; reg.housePost = null; orderGroupPathV06(reg, px, py, 'column', way.facing + Math.PI); raid(reg, h, px, py); });
+    say([guns.length && `${guns.length === 1 ? 'Het kanon beschiet' : 'De kanonnen beschieten'} ${nameOf(h)}`, foot.length && `infanterie gaat de deur van ${nameOf(h)} forceren`].filter(Boolean).join(' · ').replace(/^./, c => c.toUpperCase()) + '.');
+    const done = new Set([...guns, ...foot].map(r => r.id)), rest = [...selectedUnits].filter(u => !done.has(u.regimentId));
+    if (rest.length) { const keep = [...selectedUnits]; selectedUnits.clear(); rest.forEach(u => selectedUnits.add(u)); try { baseMove(x, y); } finally { selectedUnits.clear(); keep.forEach(u => selectedUnits.add(u)); } }
+    return true;
+  }
+  // On the way to the door with the bayonet: nobody halts to fire, and close to the house nobody turns back for a fright.
+  const raids = new Map();
+  function raid(reg, h, x, y) {
+    calledOff(reg);
+    const modes = new Map(regimentMembers(reg).filter(u => u.type !== 'drummer').map(u => [u, u.attackMode])); for (const u of modes.keys()) u.attackMode = 'bayonet';
+    raids.set(reg, { h, modes, x, y, next: elapsed + 2 });
+  }
+  function calledOff(reg) { const r = raids.get(reg); if (!r) return; raids.delete(reg); for (const [u, mode] of r.modes) if (u.attackMode === 'bayonet') u.attackMode = mode; }
+  function press() {
+    for (const [reg, r] of raids) {
+      if (reg.destroyed || !inside(r.h).some(u => u.side !== reg.side)) { calledOff(reg); continue; }
+      // A brush with the enemy on the way does not make them forget the house.
+      if (!reg.path && elapsed > r.next && Math.hypot(centroid(regimentMembers(reg)).x - r.x, centroid(regimentMembers(reg)).y - r.y) > 80) { r.next = elapsed + 2; orderGroupPathV06(reg, r.x, r.y, 'column', door(r.h).facing + Math.PI); }
+      for (const u of r.modes.keys()) if (!u.dead && !u.routing && u.morale < cfg.force.steady && dist(u, r.h) < cfg.force.from) u.morale = cfg.force.steady;
+    }
+  }
+  const baseHalt = haltSelectedRegiments;
+  haltSelectedRegiments = function haltCallsOffStorm(...args) { selectedRegiments().forEach(calledOff); return baseHalt(...args); };
+  const baseNearest = nearestEnemyEntity;
+  nearestEnemyEntity = function nearestOrInHouse(unit, range) {
+    const reg = unit?.type === 'artillery' ? getRegiment(unit.regimentId) : null, h = reg?.houseMark && byId.get(reg.houseMark); if (!h) return baseNearest(unit, range);
+    const foes = inside(h).filter(u => u.side !== unit.side); if (!foes.length) { reg.houseMark = null; return baseNearest(unit, range); }
+    // On the way there it stops only for an enemy close by.
+    const close = baseNearest(unit, Math.min(range, cfg.danger)); if (close) return close;
+    return foes.filter(u => dist(u, unit) <= range).sort((a, b) => dist(a, unit) - dist(b, unit))[0] || null;
+  };
+  // Would a tap here be an order to go at a held house? (A single man in it is no target of his own.)
+  const wants = (x, y) => { const h = online() || gameOver || !held.size ? null : houseAt(x, y); return !!h && inside(h).some(u => u.side !== 'france') && selectedRegiments().some(r => r.side === 'france' && !r.destroyed && ['infantry', 'artillery'].includes(r.kind || 'infantry')); };
   function orderInto(x, y) {
     if (online() || gameOver) return false;
     const h = houseAt(x, y); if (!h) return false;
+    if (inside(h).some(u => u.side !== 'france')) return attack(h, x, y);
     const regs = selectedRegiments().filter(r => r.side === 'france' && !r.destroyed && (r.kind || 'infantry') === 'infantry'); if (!regs.length) return false;
     const s = stateOf(h); if (s.ruin) { say(`Van ${nameOf(h)} staan alleen nog de muren: daar kan niemand meer in.`); return false; }
-    if (inside(h).some(u => u.side !== 'france')) return false;              // held by the enemy: an ordinary advance, storm it
     take(regs[0], h); say(`Het regiment bezet ${nameOf(h)}. Eenmaal binnen hakken ze schietgaten.`);
     const rest = [...selectedUnits].filter(u => u.regimentId !== regs[0].id);
     if (rest.length) { const keep = [...selectedUnits]; selectedUnits.clear(); rest.forEach(u => selectedUnits.add(u)); try { baseMove(x, y); } finally { selectedUnits.clear(); keep.forEach(u => selectedUnits.add(u)); } }
@@ -64,7 +122,7 @@
   let baseMove = null;
   function ensureHook() {
     if (typeof issueMove !== 'function' || issueMove.strongpointV1) return;
-    const base = baseMove = issueMove, hooked = function issueMoveIntoHouse(x, y) { if (orderInto(x, y)) return; return base(x, y); };
+    const base = baseMove = issueMove, hooked = function issueMoveIntoHouse(x, y) { if (orderInto(x, y)) return; for (const reg of selectedRegiments()) { reg.houseMark = null; calledOff(reg); } return base(x, y); };
     Object.assign(hooked, base); hooked.strongpointV1 = true; issueMove = hooked;
   }
   ensureHook(); setInterval(ensureHook, 1000);
@@ -84,7 +142,7 @@
     if (reg.side !== 'france' && !reg.path) { reg.targetX = p.x; reg.targetY = p.y; }
     const list = p.slots ||= slots(h, p.facing), used = new Set(), way = door(h); let going = 0;
     for (const u of men) if (u.housePost) { if (u.routing) comeOut(u, h); else if (u.housePost.n >= 0) used.add(u.housePost.n); }
-    const near = !reg.path || dist(centroid(men), h) < 120; if (!near) return;
+    const near = !reg.path || dist(centroid(men), h) < (h.out ? 210 : 120); if (!near) return;
     if (inside(h).some(u => u.side !== reg.side)) return;
     const room = list.length - used.size, muskets = men.filter(u => u.type === 'infantry' && !u.housePost && !u.routing).sort((a, b) => dist(a, way) - dist(b, way));
     for (const u of muskets) {
@@ -126,6 +184,18 @@
     for (const u of inside(h)) { comeOut(u, h); baseDamage(u, cfg.collapse, 14); }
     if (s.side) say(`${nameOf(h)[0].toUpperCase()}${nameOf(h).slice(1)} staat in brand en stort in!`);
   }
+  // ---- the door ----
+  // Enemy foot at the walls: with enough of them, and more than hold the house, it gives way in the end.
+  function storm(s, dt) {
+    const h = byId.get(s.id), men = inside(h); if (!men.length || s.ruin) { s.door = 0; return; }
+    const side = men[0].side, { a, b } = half(h); let n = 0;
+    for (const u of units) { if (u.side === side || u.dead || u.routing || u.type !== 'infantry' || Math.abs(u.x - h.x) > 220 || Math.abs(u.y - h.y) > 220) continue; const q = local(h, u.x, u.y); if (Math.abs(q.u) < a + cfg.force.reach && Math.abs(q.v) < b + cfg.force.reach) n++; }
+    s.door = n < cfg.force.least ? Math.max(0, (s.door || 0) - dt / 30) : (s.door || 0) + dt * Math.min(n, 45) / cfg.force.work * (n > men.length ? 1.5 : 1);
+    if (s.door < 1) return;
+    s.door = 0; s.cut = 0; stats.forced++; const regs = new Set(men.map(u => getRegiment(u.regimentId))); for (const r of regs) if (r) r.housePost = null;
+    for (const u of men) { comeOut(u, h); baseDamage(u, cfg.force.hurt, cfg.force.shock); }
+    say(side === 'france' ? `De vijand heeft de deur van ${nameOf(h)} ingeslagen!` : `De deur van ${nameOf(h)} is ingeslagen: de bezetting wordt naar buiten gedreven!`);
+  }
   const baseProjectiles = updateProjectiles;
   updateProjectiles = function updateProjectilesAtHouses(dt) {
     if (!held.size) return baseProjectiles(dt);
@@ -135,20 +205,51 @@
     return r;
   };
 
+  // The field commander does not call away a regiment that is on its way into a house or holds one, unless it is broken.
+  const baseOrder = orderGroupPathV06;
+  orderGroupPathV06 = function orderUnlessInHouse(reg, ...args) {
+    if (reg?.housePost && reg.side !== 'france' && !root.__NRTS_HUMAN_BRITAIN__ && !reg.destroyed && !shaken(reg)) return false;
+    return baseOrder(reg, ...args);
+  };
+
+  // ---- the second line of a fort ----
+  const SHAKEN = new Set(['broken', 'withdrawing', 'regrouping', 'threatened', 'reforming']);
+  const shaken = reg => SHAKEN.has(root.__BATTLE_COHESION_V1__?.state?.(reg)?.phase);
+  // The nearest sound house that nobody holds or is on his way to.
+  function fallBack(reg) {
+    if (reg.destroyed || reg.housePost || shaken(reg) || (reg.kind || 'infantry') !== 'infantry') return false;
+    const men = regimentMembers(reg).filter(alive); if (men.length < 6) return false;
+    const c = centroid(men), f = forts().find(q => q.side === reg.side && Math.abs(c.x - q.x) < 420 && Math.abs(c.y - q.y) < 320); if (!f) return false;
+    const enemy = centroid(intruders(f)), free = yardOf(f).filter(h => !held.get(h.id)?.ruin && !inside(h).length && !regiments.some(r => !r.destroyed && r.housePost?.id === h.id)).sort((a, b) => dist(a, c) - dist(b, c))[0];
+    if (!free) return false; reg.fortLost = reg.fortPost = reg.fortDriven = null; take(reg, free, Number.isFinite(enemy.x) ? Math.atan2(enemy.y - free.y, enemy.x - free.x) : null); stats.fellBack++; return true;
+  }
+  const intruders = f => units.filter(u => !u.dead && !u.routing && u.side !== f.side && u.type !== 'worker' && Math.abs(u.x - f.x) < 400 && Math.abs(u.y - f.y) < 300 && root.__FORTRESS_V1__.inward(u.x - f.x, u.y - f.y) > 60);
+  let look = 0;
+  function secondLine(dt) {
+    if ((look += dt) < 1.5) return; look = 0;
+    for (const f of forts()) {
+      const driven = regiments.filter(r => r.side === f.side && r.fortDriven != null && !r.fortPost && !r.destroyed && elapsed - r.fortDriven < cfg.driven); if (!driven.length || intruders(f).length < cfg.intruders) continue;
+      for (const reg of driven) if (fallBack(reg) && reg.side === 'france') say(`De vijand staat op de binnenplaats! Een regiment trekt zich terug in ${nameOf(byId.get(reg.housePost.id))}.`);
+    }
+  }
+
   let clock = 0;
   const baseBuildings = updateBuildings;
   updateBuildings = function updateBuildingsWithStrongpoints(dt) {
     baseBuildings(dt); if ((clock += dt) < 0.2) return; const step = clock; clock = 0;
     for (const reg of regiments) if (reg.housePost) hold(reg, step);
+    if (raids.size) press();
+    for (const s of held.values()) storm(s, step);
+    secondLine(step);
     if (held.size) for (const u of units) if (u.housePost && !u.dead && getRegiment(u.regimentId)?.housePost?.id !== u.housePost.id) comeOut(u, byId.get(u.housePost.id));
   };
   // Houses knocked about, for the smoke and flames: as buildings, with hit points.
   // A ruin burns for a while, then only smokes.
-  const burning = () => { const out = []; for (const s of held.values()) if (s.hp < cfg.hp * .6) { const h = byId.get(s.id); out.push({ id: h.x | 0, x: h.x, y: h.y, w: h.w * 1.2, h: h.h * 1.2, side: null, maxHp: cfg.hp, hp: s.ruin ? elapsed - s.hitAt < cfg.burn ? 1 : cfg.hp * .45 : s.hp }); } return out; };
-  const clear = () => { held.clear(); clock = 0; };
+  const burning = () => { const out = []; for (const s of held.values()) if (s.hp < full(byId.get(s.id)) * .6) { const h = byId.get(s.id), k = h.out ? 1.5 : 1.2; out.push({ id: h.x | 0, x: h.x, y: h.y, w: h.w * k, h: h.out ? h.w * k : h.h * k, side: null, maxHp: full(h), hp: s.ruin ? elapsed - s.hitAt < cfg.burn ? 1 : full(h) * .45 : s.hp }); } return out; };
+  const clear = () => { held.clear(); yards.clear(); raids.clear(); for (const id of byId.keys()) if (!houses.some(h => h.id === id)) byId.delete(id); clock = 0; };
   if (typeof resetGame === 'function') { const base = resetGame; resetGame = function resetGameClearingHouses(...args) { clear(); return base(...args); }; }
 
-  const api = Object.freeze({ version: '1.0', config: cfg, houses, burning, houseAt, take, orderInto, batter, door, slots, inside, half, world,
+  const api = Object.freeze({ version: '1.0', config: cfg, houses, yard: yardOf, find: id => byId.get(id) || null, fallBack, burning, houseAt, take, orderInto, batter, door, slots, wants, inside, half, world,
     state: h => held.get(h.id) || null, held: () => held, stats: () => ({ ...stats, inside: units.filter(u => u.housePost && !u.dead).length }) });
   root.__STRONGPOINT_V1__ = api;
   root.NRTS?.subsystems?.register?.('strongpoint-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'village houses held as strongpoints: garrison, loopholes, battering' });

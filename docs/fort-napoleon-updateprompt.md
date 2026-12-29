@@ -102,7 +102,7 @@ De volgorde is die van de eigenaar (28 december).
 - [x] **Aarden veldwerk:** goedkope borstwering met vuurtrede en schanskorven; redoute en flèche als kant-en-klaar ontwerp
 - [x] **Belegeringswerk:** Britse batterij achter schanskorven, loopgraaf die in stappen nadert
 - [x] **Versterkte hoeve:** een regiment bezet een dorpshuis en hakt er schietgaten in; kanonnen schieten het in brand
-- [ ] **Tweede linie binnen het fort:** terugvallen op een laatste werk op de binnenplaats
+- [x] **Tweede linie binnen het fort:** kazerne, gouverneurshuis, kapel, smederij en magazijn zijn te bezetten; een verdreven regiment trekt zich er vanzelf in terug, het Britse garnizoen ook
 - [ ] **Britten bezetten dorpshuizen**
 
 ## 5. Bronnen

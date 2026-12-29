@@ -387,10 +387,10 @@
   // A held house: at every man's place a loophole (at first a window he has
   // knocked out), his musket through it, and planks nailed across the door.
   // A house shot to pieces is blackened; drawBuildingDamage makes it burn.
-  function heldHouse(house, meta, heading, X, Y) {
+  function heldHouse(house, wall, size = 1) {
     const S = global.__STRONGPOINT_V1__, s = S?.state(house); if (!s) return;
     const men = inHouses.get(house.id); if (!men || z() < .4) return;
-    const px = PPM * z(), wall = (meta.eavesM || 2.6) * houseScale(house, meta) * LIFT * z() * .5, cut = s.cut >= 1;
+    const px = PPM * z() * size, cut = s.cut >= 1;
     for (const [u, m] of men) {
       const p = u.housePost, nx = Math.cos(p.facing), ny = Math.sin(p.facing); if (ny < .12) continue;   // the far walls are out of view
       const hx = sx(p.x + nx * 4), hy = gy(p.x + nx * 4, p.y + ny * 4) - wall, ax = -ny, ay = nx * SQ, w = (cut ? .075 : .13) * px, h = (cut ? .2 : .17) * px;
@@ -406,14 +406,14 @@
   }
   // Shot to pieces and burnt out: walls sooty, the roof fallen in between its charred rafters. Made once a house.
   const ruins = new Map();
-  function ruinOf(house, meta, f, heading) {
+  function ruinOf(house, meta, f, heading, share = .56) {
     const key = house.id + ':' + heading; if (ruins.has(key)) return ruins.get(key);
     const c = document.createElement('canvas'); c.width = Math.ceil(f.w); c.height = Math.ceil(f.h); const g = c.getContext('2d');
     g.drawImage(meta.image, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
     // The shadow on the ground is see-through and must stay as it is: work on the solid picture only.
     const solid = g.getImageData(0, 0, c.width, c.height), d = solid.data; let top = c.height, low = 0, left = c.width, right = 0;
     for (let i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 200) { const y = n / c.width | 0, x = n % c.width; if (y < top) top = y; if (y > low) low = y; if (x < left) left = x; if (x > right) right = x; }
-    const seed = strHash(house.id), W = right - left, H = low - top, roof = top + H * .56, noise = (x, y) => Math.sin(x * .061 + seed * 40) + Math.sin(y * .083 + x * .027 + seed * 17) + .6 * Math.sin(x * .19 + y * .13 + seed * 9);
+    const seed = strHash(house.id), W = right - left, H = low - top, roof = top + H * share, noise = (x, y) => Math.sin(x * .061 + seed * 40) + Math.sin(y * .083 + x * .027 + seed * 17) + .6 * Math.sin(x * .19 + y * .13 + seed * 9);
     for (let y = top; y <= low; y++) for (let x = left; x <= right; x++) {
       const i = (y * c.width + x) * 4; if (d[i + 3] < 200) continue; const n = noise(x, y), high = 1 - (y - top) / H;
       let k = .62 - high * .26 + n * .05;                                           // soot, thicker higher up
@@ -421,6 +421,13 @@
       const grey = (d[i] + d[i + 1] + d[i + 2]) / 3; for (let q = 0; q < 3; q++) d[i + q] = (d[i + q] * .45 + grey * .55) * k * [1.04, 1, .96][q];
     }
     g.putImageData(solid, 0, 0); ruins.set(key, c); return c;
+  }
+  // The houses in the yard of a fortress, drawn by fortress-art-v1: what a garrison or a fire adds to them.
+  function yardHouse(f, name, image, [, x, y, w, h]) {
+    const S = global.__STRONGPOINT_V1__; if (!S?.held().size) return null;
+    const house = S.yard(f).find(q => q.kind === name), s = house && S.state(house); if (!s) return null;
+    const held = inHouses.has(house.id); if (!held && !s.ruin) return null;
+    return { held, ruin: s.ruin ? ruinOf(house, { image }, { x, y, w, h }, 0, name === 'barracks' ? .74 : .56) : null, after: held ? () => heldHouse(house, 1.25 * PPM * LIFT * z(), 1.35) : null };
   }
   function houseDrawable(house) {
     const V = view.village, kind = V && kindOf(house), meta = V && V.kinds[kind];
@@ -434,7 +441,7 @@
     return { gpu: !held, held, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
       const ruin = global.__STRONGPOINT_V1__?.state(house)?.ruin ? ruinOf(house, meta, f, heading) : null;
       drawScenery(ruin || meta.image, ruin ? 0 : f.x, ruin ? 0 : f.y, f.w, f.h, X - f.px * k, Y - f.py * k, f.w * k, f.h * k);
-      view.stats.houses++; heldHouse(house, meta, heading, X, Y);
+      view.stats.houses++; heldHouse(house, 1.3 * houseScale(house, meta) * LIFT * z());
     } };
   }
 
@@ -802,8 +809,8 @@
     if (typeof issueMove !== 'function' || issueMove.isoAttackV1) return;
     const baseIssueMove = issueMove;
     const hooked = function issueMoveIsoAttackV1(x, y) {
-      // Guns told to batter a wall are not drawn off by the men on it.
-      if (view.on && !global.__FORT_BREACH_V1__?.wants(x, y)) { const e = enemyAt(x, y); if (e && attackOrder(e)) return; }
+      // Guns told to batter a wall are not drawn off by the men on it; a held house is stormed as a house.
+      if (view.on && !global.__FORT_BREACH_V1__?.wants(x, y) && !global.__STRONGPOINT_V1__?.wants(x, y)) { const e = enemyAt(x, y); if (e && attackOrder(e)) return; }
       return baseIssueMove(x, y);
     };
     // Carry the marks of the hooks below, so no hook wraps the chain twice.
@@ -2535,7 +2542,7 @@
       ctx.moveTo(sx(u.x) + r, gy(u.x, u.y)); ctx.ellipse(sx(u.x), gy(u.x, u.y), r, r * SQ, 0, 0, 7);
     }
     for (const id of new Set([...selectedUnits].map(u => !u.dead && u.housePost?.id).filter(Boolean))) {
-      const S = global.__STRONGPOINT_V1__, h = S?.houses.find(q => q.id === id); if (!h) continue; const k = S.half(h);
+      const S = global.__STRONGPOINT_V1__, h = S?.find(id); if (!h) continue; const k = S.half(h);
       [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].forEach(([a, c], i) => { const p = S.world(h, a * (k.a + 5), c * (k.b + 5)); ctx[i ? 'lineTo' : 'moveTo'](sx(p.x), gy(p.x, p.y)); });
     }
     ctx.stroke();
@@ -2861,7 +2868,7 @@
       art?.load(ASSETS + 'iso/fieldworks/', loadImage);
       for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch' && (!s.fortress || s.slice === undefined && s.type !== 'fieldwalk')), ...(ditchRuns.length ? ditch.bridges().filter(b => !b.fortress) : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_EARTH_V1__?.corners() || []), ...(global.__FORT_POSTS_V1__?.platforms() || []).filter(p => !p.battery.fortress), ...(global.__FORT_STORM_V1__?.loads() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); if (s.type !== 'stormload' && s.type !== 'fieldladder' && s.type !== 'fieldfascine' && s.type !== 'earthcorner') seen.push(s); } }
       art?.shadows(ctx, seen, artView());
-      for (const f of forts) list.push(...global.__FORTRESS_ART_V1__.parts(f, artView(), drawScenery, global.__FORTRESS_V1__.gate, innerWidth, innerHeight));
+      for (const f of forts) list.push(...global.__FORTRESS_ART_V1__.parts(f, artView(), drawScenery, global.__FORTRESS_V1__.gate, innerWidth, innerHeight, yardHouse));
     }
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing();

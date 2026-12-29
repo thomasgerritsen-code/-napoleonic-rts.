@@ -222,7 +222,7 @@
   function ensureHook() {
     if (typeof issueMove !== 'function' || issueMove.fortPostV1) return;
     const base = baseMove = issueMove;
-    const hooked = function issueMoveOntoFort(x, y) { for (const reg of selectedRegiments()) reg.fortLost = null; if (orderOnto(x, y)) return; return base(x, y); };
+    const hooked = function issueMoveOntoFort(x, y) { for (const reg of selectedRegiments()) reg.fortLost = reg.fortDriven = null; if (orderOnto(x, y)) return; return base(x, y); };
     Object.assign(hooked, base);      // carry the marks of the hooks below
     hooked.fortPostV1 = true; issueMove = hooked;
   }
@@ -251,7 +251,7 @@
     if (reg.side !== 'france' && !root.__NRTS_HUMAN_BRITAIN__ && !reg.path && !FELL_BACK.has(cohesion(reg)?.phase)) { reg.targetX = p.x; reg.targetY = p.y; reg.formation = 'line'; }
     // Another order (or halt, or a new formation) has given the regiment a new goal.
     const goal = reg.path ? reg.finalTarget : { x: reg.targetX, y: reg.targetY };
-    if (goal && Math.hypot(goal.x - p.x, goal.y - p.y) > 2 || reg.formation !== 'line') { if (reg.path || p.reached) { if (p.kind === 'walk' && FELL_BACK.has(cohesion(reg)?.phase)) reg.fortLost = { deck: p.deck, origin: p.origin, goal: null }; reg.fortPost = null; return; } }
+    if (goal && Math.hypot(goal.x - p.x, goal.y - p.y) > 2 || reg.formation !== 'line') { if (reg.path || p.reached) { if (p.kind === 'walk' && FELL_BACK.has(cohesion(reg)?.phase)) { reg.fortLost = { deck: p.deck, origin: p.origin, goal: null }; reg.fortDriven = elapsed; } reg.fortPost = null; return; } }
     const deck = works().find(s => s.id === p.deck); if (!deck || deck.ruin) { reg.fortPost = null; return; }
     if (reg.path) return;
     p.reached = true;

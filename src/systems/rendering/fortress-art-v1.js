@@ -30,12 +30,15 @@
     if (X < w && Y < h && X + W > 0 && Y + H > 0) g.drawImage(q.image, X, Y, W, H);
   }
   // { y, draw } for whatever of the fort is on the screen.
-  function parts(f, v, paint, gate, w, h) {
+  function parts(f, v, paint, gate, w, h, house = null) {
     const out = []; if (!set) return out;
     const k = v.scale(set.pxPerM), [x, y] = v.at(f.x, f.y, 0);
     const add = name => {
       const p = set.parts[name]; if (!p) return;
       const [sheet, sx, sy, sw, sh, dx, dy, key] = p, X = x + dx * k, Y = y + dy * k; if (X > w || Y > h || X + sw * k < 0 || Y + sh * k < 0) return;
+      // A house of the yard that is held or burnt out: the view adds to it (strongpoint-v1).
+      const more = sheet === 'yard' && house?.(f, name.slice(0, -2), set.sheets[sheet], p);
+      if (more) { out.push({ gpu: !more.held, y: f.y + key, draw: () => { more.ruin ? paint(more.ruin, 0, 0, sw, sh, X, Y, sw * k, sh * k) : paint(set.sheets[sheet], sx, sy, sw, sh, X, Y, sw * k, sh * k); more.after?.(); } }); return; }
       out.push({ gpu: true, y: f.y + key, draw: () => paint(set.sheets[sheet], sx, sy, sw, sh, X, Y, sw * k, sh * k) });
     };
     for (let i = 0; i < f.pieces.length; i++) for (const name of shown(f, i, gate)) add(name);

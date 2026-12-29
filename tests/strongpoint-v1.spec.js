@@ -50,3 +50,47 @@ test('guns shoot the house to a burning ruin: the men come out and nobody goes b
   });
   expect(r).toEqual({ shelled: true, ruin: true, out: 0, burning: 1, again: 0, said: false, clean: 0 }); expect(errors).toEqual([]);
 });
+
+test('driven off the ramparts with the enemy in the yard, a regiment makes a house its second line', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    for (const u of units) u.dead = true; const X = 4900, Y = 2350, V = __FORTRESS_V1__; V.raise('france', X, Y, true); const f = V.forts()[0], home = P.yard(f);
+    const reg = make('france', 24, X - 80, Y + 40); reg.fortDriven = elapsed;
+    const calm = P.fallBack(make('france', 24, 3700, 2300)); run(4); const early = !!reg.housePost;
+    const foes = make('britain', 12, X - 60, Y - 100); for (const u of men(foes)) { u.targetX = u.x; u.targetY = u.y; u.hp = 5000; } reg.fortDriven = elapsed;
+    updateUnit = (base => (u, dt) => u.side === 'britain' ? undefined : base(u, dt))(updateUnit);
+    run(3); const went = home.some(h => h.id === reg.housePost?.id), h = P.find(reg.housePost?.id), told = statusEl.textContent; run(40, () => { men(reg).forEach(u => { u.hp = 100; u.morale = 100; }); return P.inside(h).length > 20; });
+    return { calm, early, went, told, inside: P.inside(h).length, spots: P.inside(h).every(u => P.houseAt(u.x, u.y) === h), slots: P.slots(h, 0).length };
+  });
+  expect(r).toMatchObject({ calm: false, early: false, went: true, spots: true }); expect(r.told).toContain('trekt zich terug'); expect(r.inside).toBeGreaterThan(20); expect(r.slots).toBeLessThanOrEqual(36); expect(errors).toEqual([]);
+});
+
+test('"Verover het fort": the garrison holds a house in the yard; three regiments break the door in, guns bring it down', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/play.html?view=iso&test=strongpoint&scenario=verover', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__RTS_DEBUG__?.tick && window.__STRONGPOINT_V1__ && window.__ISO_ASSETS_READY__ === true && window.__FORTRESS_V1__?.forts().length, null, { timeout: 60_000 });
+  const r = await page.evaluate(() => {
+    const P = __STRONGPOINT_V1__, F = __FIELDWORKS_V1__, f = __FORTRESS_V1__.forts()[0], run = (s, until) => { let t = 0; while (t < s && !until?.()) { __RTS_DEBUG__.tick(.1); t += .1; } return t; };
+    F.works().filter(s => s.slice !== undefined && s.type === 'fieldwall' && s.x < f.x - 500 && Math.abs(s.y - f.y) < 70).forEach(s => F.batter(s, 1e5));
+    run(40, () => P.stats().inside > 20); const h = P.yard(f).find(q => P.inside(q).length), held = P.inside(h).length, many = regiments.filter(q => q.side === 'britain' && q.housePost && !q.destroyed).length;
+    const regs = regiments.filter(q => q.side === 'france' && !q.destroyed && (q.kind || 'infantry') === 'infantry').slice(0, 3);
+    for (const u of units) if (u.side === 'britain' ? !u.housePost : u.type !== 'worker' && !regs.some(q => q.id === u.regimentId)) u.dead = true;
+    regs.forEach((q, k) => { const m = regimentMembers(q), c = centroid(m); m.forEach(u => { u.x += f.x - 150 - c.x; u.y += f.y - 60 + k * 70 - c.y; u.targetX = u.x; u.targetY = u.y; u.morale = 100; }); q.path = null; });
+    applyDamage = (base => (v, ...a) => v.side === 'france' ? undefined : base(v, ...a))(applyDamage); // the door is measured here, not the luck of the volleys
+    selectedUnits.clear(); regs.forEach(q => regimentMembers(q).forEach(u => selectedUnits.add(u))); issueMove(h.x, h.y); const told = statusEl.textContent, bayonets = regimentMembers(regs[0]).some(u => u.attackMode === 'bayonet');
+    run(40, () => { P.inside(h).forEach(u => { u.hp = 100; u.morale = 100; }); return P.stats().forced; }); run(1); const forced = P.stats().forced, after = P.inside(h).length, bare = regs.some(q => regimentMembers(q).some(u => u.attackMode === 'bayonet'));
+    P.batter(h, 5000); return { side: f.side, many, held, told, bayonets, forced, after, bare, ruin: P.state(h).ruin };
+  });
+  expect(r).toMatchObject({ side: 'britain', many: 1, bayonets: true, forced: 1, after: 0, bare: false, ruin: true }); expect(r.held).toBeGreaterThan(20); expect(r.told).toContain('forceren'); expect(errors).toEqual([]);
+});
+
+test('a regiment sent across the yard goes round a house instead of sticking to its wall', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    for (const u of units) u.dead = true; const X = 4900, Y = 2350, V = __FORTRESS_V1__; V.raise('france', X, Y, true); const f = V.forts()[0], [hx, hy, hw, hh] = V.houses[1];
+    const reg = make('france', 12, X + hx - hw - 60, Y + hy); men(reg).forEach((u, i) => { u.x = u.targetX = X + hx - hw - 60 + i % 4 * 8; u.y = u.targetY = Y + hy + (i >> 2) * 10; }); orderGroupPathV06(reg, X + hx + hw + 70, Y + hy, 'column', 0);
+    let indoors = 0; for (let i = 0; i < 14 * 60; i++) { __RTS_DEBUG__.tick(1 / 60); for (const u of men(reg)) if (Math.abs(u.x - X - hx) < hw - 6 && Math.abs(u.y - Y - hy) < hh - 6) indoors++; } const c = centroid(men(reg));
+    return { indoors, past: c.x > X + hx + hw };
+  });
+  expect(r).toEqual({ indoors: 0, past: true }); expect(errors).toEqual([]);
+});
