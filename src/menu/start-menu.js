@@ -9,6 +9,21 @@
     url.searchParams.set('view','iso');url.searchParams.set('mode',mode);if(lab)url.searchParams.set('lab','1');if(scenario)url.searchParams.set('scenario',scenario);url.searchParams.set('v','147');
     link.href=url.href;
   }
+  // The map (src/maps/battle-maps.js), remembered on this device. The forts and the online game have their own ground.
+  const maps=[...document.querySelectorAll('input[name="kaart"]')],KEY='nrts-kaart';
+  const mapId=()=>maps.find(m=>m.checked)?.value||'rivierdal';
+  function chooseMap(){
+    for(const id of ['startSingleplayer','startLab']){
+      const link=document.getElementById(id),url=new URL(link.href);
+      if(mapId()==='rivierdal')url.searchParams.delete('kaart');else url.searchParams.set('kaart',mapId());
+      link.href=url.href;
+    }
+  }
+  let wanted=params.get('kaart');try{wanted=wanted||localStorage.getItem(KEY);}catch{}
+  const known=maps.find(m=>m.value===wanted);if(known)known.checked=true;
+  for(const m of maps)m.addEventListener('change',()=>{try{localStorage.setItem(KEY,mapId());}catch{}chooseMap();if(warmState.started)warmMap();});
+  chooseMap();
+
   // Lichte modus: on unless switched off here (remembered on this device).
   const light=document.getElementById('lightMode'),mode=window.__LIGHT_MODE__;
   if(light&&mode){
@@ -32,6 +47,11 @@
     link.rel='prefetch';link.href=href;
     document.head.appendChild(link);warmState.files.push(href);
   }
+  // Another map brings its own ground.
+  function warmMap(){
+    if(mapId()==='rivierdal')return;
+    for(const file of ['ground.json','ground-light.webp','gamemap.json'])prefetch(new URL(`graphics-lab/assets/iso/maps/${mapId()}/${file}`,location.href).href);
+  }
   async function warm(){
     if(warmState.started||!lightWanted()||navigator.connection?.saveData)return;
     warmState.started=true;
@@ -41,7 +61,9 @@
       prefetch(play);
       for(const [,href] of html.matchAll(/<(?:script|link rel="stylesheet")[^>]*?(?:src|href)="([^"]+)"/g))prefetch(new URL(href,play).href);
       const list=await (await fetch('src/menu/warm-list.json')).json();
-      for(const file of list.files||[])prefetch(new URL(file,location.href).href);
+      const other=mapId()!=='rivierdal';
+      for(const file of list.files||[])if(!other||!file.includes('/iso/game/'))prefetch(new URL(file,location.href).href);
+      warmMap();
       warmState.done=true;
     }catch(error){warmState.error=String(error?.message||error);}
   }

@@ -15,7 +15,7 @@
 
   // Keep the roads that carry strategic traffic or anchor settlements. Removing the close,
   // mostly decorative parallel routes creates wider open fields without moving bridge mouths.
-  const omittedIds=worldConfig.roads.omittedIds;
+  const omittedIds=global.__BATTLE_MAP__ ? Object.freeze([]) : worldConfig.roads.omittedIds;
   const omitted=new Set(omittedIds);
   // v283: imperial post roads + departmental connectors + genuine village tracks.
   // Unlike disconnected, decorative polylines, intersections are EXACT shared
@@ -28,7 +28,7 @@
     id:'imperial-'+id,name,roadClass,width,
     points:Object.freeze(coords.map(([x,y])=>Object.freeze({x,y})))
   });
-  const strategicRoads=Object.freeze([
+  const strategicRoads=global.__BATTLE_MAP__ ? [] : Object.freeze([
     // Two long bankside post roads join every crossing, north to south.
     historicRoad('western-post','Route impériale de l’Ouest','chaussee',66,[
       [650,60],[710,450],[740,1000],[950,1430],[970,1920],
@@ -100,7 +100,7 @@
     // The open map (iso view) also omits some of the strategic roads.
     ...strategicRoads.filter(road=>!omitted.has(road.id))
   ]);
-  const postalRelays=Object.freeze([
+  const postalRelays=global.__BATTLE_MAP__ ? [] : Object.freeze([
     {name:'Relais de la Chaussée',x:1150,y:900},
     {name:'Marché de l’Est',x:3000,y:900},
     {name:'Saint-Pierre-des-Bois',x:2060,y:1430},

@@ -2,7 +2,7 @@
 """The corn fields painted on the battlefield (iso_farmland.py), written out for
 the game so a player can take one into use (src/systems/economy/field-sites-v1.js).
 
-    python3 scripts/export-field-sites.py
+    python3 scripts/export-field-sites.py [--map <id>]
 
 Repeats the painting of the land (same seed, same relief) and reads every sown
 strip back as a ribbon: a middle, a bearing and its two sides at stations along
@@ -25,11 +25,22 @@ import iso_farmland  # noqa: E402
 PPM, CORN, PIECE, LEAST, STATIONS = 22.5, {"rye", "wheat", "stubble", "young"}, 11.0, 24.0, 7
 
 
+NAME = sys.argv[sys.argv.index('--map') + 1] if '--map' in sys.argv else None   # another map: everything in one file
+OUT = {}
+
+
+def write(path, text):
+    if NAME:
+        OUT[path.name] = text[text.index('window.'):]
+    else:
+        path.write_text(text)
+
+
 def ground():
     spec = importlib.util.spec_from_file_location("gamemap", HERE / "render-iso-gamemap.py")
     G = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(G)
-    data = json.loads(G.MAP.read_text())
+    data = json.loads(G.map_file(NAME).read_text())
     wm, hm = data["world"]["w"] / PPM, data["world"]["h"] / PPM
     pts = [G.m(p) for p in data["river"]["points"]]
     for _ in range(3):
@@ -58,7 +69,7 @@ def greenery(land, wm, hm):
         out.append([round(x * PPM), round(y * PPM), int(k), int(rnd.integers(40, 62) if k < 3 else rnd.integers(50, 85))])
     out.sort(key=lambda e: e[1])
     path = HERE.parent / "src/systems/world/greenery-data.js"
-    path.write_text("'use strict';\n// Made by scripts/export-field-sites.py: trees and shrubs in the green strips between the fields.\n"
+    write(path, "'use strict';\n// Made by scripts/export-field-sites.py: trees and shrubs in the green strips between the fields.\n"
                     f"window.__GREENERY__ = {{ kinds: {json.dumps(kinds)}, rows: {json.dumps(out, separators=(',', ':'))} }};\n")
     print(len(out), "trees and shrubs")
 
@@ -114,14 +125,14 @@ def pastures(land, wm, hm, data):
                 break
     crosses = [[round(x * PPM), round(y * PPM)] for x, y in crosses[:12]]
     path = HERE.parent / "src/systems/world/pasture-data.js"
-    path.write_text("'use strict';\n// Made by scripts/export-field-sites.py: open grass for flocks and herds [x, y, radius], and places for crosses by the road.\n"
+    write(path, "'use strict';\n// Made by scripts/export-field-sites.py: open grass for flocks and herds [x, y, radius], and places for crosses by the road.\n"
                     f"window.__PASTURES__ = {json.dumps({'pastures': found, 'crosses': crosses}, separators=(',', ':'))};\n")
     print(len(found), "pastures,", len(crosses), "crosses")
 
 
 def main() -> int:
     land, wm, hm = ground()
-    pastures(land, wm, hm, json.loads((HERE.parent / "graphics-lab/assets/iso/game/gamemap.json").read_text()))
+    pastures(land, wm, hm, json.loads((HERE.parent / "graphics-lab/assets/iso" / (f"maps/{NAME}" if NAME else "game") / "gamemap.json").read_text()))
     greenery(land, wm, hm)
     ids, res, out = land["field"], land["res"], []
     order = np.argsort(ids, axis=None, kind="stable")
@@ -172,9 +183,13 @@ def main() -> int:
     out.sort(key=lambda e: (e[1] // 200, e[0]))
     path = HERE.parent / "src/systems/economy/field-sites-data.js"
     rows = ",\n".join(json.dumps(e, separators=(",", ":")) for e in out)
-    path.write_text("'use strict';\n// Made by scripts/export-field-sites.py: the corn fields on the map.\n"
+    write(path, "'use strict';\n// Made by scripts/export-field-sites.py: the corn fields on the map.\n"
                     f"// [x, y, bearing, half length, crop, its two sides at {STATIONS} stations]\nwindow.__FIELD_SITES__ = [\n{rows}\n];\n")
     print(len(out), "fields")
+    if NAME:
+        (HERE.parent / f"src/maps/{NAME}-land.js").write_text(
+            f"'use strict';\n// Made by scripts/export-field-sites.py --map {NAME}: fields, pastures and green strips of this map.\n"
+            f"if (window.__BATTLE_MAP__?.id === '{NAME}') {{\n" + "".join(OUT.values()) + "}\n")
     for name, x, y in (("france", 316, 799), ("britain", 7380, 4360)):
         d = sorted((round(float(np.hypot(e[0] - x, e[1] - y))), e[4], e[0], e[1]) for e in out)
         print(name, d[:8])

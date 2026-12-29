@@ -6,9 +6,16 @@
   let model, latest, remote = null, clock = 0, renderUI = () => {};
   function sites() {
     const a = buildings.find(b=>b.type==='towncenter'&&b.side==='france'), b = buildings.find(b=>b.type==='towncenter'&&b.side==='britain');
-    return root.NRTS_TERRITORY_PLACEMENT.place({...cfg,homes:[a,b],world:WORLD,
-      isOpen:p=>!crossingAtV067(p.x,p.y)&&[[0,0],[55,0],[-55,0],[0,55],[0,-55]].every(([dx,dy])=>
-        root.__UNIT_PLACEMENT__.clear({x:p.x+dx,y:p.y+dy},'cavalry')),
+    const isOpen=p=>!crossingAtV067(p.x,p.y)&&[[0,0],[55,0],[-55,0],[0,55],[0,-55]].every(([dx,dy])=>
+      root.__UNIT_PLACEMENT__.clear({x:p.x+dx,y:p.y+dy},'cavalry'));
+    // Another map (battle-maps.js) says where its posts lie; the nearest open ground there will do.
+    const given=root.__BATTLE_MAP__?.posts;
+    if(given)return cfg.sites.map(site=>{
+      const [x,y]=given[site.id];
+      for(let r=0;r<=300;r+=20)for(let i=0;i<(r?16:1);i++){const p={x:x+Math.cos(i*Math.PI/8)*r,y:y+Math.sin(i*Math.PI/8)*r};if(isOpen(p))return{...site,...p};}
+      throw Error('Geen veilig terrein voor '+site.label);
+    });
+    return root.NRTS_TERRITORY_PLACEMENT.place({...cfg,homes:[a,b],world:WORLD,isOpen,
       roadDistance:p=>{
         let nearest=Infinity;
         for(const road of root.NRTS_ROAD_NETWORK_V7||ROAD_NETWORK_V066)

@@ -217,6 +217,12 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     # The plough turns at a line, so this too is an edge and no fading.
     jog = (small - 0.5) * 0.8
     keep = smooth(river + jog, 7.3, 7.7) * smooth(road + jog * 0.5, 1.9, 2.3) * smooth(town + jog, 7.8, 8.2) * smooth(-wood + jog, 2.3, 2.7)
+    # A mountain map ("rocky"): no plough on the slopes and the tops, and bare rock where it is steep.
+    crag = None
+    if data.get("rocky"):
+        steep, high = up(np.hypot(*np.gradient(relief_h)).astype(np.float32), X.shape), up(relief_h.astype(np.float32), X.shape)
+        crag = smooth(steep + (patch - 0.5) * 0.5 + (small - 0.5) * 0.45, 0.42, 0.66)
+        keep = keep * smooth(-steep - (patch - 0.5) * 0.1, -0.30, -0.26) * smooth(-high, -12.5, -11.5)
     grass = mix(g("#6f8f40"), g("#8a9f4a"), smooth(broad, 0.35, 0.7))
     grass = mix(grass, g("#a9a95a"), np.clip(smooth(lift + (patch - 0.5) * 0.5, 0.35, 1.0), 0, 1) * 0.75)
     grass = mix(grass, g("#567a37"), smooth(patch, 0.52, 0.78) * 0.55)
@@ -250,6 +256,13 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     drift = smooth(patch, 0.56, 0.72) * meadow
     col = mix(col, g("#e6d768"), smooth(fine, 0.76, 0.82) * drift * 0.8)
     col = mix(col, g("#f1eee0"), smooth(1 - fine, 0.78, 0.84) * drift * 0.8)
+    if crag is not None:
+        crag = crag * smooth(road, 0.4, 2.0) * smooth(river, 5, 9)
+        turf = smooth(high + (patch - 0.5) * 8, 11, 20) * (1 - farmed) * smooth(road, 0.4, 2.0)
+        col = mix(col, mix(g("#8f9257"), g("#a39a68"), small), turf * 0.7)
+        stone = mix(mix(g("#8b8577"), g("#b3ab98"), smooth(small, 0.3, 0.7)), g("#645f55"), smooth(fine, 0.56, 0.8) * 0.7)
+        col = mix(col, stone, crag * 0.92)
+        height += crag * (0.5 * small + 0.25 * fine)
     # Woods: bracken and brush at the edge, brown litter and moss inside.
     inside = smooth(wood, -0.6, 1.2)
     floor = mix(g("#4c5a2c"), g("#5f5633"), smooth(small, 0.35, 0.65))

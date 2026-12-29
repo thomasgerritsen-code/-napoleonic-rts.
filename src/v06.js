@@ -21,14 +21,15 @@ let suppressContextMenuUntil = 0;
 let rightDragV06 = null;
 let aiStrategyV06 = 'balanced';
 
-const TERRAIN_WOODS = [
+// Another map (src/maps/battle-maps.js) brings its own.
+const TERRAIN_WOODS = globalThis.__BATTLE_MAP__ ? globalThis.__BATTLE_MAP__.woods.map(w => ({ ...w })) : [
   { x: 250, y: 390, w: 720, h: 430 },
   { x: 1320, y: 250, w: 540, h: 430 },
   { x: 2350, y: 360, w: 720, h: 440 },
   { x: 2350, y: 1190, w: 760, h: 430 },
   { x: 3150, y: 1480, w: 500, h: 420 }
 ];
-const TERRAIN_HILLS = [
+const TERRAIN_HILLS = globalThis.__BATTLE_MAP__ ? globalThis.__BATTLE_MAP__.hills.map(h => ({ ...h })) : [
   { x: 1540, y: 1160, rx: 340, ry: 230 },
   { x: 2150, y: 520, rx: 300, ry: 200 },
   { x: 3260, y: 980, rx: 260, ry: 190 }

@@ -349,7 +349,7 @@
   }
   // The whole battlefield rendered in Blender (scripts/render-iso-gamemap.py).
   function loadGround() {
-    const dir = ASSETS + 'iso/game/';
+    const dir = ASSETS + (global.__BATTLE_MAP__ ? `iso/maps/${global.__BATTLE_MAP__.id}/` : 'iso/game/');
     // Lichte modus: the same ground as WebP (scripts/make-light-assets.py), half the bytes.
     return fetch(dir + 'ground.json').then(r => { if (!r.ok) throw new Error('iso: grond ontbreekt'); return r.json(); }).then(meta => meta && loadImage(dir + (LIGHT ? 'ground-light.webp' : meta.image))
       .then(img => {

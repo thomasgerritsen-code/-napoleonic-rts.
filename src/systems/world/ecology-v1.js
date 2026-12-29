@@ -21,7 +21,7 @@
   // Food reserves scale to large armies without changing unit costs or worker speed.
   // Dispersed patches reward exploration instead of crowding both starting camps.
   const countrysideBerryAmount=villageCfg.countrysideBerryAmount ?? baseVillageBerryAmount;
-  const countrysideSites=Object.freeze([
+  const countrysideSites=global.__BATTLE_MAP__?.berries||Object.freeze([
     [1100,1450],[1550,2400],[2150,3600],
     [2850,1100],[3900,2300],[4750,3650],
     [5500,1000],[6300,2400],[6900,3650]

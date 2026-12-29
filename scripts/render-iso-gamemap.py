@@ -33,6 +33,12 @@ from iso_blender_common import camera, linear, material, setup_render, sock  # n
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "graphics-lab/assets/iso/game/gamemap.json"
 PPM_GAME = 22.5
+
+
+def map_file(name=None):
+    return ROOT / f"graphics-lab/assets/iso/maps/{name}/gamemap.json" if name else MAP
+
+
 RIVER_WIDTH_M = 4.2   # water; the 2D ribbon is 2.6 m, the game's wading band 6.4 m
 LIFT = math.cos(math.radians(30))   # a metre up is this many metres up the image (30° camera)
 VILLAGE_SCALE = 1.6   # as drawn by the iso view (houses larger than their game footprint)
@@ -148,6 +154,12 @@ class Relief:
             cx, cy = hl["x"] / PPM_GAME, hl["y"] / PPM_GAME
             rx, ry = hl["rx"] / PPM_GAME * 2.4, hl["ry"] / PPM_GAME * 3.0
             r = np.hypot((X - cx) / rx, (Y - cy) / ry)
+            if data.get("rocky"):
+                # Not a dome: spurs and gullies run down from the top, each hill its own way.
+                a = np.arctan2((Y - cy) / ry, (X - cx) / rx)
+                r = r * (1 + 0.13 * np.sin(3 * a + i * 1.7) + 0.09 * np.sin(5 * a + i * 2.9) + 0.05 * np.sin(9 * a + i))
+                fold = 1 - np.abs(np.sin(X / 9.1 + 1.6 * np.sin(Y / 13.7 + i)) * np.cos(Y / 8.3 + 1.3 * np.sin(X / 12.1)))
+                H += hl["height"] * 0.24 * (fold - 0.55) * np.clip(1 - r, 0, 1) * np.clip(r * 4, 0.3, 1)
             H += hl.get("height", (8, 7, 9)[i % 3]) * np.where(r < 1, 0.5 * (1 + np.cos(np.pi * np.minimum(r, 1))), 0)
         # The valley: level by the water, rising over 30 m.
         d = np.full(H.shape, 1e9)
@@ -680,8 +692,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--ppm", type=float, default=14.0)
     ap.add_argument("--samples", type=int, default=24)
     ap.add_argument("--land", type=float, default=iso_farmland.RES, help="painted land, pixels per metre")
+    ap.add_argument("--map", help="another map (src/maps/battle-maps.js): reads and writes iso/maps/<id>")
     args = ap.parse_args(argv)
-    data = json.loads(MAP.read_text())
+    if args.map:
+        args.out = str(map_file(args.map).parent)
+    data = json.loads(map_file(args.map).read_text())
     wm, hm = data["world"]["w"] / PPM_GAME, data["world"]["h"] / PPM_GAME
     ppm = args.ppm
     bpy.ops.wm.read_factory_settings(use_empty=True)
