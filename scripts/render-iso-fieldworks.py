@@ -648,7 +648,95 @@ def struck(root):
         stick(root, (x, y, 0.1), (x + math.cos(a) * 0.8, y + math.sin(a) * 0.8, rnd.uniform(0.15, 0.5)), 0.04, 0.035, wood)
 
 
-SINGLE = {"tower": 0, "tower_fr": 0, "tower_br": 0, "yard": 27, "mound": 0}      # one heading is enough, turned so many degrees
+def lookout(root, part_of="all", done=1.0):
+    """A look-out of round timber for two riflemen: splayed legs, cross braces, a boarded parapet and a shingle roof.
+    `front`: only what stands before the men on the platform, laid over them by the view."""
+    rnd, wood, dark, board = random.Random(141), M("#7a5c3c", "planks", 0.9, alt="#66492d"), M("#4a3423", "planks", 0.85), M("#8b6b46", "planks", 0.9, 1.3, alt="#73552f")
+    floor, foot, top, roof = 2.6, 0.95, 0.72, 5.0
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    front = part_of == "front"
+    if not front:
+        for sx, sy in corners:
+            stick(root, (sx * foot, sy * foot, -0.05), (sx * top, sy * top, floor * done), 0.095, 0.08, dark)
+        if done < 1:
+            stick(root, (-foot, -foot, 0.5), (foot * .9, -foot * .9, 1.2), 0.05, 0.045, wood)
+            for k in range(5):
+                part("box", (1.6, 0.16, 0.06), (1.5, -0.5 + k * 0.05, 0.05 + k * 0.06), board, root, rot=(0, 0, rnd.uniform(-6, 6)), name="stack")
+            return
+        for i in range(4):
+            a, b = corners[i], corners[(i + 1) % 4]
+            for lo, hi in ((0.35, 2.2),):
+                q, w = foot + (top - foot) * lo / floor, foot + (top - foot) * hi / floor
+                stick(root, (a[0] * q, a[1] * q, lo), (b[0] * w, b[1] * w, hi), 0.045, 0.04, wood)
+                stick(root, (b[0] * q, b[1] * q, lo), (a[0] * w, a[1] * w, hi), 0.045, 0.04, wood)
+        for k in range(9):
+            part("box", (1.86, 0.19, 0.07), (0, -0.82 + k * 0.205, floor + rnd.uniform(-.006, .006)), board, root, rot=(0, 0, rnd.uniform(-1, 1)), name="floor")
+        for sy in (-0.7, 0.7):
+            stick(root, (-1.0, sy, floor - 0.09), (1.0, sy, floor - 0.09), 0.06, 0.06, dark)
+        # The way up, on the side away from the enemy.
+        for sy in (-0.2, 0.2):
+            stick(root, (1.55, sy, 0), (0.86, sy, floor + 0.75), 0.04, 0.035, wood)
+        for k in range(9):
+            t = (k + 0.7) / 10.5
+            stick(root, (1.55 - 0.69 * t, -0.22, (floor + 0.75) * t), (1.55 - 0.69 * t, 0.22, (floor + 0.75) * t), 0.025, 0.025, dark)
+    # Four posts and a boarded parapet, open above it to fire from.
+    sides = [(0, -1), (-1, 0)] if front else [(0, -1), (-1, 0), (0, 1), (1, 0)]
+    posts = [(-1, -1), (1, -1), (-1, 1)] if front else corners
+    for sx, sy in posts:
+        stick(root, (sx * 0.86, sy * 0.86, floor), (sx * 0.86, sy * 0.86, roof + 0.05), 0.055, 0.05, dark)
+    for nx, ny in sides:
+        turn = 0 if ny else 90
+        for k in range(3):
+            if nx == 1 and k < 3:
+                continue      # the ladder comes up here
+            part("box", (1.8, 0.05, 0.23), (nx * 0.9, ny * 0.9, floor + 0.2 + k * 0.25), board, root, rot=(rnd.uniform(-1.5, 1.5), 0, turn + rnd.uniform(-.8, .8)), name="parapet")
+    for k in range(9):
+        # Shingles in courses up a hipped roof.
+        h = 1.22 - k * 0.128
+        part("box", (h * 2, h * 2, 0.1), (0, 0, roof + k * 0.095), M("#6d5f4e" if k % 2 else "#61543f", "planks", 0.95, 2.2, alt="#54483a"), root, name="shingles")
+    part("ball", (0.08,), (0, 0, roof + 0.93), dark, root, segments=10, name="knob")
+
+
+def lookout_ruin(root):
+    rnd, wood, dark = random.Random(142), M("#6b4f33", "planks", 0.95, alt="#3b2d22"), M("#33261c", "planks", 0.95)
+    for sx, sy, h in ((-1, -1, 1.1), (1, -1, 0.5), (1, 1, 1.5), (-1, 1, 0.7)):
+        stick(root, (sx * 0.95, sy * 0.95, 0), (sx * 0.86, sy * 0.86, h), 0.095, 0.07, dark)
+    for _ in range(16):
+        x, y, a = rnd.uniform(-1.1, 1.1), rnd.uniform(-1, 1), rnd.uniform(0, 6.283)
+        stick(root, (x, y, 0.08), (x + math.cos(a) * 1.0, y + math.sin(a) * 1.0, rnd.uniform(0.05, 0.5)), 0.05, 0.04, rnd.choice((wood, dark)))
+
+
+def guerite(root, done=1.0):
+    """The stone sentry box (guerite, echauguette) on the corner of a wall: one man, loopholes all round."""
+    rnd, mats, light, slit = random.Random(151), ashlar(), M("#d6c7a2", "plaster", 0.95, 1.6), M("#16130f", "plain", 0.4)
+    rows = max(2, round(5 * min(1, done * 1.4)))
+    for k in range(rows):
+        ring(root, 0.6 - 0.012 * k, 0.24 * (k + 0.5), 0.24, 11, mats, rnd, 0.24)
+    part("cyl", (0.52, 0.24 * rows - 0.04), (0, 0, 0.12 * rows - 0.02), M("#6e6048", "plaster", 0.95), root, segments=20, name="core")
+    if done < 1:
+        return
+    for r, z in ((0.66, 1.24), (0.76, 1.38), (0.86, 1.52)):
+        part("cyl", (r, 0.15), (0, 0, z), light, root, segments=24, name="corbel")
+    for k in range(6):
+        ring(root, 0.74, 1.71 + 0.24 * k, 0.24, 13, mats, rnd, 0.22)
+    part("cyl", (0.66, 1.4), (0, 0, 2.3), M("#6e6048", "plaster", 0.95), root, segments=20, name="shade")
+    for a in range(0, 360, 60):
+        t = math.radians(a - 90 + 20)
+        part("box", (0.1, 0.13, 0.62), (math.cos(t) * 0.835, math.sin(t) * 0.835, 2.45), slit, root, rot=(0, 0, a - 70), name="slit")
+    part("cyl", (0.84, 0.12), (0, 0, 3.12), light, root, segments=24, name="cornice")
+    part("cyl", (0.92, 0.95, 0.04), (0, 0, 3.64), M("#5f6c79", "slate", 0.7), root, segments=18, smooth=False, name="roof")
+    part("ball", (0.1,), (0, 0, 4.16), light, root, segments=12, name="ball")
+
+
+def guerite_ruin(root):
+    guerite(root, 0.5)
+    rnd = random.Random(152)
+    for _ in range(20):
+        s, a, d = rnd.uniform(0.1, 0.24), rnd.uniform(0, 6.283), rnd.uniform(0.1, 1.0)
+        cut(root, (s * 1.5, s, s * 0.8), (math.cos(a) * d, math.sin(a) * d, (0.75 if d < 0.5 else 0.06) + rnd.uniform(0, 0.1)), rnd.choice(stone()), rnd, 40)
+
+
+SINGLE = {"sniper": 20, "tower": 0, "tower_fr": 0, "tower_br": 0, "yard": 27, "mound": 0}      # one heading is enough, turned so many degrees
 SHEETS = {
     # name: (cell width, cell height, pivot, rows of (frame name, builder))
     "wall": (84, 100, (42, 74), [("a", lambda r: wall(r, 1)), ("b", lambda r: wall(r, 2)), ("worn", lambda r: wall(r, 3, missing=0.5)),
@@ -680,6 +768,9 @@ SHEETS = {
     "tower_fr": (168, 336, (84, 272), [("tower_fr2", lambda r: strong_tower(r, "fr", 2)), ("tower_fr3", lambda r: strong_tower(r, "fr", 3))]),
     "tower_br": (168, 336, (84, 272), [("tower_br2", lambda r: strong_tower(r, "br", 2)), ("tower_br3", lambda r: strong_tower(r, "br", 3))]),
     "heavy": (84, 114, (42, 88), [("heavy", lambda r: heavy_wall(r, 1)), ("heavyworn", lambda r: heavy_wall(r, 3, 0.45)), ("heavypier", lambda r: pier(r, 1.65, 0.9))]),
+    # For the sharpshooters (sniper-nest-v1): a timber look-out in the field, a stone sentry box on the corner of a wall.
+    "sniper": (150, 290, (75, 234), [("lookout", lookout), ("lookoutfront", lambda r: lookout(r, "front")), ("lookoutlow", lambda r: lookout(r, "all", 0.5)), ("lookoutruin", lookout_ruin),
+               ("guerite", guerite), ("gueritelow", lambda r: guerite(r, 0.5)), ("gueriteruin", guerite_ruin)]),
     "yard": (240, 270, (120, 200), [("magazine", magazine), ("magazinelow", lambda r: magazine(r, 0.45)), ("magazineruin", scorched),
              ("post_fr", lambda r: command(r, "fr")), ("post_br", lambda r: command(r, "br")), ("postlow", command), ("postruin", struck)]),
 }
@@ -687,7 +778,7 @@ SHEETS = {
 
 # Fetched when first drawn, not with the first wall. Stone walls, their gates and what lies behind them are drawn
 # by fort-ring-art-v1.js now, so their sheets are hardly ever asked for.
-LATE = {"earth", "mound", "breach", "storm", "longladder", "wall", "heavy", "gate", "walk", "battery"}
+LATE = {"earth", "mound", "breach", "storm", "longladder", "wall", "heavy", "gate", "walk", "battery", "sniper"}
 
 
 def render_sheet(name: str, out: Path, samples: int) -> dict:

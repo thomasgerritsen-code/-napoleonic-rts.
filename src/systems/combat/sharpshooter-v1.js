@@ -49,7 +49,7 @@
       if (c) { u.targetX = c.x; u.targetY = c.y; stats.cover++; }
     }
     const quiet = elapsed - (u.sharpShotAt ?? -99) > cfg.betray && elapsed - u.sharpStill > cfg.settle;
-    const near = inWood(u) ? cfg.seenInWood : cfg.seen; u.concealR2 = quiet ? near * near : 0;
+    const near = root.__SNIPER_NEST_V1__?.seen(u) || (inWood(u) ? cfg.seenInWood : cfg.seen); u.concealR2 = quiet ? near * near : 0;
     return baseUnit(u, dt);
   };
   // Up on a wall he stays where he was put.
@@ -67,6 +67,7 @@
     const e = units.find(q => q.id === u.sharpMark);
     if (!e || !up(e) || e.side === u.side) { u.sharpMark = null; return; }
     const d = dist(u, e), want = range() * .92;
+    if (u.nestUp && d < range() * root.__SNIPER_NEST_V1__.config.range) return;      // he need not come down for this one
     if (d > want) { const k = want * .97 / d; go(u, e.x + (u.x - e.x) * k, e.y + (u.y - e.y) * k); }
     else if (!still(u)) go(u, u.x, u.y);
   }
@@ -125,7 +126,7 @@
   updateBuildings = function updateBuildingsWithSharpshooters(dt) { const r = baseBuildings(dt); if ((clock += dt) >= 2) { clock = 0; hook(); british(); } return r; };
   root.NRTS?.events?.on?.('game:reset', () => { clock = 0; nextHire = cfg.ai.after; for (const k of Object.keys(stats)) stats[k] = 0; });
 
-  const api = Object.freeze({ version: '1.0', kind: KIND, range, coverNear, wants: () => { let n = 0; for (const u of selectedUnits) if (up(u)) { if (!is(u)) return false; n++; } return n > 0; }, kneels: u => is(u) && u.sharpStill != null && elapsed - u.sharpStill > .6, stats: () => ({ ...stats }) });
+  const api = Object.freeze({ version: '1.0', kind: KIND, range, coverNear, wants: () => { let n = 0; for (const u of selectedUnits) if (up(u)) { if (!is(u)) return false; n++; } return n > 0; }, kneels: u => is(u) && !u.nestUp && u.sharpStill != null && elapsed - u.sharpStill > .6, stats: () => ({ ...stats }) });
   root.__SHARPSHOOTER_V1__ = api;
   root.NRTS?.subsystems?.register?.('sharpshooter-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'riflemen outside the regiments: cover, concealment, stalking, and the British commander\'s own' });
 })(window);

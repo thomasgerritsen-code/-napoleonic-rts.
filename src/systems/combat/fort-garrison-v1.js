@@ -35,7 +35,7 @@
       left.delete(first); const run = [first];
       for (const d of run) for (const q of left) if (off(P.outward(q), P.outward(first)) < 0.08 && dist(d, q) < (d.length + q.length) / 2 + cfg.gap) { left.delete(q); run.push(q); }
       const m = centroid(run), mid = run.reduce((a, b) => dist(a, m) < dist(b, m) ? a : b);
-      out.push({ x: mid.x, y: mid.y, facing: P.outward(first), room: run.reduce((n, d) => n + Math.max(1, Math.round(d.length / cfg.slot)) * 2, 0), men: 0 });
+      out.push({ x: mid.x, y: mid.y, facing: P.outward(first), room: run.reduce((n, d) => n + Math.max(1, Math.round(d.length / cfg.slot)) * 2, 0), men: 0, run });
     }
     return out;
   }
@@ -60,6 +60,8 @@
     // The flank of a far bastion may look the right way, but it has the whole fort before it.
     function score(p) { return off(P.outward(p), to) - Math.cos(Math.atan2(p.y - f.y, p.x - f.x) - to) * 1.5 + sent.filter(q => off(P.outward(q), P.outward(p)) < 0.4).length * 0.8; }
     const walls = stretches(f), keep = foot.length >= cfg.reserveFrom ? foot.pop() : null, spare = [];
+    // Who already holds a wall and got no new order counts: no stretch is crowded while another stands empty.
+    for (const r of regiments) if (r.side === side && !r.destroyed && r.fortPost?.kind === 'walk' && !regs.includes(r)) { const w = walls.find(q => q.run.some(d => d.id === r.fortPost.deck)); if (w) w.men += strength(r); }
     for (const reg of foot) {
       const n = strength(reg), weight = w => off(w.facing, to) + w.men / w.room * 2.2 + (w.room - w.men < n * 0.6 ? 6 : 0);
       const wall = walls.reduce((a, b) => weight(b) < weight(a) ? b : a);
@@ -78,16 +80,22 @@
 
   // ---- the button ----
   const chosen = () => selectedRegiments().filter(r => r.side === 'france' && !r.destroyed && (r.kind || 'infantry') !== 'cavalry');
+  // The sharpshooters among them take the sentry boxes and look-outs (sniper-nest-v1).
+  const sharps = () => [...selectedUnits].filter(u => u.loose && !u.dead && !u.routing && u.side === 'france');
   function near(regs) {
-    if (!regs.length || !F.works().length) return null;
-    const c = centroid(regs.flatMap(r => regimentMembers(r).filter(u => !u.dead))); let best = null, bd = cfg.call;
+    const men = [...regs.flatMap(r => regimentMembers(r).filter(u => !u.dead)), ...sharps()];
+    if (!men.length || !F.works().length) return null;
+    const c = centroid(men); let best = null, bd = cfg.call;
     for (const f of forts('france')) { const d = dist(f, c); if (d < bd) { bd = d; best = f; } }
     return best;
   }
   function order() {
     if (F.online() || gameOver) return null;
     const regs = chosen(), f = near(regs); if (!f) return null;
-    const d = man(regs, f), parts = [];
+    const d = regs.length ? man(regs, f) : { walls: 0, guns: 0, reserve: 0 }, parts = [], N = root.__SNIPER_NEST_V1__, to = threat(f, 'france'); let left = sharps(), boxed = 0;
+    // The boxes on the side of the enemy first.
+    if (N && left.length) for (const m of N.list().filter(m => m.side === 'france' && dist(m, f) < cfg.call).sort((a, b) => off(Math.atan2(a.y - f.y, a.x - f.x), to) - off(Math.atan2(b.y - f.y, b.x - f.x), to))) { const took = N.man(m, left); boxed += took.length; left = left.filter(u => !took.includes(u)); }
+    if (boxed) parts.push(`${boxed} ${boxed === 1 ? 'scherpschutter' : 'scherpschutters'} in de torentjes`);
     if (d.walls) parts.push(`${d.walls} ${d.walls === 1 ? 'regiment' : 'regimenten'} op de wallen`);
     if (d.guns) parts.push(`${d.guns} ${d.guns === 1 ? 'kanon' : 'kanonnen'} achter de schietgaten`);
     if (d.reserve) parts.push(`${d.reserve} in reserve op de binnenplaats`);

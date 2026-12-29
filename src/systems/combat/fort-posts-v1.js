@@ -141,6 +141,8 @@
     }
     return out;
   }
+  // In cover nobody stands as on parade: each a little out of line (-.5 to .5, always the same for a place).
+  const shift = n => { const q = Math.sin(n * 12.9898) * 43758.5453; return q - Math.floor(q) - .5; };
   const taken = except => { const t = []; for (const r of regiments) if (r.fortPost && r !== except && !r.destroyed) t.push(...r.fortPost.slots); return t; };
   function slotsFor(first, n, origin, busy) {
     // No place where a wall tower stands.
@@ -153,7 +155,7 @@
     const corner = line.some(q => bend(q) && Math.abs(q.s - from) < q.d.length / 2 + 60), ahead = d => corner || !bend({ d });
     for (const [part, row] of [[line.filter(q => ahead(q.d)), -1], [line.filter(q => ahead(q.d)), 1], [line, -1], [line, 1]]) {
       const spots = [];
-      for (const { d, s, flip } of part) { const k = Math.max(1, Math.round(d.length / SLOT)); for (let i = 0; i < k; i++) { const u = ((i + 0.5) / k - 0.5) * d.length; spots.push({ ...at(d, u, d.inner * row * 9), s: s + u * flip, row, facing: outward(d) }); } }
+      for (const { d, s, flip } of part) { const k = Math.max(1, Math.round(d.length / SLOT)); for (let i = 0; i < k; i++) { const u = ((i + 0.5) / k - 0.5) * d.length; const j = shift(d.id * 7 + i * 3 + row); spots.push({ ...at(d, u + j * 5, d.inner * (row * 9 + (row > 0 ? j * 6 : 0))), s: s + u * flip, row, facing: outward(d) + j * .18 }); } }
       spots.sort((p, q) => Math.abs(p.s - from) - Math.abs(q.s - from));
       for (const p of spots) { if (out.length >= n) return out; if (free(p)) out.push(p); }
     }
@@ -322,7 +324,11 @@
     title: 'Schietgat met platform voor één kanon.', hint: 'Wijs de binnenkant van een recht stuk muur aan', intro: 'Wijs de binnenkant van een recht stuk muur aan voor het kanon.' });
 
   // (That one shoots farther from up there is fort-reach-v1.)
-  const api = Object.freeze({ version: '1.0', standing: deckAt, kindOf: kind, planWalk, buildWalk, planBattery, buildBattery, planTower, buildTower, orderOnto, post, deckAt: (x, y) => { refresh(); return deckAt(x, y); }, heightAt,
+  const api = Object.freeze({ version: '1.0', standing: deckAt, kindOf: kind,
+    // For fort-place-v1: how far a point is from a deck, the nearest point on it, and who would stand where.
+    away: (d, x, y) => { const q = local(d, x, y); return Math.hypot(Math.max(0, Math.abs(q.u) - d.length / 2), Math.max(0, Math.abs(q.w) - d.depth / 2)); },
+    onto: (d, x, y) => { const q = local(d, x, y), a = d.length / 2 - 4, b = d.depth / 2 - 4; return at(d, Math.max(-a, Math.min(a, q.u)), Math.max(-b, Math.min(b, q.w))); },
+    preview: (d, n, p) => { const own = new Set(selectedRegiments()), busy = []; for (const r of regiments) if (r.fortPost && !own.has(r) && !r.destroyed) busy.push(...r.fortPost.slots); return slotsFor(d, n, p, busy); }, planWalk, buildWalk, planBattery, buildBattery, planTower, buildTower, orderOnto, post, deckAt: (x, y) => { refresh(); return deckAt(x, y); }, heightAt,
     platforms: () => { refresh(); return platformList; }, decks: () => { refresh(); return deckList; }, outward, stats: () => ({ ...stats, decks: deckList.length, held: regiments.filter(r => r.fortPost && !r.destroyed).length }) });
   root.__FORT_POSTS_V1__ = api;
   root.NRTS?.subsystems?.register?.('fort-posts-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'walkways, gun platforms and wall towers of a fort, and the troops posted on them' });

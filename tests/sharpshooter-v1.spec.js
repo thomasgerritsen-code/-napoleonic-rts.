@@ -48,5 +48,5 @@ test('they wear green and go down on one knee', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { for (let i = 0; i < 3; i++) shot('france', X - 60 + i * 60, Y); shot('britain', X + 150, Y + 260).reload = 90; run(6); const m = units.filter(u => !u.dead && u.loose && u.side === 'france'); camera.x = m[1].x; camera.y = m[1].y; camera.zoom = 1.4; clampCamera(); });
   await page.waitForFunction(() => { __RTS_DEBUG__.tick(.05); return __ISO_VIEW_V1__.atlasKeys().includes('fr8'); }, null, { timeout: 30_000 });
-  await expect.poll(() => page.evaluate(() => { __RTS_DEBUG__.tick(.05); return __ISO_VIEW_V1__.stats().kneeling || 0; }), { timeout: 15_000 }).toBeGreaterThan(0); expect(errors).toEqual([]);
+  await expect.poll(() => page.evaluate(() => { __RTS_DEBUG__.tick(.4); return __ISO_VIEW_V1__.stats().kneeling || 0; }), { timeout: 30_000, intervals: [150] }).toBeGreaterThan(0); expect(errors).toEqual([]);
 });

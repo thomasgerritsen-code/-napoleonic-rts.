@@ -822,3 +822,11 @@ dooi kraakt het eerst, zodat iedereen van het ijs af kan.
   `u.concealR2` is het kwadraat van de afstand waarop men hem ziet liggen (0 of leeg: gewoon zichtbaar).
 - **Bereik op de wal** (`fort-reach-v1`): musketten 1,5x en kanonnen 1,3x, ook voor salvo's per rij.
 - **Jachthut, vissershut en veeboerderij** (`larder-v1`): voedsel buiten het graan om, ook in de winter.
+
+## Plekken in het fort en torens voor scherpschutters
+
+- **Slepen** (`fort-place-v1`): druk op een gekozen regiment of kanon bij een fort en sleep het naar een wal, schietgat
+  of de binnenplaats. De stippen tonen waar elke man komt. Loslaten geeft hetzelfde bevel als een tik daar, dus ook online.
+  Op de wal zitten de mannen geknield en wat verspreid; ongeveer een op de zeven staat op de uitkijk.
+- **Torens** (`sniper-nest-v1`): `fieldlookout` (houten uitkijktoren, twee man), `fieldguerite` (stenen hoektorentje op een
+  muurhoek, een man) en de vier hoektorentjes van een vesting. Tekenen: `render-iso-fieldworks.py --only sniper`.
