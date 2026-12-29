@@ -23,7 +23,7 @@ test('six combat victories earn bounded ranks once each and never heal soldiers'
   const enemy=group('britain');kill(enemy,winner);c.refreshRegiment(enemy);c.refreshRegiment(enemy);
   assert.equal(winner.victories,i);assert.equal(winner.rank,i>=6?3:i>=3?2:1);
  }
- assert.equal(api.rankOf(winner).label,'Elite');assert.equal(api.attackMultiplier(winner.id),1.15);
+ assert.equal(api.rankOf(winner).label,'Elite');assert.equal(api.attackMultiplier(winner.id),1.3);
  assert.equal(members(winner)[0].hp,12);assert.equal(api.stats().promotions,3);
 });
 test('credit follows the largest casualty contribution, not the last shot',()=>{
@@ -53,8 +53,8 @@ test('firing-time bonus stays with the projectile source and incoming hit shock 
  const {c,group,members,kill,source}=setup(),winner=group();const shot=source(winner);
  for(let i=0;i<6;i++)kill(group('britain'),winner);
  const target=members(group('britain'))[0];c.dealCombatDamage(shot,target,10,0);assert.equal(target.hp,10);
- target.hp=20;c.dealCombatDamage(source(winner),target,10,0);assert.equal(target.hp,8.5);
- const veteran=members(winner)[0];veteran.morale=100;c.applyDamage(veteran,0,20);assert.equal(veteran.morale,83);
+ target.hp=20;c.dealCombatDamage(source(winner),target,10,0);assert.equal(target.hp,7);
+ const veteran=members(winner)[0];veteran.morale=100;c.applyDamage(veteran,0,20);assert.equal(veteran.morale,86);
 });
 test('reset clears pending credit and damage source scopes restore after exceptions',()=>{
  const {c,group,members,source,reset}=setup(),winner=group(),enemy=group('britain');

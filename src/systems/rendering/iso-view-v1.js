@@ -1484,7 +1484,7 @@
   // A sheet is fetched when one of its kind first comes into view; in light mode one coat of cow and sheep does.
   const ruralAsked = new Set();
   function ruralSheet(L, a) {
-    const [key, kind] = L.sheet(a.kind, LIGHT), atlas = view.atlases[key];
+    const [key, kind] = L.sheet(LIGHT && a.trade ? 'reaper' : a.kind, LIGHT), atlas = view.atlases[key];
     if (!atlas && kind && assetState.ready && !ruralAsked.has(key)) {
       ruralAsked.add(key); load(key, [kind]).catch(error => console.warn('iso: blad', key, error));
     }
@@ -1611,6 +1611,7 @@
   // ---- props for buildings and resources ----
   const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', tower: 'tower', hospital: 'hospital' };
   const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5 };      // drawn width against the footprint: these stand in a yard of their own
+  const HOUSE_PROP = { 2: 'farmhouse', 3: 'farmhouse' };
   const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store']);
   // Two tiny cached overlays; upgraded towers still use the GPU sprite batch.
   const towerWorks = new Map();
@@ -1638,14 +1639,14 @@
     if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) return null;
     const margin=Math.max(180,b.w*z()*2,b.h*z()*3),cx=sx(b.x),cy=gy(b.x,b.y);
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
-    const base = BUILDING_PROP[b.type] || 'cottage', kind = SIDED_PROPS.has(base) ? base + '_' + ((b.nativeSide || b.side) === 'france' ? 'fr' : 'br') : base;
+    const base = b.type === 'house' && b.houseLevel > 1 ? HOUSE_PROP[b.houseLevel] : BUILDING_PROP[b.type] || 'cottage', kind = SIDED_PROPS.has(base) ? base + '_' + ((b.nativeSide || b.side) === 'france' ? 'fr' : 'br') : base;
     let prop = view.props[kind]; if (!prop) return null;
-    if(z()>=.85&&!view.overview){const plain=prop;prop=buildingPresentation?.decorate(b.type,b.nativeSide||b.side,prop)||prop;global.__SNOW_COVER_V1__?.link(prop.image,plain.image);}
+    if(z()>=.85&&!view.overview){const plain=prop;prop=buildingPresentation?.decorate(b.houseLevel>1?'house-large':b.type,b.nativeSide||b.side,prop)||prop;global.__SNOW_COVER_V1__?.link(prop.image,plain.image);}
     // Fit the rendered building to the game's footprint (a little larger: the
     // props carry their eaves and yard beyond the walls).
     // A tower stands tall over the men (a bit over half true size, like a
     // house's miniature footprint would make it a stump next to them).
-    const k = b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * (WIDE[b.type] || 1.45) / prop.w;
+    const k = b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * (WIDE[b.type] || 1.45) * (b.houseLevel > 1 ? .95 + b.houseLevel * .15 : 1) / prop.w;
     if (b.type === 'tower') towerSmoke(b, prop, k);
     // A site whose walls are still low hides no one behind it: no see-through yet.
     return { gpu: b.complete !== false, y: b.y + b.h * 0.3, cover: b.complete !== false || (b.construction || 0) >= 0.6, box: box(sx(b.x), gy(b.x, b.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
@@ -3579,6 +3580,10 @@
         if (low) { ctx.font = '600 11px "Palatino Linotype",Palatino,Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.strokeStyle = 'rgba(15,13,10,.8)'; ctx.lineWidth = 3;
           const text = reg.supply < 0.04 ? 'munitie op' : 'weinig munitie'; ctx.strokeText(text, X, top + 5); ctx.fillStyle = '#ffd9a0'; ctx.fillText(text, X, top + 5); }
       }
+      // Promotions won in battle (regiment-experience): a gilt chevron for each.
+      const rank = Math.min(3, reg.rank || 0);
+      if (rank) { ctx.lineJoin = 'miter'; for (const [w2, colour] of [[4.5, 'rgba(20,16,10,.85)'], [2, '#f0c65a']]) { ctx.lineWidth = w2; ctx.strokeStyle = colour; ctx.beginPath();
+        for (let i = 0; i < rank; i++) { const cx = X - w / 2 - 10, cy = Y + h - 1 - i * 5; ctx.moveTo(cx - 5, cy + 1); ctx.lineTo(cx, cy - 3); ctx.lineTo(cx + 5, cy + 1); } ctx.stroke(); } }
       ctx.font = '11px "NRTS Icons",Georgia,serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       ctx.fillText((info.officer ? '⚔' : '') + (info.drummer ? '🥁' : ''), X + w / 2 + 4, Y + h / 2);
       ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
