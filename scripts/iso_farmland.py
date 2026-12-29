@@ -115,6 +115,10 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     coast = up(coast_distance(cx, cy, data["sea"]["islands"]), X.shape) if "sea" in data else None
     if coast is not None:
         river = np.minimum(river, np.maximum(coast, 0) + 2)
+    # Lakes: metres from the shore, below nought in the water. Beside them too nothing is sown.
+    lake = up(-coast_distance(cx, cy, data["lakes"]), X.shape) if data.get("lakes") else None
+    if lake is not None:
+        river = np.minimum(river, np.maximum(lake, 0) + 2)
     town = np.full(cx.shape, 1e9, np.float32)
     for hs in data["houses"]:
         town = np.minimum(town, np.hypot(cx - hs["x"] / PPM_GAME, cy - hs["y"] / PPM_GAME))
@@ -288,6 +292,26 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     col = mix(col, g("#4d6d30"), smooth(wood, -5.0, 0.0) * 0.75)
     col = mix(col, floor, inside)
     height = height * (1 - inside) + inside * 0.10 * small
+    if lake is not None:
+        # Fresh water: a trodden muddy edge with reeds, green shallows, lily pads, dark in the middle.
+        edge = lake + (patch - 0.5) * 1.0 + (small - 0.5) * 0.5
+        col = mix(col, mix(g("#6a7d40"), g("#55692f"), small), smooth(edge, 3.4, 1.4) * 0.8)
+        col = mix(col, mix(g("#7d6d48"), g("#665a3c"), small), smooth(edge, 1.0, 0.3) * 0.75)
+        deep = -(lake + (small - 0.5) * 0.35)
+        pond = mix(g("#77875f"), g("#4d7470"), smooth(deep, 0.1, 1.5))
+        pond = mix(pond, g("#355f68"), smooth(deep + (patch - 0.5) * 1.6, 1.0, 4.0))
+        pond = mix(pond, g("#284c59"), smooth(deep + (patch - 0.5) * 2.5, 3.4, 7.0))
+        pond = mix(pond, g("#5e8c96"), smooth(np.sin((X * 0.35 + Y) * 2.1 + patch * 8), 0.55, 1.0) * 0.10)
+        pads = smooth(patch, 0.55, 0.62) * smooth(deep, 0.4, 0.8) * smooth(deep, 3.0, 2.2)
+        pond = mix(pond, mix(g("#6f8f45"), g("#54783a"), small), pads * smooth(fine, 0.50, 0.56) * 0.9)
+        pond = mix(pond, g("#efe9ea"), pads * smooth(fine, 0.80, 0.84) * 0.8)
+        water = smooth(deep, -0.05, 0.12)
+        col = mix(col, pond, water)
+        height = height * (1 - water)
+        farmed, margin = farmed * (1 - water), margin * (1 - water)
+        for k in nature:
+            nature[k] = nature[k] * smooth(lake, 2.0, 3.5)
+        wood = np.minimum(wood, lake - 4)
     if coast is not None:
         # The shore: dune grass, sand and, on the headlands, rock; then the foam and the water, darker as it deepens.
         c = coast + (patch - 0.5) * 2.2 + (small - 0.5) * 0.8

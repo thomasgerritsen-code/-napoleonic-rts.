@@ -175,6 +175,11 @@ class Relief:
             t = np.clip((coast - 0.8) / 13, 0, 1)
             H *= t * t * (3 - 2 * t)
             self.dry = coast > 1.5
+        if data.get("lakes"):   # a hollow with the lake level in it
+            shore = -iso_farmland.coast_distance(X.astype(np.float32), Y.astype(np.float32), data["lakes"])
+            t = np.clip((shore - 0.4) / 15, 0, 1)
+            H *= t * t * (3 - 2 * t)
+            self.lake = shore
         # Terraces: each village house on level ground, blending out over 7 m.
         for hs in data["houses"]:
             cx, cy = hs["x"] / PPM_GAME, hs["y"] / PPM_GAME
@@ -774,6 +779,14 @@ def main(argv: list[str]) -> int:
     crossings = [m((br["x"], br["y"])) for br in data["bridges"]]
     if "sea" not in data:
         reeds(pts, rw, breathe, crossings, top + 0.02, rnd, relief)
+
+    for k, lake in enumerate(data.get("lakes", ())):
+        ring = [m(p) for p in lake["shore"]]
+        ring = [((a[0] * (3 - j) + b[0] * j) / 3, (a[1] * (3 - j) + b[1] * j) / 3) for a, b in zip(ring, ring[1:] + ring[:1]) for j in range(3)]
+        reeds(ring, 0.3, [1] * len(ring), [], 0.02, random.Random(97 + k), relief)
+    if data.get("lakes"):
+        k = relief.MARGIN
+        mask.grid |= relief.lake[k:k + mask.h, k:k + mask.w] < 0.8
 
     # Village yards: trampled earth round each house, a garden plot behind it.
     yard, garden = patch_material("yard"), patch_material("garden")

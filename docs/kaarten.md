@@ -23,6 +23,11 @@ land, daarna marcheert het verder. Tik met een regiment op een schip om het alle
 komen uit de haven (aan de kust); fregatten vechten op zee en beschieten de kust. De Britten doen hetzelfde.
 Tekenwerk: `src/systems/rendering/ship-art-v1.js`, platen uit `scripts/render-iso-ships.py`.
 
+**Meren** (`src/maps/lakes-v1.js`): Het Rivierdal en De Bergpas hebben er elk twee, even ver van beide
+hoofdkwartieren. Ze tellen als water zonder brug; troepen lopen eromheen, vissers werken aan de oever en in de
+winter dragen ze net als de rivier. Verander je een meer, exporteer dan ook `rivierdal` (schrijft alleen de meren
+in `graphics-lab/assets/iso/game/gamemap.json`) en schilder de grond opnieuw.
+
 ## Een kaart toevoegen
 
 1. Schrijf hem in `battle-maps.js`.

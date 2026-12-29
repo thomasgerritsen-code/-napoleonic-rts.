@@ -79,6 +79,10 @@
     // The river: a blue wash between two inked banks, water lines along them.
     const river = data.river.points.filter((_, i, a) => i % 4 === 0 || i === a.length - 1), rw = data.river.width * 1.5;
     const stream = (width, style) => { g.strokeStyle = style; g.lineWidth = width * k; g.beginPath(); curve(river); g.stroke(); };
+    if (data.lakes) for (const { shore } of data.lakes) {
+      const p = new Path2D(); shore.forEach((q, i) => { const [x, y] = v.at(q[0], q[1]); if (i) p.lineTo(x, y); else p.moveTo(x, y); }); p.closePath();
+      g.fillStyle = '#a9bdb5'; g.fill(p); g.save(); g.clip(p); for (const [w, a] of [[60, .18], [30, .34]]) { g.strokeStyle = `rgba(75,54,34,${a})`; g.lineWidth = w * 2 * k; g.globalAlpha = .5; g.stroke(p); } g.restore(); g.strokeStyle = INK; g.lineWidth = Math.max(.9, 5 * k); g.stroke(p);
+    }
     g.lineCap = 'butt'; if (!data.sea) { stream(rw * 1.75, 'rgba(116,146,150,.20)'); stream(rw + 9, INK); stream(rw, '#a9bdb5'); stream(rw * .62, '#9db4b0'); stream(rw * .56, '#a9bdb5'); } g.lineCap = 'round';
     // Roads: two lines with paper between; tracks as dashes.
     const roads = [...data.roads].sort((a, b) => (a.cls === 'chaussee') - (b.cls === 'chaussee')), wide = r => (r.cls === 'chaussee' ? 34 : 22) * k;
@@ -113,6 +117,7 @@
       const names = ['Bois du Moulin', 'Bois de la Rivière', 'Bois St.-Jean', 'Le Grand Bois', 'Bois des Loups'];
       data.woods.forEach((w, i) => { const [x, y] = v.at(w.x + w.w / 2, w.y + w.h / 2); place(names[i % names.length], x, y, 54 * k, 'italic', 5 * k); });
       if (data.sea) for (const [x, y] of [[3130, 1500], [4900, 3560]]) { const [px, py] = v.at(x, y); place('La Manche', px, py, 74 * k, 'italic', 12 * k); }
+      for (const { name, shore } of data.lakes || []) { const [px, py] = v.at(shore.reduce((s, q) => s + q[0], 0) / shore.length, shore.reduce((s, q) => s + q[1], 0) / shore.length); place(name, px, py, 40 * k, 'italic', 3 * k); }
       if (!data.sea) { const mid = river[Math.floor(river.length * .72)], next = river[Math.floor(river.length * .72) + 4], a = v.at(mid[0], mid[1]), b = v.at(next[0], next[1]);
       write('La Rivière', a[0] - 85 * k, a[1], 56 * k, 'italic', 9 * k, Math.atan2(b[1] - a[1], b[0] - a[0])); }
       rose(g, ...v.at(world.w - 640, 760), 230 * k);
