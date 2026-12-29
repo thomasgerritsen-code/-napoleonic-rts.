@@ -20,6 +20,7 @@
     if(!b.cropPlanted && b.complete){
       b.cropStock=INITIAL_CROP;
       b.cropPlanted=true;
+      const site=root.__FIELD_SITES_V1__?.of(b);if(site)root.__FIELD_SITES_V1__.sow(b,site);
     }
   }
   const baseCreateBuilding=createBuilding;
@@ -77,6 +78,8 @@
     return assigned;
   }
   function workPosition(u,b){
+    // One of the map's own fields is reaped from within, along the standing corn.
+    const spot=root.__FIELD_SITES_V1__?.workSpot(u,b);if(spot)return spot;
     // Stay OUTSIDE the building footprint, preferably on the town-center side.
     const tc=nearestTownCenter(u.side,b.x,b.y);
     const dx=tc?tc.x-b.x:-1,dy=tc?tc.y-b.y:0;
@@ -197,7 +200,7 @@
     if(!btn||btn.disabled)return;
     if(btn.dataset.action==='build-farm'){
       startBuild('farm');
-      if(buildMode==='farm')statusEl.textContent='Plaats een graanakker op vrije, droge grond (180 hout).';
+      if(buildMode==='farm')statusEl.textContent=root.__FIELD_SITES_V1__?'Kies een van de oplichtende akkers (180 hout).':'Plaats een graanakker op vrije, droge grond (180 hout).';
     }else if(btn.dataset.action==='farm-assign'){
       const u=[...selectedUnits].find(u=>!u.dead&&u.type==='worker'&&u.side==='france');
       const field=u&&nearestFarm('france',u.x,u.y);

@@ -430,6 +430,14 @@ eigen commandant (verzamelen → opmars → aanval → flank) en voegt toe:
   en tamboers in opleiding terwijl hij voor een gebouw spaart.
 - `window.__AI_PRESSURE_V1__.stats()`: golven, volgende golf, stand van de commandant
   en een logboek (`aanvalsgolf 2: 4 regiment(en), 61 man`, `golf 1 afgebroken: …`).
+- **Graanakkers horen bij het landschap** (`field-sites-v1.js`, `field-art-v1.js`): er wordt
+  geen blok meer neergezet. Kies *Graanakker*: de vrije akkers op de kaart lichten op en een
+  tik neemt er een in gebruik (180 hout). De 166 akkers staan in `field-sites-data.js`,
+  teruggelezen uit het geschilderde land met `scripts/export-field-sites.py`. Boeren werken
+  middenin, langs het staande koren; het dorpseinde wordt het eerst gemaaid. Gemaaid is
+  stoppel met schoven, daarna komt het groen weer op. Iedereen loopt door het koren heen.
+  De Britten nemen de dichtstbijzijnde vrije akker. De pluimen komen uit Blender
+  (`scripts/render-iso-field.py`); het graan wordt alleen opnieuw getekend als het verandert.
 
 ## Rivier en bruggen
 

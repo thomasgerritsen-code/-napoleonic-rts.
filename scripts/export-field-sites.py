@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""The corn fields painted on the battlefield (iso_farmland.py), written out for
+the game so a player can take one into use (src/systems/economy/field-sites-v1.js).
+
+    python3 scripts/export-field-sites.py
+
+Repeats the painting of the land (same seed, same relief) and reads every sown
+strip back as a ribbon: a middle, a bearing and its two sides at stations along
+it, in game pixels. Long strips are cut into pieces of a day's work. Needs
+Blender's Python (render-iso-gamemap imports bpy) and numpy.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import iso_farmland  # noqa: E402
+
+PPM, CORN, PIECE, LEAST, STATIONS = 22.5, {"rye", "wheat", "stubble", "young"}, 11.0, 24.0, 7
+
+
+def ground():
+    spec = importlib.util.spec_from_file_location("gamemap", HERE / "render-iso-gamemap.py")
+    G = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(G)
+    data = json.loads(G.MAP.read_text())
+    wm, hm = data["world"]["w"] / PPM, data["world"]["h"] / PPM
+    pts = [G.m(p) for p in data["river"]["points"]]
+    for _ in range(3):
+        pts = [pts[0]] + [((a[0] + 2 * b[0] + c[0]) / 4, (a[1] + 2 * b[1] + c[1]) / 4) for a, b, c in zip(pts, pts[1:], pts[2:])] + [pts[-1]]
+    relief = G.Relief(data, wm, hm, pts, G.RIVER_WIDTH_M)
+    grid = relief.H[:round(hm + 2 * relief.MARGIN), :round(wm + 2 * relief.MARGIN)]
+    return iso_farmland.paint(data, wm, hm, grid), wm, hm
+
+
+def main() -> int:
+    land, wm, hm = ground()
+    ids, res, out = land["field"], land["res"], []
+    order = np.argsort(ids, axis=None, kind="stable")
+    flat = ids.ravel()[order]
+    for n, f in enumerate(land["fields"], 1):
+        if f["crop"] not in CORN:
+            continue
+        a, b = np.searchsorted(flat, [n, n + 1])
+        if (b - a) / res ** 2 < LEAST:
+            continue
+        i, j = np.unravel_index(order[a:b], ids.shape)
+        x, y = j / res + land["x0"], i / res + land["y0"]
+        c, s = np.cos(f["angle"]), np.sin(f["angle"])
+        u, v = x * c + y * s, y * c - x * s
+        # Stations every half metre; a road, a yard or a hedge breaks the strip into runs.
+        lo, hi = u.min(), u.max()
+        bins = ((u - lo) / 0.5).astype(int)
+        by = np.argsort(bins, kind="stable")
+        cut = np.searchsorted(bins[by], np.arange(bins.max() + 2))
+        runs, run = [], []
+        for k in range(bins.max() + 1):
+            near = v[by[cut[k]:cut[k + 1]]]
+            ok = len(near) > 200
+            if ok:
+                v0, v1 = np.percentile(near, [2, 98])
+                ok = v1 - v0 > 2.4 and len(near) / res ** 2 > (v1 - v0) * 0.5 * 0.72
+            if ok:
+                run.append((lo + (k + 0.5) * 0.5, v0, v1))
+            elif run:
+                runs.append(run)
+                run = []
+        runs.append(run)
+        for run in runs:
+            if len(run) < 9:
+                continue
+            q = np.array(run)
+            parts = max(1, round((q[-1, 0] - q[0, 0]) / PIECE))
+            for k in range(parts):
+                u0, u1 = (q[0, 0] + (q[-1, 0] - q[0, 0]) * w / parts for w in (k, k + 1))
+                at = np.linspace(u0, u1, STATIONS)
+                edge = [(np.interp(t, q[:, 0], q[:, 1]), np.interp(t, q[:, 0], q[:, 2])) for t in at]
+                um, vm = (u0 + u1) / 2, float(np.mean(edge))
+                area = float(np.mean([e[1] - e[0] for e in edge]) * (u1 - u0))
+                mx, my = um * c - vm * s, um * s + vm * c
+                if area < LEAST or not (4 < mx < wm - 4 and 4 < my < hm - 4):
+                    continue
+                out.append([round(mx * PPM), round(my * PPM), round(f["angle"], 3), round((u1 - u0) * PPM / 2), f["crop"][0], [round((w - vm) * PPM) for e in edge for w in e]])
+    out.sort(key=lambda e: (e[1] // 200, e[0]))
+    path = HERE.parent / "src/systems/economy/field-sites-data.js"
+    rows = ",\n".join(json.dumps(e, separators=(",", ":")) for e in out)
+    path.write_text("'use strict';\n// Made by scripts/export-field-sites.py: the corn fields on the map.\n"
+                    f"// [x, y, bearing, half length, crop, its two sides at {STATIONS} stations]\nwindow.__FIELD_SITES__ = [\n{rows}\n];\n")
+    print(len(out), "fields")
+    for name, x, y in (("france", 316, 799), ("britain", 7380, 4360)):
+        d = sorted((round(float(np.hypot(e[0] - x, e[1] - y))), e[4], e[0], e[1]) for e in out)
+        print(name, d[:8])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

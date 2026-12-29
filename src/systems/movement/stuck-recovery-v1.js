@@ -39,7 +39,7 @@
     const out=[],bounded=a&&b&&[a.x,a.y,b.x,b.y,pad].every(Number.isFinite);
     const minX=bounded?Math.min(a.x,b.x)-pad:0,maxX=bounded?Math.max(a.x,b.x)+pad:0,minY=bounded?Math.min(a.y,b.y)-pad:0,maxY=bounded?Math.max(a.y,b.y)+pad:0;
     for(const g of buildings){
-      if(g.dead)continue;
+      if(g.dead||g.type==='farm')continue;
       if(bounded&&(g.x+g.w*.5<minX||g.x-g.w*.5>maxX||g.y+g.h*.5<minY||g.y-g.h*.5>maxY))continue;
       out.push({id:`g:${g.id}`,x:g.x,y:g.y,w:g.w,h:g.h,angle:0,kind:'gameplay'});
     }
