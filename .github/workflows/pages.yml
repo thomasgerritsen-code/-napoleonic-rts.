@@ -382,8 +382,13 @@ jobs:
       - name: Upload site
         uses: actions/upload-pages-artifact@v4
         with:
+          # Its own name per attempt: a second package of the same name in one run
+          # makes every re-run of this job fail.
+          name: github-pages-${{ github.run_attempt }}
           path: .
 
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
