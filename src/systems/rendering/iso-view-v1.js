@@ -983,9 +983,14 @@
     return tile;
   }
   function drawGround(g = ctx) {
-    const G = view.ground, dpr = canvas.width / Math.max(1, innerWidth);
+    const dpr = canvas.width / Math.max(1, innerWidth);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = '#241a12'; g.fillRect(0, 0, (frameWidth || innerWidth), (frameHeight || innerHeight));
+    layGround(g, view.ground.img);
+  }
+  // The painted map, or a smaller picture of the same map, over the frame.
+  function layGround(g, img) {
+    const G = view.ground, q = img.width / G.img.width;
     // Only the part on screen is copied: image pixels per game pixel are k across and
     // k/2 down; game (0, 0) at height 0 sits on image row pad (room above for the
     // raised northern edge). The image already shows the relief.
@@ -994,7 +999,7 @@
     const r0 = Math.max(0, G.pad + a.y * h), r1 = Math.min(G.img.height, G.pad + b.y * h);
     if (c1 <= c0 || r1 <= r0) return;
     g.imageSmoothingEnabled = true;
-    paint(g, G.img, c0, r0, c1 - c0, r1 - r0, sx(c0 / k), sy((r0 - G.pad) / h), (c1 - c0) / k * z(), (r1 - r0) / h * z() * SQ);
+    paint(g, img, c0 * q, r0 * q, (c1 - c0) * q, (r1 - r0) * q, sx(c0 / k), sy((r0 - G.pad) / h), (c1 - c0) / k * z(), (r1 - r0) / h * z() * SQ);
   }
   function drawTerrain(g = ctx) {
     if (view.ground) { drawGround(g); view.stats.ground = true; return; }
@@ -2565,36 +2570,89 @@
   // than the screen on every side, and each frame copies that picture into the
   // canvas, shifted by however far the camera has panned since (to whole device
   // pixels, so it is copied, not resampled): one copy instead of five layers.
-  // While its tiles are still being made it is redrawn every frame until whole.
+  // Parts whose tiles are still being made are drawn again when those are ready.
+  // When the camera pans on, the picture is moved along and only the strips that
+  // came in are drawn; during a pinch or a turn of the wheel it is stretched, and
+  // drawn sharp again when the zoom comes to rest. So neither makes the game stutter.
   const GROUND_M = 160;
   const groundCv = document.createElement('canvas'), groundG = groundCv.getContext('2d');
   const groundIds = new WeakMap(); let groundIdNext = 1;
   const idOf = o => o ? (groundIds.get(o) || (groundIds.set(o, groundIdNext), groundIdNext++)) : 0;
   let groundBake = null;
+  const zoomRun = { z: 0, at: -1e9, on: false };
   function groundKey(dpr) {
     const w = weather(), season = seasonState(), snow = season?.snow || 0, surfaceWet = w ? w.wetness * (1 - snow) : 0;
-    const wet = surfaceWet > 0.02 ? Math.round(surfaceWet * 200) / 200 : 0;
-    return [dpr, innerWidth, innerHeight, camera.zoom, idOf(view.ground), idOf(view.relief), view.village ? 1 : 0, detailed() ? 1 : 0,
+    const wet = surfaceWet > 0.02 ? Math.round(surfaceWet * 60) / 60 : 0;
+    return [dpr, innerWidth, innerHeight, idOf(view.ground), idOf(view.relief), view.village ? 1 : 0, detailed() ? 1 : 0,
       assetState.ready ? 1 : 0, season?.groundTint ? grade.round(season.groundTint) : '', Math.round(snow * 50), wet].join('|');
   }
+  // The ground in one part of the picture (device pixels). True when it is whole.
+  function paintGround(dpr, W, H, part) {
+    view.groundIncomplete = false;
+    groundG.setTransform(dpr, 0, 0, dpr, 0, 0); groundG.globalAlpha = 1; groundG.globalCompositeOperation = 'source-over';
+    groundG.save(); groundG.setTransform(1, 0, 0, 1, 0, 0); groundG.beginPath(); groundG.rect(part.x, part.y, part.w, part.h); groundG.clip(); groundG.setTransform(dpr, 0, 0, dpr, 0, 0);
+    try {
+      drawTerrain(groundG); groundG.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawGroundDetail(groundG);
+      if (view.ground && z() > .8) {
+        if (view.ground.covers === undefined) view.ground.covers = marks.covers(view.ground.img);
+        marks.grain(groundG, sx(0), sy(0), z(), W, H, Math.min(1, (z() - .8) / .4) * (1 - (seasonState()?.snow || 0) * .85), view.ground.covers, layGround, dpr, part);
+      }
+      drawSeasonGround(groundG); drawWetTint(groundG);
+    } finally { groundG.restore(); }
+    return !view.groundIncomplete;
+  }
+  // Make the tiles the picture still misses, a few a frame, without drawing: into a canvas of one point.
+  const nowhere = document.createElement('canvas').getContext('2d'); nowhere.canvas.width = nowhere.canvas.height = 1;
+  function tilesReady(B) {
+    const oldW = frameWidth, oldH = frameHeight, camX = camera.x, camY = camera.y;
+    frameWidth = innerWidth + 2 * GROUND_M; frameHeight = innerHeight + 2 * GROUND_M; camera.x = B.x; camera.y = B.y; view.groundIncomplete = false;
+    try { if (!view.ground) drawTerrain(nowhere); drawGroundDetail(nowhere); }
+    finally { frameWidth = oldW; frameHeight = oldH; camera.x = camX; camera.y = camY; }
+    return !view.groundIncomplete;
+  }
+  function bakeGround(dpr, key, B, dx, dy, due) {
+    const W = innerWidth + 2 * GROUND_M, H = innerHeight + 2 * GROUND_M, bw = Math.round(W * dpr), bh = Math.round(H * dpr);
+    if (groundCv.width !== bw || groundCv.height !== bh) { groundCv.width = bw; groundCv.height = bh; B = null; }
+    // Moved by whole device pixels, so what stays is copied, not resampled.
+    const mx = Math.round(dx * dpr), my = Math.round(dy * dpr), strips = B && view.ground && Math.abs(mx) < bw / 2 && Math.abs(my) < bh / 2;
+    const oldW = frameWidth, oldH = frameHeight, camX = camera.x, camY = camera.y;
+    // The ground functions draw for a frame of this (larger) size, centred on the camera.
+    frameWidth = W; frameHeight = H;
+    let parts = [{ x: 0, y: 0, w: bw, h: bh }]; const old = strips ? B.redo : [];
+    try {
+      if (strips) {
+        camera.x = B.x - mx / (z() * dpr); camera.y = B.y - my / (z() * dpr * SQ);
+        groundG.setTransform(1, 0, 0, 1, 0, 0); groundG.globalAlpha = 1; groundG.globalCompositeOperation = 'copy'; groundG.drawImage(groundCv, mx, my);
+        parts = []; const x0 = Math.max(0, mx), w = bw - Math.abs(mx);
+        if (mx) parts.push({ x: mx > 0 ? 0 : bw + mx, y: 0, w: Math.abs(mx), h: bh });
+        if (my) parts.push({ x: x0, y: my > 0 ? 0 : bh + my, w, h: Math.abs(my) });
+        view.stats.groundStrips = (view.stats.groundStrips || 0) + 1;
+      }
+      // 'redo': the parts whose tiles were still being made, drawn again a little later.
+      const redo = [], again = !strips || due;
+      for (const p of old) { const x = Math.max(0, p.x + mx), y = Math.max(0, p.y + my), q = { x, y, w: Math.min(bw, p.x + mx + p.w) - x, h: Math.min(bh, p.y + my + p.h) - y }; if (q.w > 0 && q.h > 0) (again ? parts : redo).push(q); }
+      for (const p of parts) if (!paintGround(dpr, W, H, p)) redo.push(p);
+      groundBake = { key, z: z(), x: camera.x, y: camera.y, redo, frame: again ? view.frames : B.frame };
+    } finally { frameWidth = oldW; frameHeight = oldH; camera.x = camX; camera.y = camY; }
+    view.stats.groundBakes = (view.stats.groundBakes || 0) + 1;
+  }
   function drawBakedGround() {
-    const dpr = canvas.width / Math.max(1, innerWidth), key = groundKey(dpr), B = groundBake;
+    const dpr = canvas.width / Math.max(1, innerWidth), key = groundKey(dpr), clock = performance.now(), run = zoomRun;
+    if (run.z !== z()) { run.on = clock - run.at < 150; run.at = clock; run.z = z(); } else if (clock - run.at > 120) run.on = false;
+    const B = groundBake?.key === key ? groundBake : null, due = B?.redo.length && (view.frames - B.frame >= 12 || tilesReady(B)), q = B ? z() / B.z : 0;
     const dx = B ? (B.x - camera.x) * z() : 0, dy = B ? (B.y - camera.y) * z() * SQ : 0;
-    if (!B || B.key !== key || B.incomplete || Math.abs(dx) > GROUND_M || Math.abs(dy) > GROUND_M) {
-      const W = innerWidth + 2 * GROUND_M, H = innerHeight + 2 * GROUND_M, bw = Math.round(W * dpr), bh = Math.round(H * dpr);
-      if (groundCv.width !== bw || groundCv.height !== bh) { groundCv.width = bw; groundCv.height = bh; }
-      // The ground functions draw for a frame of this (larger) size, centred on the camera.
-      const oldW = frameWidth, oldH = frameHeight; frameWidth = W; frameHeight = H; view.groundIncomplete = false;
-      try {
-        groundG.setTransform(dpr, 0, 0, dpr, 0, 0); groundG.globalAlpha = 1; groundG.globalCompositeOperation = 'source-over';
-        drawTerrain(groundG); groundG.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawGroundDetail(groundG);
-        if (view.ground && z() > .8) marks.grain(groundG, sx(0), sy(0), z(), W, H, Math.min(1, (z() - .8) / .4) * (1 - (seasonState()?.snow || 0) * .85));
-        drawSeasonGround(groundG); drawWetTint(groundG);
-      } finally { frameWidth = oldW; frameHeight = oldH; }
-      groundBake = { key, x: camera.x, y: camera.y, incomplete: view.groundIncomplete };
-      view.stats.groundBakes = (view.stats.groundBakes || 0) + 1;
-    } else view.stats.groundReuses = (view.stats.groundReuses || 0) + 1;
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (B && q !== 1 && run.on && q > .6 && q < 1.7) {
+      const w = (innerWidth + 2 * GROUND_M) * q, h = (innerHeight + 2 * GROUND_M) * q, X = innerWidth / 2 + dx - w / 2, Y = innerHeight / 2 + dy - h / 2;
+      if (X <= 0 && Y <= 0 && X + w >= innerWidth && Y + h >= innerHeight) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.drawImage(groundCv, X, Y, w, h);
+        view.stats.groundStretches = (view.stats.groundStretches || 0) + 1; return;
+      }
+    }
+    const reach = view.ground ? GROUND_M / 2 : GROUND_M;
+    if (!B || q !== 1 || due || Math.abs(dx) > reach || Math.abs(dy) > reach) bakeGround(dpr, key, q === 1 ? B : null, dx, dy, due);
+    else view.stats.groundReuses = (view.stats.groundReuses || 0) + 1;
     const ox = Math.round(((groundBake.x - camera.x) * z() - GROUND_M) * dpr), oy = Math.round(((groundBake.y - camera.y) * z() * SQ - GROUND_M) * dpr);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(groundCv, ox, oy);

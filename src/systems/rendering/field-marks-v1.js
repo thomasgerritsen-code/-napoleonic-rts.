@@ -1,6 +1,7 @@
 'use strict';
 // What a battle leaves on the ground, and the ground itself from close by (iso view).
-//   grain    - the fine grass and grit laid over the painted ground when zoomed in
+//   grain    - fine grass, or grit and clods on roads and ploughland, laid over the painted
+//              ground when zoomed in; the colours of the ground say what grows where
 //   crater   - a shot hole: thrown-out earth, a lip that catches the light, a dark pit
 //   scorch   - the soot of a grenade
 //   blood    - an uneven pool instead of a plain oval
@@ -38,12 +39,43 @@
     for (let i = 0; i < 2600; i++) { const s = .5 + rnd() * 1.1; g.fillStyle = rnd() < .5 ? `rgba(20,18,6,${.1 + rnd() * .16})` : `rgba(255,248,214,${.1 + rnd() * .16})`; g.fillRect(rnd() * (GRAIN - 2), rnd() * (GRAIN - 2), s, s * .8); }
     return c;
   }
-  // Over the whole baked ground (g in screen points); ox, oy: where the world's corner lies.
-  function grain(g, ox, oy, zoom, w, h, alpha) {
-    if (alpha <= .02) return;
-    const p = g.createPattern(grainTile(), 'repeat'), k = Math.max(.62, zoom * .72), size = GRAIN * k, mod = v => ((v % size) + size) % size - size;
+  // Bare earth: small stones with a lit and a shaded side, crumbs, short cracks.
+  let gritSheet = null;
+  function gritTile() {
+    if (gritSheet) return gritSheet;
+    const c = gritSheet = sheet(GRAIN, GRAIN), g = c.getContext('2d'), rnd = dice(1812), at = () => 6 + rnd() * (GRAIN - 12);
+    for (let i = 0; i < 2600; i++) { const s = .5 + rnd() * 1.3; g.fillStyle = rnd() < .55 ? `rgba(40,26,12,${.1 + rnd() * .2})` : `rgba(255,240,206,${.1 + rnd() * .2})`; g.fillRect(at(), at(), s * 1.4, s * .8); }
+    for (let i = 0; i < 260; i++) { const x = at(), y = at(), s = 1 + rnd() * 2, a = .22 + rnd() * .3; g.fillStyle = `rgba(30,20,10,${a})`; g.beginPath(); g.ellipse(x + s * .5, y + s * .4, s * 1.2, s * .6, 0, 0, TAU); g.fill(); g.fillStyle = `rgba(${196 + rnd() * 40 | 0},${178 + rnd() * 30 | 0},${142 + rnd() * 30 | 0},${a + .1})`; g.beginPath(); g.ellipse(x, y, s, s * .62, 0, 0, TAU); g.fill(); }
+    return c;
+  }
+  // From the painted map: [where grass grows, where the earth is bare] as see-through masks a
+  // quarter its size (water is neither). null when the browser will not let the picture be read.
+  function covers(img) {
+    try {
+      const w = Math.round(img.width / 4), h = Math.round(img.height / 4), out = [sheet(w, h), sheet(w, h)], cs = out.map(c => c.getContext('2d')), clamp = v => Math.max(0, Math.min(1, v));
+      cs[0].drawImage(img, 0, 0, w, h); const grass = cs[0].getImageData(0, 0, w, h), bare = cs[1].createImageData(w, h), G = grass.data, B = bare.data;
+      for (let i = 0; i < G.length; i += 4) { const r = G[i], gr = G[i + 1], b = G[i + 2], k = (r - gr) / (r + gr + 1), dry = (b - r) / (b + r + 1) < -.04; G[i + 3] = dry ? 255 * clamp((.045 - k) / .05) : 0; B[i + 3] = dry ? 255 * clamp((k - .045) / .04) : 0; }
+      cs[0].putImageData(grass, 0, 0); cs[1].putImageData(bare, 0, 0); return out;
+    } catch (_) { return null; }
+  }
+  // Over the whole baked ground (g in screen points at dpr to the pixel); ox, oy: where the
+  // world's corner lies; lay(g, mask) draws a mask over the map just as the ground was drawn;
+  // part: the piece of the picture that is wanted (device pixels).
+  let sieve = null;
+  function grain(g, ox, oy, zoom, w, h, alpha, masks, lay, dpr, part) {
+    if (alpha <= .02 || !masks) return;
+    sieve ||= sheet(1, 1); const W = part.w, H = part.h; if (sieve.width !== W || sieve.height !== H) { sieve.width = W; sieve.height = H; }
+    const s = sieve.getContext('2d'), old = g.globalAlpha;
+    masks.forEach((mask, i) => {
+      s.setTransform(dpr, 0, 0, dpr, -part.x, -part.y); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, w, h); strew(s, i ? gritTile() : grainTile(), ox, oy, zoom, w, h);
+      s.globalCompositeOperation = 'destination-in'; lay(s, mask); g.globalAlpha = alpha; g.drawImage(sieve, part.x / dpr, part.y / dpr, W / dpr, H / dpr);
+    });
+    g.globalAlpha = old;
+  }
+  function strew(g, tile, ox, oy, zoom, w, h) {
+    const p = g.createPattern(tile, 'repeat'), k = Math.max(.62, zoom * .72), size = GRAIN * k, mod = v => ((v % size) + size) % size - size;
     p.setTransform(new DOMMatrix([k, 0, 0, k, mod(ox), mod(oy)]));
-    const old = g.globalAlpha; g.globalAlpha = alpha; g.fillStyle = p; g.fillRect(0, 0, w, h); g.globalAlpha = old;
+    g.fillStyle = p; g.fillRect(0, 0, w, h);
   }
 
   // ---- shot holes and soot ----
@@ -130,6 +162,6 @@
     const f = Math.max(0, Math.min(1, share)), n = Math.round((W - 1) * f), hue = 8 + f * 82;
     g.fillStyle = `hsl(${hue},${62 - f * 12}%,${40 + f * 4}%)`; g.fillRect(L, T, n, h); g.fillStyle = 'rgba(255,246,210,.28)'; g.fillRect(L, T, n, Math.max(1, h >> 1));
   }
-  root.__FIELD_MARKS_V1__ = Object.freeze({ version: '1.0', grain, crater: (g, x, y, r, a, seed) => mark(g, 0, x, y, r, a, seed), scorch: (g, x, y, r, a, seed) => mark(g, 1, x, y, r, a, seed), blood, plaque, flame,
+  root.__FIELD_MARKS_V1__ = Object.freeze({ version: '1.1', grain, covers, crater: (g, x, y, r, a, seed) => mark(g, 0, x, y, r, a, seed), scorch: (g, x, y, r, a, seed) => mark(g, 1, x, y, r, a, seed), blood, plaque, flame,
     earth: (g, x, y, m, size, t, seed) => burst(g, 0, x, y, m, size, t, seed), fire: (g, x, y, m, size, t, seed) => burst(g, 1, x, y, m, size, t, seed) });
 })(window);

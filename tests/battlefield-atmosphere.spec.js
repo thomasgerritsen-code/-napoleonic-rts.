@@ -84,3 +84,24 @@ test('real musket hits create brief earth or wet-ground effects, wind advects po
   console.log('POWDER_AND_HITS',JSON.stringify({r,rest}));expect(errors).toEqual([]);
  }finally{await context.close();}
 });
+
+test('panning draws only the strips of ground that came in, without a seam; a pinch stretches the ground until it rests',async({page})=>{
+  await page.setViewportSize({width:900,height:500});
+  await page.goto('/play.html?view=iso&test=ground-strips');
+  await page.waitForFunction(()=>window.__ISO_ASSETS_READY__===true,null,{timeout:90_000});
+  const r=await page.evaluate(async()=>{
+    paused=true;const wait=async n=>{for(let i=0;i<n;i++)await new Promise(r=>requestAnimationFrame(r));},stats=()=>({...__ISO_VIEW_V1__.stats()});
+    // The baked ground is the picture laid in the game canvas at its own size.
+    const base=CanvasRenderingContext2D.prototype.drawImage;let last=null;
+    CanvasRenderingContext2D.prototype.drawImage=function(i,...a){if(this.canvas.id==='game'&&a.length===2&&i.width>canvas.width)last=[i,a[0],a[1]];return base.call(this,i,...a);};
+    const shot=()=>{const[i,x,y]=last,c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');base.call(g,i,0,0);return{d:g.getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height,x,y};};
+    const dpr=canvas.width/innerWidth;camera.zoom=1.4;camera.x=2000;camera.y=2000;await wait(60);
+    const a=stats();for(let i=0;i<40;i++){camera.x+=8/1.4/dpr;camera.y+=8/1.4/dpr;await wait(1);}await wait(30);const b=stats(),A=shot();
+    camera.zoom*=1+1e-9;await wait(30);const B=shot(),ex=A.x-B.x,ey=A.y-B.y;let bad=0,n=0;
+    for(let y=8;y<A.h-8;y+=2)for(let x=8;x<A.w-8;x+=2){const X=x+ex,Y=y+ey;if(X<0||Y<0||X>=B.w||Y>=B.h)continue;const i=(y*A.w+x)*4,j=(Y*B.w+X)*4;n++;if(Math.abs(A.d[i]-B.d[j])+Math.abs(A.d[i+1]-B.d[j+1])>30)bad++;}
+    const c=stats();for(let i=0;i<20;i++){camera.zoom*=1.01;await wait(1);}const d=stats();
+    return{strips:b.groundStrips-(a.groundStrips||0),bad,n,stretched:(d.groundStretches||0)-(c.groundStretches||0),baked:d.groundBakes-c.groundBakes};
+  });
+  expect(r.strips).toBeGreaterThan(0);expect(r.n).toBeGreaterThan(10000);expect(r.bad/r.n).toBeLessThan(.001);
+  expect(r.stretched).toBeGreaterThan(0);expect(r.baked).toBeLessThan(12);
+});
