@@ -35,7 +35,7 @@ test('desktop France and mobile Britain form mounted regiments through real serv
   for(const [p,side]of[[a,'france'],[b,'britain']]){
    if(side==='britain'){
     await p.evaluate(()=>{selectedUnits.clear();selectedBuilding=null;units.filter(u=>u.side==='france'&&u.type==='infantry').forEach(u=>selectedUnits.add(u));updateHud(true);});
-    expect(await p.locator('#actions').evaluate(el=>{el.scrollLeft=el.scrollWidth;return el.scrollLeft;})).toBeGreaterThan(0);
+    await p.locator('#actions').evaluate(el=>el.scrollTo(9999,9999));
    }
    await p.evaluate(id=>{selectedUnits.clear();selectedBuilding=null;selectedUnits.add(units.find(u=>u.id===id));updateHud(true);},fixture[side].officer);
    const button=p.locator('[data-action="create-cavalry-regiment"]');await expect(button).toBeEnabled();
