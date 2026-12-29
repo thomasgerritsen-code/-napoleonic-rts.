@@ -278,9 +278,9 @@
       barricade:Object.freeze({ label:'Versperring', cost:Object.freeze({ wood:8 }), hp:170, depth:20, foot:0.3, heavy:0.06, clearing:8, cover:Object.freeze({ damage:0.6, shock:0.6 }) }),
       hold:Object.freeze({ tap:30, call:700, offset:5, offsetDeep:22, stand:44, behind:85, spent:0.5, nerve:32, near:90, quiet:190, pause:2, work:0.0045, rough:0.6, wreck:25 }),
       // Of earth (fort-earth-v1): cheap and soon dug, it swallows round shot (soak: share that does harm) but is easily
-      // climbed (climb: pace of the enemy on it; dig: speed against building). Side of a redoubt with its way in at
+      // climbed (climb: pace of the enemy on it; step: of the besieger over his own; dig: speed against building). Side of a redoubt with its way in at
       // the back, and faces of a flèche with the angle between them.
-      earth:Object.freeze({ label:'Aarden wal', cost:Object.freeze({ wood:4 }), hp:260, soak:0.45, climb:0.3, dig:1.7, cover:Object.freeze({ damage:0.5, shock:0.45 }), redoubt:120, entry:44, face:120, angle:1.75 }),
+      earth:Object.freeze({ label:'Aarden wal', cost:Object.freeze({ wood:4 }), hp:260, soak:0.45, climb:0.3, step:0.75, dig:1.7, cover:Object.freeze({ damage:0.5, shock:0.45 }), redoubt:120, entry:44, face:120, angle:1.75 }),
       // The storm on a wall that stands (fort-storm-v1): brushwood into the ditch, ladders against the wall. How many of
       // each a regiment brings, from how far out they are thrown and set up (more before a rampart), bundles for 30 px of
       // ditch, seconds to raise a ladder, half its width in use and the pace on it; what one defender within `grip` of its

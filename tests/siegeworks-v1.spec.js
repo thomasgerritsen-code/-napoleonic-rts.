@@ -41,3 +41,13 @@ test('nobody there, nothing dug; and a sortie throws a deserted work down', asyn
   });
   expect(r.idle).toBeLessThan(0.1); expect(r).toMatchObject({ whole: true, ruin: true }); expect(r.slighted).toBeGreaterThan(0);
 });
+
+test('the stormers do not stick behind their own works: both regiments get in', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    run(60, () => G.stats().batteries >= 1 && G.stats().parallels >= 2); const dug = G.works().length; for (const s of F.works()) if (s.side === 'france') s.maxHp = s.hp = 60;
+    const breach = run(60, () => Z.state()?.phase === 'breach'), inside = q => depth(q) < -10; let both = 0; run(60, () => { for (const q of br) for (const u of regimentMembers(q)) u.morale = 100; return both = br.every(inside); });
+    return { dug, breach, both };
+  });
+  expect(r.dug).toBeGreaterThan(10); expect(r.breach).toBeLessThan(59); expect(r.both).toBe(true);
+});

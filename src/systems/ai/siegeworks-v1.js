@@ -24,7 +24,7 @@
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) / n * along - along / 2, p = at(d - Math.sin(turned) * u, w + Math.cos(turned) * u);
       if (mine.size >= W.most || F.blocked(p.x, p.y) || F.works().some(s => F.barrier(s) && F.distanceTo(s, p.x, p.y) < 12)) continue;
-      const s = F.make('britain', 'fieldearth', p.x, p.y, angle, along / n + 2, false, { outer: 1 }); mine.add(s); pieces.push(s);
+      const s = F.make('britain', 'fieldearth', p.x, p.y, angle, along / n + 2, false, { outer: 1, siege: true }); mine.add(s); pieces.push(s);
     }
     return pieces;
   }
