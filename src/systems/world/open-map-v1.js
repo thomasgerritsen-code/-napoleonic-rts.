@@ -29,7 +29,7 @@
   // More relief: hills across the open country east and south of the river, clear
   // of the bases and villages. They are hill terrain to the game as the first three
   // (a little slower going); the iso view raises them (height in metres).
-  const HILLS = [
+  const HILLS = global.__BATTLE_MAP__ ? [] : [
     { x: 4200, y: 650, rx: 460, ry: 260, height: 10 }, { x: 5500, y: 1300, rx: 520, ry: 300, height: 13 },
     { x: 6900, y: 900, rx: 480, ry: 280, height: 11 }, { x: 4600, y: 2500, rx: 420, ry: 260, height: 8 },
     { x: 6100, y: 2900, rx: 560, ry: 320, height: 14 }, { x: 3500, y: 3700, rx: 380, ry: 240, height: 8 },

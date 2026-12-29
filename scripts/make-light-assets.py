@@ -40,6 +40,8 @@ for kind, m in meta['kinds'].items():
 json.dump(light, open(os.path.join(DIR, 'village-light.json'), 'w'), indent=1, sort_keys=True)
 
 GAME = os.path.join(os.path.dirname(__file__), '..', 'graphics-lab', 'assets', 'iso', 'game')
-ground = json.load(open(os.path.join(GAME, 'ground.json')))
-Image.open(os.path.join(GAME, ground['image'])).convert('RGB').save(os.path.join(GAME, 'ground-light.webp'), 'WEBP', quality=62, method=6)
-print('ground', os.path.getsize(os.path.join(GAME, 'ground-light.webp')) // 1024, 'KB')
+MAPS = os.path.join(GAME, '..', 'maps')
+for dir_ in [GAME] + [os.path.join(MAPS, m) for m in sorted(os.listdir(MAPS))]:
+    ground = json.load(open(os.path.join(dir_, 'ground.json')))
+    Image.open(os.path.join(dir_, ground['image'])).convert('RGB').save(os.path.join(dir_, 'ground-light.webp'), 'WEBP', quality=62, method=6)
+    print('ground', os.path.getsize(os.path.join(dir_, 'ground-light.webp')) // 1024, 'KB')

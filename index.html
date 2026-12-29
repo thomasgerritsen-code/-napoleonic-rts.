@@ -15,7 +15,7 @@
       location.replace(game.href);
     }
   </script>
-  <link rel="stylesheet" href="src/menu/start-menu.css?build=look1" />
+  <link rel="stylesheet" href="src/menu/start-menu.css?build=kaart1" />
 </head>
 <body>
   <main class="start-screen" aria-labelledby="game-title">
@@ -25,6 +25,11 @@
       <h1 id="game-title">NAPOLEONIC <span>RTS</span></h1>
       <p class="start-intro">Kies je veldslag.</p>
     </header>
+    <fieldset class="start-maps" aria-label="Kaart kiezen">
+      <label><input type="radio" name="kaart" value="rivierdal" checked><img src="src/menu/map-rivierdal.webp" alt="" width="360" height="120"><span><b>Het Rivierdal</b> — akkers en dorpen langs de rivier.</span></label>
+      <label><input type="radio" name="kaart" value="bergpas"><img src="src/menu/map-bergpas.webp" alt="" width="360" height="120"><span><b>De Bergpas</b> — steile bergen; wie de passen houdt, houdt het land.</span></label>
+      <p>De kaart geldt voor singleplayer en het testveld.</p>
+    </fieldset>
     <nav class="start-modes" aria-label="Spelvorm kiezen">
       <a class="mode-card" id="startSingleplayer" href="play.html?view=iso&amp;mode=singleplayer&amp;v=147">
         <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6c4 14 14 26 28 34M40 6C36 20 26 32 12 40"/><path d="M31 41l9-9M17 41l-9-9"/><path d="M37 41l5 4M11 41l-5 4" stroke-width="3.5"/></svg></span>
@@ -67,6 +72,6 @@
   <script src="src/foundation/deployment-info.js?build=local"></script>
   <script src="src/foundation/update-check.js?build=upd1"></script>
   <script src="src/foundation/version.js?build=147menu"></script>
-  <script src="src/menu/start-menu.js?build=fort1"></script>
+  <script src="src/menu/start-menu.js?build=kaart1"></script>
 </body>
 </html>

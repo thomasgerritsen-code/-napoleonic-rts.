@@ -1,0 +1,26 @@
+# Kaarten
+
+Een slag wordt gespeeld op de kaart uit `?kaart=<id>` (keuze in het startmenu, wordt onthouden).
+Zonder `kaart`, bij de fortscenario's en online geldt **Het Rivierdal**, de eerste kaart. Die staat
+nog in de bestanden waar hij ontstond (v06, v066, v067, map-expansion-v7, open-map-v1); voor die kaart is
+`__BATTLE_MAP__` `null` en verandert er niets.
+
+Alle andere kaarten staan in `src/maps/battle-maps.js`: wegen, rivier (van noord naar zuid, y loopt
+op), bruggen (op een punt van de rivier), dorpen, bossen, heuvels, bessen en de drie posten.
+
+**De Bergpas** (`bergpas`, `rocky`): twee bergruggen met de rivier ertussen. Naast de weg zijn de
+hellingen zwaar (`src/maps/mountain-pace-v1.js`: infanterie 62%, ruiters 42%, kanonnen 30% van het tempo)
+en de routeplanner rekent dat mee. De wegen lopen door de passen.
+
+## Een kaart toevoegen
+
+1. Schrijf hem in `battle-maps.js`.
+2. `node scripts/export-battle-map.js <id> http://127.0.0.1:4191` leest hem terug uit het draaiende spel
+   → `graphics-lab/assets/iso/maps/<id>/gamemap.json`.
+3. `python3 scripts/export-field-sites.py --map <id>` → `src/maps/<id>-land.js` (akkers, weiden, groen);
+   zet dat script in `play.html` na `greenery-data.js`.
+4. `python3 scripts/render-iso-gamemap.py --map <id>` schildert de grond (proef: `--ppm 5 --samples 6 --land 6`),
+   `python3 scripts/make-light-assets.py` maakt `ground-light.webp`.
+5. Kaartje in het startmenu (`index.html`, `src/menu/map-<id>.webp`) en een test in `tests/battle-maps-v1.spec.js`.
+
+Verandert er iets aan wegen, rivier, bossen, heuvels of dorpen, doe dan 2 t/m 4 opnieuw.

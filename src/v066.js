@@ -20,7 +20,7 @@ function strategicLatitudeV282(y){
   }
   return p[p.length-1][1]+(y-p[p.length-1][0]);
 }
-const ROAD_NETWORK_V066 = Object.freeze([
+const ROAD_NETWORK_V066 = globalThis.__BATTLE_MAP__ ? Object.freeze(globalThis.__BATTLE_MAP__.roads.map(r => Object.freeze({ ...r, points:Object.freeze(r.points.map(([x,y])=>Object.freeze({x,y}))) }))) : Object.freeze([
   { id:'grande-chaussee', name:'Grande Chaussée', roadClass:'chaussee', width:78, points:[[70,930],[420,915],[700,900],[1050,895],[1350,900],[1620,895],[1900,890],[2200,895],[2500,900],[2820,895],[3150,900],[3450,920],[3740,955]] },
   { id:'route-du-nord', name:'Route du Nord', roadClass:'chaussee', width:66, points:[[1910,55],[1885,300],[1875,540],[1885,720],[1900,890],[1930,1120],[1980,1390],[2040,1640],[2110,1900],[2180,2160]] },
   { id:'route-sud-ouest', name:'Route du Sud-Ouest', roadClass:'chaussee', width:60, points:[[180,2040],[410,1840],[650,1650],[900,1510],[1160,1430],[1390,1360],[1600,1240],[1760,1080],[1900,890]] },
@@ -51,7 +51,7 @@ const ROAD_CLASS_SPEEDS_V066 = Object.freeze({
   track: Object.freeze({ infantry:42, cavalry:70, artillery:GUNS_ON_ROAD_V1.track })
 });
 const ROAD_CLASS_PRIORITY_V066 = Object.freeze({ chaussee:3, secondary:2, track:1 });
-const ROAD_HAMLETS_V066 = Object.freeze([
+const ROAD_HAMLETS_V066 = globalThis.__BATTLE_MAP__ ? globalThis.__BATTLE_MAP__.villages : Object.freeze([
   {name:'Les Quatre Chemins',x:1900,y:890},{name:'St.-Martin',x:700,y:900},{name:'La Croix',x:2820,y:895},
   {name:'Bois-Hameau',x:590,y:430},{name:'Ferme du Sud',x:650,y:1650},{name:'Ferme de l’Est',x:3240,y:1580},
   {name:'Les Grands Bois',x:1450,y:2810},{name:'Pont du Sud',x:3650,y:4540},
