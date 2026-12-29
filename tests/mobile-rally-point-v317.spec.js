@@ -8,6 +8,8 @@ async function launch(page){
   await page.goto('/?test=rally-v317',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>Boolean(window.__RTS_DEBUG__?.tick && typeof startRallyPlacementV06==='function' &&
     typeof finishRallyPlacementV06==='function' && window.__PLAYABILITY_CONTROLS_V1__?.mobile));
+  // The game is hidden until it has loaded; a tap before that lands on nothing.
+  await page.waitForFunction(()=>getComputedStyle(document.getElementById('app')).visibility==='visible');
   return errors;
 }
 async function selectBarracksOrTown(page){
