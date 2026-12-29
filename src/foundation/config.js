@@ -201,6 +201,12 @@
       // how near and how many it dresses at once, the pace, and the strength at which a dressing has done what it can.
       rounds:Object.freeze({ reach:900, calm:8, near:70, hands:3, rate:0.035, below:0.65, upTo:0.7 }),
       hospital:Object.freeze({ w:64, h:52, hp:520, cost:Object.freeze({ wood:180, food:60 }) }) }) : null,
+    // Supply of the army (open map only): cartridges in a pouch and shots in a gun's chest (one weighs shotWeight cartridges);
+    // below `low` men spare them, with none left they share and fire much slower. Carts: how many each side has, what is on one
+    // (cartridges), pace (px/s), the share at which a regiment is helped, how near they hand out and how fast (cartridges a second and man).
+    supply: OPEN_MAP ? Object.freeze({ cartridges:30, round:24, grape:10, shotWeight:6, low:0.25, lowSlow:1.25, emptySlow:2.4,
+      carts:2, load:900, speed:60, askBelow:0.6, near:130, behind:75, rate:3, unloadSeconds:35, loadSeconds:5,
+      homeReach:300, magazineReach:170, capture:46, guard:95, replaceSeconds:75 }) : null,
     // Wildlife roaming the open map (visual only): red deer herds by the woods, rabbits in the meadows.
     wildlife: OPEN_MAP ? Object.freeze({ herds:6, herdMin:3, herdMax:6, stagShare:0.25, rabbits:22, homeRange:260, rabbitRange:120,
       deerWalk:16, deerRun:95, rabbitHop:34, rabbitRun:80, deerShy:170, rabbitShy:80, gunfireShy:320, calmAfter:6 }) : null,

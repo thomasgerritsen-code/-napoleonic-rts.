@@ -59,14 +59,14 @@
     }
     return path;
   }
-  function step(t, tx, ty, dt) {
+  function step(t, tx, ty, dt, pace) {
     if(!t.route||Math.hypot(tx-t.route.tx,ty-t.route.ty)>3){
       if(t.retryAt>elapsed){t.moving=false;return false;}
       const path=route(t,{x:tx,y:ty});t.retryAt=elapsed+2;
       if(!path){t.moving=false;return false;}t.route={tx,ty,path,index:0};
     }
     const p=t.route.path[t.route.index]||{x:tx,y:ty};
-    const dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy), s = (t.state === 'carry' ? cfg.carrySpeed : cfg.teamSpeed) * dt;
+    const dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy), s = (pace || (t.state === 'carry' ? cfg.carrySpeed : cfg.teamSpeed)) * dt;
     t.moving = d > 1; if (d > 0.01) t.facing = Math.atan2(dy, dx);
     const scale=Math.min(1,s/(d||1)),next={x:t.x+dx*scale,y:t.y+dy*scale};
     if(waterAtV067(next.x,next.y)||segmentCrossesBlockedWaterV067(t.x,t.y,next.x,next.y)||root.__STUCK_RECOVERY_V2__.segmentBlocked(t,next)){t.route=null;t.moving=false;return false;}
@@ -253,7 +253,7 @@
   }
 
   root.__MEDICS_V1__ = Object.freeze({ version: '1.0', config: cfg, wounded: () => wounded, isWounded: id => byId.has(id), byId: id => byId.get(id) || null,
-    teams: () => hospitals().flatMap(h => teamsOf(h).map(t => ({ ...t, side: h.side, hospital: h.id }))), hospitals, wound,
+    teams: () => hospitals().flatMap(h => teamsOf(h).map(t => ({ ...t, side: h.side, hospital: h.id }))), hospitals, wound, step,
     stats: () => ({ ...stats, lying: wounded.filter(w => w.state === 'lying').length, carried: wounded.filter(w => w.state === 'carried').length,
       healing: wounded.filter(w => w.state === 'healing').length }) });
 })(window);

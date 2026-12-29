@@ -47,6 +47,9 @@ test('both online players observe real rank shots and walking-wound treatment fr
   // By the button the second player sends his regiment to his own tents; the authority marches it there and it is treated.
   await b.evaluate(id=>{selectedBuilding=null;selectedUnits.clear();regimentMembers(getRegiment(id)).forEach(u=>selectedUnits.add(u));actionSignature='';updateHud(true);document.querySelector('[data-action="to-hospital"]').click();},await simulation.evaluate(()=>__sent.reg));
   await expect.poll(()=>simulation.evaluate(()=>{const m=regimentMembers(getRegiment(__sent.reg)),c=centroid(m);return Math.hypot(c.x-__sent.x,c.y-__sent.y)<210&&m.some(u=>u.bandagedAt&&u.hp>u.maxHp*.45);}),{timeout:40000}).toBe(true);
+  // Each player sees his own two ammunition carts, not the other's at the far end, and what his regiments have left (army-supply-v1).
+  for(const p of[a,b])expect(await p.evaluate(()=>[__ARMY_SUPPLY_V1__.carts().map(c=>c.side),regiments.filter(r=>r.side==='france').every(r=>r.supply>=0&&r.supply<=1)])).toEqual([['france','france'],true]);
+  expect(await a.evaluate(()=>regiments.filter(r=>r.side==='france').some(r=>r.supply<1))).toBe(true);
   await a.evaluate(id=>{const u=units.find(u=>u.id===id);camera.x=u.x;camera.y=u.y;camera.zoom=1.7;},ids.patient);
   await a.screenshot({path:test.info().outputPath('online-walking-wound-mobile.png')});expect(errors).toEqual([]);
  }finally{await app?.close();await Promise.all(contexts.map(c=>c.close().catch(()=>{})));}
