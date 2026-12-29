@@ -6,7 +6,7 @@
 // the scale, scale(pxPerM) the size of a sprite.
 (function installFieldworksArt(root) {
   const HALF = 6, SUN = 0.345 * 22.5;   // px of shadow per metre of height, to the lower right
-  const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15, fieldmagazine: 1.7, fieldpost: 1.7, fieldbarricade: 0.7, fieldearth: 0.6 };
+  const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15, fieldmagazine: 1.7, fieldpost: 1.7, fieldbarricade: 0.7, fieldearth: 0.6, fieldlookout: 3.2, fieldguerite: 3.4 };
   let set = null, loading = null;
   function poly(g, pts, fill) { g.fillStyle = fill; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
   // A sheet marked `late` is fetched when first drawn.
@@ -24,6 +24,8 @@
     if (s.type === 'forttower') return ['tower', s.ruin ? 'towerruin' : s.complete ? s.side === 'britain' ? 'tower_br' : 'tower_fr' : s.construction < 0.4 ? 'towerlow' : 'towermid'];
     if (s.type === 'fieldmagazine') return ['yard', s.ruin ? 'magazineruin' : s.construction < 0.6 ? 'magazinelow' : 'magazine'];
     if (s.type === 'fieldpost') return ['yard', s.ruin ? 'postruin' : s.construction < 0.6 ? 'postlow' : s.side === 'britain' ? 'post_br' : 'post_fr'];
+    if (s.type === 'lookoutfront') return ['sniper', 'lookoutfront'];
+    if (s.type === 'fieldlookout' || s.type === 'fieldguerite') { const f = s.type.slice(5); return ['sniper', s.ruin ? f + 'ruin' : s.complete || s.construction > 0.7 ? f : f + 'low']; }
     if (s.type === 'ditchbridge') return ['bridge', 'bridge'];
     if (s.type === 'fieldabatis') return ['obstacle', s.ruin ? 'wreck' : !s.complete && s.construction < 0.6 ? 'abatislow' : away(s) ? 'abatis' : 'abatisback'];
     if (s.type === 'fieldcheval') return ['obstacle', s.ruin ? 'wreck' : !s.complete && s.construction < 0.6 ? 'chevallow' : 'cheval'];
@@ -98,7 +100,7 @@
     g.fillStyle = 'rgba(16,20,10,.42)'; g.beginPath();
     for (const s of list) {
       if (root.__FORT_RING_ART_V1__?.earth(s)) continue;      // it lies on the sheet of its fort
-      const c = Math.cos(s.angle), n = Math.sin(s.angle), L = s.length / 2 + 1, W = s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost' ? s.length / 2 * (s.type === 'forttower' ? 1 : 0.8) : s.depth ? s.depth / 2 : s.type === 'pier' ? 8 : HALF, up = s.ruin ? 0.25 : (HEIGHT[s.type] || 1) * (s.complete ? 1 : Math.max(0.2, s.construction)), d = up * SUN, pts = [];
+      const c = Math.cos(s.angle), n = Math.sin(s.angle), L = s.length / 2 + 1, W = s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost' || s.type === 'fieldlookout' || s.type === 'fieldguerite' ? s.length / 2 * (s.type === 'forttower' ? 1 : 0.8) : s.depth ? s.depth / 2 : s.type === 'pier' ? 8 : HALF, up = s.ruin ? 0.25 : (HEIGHT[s.type] || 1) * (s.complete ? 1 : Math.max(0.2, s.construction)), d = up * SUN, pts = [];
       for (const [u, w] of [[-L, -W], [L, -W], [L, W], [-L, W]]) { const x = s.x + c * u - n * w, y = s.y + n * u + c * w; pts.push([x, y], [x + d, y + d]); }
       hull(pts).forEach((p, i) => { const q = v.at(p[0], p[1], 0); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
       g.closePath();

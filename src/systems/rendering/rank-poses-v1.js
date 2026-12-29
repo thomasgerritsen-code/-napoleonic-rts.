@@ -21,6 +21,8 @@
     known.set(reg, s = { at: now, knee: new Set(), face: null });
     const men = regimentMembers(reg).filter(foot); if (men.length < 6 || reg.path || reg.crossingTrafficV068) return s;
     const c = centroid(men), f = reg.facing || 0, cs = Math.cos(f), sn = Math.sin(f), at = men.map(u => { const x = u.x - c.x, y = u.y - c.y; return [u, x * cs + y * sn, y * cs - x * sn]; });
+    // Posted along a wall they keep down behind it, one in seven on the look-out.
+    if (reg.fortPost?.reached && reg.fortPost.kind === 'walk') { for (const [u] of at) if (u.id % 7) s.knee.add(u.id); return s; }
     if (!ready(reg, c.x, c.y)) return s;
     if (reg.formation === 'square') {
       s.face = new Map(); stats.squares++;

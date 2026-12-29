@@ -2858,6 +2858,8 @@
       if (C && u.type === 'infantry' && u.regimentId) { const c = companies.get(u.regimentId); if (c) c.push(u); else companies.set(u.regimentId, [u]); }
       // Inside a house (strongpoint-v1) only his musket shows: houseDrawable draws those.
       if (u.housePost && global.__STRONGPOINT_V1__) { (inHouses.get(u.housePost.id) || inHouses.set(u.housePost.id, []).get(u.housePost.id)).push([u, m]); continue; }
+      // In a sentry box (sniper-nest-v1) one sees his barrel only.
+      if (u.nestUp && global.__SNIPER_NEST_V1__?.hidden(u)) { m.stand = global.__SNIPER_NEST_V1__.heightOf(u); if (onScreen) { const d = boxedDrawable(u); if (d) list.push(d); } continue; }
       if (!onScreen) {
         if (!LIGHT) wetTracks.sample(u, m, trackWetness, elapsed, false); continue;
       }
@@ -2903,7 +2905,7 @@
       const X = sx(wx), depth = sunk ? step * Math.min(1, sunk.progress) : 0;
       // Up on the walkway of a fort, or on a gun platform: a step up, not a jump.
       const inDitch = (ditchRuns.length || forts.length) && !deck && !sunk ? ditch.ditchAt(u.x, u.y) : null;
-      m.stand = (m.stand || 0) + ((inDitch && !inDitch.fortress ? -ditch.config.depth * PPM * inDitch.construction : global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
+      m.stand = (m.stand || 0) + ((u.nestUp ? global.__SNIPER_NEST_V1__?.heightOf(u) || 0 : inDitch && !inDitch.fortress ? -ditch.config.depth * PPM * inDitch.construction : global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
       if (m.stand > 1) st.onWalls++;
       const up = deck ? deck.h * LIFT * z() : sunk ? -depth * PPM * LIFT * z() : m.stand * LIFT * z(), Y = gy(wx, wy) - up;
       const lift = (u.type === 'cavalry' ? 1.6 : u.type === 'artillery' ? 0.5 : 0.9) * LIFT * PPM * z();
@@ -2972,7 +2974,7 @@
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
       const art = global.__FIELDWORKS_ART_V1__, seen = [];
       art?.load(ASSETS + 'iso/fieldworks/', loadImage);
-      for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch' && (!s.fortress || s.slice === undefined && s.type !== 'fieldwalk')), ...(ditchRuns.length ? ditch.bridges().filter(b => !b.fortress) : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_EARTH_V1__?.corners() || []), ...(global.__FORT_POSTS_V1__?.platforms() || []).filter(p => !p.battery.fortress), ...(global.__FORT_STORM_V1__?.loads() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); if (s.type !== 'stormload' && s.type !== 'fieldladder' && s.type !== 'fieldfascine' && s.type !== 'earthcorner') seen.push(s); } }
+      for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch' && (!s.fortress || s.slice === undefined && s.type !== 'fieldwalk')), ...(ditchRuns.length ? ditch.bridges().filter(b => !b.fortress) : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_EARTH_V1__?.corners() || []), ...(global.__FORT_POSTS_V1__?.platforms() || []).filter(p => !p.battery.fortress), ...(global.__FORT_STORM_V1__?.loads() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); if (s.type === 'fieldlookout' && s.complete && !s.ruin) list.push(fieldworkDrawable(lookoutFront(s))); if (s.type !== 'stormload' && s.type !== 'fieldladder' && s.type !== 'fieldfascine' && s.type !== 'earthcorner') seen.push(s); } }
       art?.shadows(ctx, seen, artView());
       for (const f of forts) list.push(...global.__FORTRESS_ART_V1__.parts(f, artView(), drawScenery, global.__FORTRESS_V1__.gate, innerWidth, innerHeight, yardHouse));
     }
@@ -3507,6 +3509,23 @@
   }
   // Walls and gates of a fort (fieldworks-v1), drawn by fieldworks-art-v1.
   const artView = () => ({ rise: (wx, wy) => heightPx(wx, wy) * LIFT, scale: ppm => PPM * z() / ppm, at: (wx, wy, up) => [sx(wx), gy(wx, wy) - up * LIFT * PPM * z()], zoom: z(), hash });
+  // The man in a sentry box: his barrel out of the loophole on the side he faces, and a ring if he is chosen.
+  function boxedDrawable(u) {
+    const N = global.__SNIPER_NEST_V1__, m = N.of(u); if (!m) return null;
+    const c = Math.cos(u.facing || 0), n = Math.sin(u.facing || 0), up = (N.heightOf(u) + .95 * PPM) * LIFT * z(), X = sx(m.box.x) + c * .75 * PPM * z(), Y = gy(m.box.x, m.box.y) - up + n * .75 * PPM * SQ * z(), l = .62 * PPM * z(), chosen = selectedUnits.has(u);
+    // (Facing away from us the box itself hides it.)
+    return { y: m.box.y + (n < -.35 ? -2 : 3), draw: () => {
+      ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#1d1712'; ctx.lineWidth = Math.max(1.4, 1.7 * z()); ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + c * l, Y + n * l * SQ); ctx.stroke();
+      if (chosen) { ctx.strokeStyle = '#f3d06a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx(m.box.x), gy(m.box.x, m.box.y) - up, 1.05 * PPM * z(), 1.05 * PPM * z() * SQ, 0, 0, 7); ctx.stroke(); }
+      ctx.restore();
+    } };
+  }
+  // The near parapet and the roof of a look-out come over the men on it.
+  const lookoutFronts = new WeakMap();
+  function lookoutFront(s) {
+    let f = lookoutFronts.get(s); if (!f) lookoutFronts.set(s, f = { type: 'lookoutfront', id: s.id, x: s.x, y: s.y, angle: 0, length: s.length, side: s.side, over: s.y + 2.5, complete: true });
+    return f;
+  }
   function fieldworkDrawable(s) {
     const X = sx(s.x), Y = gy(s.x, s.y), art = global.__FIELDWORKS_ART_V1__;
     if (!art || X < -60 || X > innerWidth + 60 || Y < -60 || Y > innerHeight + 100) return null;
@@ -3515,7 +3534,7 @@
     if (s.type === 'forttower' && s.firedAt) towerSmoke({ ...s, w: s.length, h: s.length }, null, 3.4 / 6.3 * PPM * z() / SPRITE_PPM);
     // A deck lies under everyone who stands on it.
     const key = s.depth ? s.y - (Math.abs(Math.cos(s.angle)) * s.depth + Math.abs(Math.sin(s.angle)) * s.length) / 2 + 1 : s.over ?? s.y;
-    return { gpu: true, y: key, draw: () => { if (art.draw(drawScenery, s, artView()) && s.type !== 'pier' && s.type !== 'platform' && s.type !== 'ditchbridge') view.stats.fieldworks++; } };
+    return { gpu: true, y: key, draw: () => { if (art.draw(drawScenery, s, artView()) && s.type !== 'pier' && s.type !== 'platform' && s.type !== 'ditchbridge' && s.type !== 'lookoutfront') view.stats.fieldworks++; } };
   }
   // Gabions (wicker baskets of earth) in a row along the inside of the
   // parapet, gaps between them for the muskets; on a parapet running across

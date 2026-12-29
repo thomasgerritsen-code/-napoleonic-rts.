@@ -11,6 +11,7 @@
   const P = root.__FORT_POSTS_V1__; if (!P || root.__FORT_REACH_V1__) return;
   const factor = u => {
     if (u.type !== 'infantry' && u.type !== 'artillery') return 1;
+    const nest = u.nestUp && root.__SNIPER_NEST_V1__?.range(u); if (nest) return nest;
     const d = P.standing(u.x, u.y); return d && d.side === u.side ? (u.loose ? Math.min(1.15, P.kindOf(d).range) : P.kindOf(d).range) || 1 : 1;
   };
   const baseUnit = updateUnit;

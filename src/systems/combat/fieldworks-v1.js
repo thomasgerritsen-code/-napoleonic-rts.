@@ -20,12 +20,12 @@
   const works = [];
   const stats = { placed: 0, gates: 0, covered: 0, climbing: 0, chargesBroken: 0, shellHits: 0, ruined: 0, repairs: 0 };
   // The builders' own code reads a site's label here.
-  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch, fieldabatis: cfg.obstacles.abatis, fieldcheval: cfg.obstacles.cheval, fieldmagazine: cfg.yard.magazine, fieldpost: cfg.yard.post, fieldbarricade: cfg.barricade, fieldearth: cfg.earth, fieldladder: cfg.storm.ladder, fieldfascine: cfg.storm.fascine };
+  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch, fieldabatis: cfg.obstacles.abatis, fieldcheval: cfg.obstacles.cheval, fieldmagazine: cfg.yard.magazine, fieldpost: cfg.yard.post, fieldbarricade: cfg.barricade, fieldearth: cfg.earth, fieldladder: cfg.storm.ladder, fieldfascine: cfg.storm.fascine, fieldlookout: cfg.nests.lookout, fieldguerite: cfg.nests.guerite };
   for (const [type, k] of Object.entries(KINDS)) BUILDINGS[type] = { w: 32, h: 32, hp: k.hp, label: k.label, cost: { ...k.cost } };
   const kindOf = s => s.palisade ? cfg.palisade : KINDS[s.type];
   // A walkway or the buildings of the yard lie behind the wall, a ditch and obstacles before it: none is part of its line.
-  const LOOSE = new Set(['fieldwalk', 'fieldditch', 'fieldabatis', 'fieldcheval', 'fieldmagazine', 'fieldpost', 'fieldbarricade', 'fieldladder', 'fieldfascine']);
-  const barrier = s => !LOOSE.has(s.type), round = s => s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost';
+  const LOOSE = new Set(['fieldwalk', 'fieldditch', 'fieldabatis', 'fieldcheval', 'fieldmagazine', 'fieldpost', 'fieldbarricade', 'fieldladder', 'fieldfascine', 'fieldlookout', 'fieldguerite']);
+  const barrier = s => !LOOSE.has(s.type), round = s => s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost' || s.type === 'fieldlookout' || s.type === 'fieldguerite';
   // Filled in by fort-posts-v1: is this man up on a walkway or platform of his own?
   // By fort-storm-v1: the pace of an enemy who has a ladder here, or 0.
   const ext = { raised: () => false, holds: () => false, ladder: () => 0, aside: null };

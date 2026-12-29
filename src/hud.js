@@ -287,9 +287,10 @@
         const inf = group.filter(u => u.type === 'infantry').length;
         const off = group.filter(u => u.type === 'officer').length;
         const drum = group.filter(u => u.type === 'drummer').length;
-        setHudText(selectionTitleEl, group.length === 1 ? TYPES[group[0].type].label : `${group.length} eenheden`);
+        setHudText(selectionTitleEl, group.length === 1 ? group[0].loose && window.__TROOPS_V1__?.kinds[group[0].troop]?.label || TYPES[group[0].type].label : `${group.length} eenheden`);
         setSelectionDetails(workers
           ? `${workers} boeren · ${hudTouchScreenV1() ? 'tik op een grondstof' : 'rechtsklik op grondstof'} om te verzamelen`
+          : group.every(u => u.loose) ? 'Tik een vijand aan om te besluipen, of een toren om erin te klimmen'
           : `Losse troepen · musketiers ${inf} · officier ${off} · drummer ${drum}`);
       }
     } else {

@@ -25,11 +25,13 @@
     let n = 0, all = 0; for (const u of selectedUnits) if (!u.dead && (u.type === 'infantry' || u.type === 'artillery')) { all++; if (up(u)) n++; } return n > all / 2;
   }
   function show() {
-    const k = kindOf(), high = !!k && onWall(), id = k && k.key + k.side + (high ? '^' : ''); if (id === shown) return;
+    const k = kindOf(), nest = !!k && [...selectedUnits].some(u => u.nestUp && !u.dead), high = !!k && !nest && onWall(), id = k && k.key + k.side + (nest ? '*' : high ? '^' : ''); if (id === shown) return;
     shown = id; clearTimeout(timer); card.classList.remove('gone');
     const t = k && textOf(k.key, k.side); card.hidden = !t; if (!t) return;
     title.textContent = cap(t.label); pro.textContent = cap(t.pro) + '.'; con.textContent = cap(t.con) + '.';
-    post.hidden = !high; if (high) { const w = cfg.fieldworks, b = document.createElement('b'), more = n => Math.round((n - 1) * 100) + '%'; b.textContent = 'Op de wal'; post.replaceChildren(b, ` schiet ${more((k.key === 'artillery' ? w.battery : w.walk).range)} verder · treft ${more(w.watch.down)} harder · vangt ${Math.round((1 - w.coverRaised.damage) * 100)}% van de schade op`); }
+    post.hidden = !high && !nest;
+    if (nest) { const b = document.createElement('b'); b.textContent = 'In de toren'; post.replaceChildren(b, ` schiet ${Math.round((cfg.fieldworks.nests.range - 1) * 100)}% verder · ziet verder · moeilijk te zien en te raken`); }
+    if (high) { const w = cfg.fieldworks, b = document.createElement('b'), more = n => Math.round((n - 1) * 100) + '%'; b.textContent = 'Op de wal'; post.replaceChildren(b, ` schiet ${more((k.key === 'artillery' ? w.battery : w.walk).range)} verder · treft ${more(w.watch.down)} harder · vangt ${Math.round((1 - w.coverRaised.damage) * 100)}% van de schade op`); }
     for (const [p, word, list] of [[good, 'Op zijn best', traits[k.key]?.good], [bad, 'Pas op voor', traits[k.key]?.bad]]) {
       p.hidden = !list; const b = document.createElement('b'); b.textContent = word; p.replaceChildren(b, ' ' + (list || []).join(' · '));
     }
