@@ -167,6 +167,12 @@
     <p class="note"></p><button type="button" data-do="employ"></button>`;
   const idleChip = document.createElement('button'); idleChip.id = 'idleWorkers'; idleChip.type = 'button'; idleChip.hidden = true;
   document.body.append(panel, idleChip);
+  // Clear of the top bar, which takes two lines on a small laptop, and beside the help panel.
+  const help = document.querySelector('.hud.help'), topbar = bar.closest('.topbar'), place = (k, v) => document.documentElement.style.setProperty(k, Math.round(v) + 'px');
+  if (root.ResizeObserver) {
+    const seen = new ResizeObserver(() => { const h = help?.getBoundingClientRect(); place('--topbar-end', topbar.getBoundingClientRect().bottom); place('--help-end', h?.width ? h.right : 2); });
+    seen.observe(topbar); if (help) seen.observe(help);
+  }
   bar.tabIndex = 0; bar.setAttribute('role', 'button'); bar.setAttribute('aria-expanded', 'false'); bar.title = 'Huishouding: opbrengst en verdeling van de boeren';
   const toggle = on => { panel.hidden = !on; bar.setAttribute('aria-expanded', String(on)); draw(); };
   bar.addEventListener('click', () => toggle(panel.hidden));
