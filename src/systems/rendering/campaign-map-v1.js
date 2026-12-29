@@ -68,10 +68,18 @@
         g.fillStyle = 'rgba(58,62,30,.5)'; g.beginPath(); g.arc(px + r * .32, py - r * .8, r * .55, 0, 7); g.fill();
       }
     }
+    // The sea: everything outside the shores in blue, the coast inked, water lines following it.
+    if (data.sea) {
+      const f = v.frame(0), coast = new Path2D(), trace = p => { p.shore.forEach((q, i) => { const [x, y] = v.at(q[0], q[1]); if (i) coast.lineTo(x, y); else coast.moveTo(x, y); }); coast.closePath(); };
+      data.sea.islands.forEach(trace); const sea = new Path2D(coast); sea.rect(f[0], f[1], f[2] - f[0], f[3] - f[1]);
+      g.fillStyle = '#a9bdb5'; g.fill(sea, 'evenodd'); g.save(); g.clip(sea, 'evenodd');
+      [[150, .16], [100, .24], [58, .34], [26, .5]].forEach(([w, a]) => { g.strokeStyle = `rgba(86,118,126,${a * .35})`; g.lineWidth = w * 2 * k; g.stroke(coast); g.strokeStyle = `rgba(75,54,34,${a})`; g.globalCompositeOperation = 'source-over'; });
+      g.restore(); g.strokeStyle = INK; g.lineWidth = Math.max(.9, 6 * k); g.stroke(coast);
+    }
     // The river: a blue wash between two inked banks, water lines along them.
     const river = data.river.points.filter((_, i, a) => i % 4 === 0 || i === a.length - 1), rw = data.river.width * 1.5;
     const stream = (width, style) => { g.strokeStyle = style; g.lineWidth = width * k; g.beginPath(); curve(river); g.stroke(); };
-    g.lineCap = 'butt'; stream(rw * 1.75, 'rgba(116,146,150,.20)'); stream(rw + 9, INK); stream(rw, '#a9bdb5'); stream(rw * .62, '#9db4b0'); stream(rw * .56, '#a9bdb5'); g.lineCap = 'round';
+    g.lineCap = 'butt'; if (!data.sea) { stream(rw * 1.75, 'rgba(116,146,150,.20)'); stream(rw + 9, INK); stream(rw, '#a9bdb5'); stream(rw * .62, '#9db4b0'); stream(rw * .56, '#a9bdb5'); } g.lineCap = 'round';
     // Roads: two lines with paper between; tracks as dashes.
     const roads = [...data.roads].sort((a, b) => (a.cls === 'chaussee') - (b.cls === 'chaussee')), wide = r => (r.cls === 'chaussee' ? 34 : 22) * k;
     const road = (r, width, style, dash) => { g.setLineDash(dash || []); g.strokeStyle = style; g.lineWidth = width; g.beginPath(); curve(r.points); g.stroke(); g.setLineDash([]); };
@@ -104,8 +112,9 @@
       for (const p of data.villages) { const [x, y] = v.at(p.x, p.y); place(p.name, x, y - 150 * k, 62 * k); }
       const names = ['Bois du Moulin', 'Bois de la Rivière', 'Bois St.-Jean', 'Le Grand Bois', 'Bois des Loups'];
       data.woods.forEach((w, i) => { const [x, y] = v.at(w.x + w.w / 2, w.y + w.h / 2); place(names[i % names.length], x, y, 54 * k, 'italic', 5 * k); });
-      const mid = river[Math.floor(river.length * .72)], next = river[Math.floor(river.length * .72) + 4], a = v.at(mid[0], mid[1]), b = v.at(next[0], next[1]);
-      write('La Rivière', a[0] - 85 * k, a[1], 56 * k, 'italic', 9 * k, Math.atan2(b[1] - a[1], b[0] - a[0]));
+      if (data.sea) for (const [x, y] of [[3130, 1500], [4900, 3560]]) { const [px, py] = v.at(x, y); place('La Manche', px, py, 74 * k, 'italic', 12 * k); }
+      if (!data.sea) { const mid = river[Math.floor(river.length * .72)], next = river[Math.floor(river.length * .72) + 4], a = v.at(mid[0], mid[1]), b = v.at(next[0], next[1]);
+      write('La Rivière', a[0] - 85 * k, a[1], 56 * k, 'italic', 9 * k, Math.atan2(b[1] - a[1], b[0] - a[0])); }
       rose(g, ...v.at(world.w - 640, 760), 230 * k);
       cartouche(g, ...v.at(world.w - 1260, world.h - 640), 560 * k, k);
     }

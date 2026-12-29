@@ -29,16 +29,19 @@
   function home(x, y) {
     const houses = (root.VILLAGE_SCENERY_V4 || root.__VILLAGE_SCENERY_V4_DATA__ || []).flatMap(v => v.houses || []);
     let best = null, bd = Infinity;
-    for (const h of houses) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+    const isle = root.__SEA_V1__?.islandAt;
+    // Nobody runs home over the water.
+    for (const h of houses) { if (isle && isle(h.x, h.y) !== isle(x, y)) continue; const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
     return best && { x: best.x, y: best.y + (best.h || 30) * 0.8 };
   }
   function build() {
     built = true; groups.length = items.length = 0; seed = 1809;
-    land.pastures.forEach(([x, y, r], n) => {
+    land.pastures.forEach(([x, y, wide], n) => {
+      const sea = root.__SEA_V1__, r = sea ? Math.min(wide, sea.inland(x, y)) : wide;      // on an island the flock keeps off the beach
       const sheep = n % 2 === 0, g = { kind: sheep ? 'flock' : 'herd', x, y, r: Math.min(r * 0.72, sheep ? 105 : 130), animals: [], home: home(x, y), scared: -1e9 };
       const count = sheep ? 9 + Math.floor(rnd() * 5) : 4 + Math.floor(rnd() * 3), c = place({ x, y, r: g.r * 0.35 });
       for (let i = 0; i < count; i++) {
-        const spread = sheep ? 62 : 85;
+        const spread = Math.min(sheep ? 62 : 85, r * .55);
         add(g, sheep ? (rnd() < 0.12 ? 'sheep2' : 'sheep') : (rnd() < 0.38 ? 'cow2' : 'cow'), place({ ...c, r: spread }));
       }
       // The flock moves on round its middle; the herdsman stands a little off.

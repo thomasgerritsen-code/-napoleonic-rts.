@@ -195,6 +195,20 @@
     "y": 92
    },
    "w": 235
+  },
+  "harbour": {
+   "footprint": {
+    "d": 11.21,
+    "w": 12.74
+   },
+   "h": 375,
+   "heightM": 4.71,
+   "image": "harbour.webp",
+   "pivot": {
+    "x": 290,
+    "y": 210
+   },
+   "w": 647
   }
  },
  "pxPerM": 41.2903,

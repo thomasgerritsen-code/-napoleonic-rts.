@@ -13,10 +13,11 @@ const { chromium } = require('playwright');
     const pt = p => [Math.round(p.x), Math.round(p.y)], M = window.__BATTLE_MAP__;
     if (!M) throw Error('no such map');
     const villages = window.VILLAGE_SCENERY_V4;
-    return { map: M.id, rocky: !!M.rocky, world: { w: WORLD.width, h: WORLD.height },
+    return { map: M.id, rocky: !!M.rocky, ...(M.seed ? { seed: M.seed } : {}), world: { w: WORLD.width, h: WORLD.height },
       roads: NRTS_ROAD_NETWORK_V7.map(r => ({ cls: r.roadClass, width: r.width, points: r.points.map(pt) })),
+      ...(window.__SEA_V1__ ? { sea: { islands: window.__SEA_V1__.islands } } : {}),
       river: { width: RIVER_VISUAL_WIDTH_V067, points: RIVER_SMOOTH_POINTS_V296.map(pt) },
-      bridges: WATER_CROSSINGS_V067.map(({ id, material, x, y, angle, length, width }) => ({ id, material, x, y, angle, length, width })),
+      bridges: window.__SEA_V1__ ? [] : WATER_CROSSINGS_V067.map(({ id, material, x, y, angle, length, width }) => ({ id, material, x, y, angle, length, width })),
       woods: TERRAIN_WOODS, hills: TERRAIN_HILLS,
       houses: villages.flatMap(v => v.houses.map(h => ({ kind: h.kind, x: h.x, y: h.y, w: h.w, h: h.h, angle: h.angle, ax: h.accessX ?? h.ax ?? null, ay: h.accessY ?? h.ay ?? null }))),
       villages: villages.map(v => ({ name: v.name, x: v.x, y: v.y, archetype: v.archetype })), sample: villages[0].houses[0] };

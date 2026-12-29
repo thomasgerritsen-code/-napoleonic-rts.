@@ -3,7 +3,7 @@
 // regiment draws up on dry ground along the bank: on the side that was pointed at, and for
 // a spot in mid-stream on the side where it stands. (It wavered between bank and bridge.)
 (function installBankOrdersV1(root) {
-  if (!root.NRTS_CONFIG?.fieldworks) return;                       // the open map only
+  if (!root.NRTS_CONFIG?.fieldworks || root.__SEA_V1__) return;    // the open map with its river only
   if (document.readyState !== 'complete') { addEventListener('load', () => installBankOrdersV1(root), { once: true }); return; }
   if (root.__BANK_ORDERS_V1__ || typeof orderGroupPathV06 !== 'function' || typeof riverCurveXAtYV296 !== 'function') return;
   const ROOM = 70, stats = { moved: 0 };

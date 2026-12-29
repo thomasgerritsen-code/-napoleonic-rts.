@@ -4,7 +4,7 @@
 // by the bridges again and whoever stands on it walks off. Then it breaks, and the water is a
 // barrier as before. Nothing is ever built on the ice, and a regiment does not draw up on it.
 (function installRiverIce(root) {
-  if (!root.NRTS_CONFIG?.seasons || root.__RIVER_ICE_V1__ || !root.__SEASONS_V1__ || typeof waterAtV067 !== 'function') return;
+  if (!root.NRTS_CONFIG?.seasons || root.__SEA_V1__ || root.__RIVER_ICE_V1__ || !root.__SEASONS_V1__ || typeof waterAtV067 !== 'function') return;
   const BEARS = .75, CRACKS = .92, stats = { closed: 0, cracked: 0, broke: 0, rerouted: 0, walkedOff: 0 };
   let building = 0, leaving = false, at = -1, bearing = false, sound = false, was = 'open';
   function look() {

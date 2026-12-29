@@ -55,6 +55,7 @@
     g.drawImage(base, 0, 0); g.drawImage(country(), 0, 0);
     const shown = q => !q.dead && (q.side !== 'britain' || isVisibleToFrance(q));
     for (const u of units) if (shown(u)) { const p = miniPoint(u.x, u.y); g.fillStyle = u.side === 'france' ? '#1f4fc0' : '#d3281c'; g.fillRect(p.x - 1.2 * m, p.y - 1.2 * m, 2.4 * m, 2.4 * m); }
+    for (const s of root.__SHIPS_V1__?.ships() || []) if (shown(s)) { const p = miniPoint(s.x, s.y); g.beginPath(); g.moveTo(p.x - 4 * m, p.y + 2 * m); g.lineTo(p.x + 4 * m, p.y + 2 * m); g.lineTo(p.x, p.y - 5 * m); g.closePath(); g.fillStyle = s.side === 'france' ? '#4f86f0' : '#ef5a48'; g.strokeStyle = '#1b130b'; g.lineWidth = m; g.fill(); g.stroke(); }
     for (const b of buildings) if (shown(b)) { const p = miniPoint(b.x, b.y); mark(p.x, p.y, 2.6 * m, b.side === 'france' ? '#4f86f0' : '#ef5a48'); }
     for (const q of root.__TERRITORIES__?.state?.().points || []) {
       const p = miniPoint(q.x, q.y); g.fillStyle = q.owner === 'france' ? '#4f86f0' : q.owner === 'britain' ? '#ef5a48' : '#f3dc92'; g.strokeStyle = '#1b130b'; g.lineWidth = 1.2 * m;

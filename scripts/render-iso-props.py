@@ -966,6 +966,34 @@ def build_fishery(root):
             part("ball", (0.09, 1.7, 0.6, 0.6), (x + rng.uniform(-0.14, 0.14), y + rng.uniform(-0.12, 0.12), 0.36), M("#b3bec1", "plain", 0.3, metal=0.4), root, name="fish", segments=8)
 
 
+def build_harbour(root):
+    """The harbour: a boarded sail loft on a stone quay, a crane over the edge, spars, coils, casks and an anchor."""
+    kit.yard(root, 4.6, 3.4, (0, 0), "#8a7a5a")
+    stone, dark, rope = M("#9a9282", "wall", 0.9), M("#4b3a2a", "bark", 0.9), M("#b49a66", "straw", 0.9)
+    part("box", (8.4, 5.4, 0.4), (0, 0.1, 0.2), stone, root, name="quay")
+    shed = empty("shed", root, (-0.9, 1.0, 0.4))
+    house(shed, 5.0, 2.9, 2.5, "#7c6a52", "#5d6670", roof_pat="slate", roof_h=1.5, wall_pat="planks", overhang=0.3)
+    door(shed, -0.3, -1.46, 1.5, 1.9, color="#36566a")
+    windows(shed, 5.0, 2.9, [1.2], 2, frame="#e9e4d6")
+    # The crane: post, jib and stay, a crate on the hook.
+    part("cyl", (0.15, 4.2, 0.12), (2.9, -1.4, 2.4), dark, root, name="crane", segments=10)
+    part("cyl", (0.1, 3.4), (3.9, -1.9, 3.9), dark, root, rot=(26, 62, 0), name="jib", segments=8)
+    part("cyl", (0.02, 1.9), (5.0, -2.5, 3.6), rope, root, name="fall", segments=5)
+    part("box", (0.75, 0.75, 0.65), (5.0, -2.5, 2.4), M("#9a7a4c", "planks"), root, name="crate")
+    for i, y in enumerate((-2.1, -1.85, -1.6)):                    # spars waiting for a mast
+        part("cyl", (0.12, 4.6 - i * 0.5, 0.07), (-1.4, y, 0.55 + 0.06 * i), M("#a98a5a", "bark"), root, rot=(0, 90, 0), name="spar", segments=8)
+    for x, y in ((1.7, -2.0), (2.1, -1.5)):
+        for j in range(3):
+            part("cyl", (0.38 - j * 0.03, 0.11), (x, y, 0.46 + j * 0.11), rope, root, name="coil", segments=16)
+    for x, y in ((2.7, 0.9), (3.3, 0.7), (3.0, 1.4), (3.6, 1.3)):
+        clutter(root, x, y, "barrel")
+    part("cyl", (0.07, 1.7), (3.6, -0.4, 0.95), M("#2a2b2d", "plain", 0.6, metal=0.6), root, rot=(0, 28, 0), name="shank", segments=8)
+    for s in (-1, 1):
+        part("box", (0.1, 0.75, 0.1), (3.2, -0.4 + s * 0.35, 0.5), M("#2a2b2d", "plain", 0.6, metal=0.6), root, rot=(s * 30, 0, 0), name="fluke")
+    part("cyl", (0.06, 3.4), (-3.7, -2.0, 2.0), dark, root, name="lamp", segments=8)
+    part("box", (0.3, 0.3, 0.42), (-3.7, -2.0, 3.8), M("#e6c46a", "plain", 0.4), root, name="lantern")
+
+
 def build_ranch(root):
     """The cattle farm: a long byre under red tiles with a wide door, a hay loft, a fenced yard with a trough, churns and a dung heap."""
     kit.yard(root, 6.0, 4.2, (0, 0), "#77623f")
@@ -1177,7 +1205,7 @@ BUILDERS = {
     "smithy_fr": lambda r: build_smithy(r, "fr"),
     "smithy_br": lambda r: build_smithy(r, "br"),
     # The trades of the villages (village-trades-v1), kept in their own folder: --out .../iso/trades
-    "smithy": build_smithy, "woodpile": build_woodpile, "market": build_market, "lodge": build_lodge, "fishery": build_fishery, "ranch": build_ranch,
+    "smithy": build_smithy, "woodpile": build_woodpile, "market": build_market, "lodge": build_lodge, "fishery": build_fishery, "harbour": build_harbour, "ranch": build_ranch,
     "camp_fr": lambda r: build_camp(r, "fr"), "camp_br": lambda r: build_camp(r, "br"),
     **{f"windmill{i}": (lambda r, i=i: build_windmill(r, turn=5 + i * 15)) for i in range(6)},
     "telegraph_fr": lambda r: build_telegraph(r, "fr"),
@@ -1208,7 +1236,7 @@ def world_points():
 
 
 # Buildings turn to the camera at an angle so two facades and a gable show.
-YAW = {"smithy": 26, "woodpile": -24, "market": 22, "lodge": 24, "fishery": -20, "ranch": 18, **{f"windmill{i}": 24 for i in range(6)}, "lumbercamp_fr": 28, "lumbercamp_br": -28, "sawmill_fr": 28, "sawmill_br": -28, "windmill_fr": 20, "windmill_br": -20, "smithy_fr": 26, "smithy_br": -26, "telegraph_fr": 24, "telegraph_br": -24, "headquarters_fr": 30, "headquarters_br": -30, "tower_fr": 20, "tower_br": -20, "hospital_fr": 24, "hospital_br": -24, "barracks_fr": 32, "barracks_br": -32, "farmhouse": -28, "barn": 30, "cottage": 38, "well": 20}
+YAW = {"smithy": 26, "woodpile": -24, "market": 22, "lodge": 24, "fishery": -20, "harbour": -22, "ranch": 18, **{f"windmill{i}": 24 for i in range(6)}, "lumbercamp_fr": 28, "lumbercamp_br": -28, "sawmill_fr": 28, "sawmill_br": -28, "windmill_fr": 20, "windmill_br": -20, "smithy_fr": 26, "smithy_br": -26, "telegraph_fr": 24, "telegraph_br": -24, "headquarters_fr": 30, "headquarters_br": -30, "tower_fr": 20, "tower_br": -20, "hospital_fr": 24, "hospital_br": -24, "barracks_fr": 32, "barracks_br": -32, "farmhouse": -28, "barn": 30, "cottage": 38, "well": 20}
 
 
 for _name, _yaw in iso_town_buildings.YAW.items():

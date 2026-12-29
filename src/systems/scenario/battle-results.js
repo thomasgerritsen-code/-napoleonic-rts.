@@ -6,7 +6,7 @@
   function reset(){model=root.NRTS_BATTLE_STATE.create({holdSeconds:0});model.observe(units,buildings,true);remote=null;shown=null;closeResult();renderProgress();}
   const state=()=>root.__ONLINE_MATCH_V1__?.active?(remote||model.state()):model.state();
   function finish(result){if(!result)return;gameOver=true;showBattleOutcome(result.winner==='draw'?'GELIJKSPEL':result.winner==='france'?'OVERWINNING!':'NEDERLAAG',explanation(result));renderResult(result,'france');}
-  checkVictory=function checkBattleVictory(){if(root.__ONLINE_MATCH_V1__?.active)return;if(gameOver)return;finish(model.elimination(units,buildings,elapsed,root.__TERRITORIES__?.state()));};
+  checkVictory=function checkBattleVictory(){if(root.__ONLINE_MATCH_V1__?.active)return;if(gameOver)return;const fleet=root.__SHIPS_V1__;finish(model.elimination(fleet?[...units,...fleet.aboard(),...fleet.drowned()]:units,buildings,elapsed,root.__TERRITORIES__?.state()));};
   const oldUpdate=update;
   update=function updateUntilBattleEnds(dt){if(gameOver)return;return oldUpdate(dt);};
   const oldReset=resetGame;
