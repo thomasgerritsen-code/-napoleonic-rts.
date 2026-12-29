@@ -103,7 +103,7 @@ De volgorde is die van de eigenaar (28 december).
 - [x] **Belegeringswerk:** Britse batterij achter schanskorven, loopgraaf die in stappen nadert
 - [x] **Versterkte hoeve:** een regiment bezet een dorpshuis en hakt er schietgaten in; kanonnen schieten het in brand
 - [x] **Tweede linie binnen het fort:** kazerne, gouverneurshuis, kapel, smederij en magazijn zijn te bezetten; een verdreven regiment trekt zich er vanzelf in terug, het Britse garnizoen ook
-- [ ] **Britten bezetten dorpshuizen**
+- [x] **Britten bezetten dorpshuizen:** een voorpost op de weg als er regimenten over zijn, en een achterhoede die een afgebroken golf dekt (nog open: tijdens een aanval grijpen ze geen huis vlak bij het gevecht)
 
 ## 5. Bronnen
 
