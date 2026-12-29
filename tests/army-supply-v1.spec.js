@@ -53,6 +53,7 @@ test('an unguarded cart is taken with its load; a guarded one is not', async ({ 
   const r = await page.evaluate(() => {
     tick(1.1); const c = carts('france')[0], put = () => Object.assign(c, { x: 3700, y: 2300, route: null });
     const foe = raise('britain', 3700, 2320), guard = createUnit('france', 'cavalry', 3690, 2300); empty(foe); foe.supply = 0; guard.hp = guard.maxHp = 1e6;
+    for (const u of [guard, ...regimentMembers(foe)]) u.reload = 99;   // no shots: a guard put to flight guards nothing
     put(); tick(1.1); const held = carts('france').includes(c); guard.dead = true; put(); tick(1.1); tick(1.1);
     const gone = !carts('france').includes(c), theirs = regimentMembers(foe).reduce((n, u) => n + (u.cartridges || 0), 0); for (const u of regimentMembers(foe)) u.dead = true; tick(C.replaceSeconds + 2);
     return { held, gone, theirs, back: carts('france').length };
