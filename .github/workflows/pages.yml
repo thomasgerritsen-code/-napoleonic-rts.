@@ -362,7 +362,7 @@ jobs:
     needs: [impact, fast, focused, health, movement, golden]
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -387,8 +387,25 @@ jobs:
           name: github-pages-${{ github.run_attempt }}
           path: .
 
+      # GitHub lists a new package only after a moment; deploying at once does not find it.
+      - name: Let the package appear
+        run: sleep 20
+
       - name: Deploy
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Wait before a second try
+        if: ${{ steps.deployment.outcome == 'failure' }}
+        run: sleep 90
+
+      # Fails the job when this one does not get through either.
+      - name: Deploy, second try
+        id: again
+        if: ${{ steps.deployment.outcome == 'failure' }}
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
