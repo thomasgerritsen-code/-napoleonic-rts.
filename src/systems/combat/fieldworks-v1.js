@@ -20,7 +20,7 @@
   const works = [];
   const stats = { placed: 0, gates: 0, covered: 0, climbing: 0, chargesBroken: 0, shellHits: 0, ruined: 0, repairs: 0 };
   // The builders' own code reads a site's label here.
-  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch, fieldabatis: cfg.obstacles.abatis, fieldcheval: cfg.obstacles.cheval, fieldmagazine: cfg.yard.magazine, fieldpost: cfg.yard.post, fieldbarricade: cfg.barricade, fieldladder: cfg.storm.ladder, fieldfascine: cfg.storm.fascine };
+  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch, fieldabatis: cfg.obstacles.abatis, fieldcheval: cfg.obstacles.cheval, fieldmagazine: cfg.yard.magazine, fieldpost: cfg.yard.post, fieldbarricade: cfg.barricade, fieldearth: cfg.earth, fieldladder: cfg.storm.ladder, fieldfascine: cfg.storm.fascine };
   for (const [type, k] of Object.entries(KINDS)) BUILDINGS[type] = { w: 32, h: 32, hp: k.hp, label: k.label, cost: { ...k.cost } };
   const kindOf = s => s.palisade ? cfg.palisade : KINDS[s.type];
   // A walkway or the buildings of the yard lie behind the wall, a ditch and obstacles before it: none is part of its line.
@@ -194,7 +194,7 @@
     const s = workAt(u.x, u.y);
     if (!s || (s.type === 'fieldgate' && s.side === u.side)) return r;
     const heavy = u.type === 'cavalry' || u.type === 'artillery' || u.troop === 'mounted';
-    const step = Math.hypot(u.x - px, u.y - py), pace = heavy ? cfg.pace.heavy : s.side === u.side ? cfg.pace.own : ext.ladder(u) || cfg.pace.enemy;
+    const step = Math.hypot(u.x - px, u.y - py), pace = heavy ? cfg.pace.heavy : s.side === u.side ? cfg.pace.own : kindOf(s).climb || ext.ladder(u) || cfg.pace.enemy;
     u.x = px + (u.x - px) * pace; u.y = py + (u.y - py) * pace;
     if (ext.aside && !heavy && s.side !== u.side) ext.aside(u, step);
     stats.climbing++;
@@ -236,7 +236,7 @@
       const top = workAt(victim.x, victim.y);
       if (top && top.side !== victim.side) damage *= cfg.exposed;
       const wall = top && top.side !== victim.side ? null : coverFor(victim);
-      if (wall) { const c = ext.raised(victim) ? cfg.coverRaised : wall.palisade ? cfg.palisade.cover : wall.type === 'fieldbarricade' ? cfg.barricade.cover : wall.type === 'fieldwall' && cfg.strength.wall[wall.level]?.cover || cfg.cover; stats.covered++; damage *= c.damage; shock *= c.shock; }
+      if (wall) { const c = ext.raised(victim) ? cfg.coverRaised : kindOf(wall).cover || wall.type === 'fieldwall' && cfg.strength.wall[wall.level]?.cover || cfg.cover; stats.covered++; damage *= c.damage; shock *= c.shock; }
     }
     return baseDamage(victim, damage, shock);
   };
@@ -255,7 +255,7 @@
       const bx = tx - (tx - x0) / d * cfg.coverDepth, by = ty - (ty - y0) / d * cfg.coverDepth;
       const hit = works.filter(s => s.side !== p.side && !s.ruin && s.type !== 'fieldditch' && (distanceTo(s, tx, ty) < (kindOf(s).shell || cfg.shellReach) || crosses(s, bx, by, tx, ty)))
         .sort((s, q) => distanceTo(s, tx, ty) + (barrier(s) ? 0 : 30) - distanceTo(q, tx, ty) - (barrier(q) ? 0 : 30))[0];
-      if (hit) { stats.shellHits++; batter(hit, cfg.shellDamage * heavy); }
+      if (hit) { stats.shellHits++; batter(hit, cfg.shellDamage * heavy * (kindOf(hit).soak || 1)); }
     }
     return r;
   };
@@ -305,7 +305,7 @@
     else { buildWall(a, b); buildHintEl.textContent = modeHint(); }
   }, true);
   // ---- in an online match the server builds; what goes there is tool and line ----
-  const REPEATS = new Set(['wall', 'palisade', 'walk', 'ditch', 'abatis', 'cheval', 'strengthen']);
+  const REPEATS = new Set(['wall', 'palisade', 'earthwork', 'walk', 'ditch', 'abatis', 'cheval', 'strengthen']);
   function send(tool, a, b) { return root.__ONLINE_MATCH_V1__.send({ type: 'fieldwork', unitIds: chosenWorkers().map(u => u.id), buildingId: null, data: { tool, ax: a.x, ay: a.y, bx: b.x, by: b.y } }); }
   function sendPlan(a, b, plan) {
     const problem = mode === 'gate' ? !plan?.gate && 'wijs een stuk muur aan' : plan?.problem;

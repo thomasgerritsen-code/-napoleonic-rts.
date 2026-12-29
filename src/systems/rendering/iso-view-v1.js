@@ -2810,7 +2810,7 @@
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
       const art = global.__FIELDWORKS_ART_V1__, seen = [];
       art?.load(ASSETS + 'iso/fieldworks/', loadImage);
-      for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch' && (!s.fortress || s.slice === undefined && s.type !== 'fieldwalk')), ...(ditchRuns.length ? ditch.bridges().filter(b => !b.fortress) : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_POSTS_V1__?.platforms() || []).filter(p => !p.battery.fortress), ...(global.__FORT_STORM_V1__?.loads() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); if (s.type !== 'stormload' && s.type !== 'fieldladder' && s.type !== 'fieldfascine') seen.push(s); } }
+      for (const s of [...global.__FIELDWORKS_V1__.works().filter(s => s.type !== 'fieldditch' && (!s.fortress || s.slice === undefined && s.type !== 'fieldwalk')), ...(ditchRuns.length ? ditch.bridges().filter(b => !b.fortress) : []), ...global.__FIELDWORKS_V1__.corners(), ...(global.__FORT_EARTH_V1__?.corners() || []), ...(global.__FORT_POSTS_V1__?.platforms() || []).filter(p => !p.battery.fortress), ...(global.__FORT_STORM_V1__?.loads() || [])]) { const d = fieldworkDrawable(s); if (d) { list.push(d); if (s.type !== 'stormload' && s.type !== 'fieldladder' && s.type !== 'fieldfascine' && s.type !== 'earthcorner') seen.push(s); } }
       art?.shadows(ctx, seen, artView());
       for (const f of forts) list.push(...global.__FORTRESS_ART_V1__.parts(f, artView(), drawScenery, global.__FORTRESS_V1__.gate, innerWidth, innerHeight));
     }

@@ -22,7 +22,7 @@
   const across = (s, p) => (p.y - s.y) * Math.cos(s.angle) - (p.x - s.x) * Math.sin(s.angle);
   const along = (s, p) => (p.x - s.x) * Math.cos(s.angle) + (p.y - s.y) * Math.sin(s.angle);
   const ditches = () => F.works().filter(s => s.type === 'fieldditch');
-  const lined = s => F.barrier(s) && s.type !== 'forttower';
+  const lined = s => F.barrier(s) && s.type !== 'forttower' && s.type !== 'fieldearth';
 
   // ---- where it is to be dug ----
   // The walls joined to `first`, each with the side its ditch lies on.

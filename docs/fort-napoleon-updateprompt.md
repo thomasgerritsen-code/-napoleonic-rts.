@@ -99,7 +99,7 @@ De volgorde is die van de eigenaar (28 december).
 - [x] **Echte vesting:** gebastioneerd fort uit één stuk, met kazematten, gracht, glacis en binnenplaats, in beide scenario's
 - [x] **Bres verdedigen:** boeren en soldaten versperren de bres; reserve sluit er vanzelf achter aan (nog open: het Britse garnizoen doet dit nog niet, en online versperren alleen boeren)
 - [x] **Bestorming:** ladders en takkenbossen voor de Britten, vrijwilligers voorop
-- [ ] **Aarden veldwerk:** goedkope borstwering met vuurtrede en schanskorven; redoute en flèche als kant-en-klaar ontwerp
+- [x] **Aarden veldwerk:** goedkope borstwering met vuurtrede en schanskorven; redoute en flèche als kant-en-klaar ontwerp
 - [ ] **Belegeringswerk:** Britse batterij achter schanskorven, loopgraaf die in stappen nadert
 - [ ] **Versterkte hoeve** met schietgaten, tweede linie binnen het fort
 
