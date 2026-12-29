@@ -26,7 +26,7 @@ test('peasants build a walkway, a tower and a gun platform from the menu', async
     const wood = economies.france.wood, inside = { x: X, y: Y - 85 };
     const walks = P.buildWalk(inside, inside, w), again = P.buildWalk(inside, inside, w), tower = P.buildTower({ x: X + 170, y: Y - 110 }, w), close = P.buildTower({ x: X + 150, y: Y - 120 }, w);
     const battery = P.buildBattery({ x: X + 150, y: Y + 30 }, w), paid = wood - economies.france.wood;
-    run(150, () => F.works().every(s => s.complete));
+    run(150, () => F.works().every(s => s.complete));  run(1);   // and a moment to lay down the tools
     return { walks, again, close, tower: [tower.x, tower.y], inner: P.decks().map(d => Math.round(d.y) > Y - 120 && d.x < X + 180), paid, done: F.works().every(s => s.complete && s.hp === s.maxHp), idle: w.every(u => u.task !== 'build'), battery: !!battery };
   });
   expect(r.walks).toBe(12); expect(r.again).toBe(0); expect(r.close).toBe(null); expect(Math.hypot(r.tower[0] - 1180, r.tower[1] - 1210)).toBeLessThan(3); expect(r.battery).toBe(true);
