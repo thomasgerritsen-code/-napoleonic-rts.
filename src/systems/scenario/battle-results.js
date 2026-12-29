@@ -3,7 +3,7 @@
   if(!root.NRTS_CONFIG?.territories||root.__BATTLE__)return;
   if(document.readyState!=='complete'){addEventListener('load',()=>installBattleResults(root),{once:true});return;}
   let model,remote=null,shown=null,renderProgress=()=>{},closeResult=()=>{},renderRematch=()=>{};
-  function reset(){model=root.NRTS_BATTLE_STATE.create({holdSeconds:120});model.observe(units,buildings,true);remote=null;shown=null;closeResult();renderProgress();}
+  function reset(){model=root.NRTS_BATTLE_STATE.create({holdSeconds:0});model.observe(units,buildings,true);remote=null;shown=null;closeResult();renderProgress();}
   const state=()=>root.__ONLINE_MATCH_V1__?.active?(remote||model.state()):model.state();
   function finish(result){if(!result)return;gameOver=true;showBattleOutcome(result.winner==='draw'?'GELIJKSPEL':result.winner==='france'?'OVERWINNING!':'NEDERLAAG',explanation(result));renderResult(result,'france');}
   checkVictory=function checkBattleVictory(){if(root.__ONLINE_MATCH_V1__?.active)return;if(gameOver)return;finish(model.elimination(units,buildings,elapsed,root.__TERRITORIES__?.state()));};
@@ -11,9 +11,14 @@
   update=function updateUntilBattleEnds(dt){if(gameOver)return;return oldUpdate(dt);};
   const oldReset=resetGame;
   resetGame=function resetGameWithBattleResults(...args){const value=oldReset.apply(this,args);reset();return value;};
-  root.__BATTLE__=Object.freeze({state,resetRemote(){remote=null;shown=null;closeResult();renderProgress();},lobby(){renderRematch();},territoryStep(dt,territories){if(gameOver||root.__ONLINE_MATCH_V1__?.active)return;finish(model.territoryStep(dt,territories,elapsed));renderProgress();},receive(value,side){if(!value)return;remote=value;renderProgress();if(value.result)renderResult(value.result,side);}});
+  root.__BATTLE__=Object.freeze({state,hunted:e=>hunted(e),resetRemote(){remote=null;shown=null;closeResult();renderProgress();},lobby(){renderRematch();},territoryStep(dt,territories){if(gameOver||root.__ONLINE_MATCH_V1__?.active)return;finish(model.territoryStep(dt,territories,elapsed));renderProgress();},receive(value,side){if(!value)return;remote=value;renderProgress();if(value.result)renderResult(value.result,side);}});
+  // A side without headquarters cannot hide: its last buildings, and its last few soldiers, show on the map.
+  const FEW=6;
+  function hunted(e){const left=e&&(root.__ONLINE_MATCH_V1__?.active?null:model.state().last[e.side]);return !!left&&!e.dead&&(e.kind==='building'||(e.kind==='unit'&&e.type!=='worker'&&left.troops<=FEW));}
+  const baseVisible=isVisibleToFrance;
+  isVisibleToFrance=function visibleOrHunted(e){return baseVisible(e)||hunted(e);};
   const names={france:'Frankrijk',britain:'Groot-Brittannië'};
-  function explanation(result){return result.reason==='territories'?`${names[result.winner]} heeft alle drie gebieden twee minuten onbetwist beheerst.`:result.winner==='draw'?'Beide legers hebben hun hoofdkwartier en alle gevechtstroepen verloren.':`${names[result.winner]} heeft het vijandelijke hoofdkwartier en alle gevechtstroepen uitgeschakeld.`;}
+  function explanation(result){return result.reason==='territories'?`${names[result.winner]} heeft alle drie gebieden twee minuten onbetwist beheerst.`:result.winner==='draw'?'Beide legers zijn al hun gebouwen en soldaten kwijt.':`${names[result.winner]} heeft alle vijandelijke gebouwen en soldaten uitgeschakeld.`;}
   function renderResult(result,side){
     if(root.__NRTS_SERVER__||shown)return;shown=result;
     messageEl.classList.add('hidden');
@@ -51,10 +56,12 @@
   };
   document.getElementById('battleRematch').onclick=()=>{if(root.__ONLINE_MATCH_V1__?.requestRematch())document.getElementById('battleRematch').disabled=true;};
   document.getElementById('battleMenu').onclick=()=>document.getElementById('mainMenuButton').click();
-  const rules=document.createElement('p');rules.id='battleRules';rules.textContent='Win door het vijandelijke hoofdkwartier én alle gevechtstroepen uit te schakelen, of beheers alle drie gebieden 2 minuten. Een vijand bij een vlag zet de aftelling terug op nul.';
+  const rules=document.createElement('p');rules.id='battleRules';rules.textContent='Je wint pas als alle vijandelijke gebouwen én soldaten weg zijn. Gebieden leveren voorraden op.';
   const progress=document.createElement('p');progress.id='battleProgress';progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');
   // The territories panel may install after this load listener. Attach once when
   // its DOM exists, using the following module's explicit notification as well.
-  renderProgress=()=>{const panel=document.getElementById('territoriesPanel');if(panel&&!rules.isConnected){panel.insertBefore(rules,panel.querySelector('article'));panel.insertBefore(progress,panel.querySelector('article'));}const s=state();const text=s.controlSide?`${names[s.controlSide]} beheerst alles · nog ${time(Math.ceil(s.holdSeconds-s.heldSeconds))} tot gebiedsoverwinning`:'Gebiedsoverwinning: beheers alle 3 gebieden 2 minuten onbetwist.';if(progress.textContent!==text)progress.textContent=text;};
+  renderProgress=()=>{const panel=document.getElementById('territoriesPanel');if(panel&&!rules.isConnected){panel.insertBefore(rules,panel.querySelector('article'));panel.insertBefore(progress,panel.querySelector('article'));}const left=state().last?.[root.__ONLINE_MATCH_V1__?.active&&root.__ONLINE_MATCH_V1__.side==='britain'?'france':'britain'];
+    const many=(n,one,more)=>`${n} ${n===1?one:more}`,text=left?`Hoofdkwartier van de vijand gevallen · nog ${many(left.buildings,'gebouw','gebouwen')} en ${many(left.troops,'soldaat','soldaten')}`:'Eerst het hoofdkwartier, dan de rest: zo valt het vijandelijke leger het snelst uiteen.';
+    if(progress.textContent!==text)progress.textContent=text;};
   addEventListener('territories-ui-ready',renderProgress,{once:true});renderProgress();
 })(window);

@@ -90,7 +90,7 @@
       const canSee=e=>{
         if(e.side===side)return true;
         if(seen.has(e))return seen.get(e);
-        const visible=watchers.some(w=>(e.x-w.x)**2+(e.y-w.y)**2<=w.r2);
+        const visible=watchers.some(w=>(e.x-w.x)**2+(e.y-w.y)**2<=w.r2)||!!root.__BATTLE__?.hunted(e);
         seen.set(e,visible);return visible;
       };
       const visibleUnits=units.filter(u=>!u.dead&&canSee(u)), ids=new Set(visibleUnits.map(u=>u.id));

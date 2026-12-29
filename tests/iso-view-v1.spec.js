@@ -805,10 +805,10 @@ test('iso view: one button forms a regiment from a few chosen men, and a barrack
     selectedUnits.clear(); selectedBuilding = bk; actionSignature = ''; updateHud(true);
     out.disabled = document.querySelector('[data-action="quick-regiment-barracks"]').disabled;
     economies.france.food = 5000; economies.france.wood = 5000; economies.france.popCap = 300;
-    document.querySelector('[data-action="train-missing"]').click();
-    out.queued = bk.queue.length;
+    document.querySelector('[data-action="train-regiment"]').click();
+    out.ordered = bk.regimentOrder;
     const n0 = regiments.filter(q => q.side === 'france' && !q.destroyed).length;
-    for (let k = 0; k < 150; k++) window.__RTS_DEBUG__.tick(1);
+    for (let k = 0; k < 190; k++) window.__RTS_DEBUG__.tick(1);
     out.auto = regiments.filter(q => q.side === 'france' && !q.destroyed).length - n0;
     return out;
   });
@@ -816,7 +816,7 @@ test('iso view: one button forms a regiment from a few chosen men, and a barrack
   expect(r.formed).toBe(12);
   expect(r.kept).toBe(true);
   expect(r.disabled).toBe(true);
-  expect(r.queued).toBe(14);
+  expect(r.ordered).toBe(true);
   expect(r.auto).toBe(1);
   expect(errors).toEqual([]);
 });

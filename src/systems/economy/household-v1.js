@@ -23,6 +23,7 @@
   }
   // The nearest field with room for another pair of hands; failing that, bushes near home.
   function foodFor(u) {
+    if (root.__WINTER_LAND_V1__?.barren()) return null;
     const at = new Map();
     for (const v of units) if (v !== u && !v.dead && v.farmId && (v.task === 'farm' || v.task === 'farm-deliver')) at.set(v.farmId, (at.get(v.farmId) || 0) + 1);
     const fields = buildings.filter(b => b.type === 'farm' && b.side === u.side && b.complete && !b.dead)
@@ -197,11 +198,12 @@
     const come = income(), any = workersOf('france')[0], missing = [];
     for (const k of KINDS) {
       const row = panel.querySelector(`tr[data-kind="${k}"]`), open = !!any && !!placeFor(any, k);
-      if (!open) missing.push(NAMES[k][1]);
+      if (!open && !(k === 'food' && root.__WINTER_LAND_V1__?.barren())) missing.push(NAMES[k][1]);
       set(row.querySelector('.stock'), String(Math.floor(economies.france[k]))); set(row.querySelector('.rate'), `+${Math.round(come[k])}`); set(row.querySelector('b'), String(n[k]));
       row.querySelector('[data-do="more"]').disabled = !open || n.food + n.wood + n.iron + n.idle - n[k] < 1; row.querySelector('[data-do="less"]').disabled = !n[k];
     }
-    set(panel.querySelector('.note'), [n.build ? `${n.build} aan het bouwen` : '', missing.length ? `Meer werk? Laat boeren ${missing.map(m => m.replace('bouw ', '')).join(' of ')} bouwen.` : ''].filter(Boolean).join(' · '));
+    const eats = root.__RATIONS_V1__?.perMinute('france') || 0;
+    set(panel.querySelector('.note'), [eats ? `Het leger eet ${Math.round(eats)} voedsel per minuut` : '', root.__WINTER_LAND_V1__?.barren() ? 'Winter: geen graan en geen bessen' : '', n.build ? `${n.build} aan het bouwen` : '', missing.length ? `Meer werk? Laat boeren ${missing.map(m => m.replace('bouw ', '')).join(' of ')} bouwen.` : ''].filter(Boolean).join(' · '));
     const go = panel.querySelector('[data-do="employ"]'); go.hidden = !n.idle; set(go, `Zet ${n.idle} ${n.idle === 1 ? 'boer' : 'boeren'} aan het werk`);
   }
   setInterval(() => { watch(); draw(); }, 400);

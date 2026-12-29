@@ -97,17 +97,15 @@ kiest grondstofgebieden als strategisch doel wanneer zijn basis veilig is.
 
 ## Overwinning en eindscherm
 
-Er zijn op de speelbare kaart twee manieren om te winnen:
+Je wint pas als er niets meer van de tegenstander over is:
 
-- Vernietig het vijandelijke hoofdkwartier én schakel alle gevechtstroepen uit.
+- Vernietig alle vijandelijke gebouwen én schakel alle soldaten uit.
   Boeren tellen niet mee; nog levende vluchtende troepen wel. Als beide legers
   tegelijk zijn uitgeschakeld, wordt het gelijkspel.
-- Beheers alle drie grondstofgebieden 120 seconden onafgebroken en onbetwist.
-  De aftelling begint pas na volledige verovering. Eén vijandelijke gevechtseenheid
-  bij een vlag onderbreekt de controle en zet de aftelling terug op nul, ook
-  voordat het gebied van eigenaar wisselt. Lege eigen gebieden blijven meetellen.
+- Gebieden leveren voorraden op, maar geen overwinning.
 
-**Gebieden** toont de regels en de resterende tijd voor gebiedsoverwinning.
+**Gebieden** toont de regels. Is een hoofdkwartier gevallen, dan staat er ook
+hoeveel gebouwen en soldaten die kant nog heeft.
 De tijd volgt de echte simulatie: tijdens een verbroken verbinding of pauze telt
 hij niet door. Beide online spelers zien dezelfde partij, tijd en uitslag.
 De gebruikelijke uitschakeling krijgt voorrang als beide voorwaarden in dezelfde
