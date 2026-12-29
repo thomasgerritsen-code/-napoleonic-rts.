@@ -28,7 +28,7 @@
     if (dist(a, b) > 24) return Math.atan2(b.y - a.y, b.x - a.x);
     const c = workers.length ? centroid(workers) : { x: b.x, y: b.y + 1 }; return Math.round(Math.atan2(b.y - c.y, b.x - c.x) / (Math.PI / 4)) * (Math.PI / 4);
   }
-  function plan(kind, a, b, workers = F.chosenWorkers()) {
+  function plan(kind, a, b, workers = F.chosenWorkers(), size = cfg.redoubt) {
     const pieces = []; let problem = null;
     if (kind === 'earthwork') {
       const line = F.planLine(a, b, cfg), from = workers.length ? centroid(workers) : { x: a.x, y: a.y + 1 };
@@ -36,7 +36,7 @@
     } else {
       const turn = facing(a, b, workers), c = Math.cos(turn), s = Math.sin(turn), at = (u, w) => ({ x: a.x + c * u - s * w, y: a.y + s * u + c * w });
       if (kind === 'redoubt') {
-        const h = cfg.redoubt / 2, e = cfg.entry / 2, m = at(0, 0), ring = [at(-h, e), at(-h, h), at(h, h), at(h, -h), at(-h, -h), at(-h, -e)];
+        const h = size / 2, e = cfg.entry / 2, m = at(0, 0), ring = [at(-h, e), at(-h, h), at(h, h), at(h, -h), at(-h, -h), at(-h, -e)];
         for (let i = 0; i < 5; i++) lay(pieces, ring[i], ring[i + 1], m);
       } else {
         const x = Math.cos(cfg.angle / 2) * cfg.face, w = Math.sin(cfg.angle / 2) * cfg.face, tip = at(x / 2, 0), m = at(-x / 2, 0);
@@ -50,9 +50,9 @@
     if (!problem && !canAfford('france', cost)) problem = `niet genoeg grondstoffen, ${F.costText(cost)} nodig`;
     return { pieces, cost, name: kind === 'earthwork' ? `${NAME[kind]} ${pieces.length} ×` : NAME[kind], problem };
   }
-  function build(kind, a, b = a, workers = F.chosenWorkers()) {
+  function build(kind, a, b = a, workers = F.chosenWorkers(), size = cfg.redoubt) {
     if (!workers.length || F.online() || gameOver) return 0;
-    const p = plan(kind, a, b, workers); if (p.problem) { say(`${NAME[kind]} kan hier niet: ${p.problem}.`); return 0; }
+    const p = plan(kind, a, b, workers, size); if (p.problem) { say(`${NAME[kind]} kan hier niet: ${p.problem}.`); return 0; }
     pay('france', p.cost);
     for (const q of p.pieces) F.make('france', 'fieldearth', q.x, q.y, q.angle, q.length, false, { outer: q.outer });
     stats.placed += p.pieces.length; F.assign(workers); updateHud(true); say(`${NAME[kind]} wordt gegraven (${F.costText(p.cost)}).`);

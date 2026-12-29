@@ -1,5 +1,33 @@
 {
  "props": {
+  "camp_br": {
+   "footprint": {
+    "d": 10.58,
+    "w": 14.72
+   },
+   "h": 334,
+   "heightM": 4.4,
+   "image": "camp_br.webp",
+   "pivot": {
+    "x": 331,
+    "y": 179
+   },
+   "w": 725
+  },
+  "camp_fr": {
+   "footprint": {
+    "d": 10.58,
+    "w": 14.72
+   },
+   "h": 334,
+   "heightM": 4.4,
+   "image": "camp_fr.webp",
+   "pivot": {
+    "x": 331,
+    "y": 179
+   },
+   "w": 725
+  },
   "market": {
    "footprint": {
     "d": 3.18,
