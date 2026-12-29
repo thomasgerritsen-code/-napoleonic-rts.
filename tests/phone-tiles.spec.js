@@ -1,0 +1,49 @@
+const { test, expect } = require('@playwright/test');
+// On a phone the orders are tiles under tabs instead of one long row that hides most of them.
+for (const [name, width, height] of [['upright', 390, 664], ['on its side', 750, 342]]) {
+  test(`phone ${name}: tiles under tabs, everything common in view`, async ({ browser }) => {
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    try {
+      const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
+      await page.goto('/play.html?view=iso&test=phone-tiles');
+      await page.waitForFunction(() => window.__ACTION_MENU_V1__ && window.__TROOPS_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+      await page.evaluate(() => {
+        const men = Array.from({ length: 24 }, (_, i) => createUnit('france', 'infantry', 3700 + i % 6 * 18, 2300 + (i / 6 | 0) * 18));
+        men.push(createUnit('france', 'officer', 3700, 2280), createUnit('france', 'drummer', 3720, 2280)); createRegiment('france', men);
+        const barracks = createBuilding('france', 'barracks', 3400, 2300, true);
+        window.pick = what => {
+          selectedUnits.clear(); selectedBuilding = what === 'barracks' ? barracks : null;
+          if (what !== 'barracks') (what === 'men' ? men : units.filter(u => u.side === 'france' && u.type === 'worker').slice(0, 2)).forEach(u => selectedUnits.add(u));
+          actionSignature = ''; updateHud(true);
+        };
+        window.look = () => {
+          const area = actionsEl.getBoundingClientRect(), shown = [...actionsEl.querySelectorAll('button')].filter(b => b.offsetParent);
+          return { tabs: [...actionsEl.querySelectorAll('.menu-tab')].filter(t => t.offsetParent).map(t => t.dataset.tab), names: shown.map(b => b.dataset.action || b.dataset.formation),
+            all: shown.every(b => { const r = b.getBoundingClientRect(); return r.left >= area.left - 1 && r.right <= area.right + 1 && r.bottom <= innerHeight; }),
+            small: shown.filter(b => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).length, free: document.querySelector('.bottombar').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom };
+        };
+      });
+      const look = what => page.evaluate(w => { pick(w); return look(); }, what);
+      const men = await look('men');
+      expect(men.tabs).toEqual([]); expect(men.names).toEqual(expect.arrayContaining(['halt', 'line', 'column', 'square'])); expect(men.all).toBe(true); expect(men.small).toBe(0);
+      const workers = await look('workers');
+      expect(workers.tabs).toEqual(['bouwen', 'vesting', 'werk']); expect(workers.names).toContain('build-house'); expect(workers.names).not.toContain('build-fieldwall');
+      expect(workers.all).toBe(true); expect(workers.small).toBe(0); expect(workers.free).toBeGreaterThan(height * .5);
+      await page.locator('.menu-tab[data-tab="vesting"]').tap();
+      expect((await page.evaluate(() => look())).names).toContain('build-fieldwall');
+      // The last of the many is a swipe away, and the choice of tab stays.
+      await page.locator('[data-action="build-palisade"]').scrollIntoViewIfNeeded(); await page.locator('[data-action="build-palisade"]').tap();
+      expect(await page.evaluate(() => __ACTION_MENU_V1__.tab())).toBe('vesting');
+      const barracks = await look('barracks');
+      expect(barracks.tabs).toEqual(['opleiden', 'aanvullen']); expect(barracks.names).toContain('train-infantry'); expect(barracks.names).not.toContain('auto-regiment'); expect(barracks.all).toBe(true);
+      await page.evaluate(() => { economies.france.food = economies.france.wood = 900; actionSignature = ''; updateHud(true); });
+      await page.locator('[data-action="train-infantry"]').tap();
+      const queue = page.locator('#productionQueuePanel'); await expect(queue).toBeVisible();
+      const [q, bar] = await Promise.all([queue.boundingBox(), page.locator('.bottombar').boundingBox()]);
+      expect(q.y + q.height).toBeLessThanOrEqual(bar.y);
+      await page.locator('.menu-tab[data-tab="aanvullen"]').tap();
+      expect((await page.evaluate(() => look())).names).toEqual(expect.arrayContaining(['auto-regiment', 'set-rally']));
+      expect(errors).toEqual([]);
+    } finally { await context.close(); }
+  });
+}

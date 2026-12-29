@@ -135,3 +135,39 @@ body.period .message .battle-result-title::before, body.period .message .battle-
 
 /* How the battle stands, readable on the paper of the territories panel. */
 body.period #battleProgress { color: #5a3f12; }
+
+/* Phones: a tile per order - picture, name, price - in a grid under the tabs
+   (action-menu-v1), instead of one long row that hides most of them. */
+@media (pointer: coarse), (max-width: 860px) {
+  body.period .bottombar:has(.actions.tiles) { height: auto !important; min-height: 0 !important; max-height: none !important; grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto !important; }
+  body.period .actions.menu-v1.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; height: auto; max-height: 166px; overflow: hidden auto; align-items: stretch; touch-action: pan-y; overscroll-behavior: contain; }
+  body.period .actions.menu-v1.tiles.orders { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  body.period .actions.menu-v1.tiles .menu-label { display: none; }
+  body.period .actions.menu-v1.tiles button { flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; min-width: 0; width: auto; height: auto; min-height: 56px; padding: 4px 1px; font-size: .64rem; letter-spacing: -.015em; line-height: 1.08; white-space: normal; overflow-wrap: anywhere; }
+  body.period .actions.menu-v1.tiles button::before { position: static; margin: 0 0 2px; width: 24px; height: 24px; flex: none; }
+  body.period .actions.menu-v1.tiles button br { display: none; }
+  body.period .actions.menu-v1.tiles button small { display: block; font-size: .62rem; line-height: 1.12; text-wrap: balance; }
+  body.period .actions.menu-v1.tiles .menu-tabs { grid-column: 1 / -1; position: sticky; top: 0; z-index: 2; justify-content: stretch; gap: 3px; margin: 0; background: #1b253d; }
+  body.period .actions.menu-v1.tiles .menu-tab:not([hidden]) { flex: 1 1 auto; display: grid; place-content: center; min-height: 34px; padding: 0 8px; font: 600 .78rem/1 var(--serif); }
+  /* The queue, the map and the hint stand on the bar, however high it is. */
+  body.period .production-queue, body.period #minimap, body.period #mobileGestureHint { bottom: calc(var(--bar-top, 88px) + 6px); }
+  body.period .production-queue:has(li.empty) { display: none; }
+  body.period .topbar { height: 50px; padding: 2px 5px; }
+  /* The eye alone says enough: gold when the overview is on. */
+  body.period #isoOverviewToggle { width: 44px; height: 44px; overflow: hidden; white-space: nowrap; text-align: left; padding: 0 0 0 11px !important; font-size: 17px !important; letter-spacing: 14px; }
+  body.period #isoOverviewToggle[aria-pressed="true"] { background: linear-gradient(180deg, #8d6c33, #57401c) !important; }
+}
+@media (pointer: coarse) and (orientation: portrait), (max-width: 860px) and (orientation: portrait) { body.period .actions.menu-v1.tiles.tabbed { max-height: 204px; } }
+/* On its side there is little height: one row of tiles, the tabs beside the name. */
+@media (max-height: 480px) and (orientation: landscape) {
+  body.period .bottombar:has(.actions.tiles) { display: block; position: absolute; }
+  body.period .bottombar:has(.actions.tiles) .selection-panel { height: 26px; max-width: 30%; }
+  body.period .bottombar:has(.actions.tiles.tabbed) .selection-panel { position: absolute; z-index: 3; }
+  body.period .actions.menu-v1.tiles, body.period .actions.menu-v1.tiles.orders { display: flex; flex-wrap: nowrap; gap: 4px; max-height: none; overflow: auto hidden; touch-action: pan-x; }
+  body.period .actions.menu-v1.tiles button { flex: 1 0 auto; min-width: 58px; max-width: 120px; min-height: 48px; padding: 2px 5px; font-size: .64rem; white-space: nowrap; }
+  body.period .actions.menu-v1.tiles button::before { width: 20px; height: 20px; margin-bottom: 1px; }
+  body.period .actions.menu-v1.tiles button small { font-size: .58rem; }
+  body.period .actions.menu-v1.tiles.tabbed { padding-top: 32px; }
+  body.period .actions.menu-v1.tiles .menu-tabs { position: absolute; top: 3px; left: 32%; right: 6px; }
+  body.period .actions.menu-v1.tiles .menu-tab:not([hidden]) { min-height: 28px; }
+}
