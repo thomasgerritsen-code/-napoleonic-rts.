@@ -7,7 +7,7 @@
     { key:'spring', label:'Lente', icon:'🌱', ground:[0,0,0,0] },
     { key:'summer', label:'Zomer', icon:'☀', ground:[208,180,85,.12] },
     { key:'autumn', label:'Herfst', icon:'🍂', ground:[157,102,46,.23] },
-    { key:'winter', label:'Winter', icon:'❄', ground:[235,242,246,.70] }
+    { key:'winter', label:'Winter', icon:'❄', ground:[238,243,247,.80] }
   ];
   const plants = new Set(['oak','beech','birch','poplar','willow','hazel','hawthorn','bush','fern','pine','spruce']);
   function at(seconds) {

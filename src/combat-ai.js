@@ -132,7 +132,8 @@ function updateUnit(u, dt) {
   }
 
   const reg = u.regimentId ? getRegiment(u.regimentId) : null;
-  const regSupport = reg ? (regimentMembers(reg).some(m => m.id === reg.officerId) ? 0.55 : -0.5) + (regimentMembers(reg).some(m => m.id === reg.drummerId) ? 0.45 : 0) : 0;
+  const mates = reg ? regimentMembers(reg) : null;
+  const regSupport = reg ? (mates.some(m => m.id === reg.officerId) ? 0.55 : -0.5) + (mates.some(m => m.id === reg.drummerId) ? 0.45 : 0) : 0;
   const near = nearestEnemyEntity(u, 180);
   if (!u.routing) {
     u.morale = Math.min(100, u.morale + (near ? 0.2 : 1.2 + regSupport) * dt);

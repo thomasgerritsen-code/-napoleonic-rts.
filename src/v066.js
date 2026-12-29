@@ -43,10 +43,12 @@ const ROAD_NETWORK_V066 = Object.freeze([
   { id:'route-de-l-est-lointain', name:'Route de l’Est Lointain', roadClass:'secondary', width:48, points:[[3780,2020],[4110,2450],[4400,2950],[5000,3350],[5750,3700],[6200,4210]] }
 ].map(r => Object.freeze({ ...r, points:Object.freeze(r.points.map(([x,y])=>Object.freeze({x,y:strategicLatitudeV282(y)}))) })));
 
+// Guns need a road most of all: on the open map they roll along it as much faster as the men march.
+const GUNS_ON_ROAD_V1 = window.NRTS_CONFIG?.movement?.gunsOnRoad || { chaussee:30, secondary:26, track:22 };
 const ROAD_CLASS_SPEEDS_V066 = Object.freeze({
-  chaussee: Object.freeze({ infantry:56, cavalry:90, artillery:30 }),
-  secondary: Object.freeze({ infantry:49, cavalry:80, artillery:26 }),
-  track: Object.freeze({ infantry:42, cavalry:70, artillery:22 })
+  chaussee: Object.freeze({ infantry:56, cavalry:90, artillery:GUNS_ON_ROAD_V1.chaussee }),
+  secondary: Object.freeze({ infantry:49, cavalry:80, artillery:GUNS_ON_ROAD_V1.secondary }),
+  track: Object.freeze({ infantry:42, cavalry:70, artillery:GUNS_ON_ROAD_V1.track })
 });
 const ROAD_CLASS_PRIORITY_V066 = Object.freeze({ chaussee:3, secondary:2, track:1 });
 const ROAD_HAMLETS_V066 = Object.freeze([
@@ -65,7 +67,7 @@ function fieldSpeedFactorV066(x,y,kind){if(TERRAIN_WOODS.some(w=>pointInRectV06(
 
 terrainAtV06=function terrainAtV066(x,y){if(roadNetworkAtV066(x,y))return'road';if(TERRAIN_HILLS.some(h=>pointInEllipseV06(x,y,h)))return'hill';if(TERRAIN_WOODS.some(w=>pointInRectV06(x,y,w)))return'woods';return'open';};
 roadAtV064=function roadAtV066(x,y){return Boolean(roadNetworkAtV066(x,y));};
-terrainSpeedMultiplierV06=function terrainSpeedMultiplierV066(u){const road=roadNetworkAtV066(u.x,u.y)?.road;if(road){if(road.roadClass==='chaussee')return 1.24;if(road.roadClass==='secondary')return 1.13;return 1.05;}if(TERRAIN_WOODS.some(w=>pointInRectV06(u.x,u.y,w))){if(u.type==='cavalry')return .66;if(u.type==='artillery')return .70;if(u.type==='worker')return .94;return .88;}if(TERRAIN_HILLS.some(h=>pointInEllipseV06(u.x,u.y,h)))return u.type==='artillery'?.80:.90;return 1;};
+terrainSpeedMultiplierV06=function terrainSpeedMultiplierV066(u){const road=roadNetworkAtV066(u.x,u.y)?.road;if(road){const q=window.NRTS_CONFIG?.movement?.roadMultipliers||{chaussee:1.24,secondary:1.13,track:1.05};return q[road.roadClass]||q.track;}if(TERRAIN_WOODS.some(w=>pointInRectV06(u.x,u.y,w))){if(u.type==='cavalry')return .66;if(u.type==='artillery')return .70;if(u.type==='worker')return .94;return .88;}if(TERRAIN_HILLS.some(h=>pointInEllipseV06(u.x,u.y,h)))return u.type==='artillery'?.80:.90;return 1;};
 
 pathStatsV065=function pathStatsV066(start,points,kind='infantry'){const fieldSpeed=groupTravelSpeedsV065(kind).field;let previous={x:start.x,y:start.y},distance=0,roadDistance=0,time=0;const roadNames=new Set(),classDistance={chaussee:0,secondary:0,track:0};for(const p of points){const dx=p.x-previous.x,dy=p.y-previous.y,segment=Math.hypot(dx,dy);if(segment<.001){previous=p;continue;}const samples=Math.max(1,Math.ceil(segment/32)),sampleDistance=segment/samples;for(let i=0;i<samples;i++){const t=(i+.5)/samples,sx=previous.x+dx*t,sy=previous.y+dy*t,hit=roadNetworkAtV066(sx,sy);distance+=sampleDistance;if(hit){roadDistance+=sampleDistance;roadNames.add(hit.road.name);classDistance[hit.road.roadClass]=(classDistance[hit.road.roadClass]||0)+sampleDistance;time+=sampleDistance/roadSpeedV066(kind,hit.road);}else time+=sampleDistance/Math.max(1,fieldSpeed*fieldSpeedFactorV066(sx,sy,kind));}previous=p;}return{distance,roadDistance,roadShare:distance?roadDistance/distance:0,time,roadNames:[...roadNames],classDistance};};
 roadAccessPointV065=function roadAccessPointV066(point){const a=nearestStrategicRoadPointV066(point,planningGroupKindV065||'infantry');return{x:a.x,y:a.y};};

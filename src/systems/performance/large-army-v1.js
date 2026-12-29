@@ -74,8 +74,7 @@
       if (unit.routing || unit.type === 'worker') continue;
       const sideGrid = combatGrid[unit.side];
       if (!sideGrid) continue;
-      const key = cellKey(unit.x, unit.y);
-      const bounds=combatBounds[unit.side],cx=Math.floor(unit.x/CELL),cy=Math.floor(unit.y/CELL);
+      const bounds=combatBounds[unit.side],cx=Math.floor(unit.x/CELL),cy=Math.floor(unit.y/CELL),key=cx*4096+cy;
       bounds.minX=Math.min(bounds.minX,cx);bounds.maxX=Math.max(bounds.maxX,cx);
       bounds.minY=Math.min(bounds.minY,cy);bounds.maxY=Math.max(bounds.maxY,cy);
       let bucket = sideGrid.get(key);
@@ -135,33 +134,42 @@
     return list;
   };
 
+  // The nearest cells first: once a man is found, every cell that lies farther than he does is
+  // skipped (STRAY: how far a man may have walked since the cells were filled this step). Of
+  // two men equally far the one wins who stood first in the old order, row by row.
+  const STRAY = 24;
+  let cells = [];
   nearestEnemyEntity = function nearestEnemyEntitySpatial(unit, maxRange) {
     const enemySide = opposite(unit.side);
     const grid = combatGrid[enemySide];
     let best = null;
     let bestD2 = maxRange * maxRange;
-    // Empty cells outside the enemy index cannot contain a candidate. Clip
-    // only the cell range: candidates and tie-breaking order stay identical.
+    // Empty cells outside the enemy index cannot contain a candidate.
     const bounds=combatBounds[enemySide];
     const minX = Math.max(Math.floor((unit.x - maxRange) / CELL),bounds.minX);
     const maxX = Math.min(Math.floor((unit.x + maxRange) / CELL),bounds.maxX);
     const minY = Math.max(Math.floor((unit.y - maxRange) / CELL),bounds.minY);
     const maxY = Math.min(Math.floor((unit.y + maxRange) / CELL),bounds.maxY);
 
-    for (let cy = minY; cy <= maxY; cy++) {
-      for (let cx = minX; cx <= maxX; cx++) {
-        const bucket = grid?.get(`${cx},${cy}`);
-        if (!bucket) continue;
-        for (const other of bucket) {
-          if (other.dead || other.routing || other.type === 'worker') continue;
-          const dx = other.x - unit.x;
-          const dy = other.y - unit.y;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < bestD2) {
-            bestD2 = d2;
-            best = other;
-          }
-        }
+    let n = 0;
+    for (let cy = minY; cy <= maxY; cy++) for (let cx = minX; cx <= maxX; cx++) {
+      const bucket = grid.get(cx * 4096 + cy);
+      if (!bucket) continue;
+      const ox = Math.max(0, cx * CELL - unit.x, unit.x - (cx + 1) * CELL), oy = Math.max(0, cy * CELL - unit.y, unit.y - (cy + 1) * CELL);
+      const far = Math.max(0, Math.hypot(ox, oy) - STRAY), c = cells[n] || (cells[n] = {});
+      c.far = far * far; c.bucket = bucket; c.rank = n++;
+    }
+    let bestRank = Infinity;
+    for (let k = 0; k < n; k++) {
+      let m = k; for (let j = k + 1; j < n; j++) if (cells[j].far < cells[m].far) m = j;
+      const c = cells[m]; cells[m] = cells[k]; cells[k] = c;
+      if (c.far > bestD2) break;
+      const bucket = c.bucket;
+      for (let i = 0; i < bucket.length; i++) {
+        const other = bucket[i];
+        if (other.dead || other.routing || other.type === 'worker') continue;
+        const dx = other.x - unit.x, dy = other.y - unit.y, d2 = dx * dx + dy * dy;
+        if (d2 < bestD2 || (best && d2 === bestD2 && c.rank < bestRank)) { bestD2 = d2; best = other; bestRank = c.rank; }
       }
     }
 
@@ -176,6 +184,15 @@
       }
     }
     return best;
+  };
+
+  // Every man of a side who counts as a target, that may stand within reach of a spot.
+  global.__ENEMIES_NEAR_V1__ = function enemiesNear(side, x, y, reach, out = []) {
+    const grid = combatGrid[side], bounds = combatBounds[side]; out.length = 0;
+    const r = reach + STRAY, minX = Math.max(Math.floor((x - r) / CELL), bounds.minX), maxX = Math.min(Math.floor((x + r) / CELL), bounds.maxX);
+    const minY = Math.max(Math.floor((y - r) / CELL), bounds.minY), maxY = Math.min(Math.floor((y + r) / CELL), bounds.maxY);
+    for (let cy = minY; cy <= maxY; cy++) for (let cx = minX; cx <= maxX; cx++) { const b = grid.get(cx * 4096 + cy); if (b) for (let i = 0; i < b.length; i++) out.push(b[i]); }
+    return out;
   };
 
   const updateBeforePerformanceV12 = update;

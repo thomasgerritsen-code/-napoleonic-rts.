@@ -5,7 +5,7 @@
 //   - A regiment's or battery's route is laid through the opening when ordered.
 //   - A man whose own way is barred (the wings of a line, a loose soldier)
 //     closes in on the opening and spreads out again behind it.
-// Without an opening, or when it is far out of the way, they climb as before;
+// Only a wall without any opening is climbed as before;
 // men in flight always do. The openings and the ways between them are worked
 // out once for each state of the wall.
 (function installFortGatesV1(root) {
@@ -81,7 +81,8 @@
       if (clear(n, n.nodes[i], b, overB)) { const d = best[i] + dist(n.nodes[i], b); if (d < total) { total = d; end = i; } }
       for (let j = 0; j < N; j++) if (n.near[i][j] && best[i] + n.near[i][j] < best[j]) { best[j] = best[i] + n.near[i][j]; from[j] = i; }
     }
-    if (end < 0 || total > dist(a, b) + G.detour) return null;
+    // A standing wall of his own is no way for anybody, however far it is round; an enemy wall may be worth storming.
+    if (end < 0 || foe && total > dist(a, b) + G.detour) return null;
     const out = []; for (let i = end; i >= 0; i = from[i]) out.unshift(n.gates.length ? { x: n.nodes[i].x, y: n.nodes[i].y, gate: 1 } : { x: n.nodes[i].x, y: n.nodes[i].y });
     return out;
   }

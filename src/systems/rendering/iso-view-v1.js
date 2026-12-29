@@ -103,7 +103,15 @@
   }
   // Into the game canvas (through the GPU sprite path when it runs), or plainly into another canvas.
   function paint(g, image, ...args) { if (g === ctx) drawImage(image, ...args); else g.drawImage(image, ...args); }
+  // Buildings, fences, hay: the picture and, in winter, the snow lying on it (snow-cover-v1).
   function drawScenery(image, ...args) {
+    layScenery(image, ...args);
+    const snow = seasonState()?.snow || 0, C = snow > .02 && global.__SNOW_COVER_V1__, over = C && C.over(image);
+    if (!over) return;
+    const alpha = ctx.globalAlpha; ctx.globalAlpha = alpha * Math.min(1, snow * 1.15);
+    layScenery(over, ...C.args(over, image, args)); ctx.globalAlpha = alpha;
+  }
+  function layScenery(image, ...args) {
     if (glFrame.mode === 'scene' && !glFrame.hand) {
       // The scaled-down copy the scenery cache keeps (sharp, and a smaller texture).
       const pick = global.__STATIC_SPRITE_CACHE_V1__?.pick?.(ctx, image, ...args);
@@ -123,8 +131,13 @@
   function drawSeasonGround(g = ctx) {
     const season=seasonState();view.stats.seasons=season||null;view.stats.seasonGroundDraws=0;
     if(!season?.groundTint)return;
-    g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle=season.groundTint;
-    g.fillRect(0,0,frameWidth||innerWidth,frameHeight||innerHeight);g.restore();view.stats.seasonGroundDraws=1;
+    const W=frameWidth||innerWidth,H=frameHeight||innerHeight;
+    g.save();
+    // Snow takes the green and the brown out of the land before it lies white on it.
+    if(season.snow>0){g.globalAlpha=Math.min(1,season.snow)*.8;g.globalCompositeOperation='saturation';g.fillStyle='#888';g.fillRect(0,0,W,H);}
+    g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle=season.groundTint;
+    g.fillRect(0,0,W,H);g.restore();
+    view.stats.ice=global.__SNOW_COVER_V1__?.ice(g,{sx,gy,zoom:z(),W,H,cover:global.__RIVER_ICE_V1__?.cover()||0})||0;view.stats.seasonGroundDraws=1;
   }
 
   const hash = (a, b) => { let h = Math.imul(a * 374761393 + b * 668265263, 1274126177) >>> 0; h ^= h >>> 13;
@@ -328,9 +341,10 @@
       }
     }));
   }
+  const plantKinds = new Set(['oak', 'beech', 'birch', 'poplar', 'pine', 'spruce', 'willow', 'hazel', 'bush', 'hawthorn', 'fern', 'field_bare', 'field_young', 'field_ripe', 'fascine_wall']);
   function loadProps() {
     return fetch(ASSETS + 'iso/props/props.json').then(r => r.json()).then(m => Promise.all(Object.entries(m.props)
-      .map(([kind, meta]) => loadImage(ASSETS + 'iso/props/' + meta.image).then(image => { view.props[kind] = { ...meta, image }; }))))
+      .map(([kind, meta]) => loadImage(ASSETS + 'iso/props/' + meta.image).then(image => { view.props[kind] = { ...meta, image }; if (!plantKinds.has(kind)) global.__SNOW_COVER_V1__?.register(image, kind); }))))
       ;
   }
   // The whole battlefield rendered in Blender (scripts/render-iso-gamemap.py).
@@ -357,7 +371,7 @@
     const dir = ASSETS + 'iso/village/';
     // Lichte modus: eight headings instead of sixteen (scripts/make-light-village.py), half the bytes.
     return fetch(dir + (LIGHT ? 'village-light.json' : 'village.json')).then(r => r.json()).then(m => Promise.all(Object.entries(m.kinds)
-      .map(([kind, meta]) => loadImage(dir + meta.image).then(image => [kind, { ...meta, image }])))
+      .map(([kind, meta]) => loadImage(dir + meta.image).then(image => { global.__SNOW_COVER_V1__?.register(image, (LIGHT ? 'light-' : 'village-') + kind); return [kind, { ...meta, image }]; })))
       .then(list => { view.village = { kinds: Object.fromEntries(list), pxPerM: m.pxPerM, headings: m.headings }; }))
       ;
   }
@@ -1626,7 +1640,7 @@
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
     const base = BUILDING_PROP[b.type] || 'cottage', kind = SIDED_PROPS.has(base) ? base + '_' + ((b.nativeSide || b.side) === 'france' ? 'fr' : 'br') : base;
     let prop = view.props[kind]; if (!prop) return null;
-    if(z()>=.85&&!view.overview)prop=buildingPresentation?.decorate(b.type,b.nativeSide||b.side,prop)||prop;
+    if(z()>=.85&&!view.overview){const plain=prop;prop=buildingPresentation?.decorate(b.type,b.nativeSide||b.side,prop)||prop;global.__SNOW_COVER_V1__?.link(prop.image,plain.image);}
     // Fit the rendered building to the game's footprint (a little larger: the
     // props carry their eaves and yard beyond the walls).
     // A tower stands tall over the men (a bit over half true size, like a
@@ -1736,11 +1750,13 @@
     if (r.dead || r.amount <= 0) return null;
     if (r.type === 'iron') { const x = sx(r.x), y = gy(r.x, r.y), s = 9 * z() + 2; return { gpu: glScene(), y: r.y, area: [x - s * 1.3, y - s * 1.4, x + s * 1.5, y + s * .7], draw: () => drawRock(r) }; }
     // Berry bushes: some hawthorns with their red haws among the bushes.
-    const kind=hash(r.id, 9) < 0.5 && view.props.hawthorn ? 'hawthorn' : 'bush',prop=view.props[kind]; if (!prop) return null;
+    const bare=!!global.__WINTER_LAND_V1__?.barren(),kind=!bare&&hash(r.id, 9) < 0.5 && view.props.hawthorn ? 'hawthorn' : 'bush',prop=view.props[kind]; if (!prop) return null;
     const bk = spriteK() * 0.75;
     // area: where it is drawn by hand (the WebGL scene lays in only that).
     return { gpu: glScene(), y: r.y, area: box(sx(r.x), gy(r.x, r.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, bk), draw: () => { const k = spriteK() * 0.75;
       drawPlant(prop,kind,r.x,r.y, sx(r.x) - prop.pivot.x * k, gy(r.x, r.y) - prop.pivot.y * k, prop.w * k, prop.h * k);
+      // No berries under the snow.
+      if (bare) { view.stats.props++; return; }
       if (glHand()) { const { canvas: c, S } = handSheet; for (let i = 0; i < 5; i++) { const br = 1.6 * z() + .6, bx = sx(r.x) + (hash(r.id, i) - .5) * 18 * z(), by = gy(r.x, r.y) - (4 + hash(i, r.id) * 10) * z(), q = br / 30;
         drawImage(c, 0, S * 2, S, S, bx - S / 2 * q, by - S / 2 * q, S * q, S * q); } }
       else { ctx.fillStyle = '#8c1f2a'; for (let i = 0; i < 5; i++) { ctx.beginPath();
@@ -1829,7 +1845,7 @@
   function drawRiverGlints(now) {
     view.stats.riverGlints = 0;
     const R = global.__RIVER_GEOMETRY_V296__, half = typeof RIVER_NAV_HALF_WIDTH_V067 === 'number' ? RIVER_NAV_HALF_WIDTH_V067 : 0;
-    if (!R || !half || view.overview || z() < .5) return;
+    if (!R || !half || view.overview || z() < .5 || (global.__RIVER_ICE_V1__?.cover() || 0) > .3) return;
     const W = frameWidth || innerWidth, H = frameHeight || innerHeight, zz = z();
     const ya = camera.y + (-80 - H / 2) / (zz * SQ), yb = camera.y + (H + 160 - H / 2) / (zz * SQ);
     const mid = R.centerAt(camera.y), reachX = (W / 2 + 200) / zz + Math.abs(R.centerAt(ya) - R.centerAt(yb));

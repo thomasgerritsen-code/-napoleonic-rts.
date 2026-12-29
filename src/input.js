@@ -170,13 +170,13 @@
     lastFrameAt = now;
     window.__NRTS_FRAMES__ = (window.__NRTS_FRAMES__ || 0) + 1;   // frames drawn (tests)
     const frameStartedAt = performance.now();
-    const dt = Math.min(0.033, (now - lastTime) / 1000);
+    const dt = Math.min(window.NRTS_CONFIG?.simulation?.easedDt ? 0.08 : 0.033, (now - lastTime) / 1000);
     lastTime = now;
     if (window.__ONLINE_MATCH_V1__?.active) window.__ONLINE_MATCH_V1__.frame(now, dt);
     else if (!window.__NRTS_LOBBY_ONLY__ && !TEST_MANUAL_SIMULATION && window.__ISO_ASSETS_READY__ !== false) update(dt);
     // v312: animation uses the interpolated render clock rather than the
     // 60 Hz simulation clock. Visual-only: no pathing, combat or speed changes.
-    const fixedDt = typeof V071_FIXED_DT === 'number' ? V071_FIXED_DT : 1 / 60;
+    const fixedDt = window.__SIM_PACE_V1__?.step() || (typeof V071_FIXED_DT === 'number' ? V071_FIXED_DT : 1 / 60);
     const alpha = typeof V071_RENDER_ALPHA === 'number'
       ? Math.max(0, Math.min(1, V071_RENDER_ALPHA)) : 1;
     window.__NRTS_RENDER_CLOCK_V312__ = {

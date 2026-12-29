@@ -10,7 +10,7 @@ test('the year visits all four seasons and repeats without a colour jump at the 
  assert.equal(api.at(0).groundTint,null);assert.ok(api.at(719.999).snow>.9999);assert.ok(api.at(959.999).snow<.0001);
 });
 test('ground and snow transitions are gradual, finite and bounded over repeated years',()=>{
- const {api}=setup();for(let t=0;t<1920;t+=.25){const a=api.at(t),b=api.at(t+.25);assert.ok(Number.isFinite(a.groundAlpha));assert.ok(a.groundAlpha>=0&&a.groundAlpha<=.7);assert.ok(Math.abs(a.snow-b.snow)<.02);assert.ok(Math.abs(a.groundAlpha-b.groundAlpha)<.02);}
+ const {api}=setup();for(let t=0;t<1920;t+=.25){const a=api.at(t),b=api.at(t+.25);assert.ok(Number.isFinite(a.groundAlpha));assert.ok(a.groundAlpha>=0&&a.groundAlpha<=.8);assert.ok(Math.abs(a.snow-b.snow)<.02);assert.ok(Math.abs(a.groundAlpha-b.groundAlpha)<.02);}
  assert.ok(api.at(697.5).snow>.49&&api.at(697.5).snow<.51);
 });
 test('tree changes are stable in world space, preserve evergreens and progress across the forest',()=>{

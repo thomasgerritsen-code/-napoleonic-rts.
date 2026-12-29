@@ -161,7 +161,8 @@
   }
 
   const baseRegiment=getRegiment, baseMembers=regimentMembers;
-  getRegiment=function(id){return root.__ONLINE_MATCH_V1__?.active?regiments.find(r=>r.id===id&&!r.destroyed)||null:baseRegiment(id);};
+  // Only a page that has joined a match asks the list of the server; nobody else pays for the question.
+  getRegiment=function(id){const match=root.__ONLINE_MATCH_V1__;return match!==undefined&&match.active?regiments.find(r=>r.id===id&&!r.destroyed)||null:baseRegiment(id);};
   regimentMembers=function(r){return root.__ONLINE_MATCH_V1__?.active?units.filter(u=>!u.dead&&r.memberIds.includes(u.id)):baseMembers(r);};
   let initial=true, receivedAt=0, serverElapsed=0, snapshotTime=0;
   const positions=new Map(),targets=new Map();

@@ -118,6 +118,7 @@
   // cell he looked from. That is checked from three numbers on each man instead
   // of a Set of every pair met (most of them far apart): the same pairs, in the
   // same order, as the Set gave.
+  const REACH2=(2*Math.max(...Object.values(TYPES).map(t=>Number(t.radius)||7))+2)**2;
   let overlapPass=0;
   const exactCells=typeof navRebuilds==='number'&&typeof NAV_CELL==='number';
   resolveUnitOverlaps=function resolveUnitOverlapsFormationTrafficV132(){
@@ -125,8 +126,11 @@
     for(const u of units){
       if(!u||u.dead)continue;
       if(exactCells){ u.overlapPass=pass; u.overlapCx=Math.floor(u.x/NAV_CELL); u.overlapCy=Math.floor(u.y/NAV_CELL); }
+      const ru=Number(TYPES[u.type]?.radius)||7;
       for(const other of (typeof nearbyNavUnitsInto==='function'?nearbyNavUnitsInto(u,near):nearbyNavUnits(u))){
         if(!other||other.dead||other===u)continue;
+        // Out of reach whatever the two are: most neighbours are.
+        const ax=other.x-u.x,ay=other.y-u.y;if(ax*ax+ay*ay>REACH2)continue;
         if(exactCells){
           if(other.overlapPass===pass&&u.navRebuild===navRebuilds&&Math.abs(u.navCx-other.overlapCx)<=1&&Math.abs(u.navCy-other.overlapCy)<=1)continue;
         }else{
@@ -136,7 +140,7 @@
           visited.add(pair);
         }
         let dx=other.x-u.x,dy=other.y-u.y;
-        const minD=(Number(TYPES[u.type]?.radius)||7)+(Number(TYPES[other.type]?.radius)||7)+1.5;
+        const minD=ru+(other.type===u.type?ru:Number(TYPES[other.type]?.radius)||7)+1.5;
         // Most neighbours stand well clear: a cheap test on squares (with a
         // margin, so no pair at the edge is decided by rounding); the rest are
         // measured and judged exactly as before.
