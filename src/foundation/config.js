@@ -182,7 +182,9 @@
       firstRainSeconds:105, cloudLeadSeconds:25, rainMinSeconds:65, rainMaxSeconds:100, dryMinSeconds:150, dryMaxSeconds:240,
       misfire:0.3, mudSlow:0.18, mudSlowGuns:0.3 }) : null,
     // One-button regiments: fill up from the nearest free men; auto-regiment at the barracks (open map only).
-    quickRegiment: OPEN_MAP ? Object.freeze({ reach:700, barracksReach:520 }) : null,
+    // What a soldier eats from the store of his side; hungry men lose courage down to the floor (rations-v1).
+    rations: OPEN_MAP ? Object.freeze({ foodPerMinute:2, grace:20, moralePerSecond:.5, floor:60 }) : null,
+    quickRegiment: OPEN_MAP ? Object.freeze({ men:18, reach:700, barracksReach:520 }) : null,
     // Gun crews (open map only): crew a cannon from loose men or a regiment, by button or by clicking the gun.
     // Drag-to-face arrow (open map only): screen px before a drag shows; world px per file and front bar limits.
     facingArrow: OPEN_MAP ? Object.freeze({ dragPx:12, filePitch:18, minFront:40, maxFront:420, fadeMs:1400, colour:'#f2d27a' }) : null,

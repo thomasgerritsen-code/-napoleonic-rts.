@@ -1,0 +1,41 @@
+'use strict';
+// An army eats (open map): every soldier takes his ration from the store of his side. With an
+// empty store nobody dies, but hungry men lose heart: their courage sinks to a floor, so they
+// break sooner in battle, until there is bread again.
+(function installRations(root) {
+  const cfg = root.NRTS_CONFIG?.rations;
+  if (!cfg || root.__RATIONS_V1__) return;
+  if (document.readyState !== 'complete') { addEventListener('load', () => installRations(root), { once: true }); return; }
+  const SIDES = ['france', 'britain'];
+  let clock = 0, owed = { france: 0, britain: 0 }, hungry = { france: 0, britain: 0 }, told = -1e9;
+  const soldiers = side => { let n = 0; for (const u of units) if (!u.dead && u.side === side && u.type !== 'worker') n++; return n; };
+  const perMinute = side => Math.round(soldiers(side) * cfg.foodPerMinute * 10) / 10;
+  function meal(dt) {
+    const n = { france: 0, britain: 0 };
+    for (const u of units) if (!u.dead && u.type !== 'worker' && u.side in n) n[u.side]++;
+    for (const side of SIDES) {
+      owed[side] += n[side] * cfg.foodPerMinute * dt / 60;
+      const want = Math.floor(owed[side]), e = economies[side], eaten = Math.min(want, Math.max(0, Math.floor(e.food)));
+      owed[side] -= want; e.food -= eaten;
+      hungry[side] = want ? (eaten < want ? hungry[side] + dt : 0) : hungry[side] && hungry[side] + dt;
+    }
+    if (hungry.france <= cfg.grace && hungry.britain <= cfg.grace) return;
+    // Nobody stays braver than his stomach allows; the longer without bread, the lower.
+    const most = {}; for (const side of SIDES) most[side] = hungry[side] > cfg.grace ? Math.max(cfg.floor, 100 - (hungry[side] - cfg.grace) * cfg.moralePerSecond) : 100;
+    for (const u of units) if (!u.dead && u.type !== 'worker' && u.morale > most[u.side]) u.morale = most[u.side];
+  }
+  const baseBuildings = updateBuildings;
+  updateBuildings = function updateBuildingsWithRations(dt) {
+    const r = baseBuildings(dt);
+    clock += dt; if (clock >= 1) { meal(clock); clock = 0; }
+    return r;
+  };
+  root.NRTS?.events?.on?.('game:reset', () => { clock = 0; owed = { france: 0, britain: 0 }; hungry = { france: 0, britain: 0 }; told = -1e9; });
+  const baseHud = updateHud;
+  updateHud = function updateHudWithRations(...args) {
+    const r = baseHud.apply(this, args);
+    if (!root.__NRTS_SERVER__ && !gameOver && elapsed - told > 60 && economies.france.food < 1 && soldiers('france')) { told = elapsed; statusEl.textContent = 'De voorraad voedsel is op: je soldaten hebben honger en verliezen de moed.'; }
+    return r;
+  };
+  root.__RATIONS_V1__ = Object.freeze({ version: '1.0', perMinute, hungry: side => hungry[side] > cfg.grace });
+})(window);

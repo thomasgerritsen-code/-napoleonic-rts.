@@ -58,18 +58,19 @@ test('riders keep their own troop type and never recruit distant men or a foot o
  });
  expect(result.short).toBe(false);expect(result.wrong).toBe(false);expect(result.complete).toBe(true);expect(result.ids).toEqual(result.expected);expect(result.distant).toBeNull();expect(errors).toEqual([]);
 });
-test('a stable queues only the missing mounted staff and riders, then forms them through its button',async({page})=>{
+test('a stable trains only the missing mounted staff and riders of a regiment, which then falls in by itself',async({page})=>{
  const errors=await open(page);
  await page.evaluate(()=>{
   const stable=createBuilding('france','stable',4400,1800,true);stable.rallyX=4400;stable.rallyY=2000;
   economies.france.food=economies.france.wood=economies.france.iron=10000;economies.france.popCap=1000;
+  for(let i=0;i<4;i++)createUnit('france','cavalry',4380+i*14,2000);
   window.__cavalryStable=stable;selectedUnits.clear();selectedBuilding=stable;updateHud(true);
  });
- const train=page.locator('[data-action="train-cavalry-missing"]');await expect(train).toBeVisible();await train.click();await train.click();
- expect(await page.evaluate(()=>__cavalryStable.queue.map(q=>q.troop||q.type))).toEqual(['mounted','cavalry','cavalry','cavalry','cavalry']);
- await page.evaluate(()=>{for(let i=0;i<5;i++)updateBuildings(100);const b=__cavalryStable;for(const u of units.filter(u=>u.side==='france'&&!u.regimentId&&['cavalry','officer'].includes(u.type)&&Math.hypot(u.x-b.x,u.y-b.y)<700)){u.x=b.rallyX;u.y=b.rallyY;u.targetX=u.x;u.targetY=u.y;}updateHud(true);});
- const form=page.locator('[data-action="quick-cavalry-stable"]');await expect(form).toBeEnabled();await form.click();
- expect(await page.evaluate(()=>{const g=selectedRegiments()[0];return{kind:g?.kind,mounted:units.find(u=>u.id===g?.officerId)?.troop,count:regimentMembers(g).filter(u=>u.type==='cavalry').length};})).toEqual({kind:'cavalry',mounted:'mounted',count:4});expect(errors).toEqual([]);
+ const order=page.locator('[data-action="train-regiment"]');await expect(order).toBeVisible();await order.click();
+ expect(await page.evaluate(()=>__cavalryStable.queue.map(q=>q.troop||q.type))).toEqual(['mounted','cavalry','cavalry']);
+ const formed=await page.evaluate(()=>{for(let i=0;i<8;i++)updateBuildings(20);const g=regiments.find(g=>!g.destroyed&&g.side==='france'&&g.kind==='cavalry');
+  return g&&{mounted:units.find(u=>u.id===g.officerId)?.troop,count:regimentMembers(g).filter(u=>u.type==='cavalry').length,order:__cavalryStable.regimentOrder};});
+ expect(formed).toEqual({mounted:'mounted',count:6,order:false});expect(errors).toEqual([]);
 });
 test('infantry and horses round a building without clipping, backwards jumps or repeated replanning',async({page})=>{
  const errors=await open(page);

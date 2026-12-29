@@ -36,7 +36,7 @@
   // Order inside a group: the main choices first (formations, training,
   // standing orders), then the finer ones.
   const RANK = { line: 1, column: 2, square: 3, skirmish: 4, 'rotate-left': 6, 'rotate-right': 7, halt: 1, bayonet: 2, charge: 2, 'artillery-mode': 3,
-    'defend-stance': 4, 'fort-hold': 4, 'fort-man': 4, 'to-hospital': 5, 'trench-upgrade': 5, 'create-cavalry-regiment': 0, 'quick-cavalry-stable': 0, 'train-cavalry-missing': 1, 'create-regiment': 1, 'quick-regiment': 0, 'reinforce-regiment': 2, 'quick-regiment-barracks': 5, 'train-missing': 6, 'auto-regiment': 7, 'set-rally': 9, 'farm-assign': 1, 'resume-construction': 2,
+    'defend-stance': 4, 'fort-hold': 4, 'fort-man': 4, 'to-hospital': 5, 'trench-upgrade': 5, 'create-cavalry-regiment': 0, 'quick-cavalry-stable': 0, 'train-cavalry-missing': 1, 'create-regiment': 1, 'quick-regiment': 0, 'reinforce-regiment': 2, 'train-regiment': -1, 'quick-regiment-barracks': 5, 'train-missing': 6, 'auto-regiment': 7, 'set-rally': 9, 'farm-assign': 1, 'resume-construction': 2,
     'build-house': 1, 'build-farm': 2, 'build-storehouse': 2.5, 'build-barracks': 3, 'build-tower': 4, 'build-fieldwall': 4, 'build-fieldgate': 4, 'build-fieldwalk': 4, 'build-forttower': 4, 'build-fieldbattery': 4, 'build-palisade': 4, 'build-fieldearth': 4, 'build-fort': -4, 'build-starfort': -3, 'build-fortress': -2, 'build-redoubt': -1, 'build-fleche': 0, 'build-fieldditch': 4, 'build-fieldabatis': 4, 'build-fieldcheval': 4, 'build-fieldbarricade': 4, 'build-fieldmagazine': 4, 'build-fieldpost': 4, 'build-bastion': 4, 'fort-strengthen': 4, 'build-stable': 5, 'build-foundry': 6 };
   const rank = el => 10 + (RANK[el.dataset.formation || el.dataset.action] ?? (el.dataset.action?.startsWith('train-') ? 0 : 8));
   function context() {
@@ -92,11 +92,11 @@
   // so what you need is in view instead of somewhere along one long row.
   const media = q => root.matchMedia ? root.matchMedia(q) : { matches: false };
   const desk = media('(pointer:fine) and (min-width:861px) and (min-height:481px)'), phone = media('(pointer:coarse),(max-width:860px)');
-  const TABS = [['leger', 'Bevelen'], ['bouwen', 'Gebouwen'], ['forten', 'Forten'], ['vesting', 'Muren'], ['werk', 'Werk'], ['opleiden', 'Opleiden'], ['aanvullen', 'Regiment']];
-  const SETS = { boer: ['bouwen', 'forten', 'vesting', 'werk'], gemengd: ['leger', 'bouwen', 'forten', 'vesting', 'werk'], gebouw: ['opleiden', 'aanvullen'] };
+  const TABS = [['leger', 'Bevelen'], ['bouwen', 'Gebouwen'], ['forten', 'Forten'], ['vesting', 'Muren'], ['werk', 'Werk'], ['aanvullen', 'Regiment'], ['opleiden', 'Losse mannen']];
+  const SETS = { boer: ['bouwen', 'forten', 'vesting', 'werk'], gemengd: ['leger', 'bouwen', 'forten', 'vesting', 'werk'], gebouw: ['aanvullen', 'opleiden'] };
   const FORT = /^(build-(field\w+|palisade|forttower|tower|bastion)|fort-strengthen|fieldwork-repair)$/;
   const WHOLE = /^build-(fort|starfort|fortress|redoubt|fleche)$/;                 // laid out in one go
-  const FILL = /^(quick-regiment-barracks|quick-cavalry-stable|train-missing|train-cavalry-missing|auto-regiment|set-rally)$/;
+  const FILL = /^(train-regiment.*|quick-regiment-barracks|quick-cavalry-stable|train-missing|train-cavalry-missing|auto-regiment|set-rally)$/;
   function tabOf(el) {
     const a = el.dataset.action || '', g = groupOf(el);
     if (WHOLE.test(a)) return 'forten';
@@ -104,7 +104,7 @@
     if (g === 'productie') return FILL.test(a) ? 'aanvullen' : 'opleiden';
     return g === 'bouwen' || g === 'werk' ? g : g === 'overig' ? '' : 'leger';
   }
-  const picked = { boer: 'bouwen', gemengd: 'leger', gebouw: 'opleiden' };
+  const picked = { boer: 'bouwen', gemengd: 'leger', gebouw: 'aanvullen' };
   let set = 'boer';
   const tabs = document.createElement('div'); tabs.className = 'menu-tabs'; tabs.setAttribute('role', 'tablist'); tabs.style.order = '-2';
   for (const [id, label] of TABS) {

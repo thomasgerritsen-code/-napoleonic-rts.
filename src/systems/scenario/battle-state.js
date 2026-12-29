@@ -4,8 +4,11 @@
   else root.NRTS_BATTLE_STATE=factory();
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   const sides=['france','britain'];
+  // holdSeconds 0: holding the areas brings supplies, not victory. 'last' tells what a side
+  // without headquarters still has, so that the other can hunt it down.
   function create({holdSeconds=120}={}){
-    let controlSide=null,heldSeconds=0,result=null;
+    let controlSide=null,heldSeconds=0,result=null,last={france:null,britain:null};
+    const hadHome=new Set(),troops=(units,side)=>units.reduce((n,u)=>n+(u.side===side&&!u.dead&&u.hp>0&&u.type!=='worker'?1:0),0);
     const seenUnits=new Set(),lostUnits=new Set(),lostBuildings=new Set();
     const stats=Object.fromEntries(sides.map(side=>[side,{trained:0,unitsLost:0,buildingsLost:0,unitsRemaining:0,buildingsRemaining:0,territories:0}]));
     const clone=value=>JSON.parse(JSON.stringify(value));
@@ -20,6 +23,7 @@
       }
       for(const b of buildings){
         if(!stats[b.side])continue;
+        if(b.type==='towncenter')hadHome.add(b.side);
         if(!b.dead&&b.hp>0)stats[b.side].buildingsRemaining++;
         else if(!lostBuildings.has(b.id)){lostBuildings.add(b.id);stats[b.side].buildingsLost++;}
       }
@@ -32,12 +36,14 @@
     function elimination(units,buildings,elapsed,territories){
       if(result)return clone(result);
       observe(units,buildings);
-      const defeated=side=>{const homes=buildings.filter(b=>b.side===side&&b.type==='towncenter');return homes.length>0&&homes.every(b=>b.dead||b.hp<=0)&&!units.some(u=>u.side===side&&!u.dead&&u.hp>0&&u.type!=='worker');};
+      // Beaten only when nothing is left: no building and no soldier. (Peasants are no soldiers.)
+      const defeated=side=>hadHome.has(side)&&!stats[side].buildingsRemaining&&!troops(units,side);
+      last=Object.fromEntries(sides.map(side=>[side,hadHome.has(side)&&!buildings.some(b=>b.side===side&&b.type==='towncenter'&&!b.dead&&b.hp>0)?{buildings:stats[side].buildingsRemaining,troops:troops(units,side)}:null]));
       const f=defeated('france'),b=defeated('britain');
       return f||b?finish(f&&b?'draw':f?'britain':'france','elimination',elapsed,territories):null;
     }
     function territoryStep(dt,territories,elapsed){
-      if(result||!Number.isFinite(dt)||dt<=0)return result?clone(result):null;
+      if(!holdSeconds||result||!Number.isFinite(dt)||dt<=0)return result?clone(result):null;
       const points=territories?.points||[];
       const side=points.length===3&&sides.includes(points[0].owner)&&points.every(p=>p.owner===points[0].owner&&p.incomeActive&&!p.contested&&!p.claim)?points[0].owner:null;
       // Start at zero on the first fully secured sample: capture time never
@@ -45,7 +51,7 @@
       heldSeconds=side&&side===controlSide?Math.min(holdSeconds,heldSeconds+dt):0;controlSide=side;
       return side&&heldSeconds+1e-9>=holdSeconds?finish(side,'territories',elapsed,territories):null;
     }
-    function state(){return{holdSeconds,controlSide,heldSeconds,result:result?clone(result):null};}
+    function state(){return{holdSeconds,controlSide,heldSeconds,last:clone(last),result:result?clone(result):null};}
     return Object.freeze({observe,elimination,territoryStep,state});
   }
   return Object.freeze({create});

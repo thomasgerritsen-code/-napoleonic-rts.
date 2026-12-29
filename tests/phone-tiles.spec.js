@@ -37,14 +37,15 @@ for (const [name, width, height] of [['upright', 390, 664], ['on its side', 750,
       await page.locator('[data-action="build-palisade"]').scrollIntoViewIfNeeded(); await page.locator('[data-action="build-palisade"]').tap();
       expect(await page.evaluate(() => __ACTION_MENU_V1__.tab())).toBe('vesting');
       const barracks = await look('barracks');
-      expect(barracks.tabs).toEqual(['opleiden', 'aanvullen']); expect(barracks.names).toContain('train-infantry'); expect(barracks.names).not.toContain('auto-regiment'); expect(barracks.all).toBe(true);
+      expect(barracks.tabs).toEqual(['aanvullen', 'opleiden']); expect(barracks.names).toEqual(expect.arrayContaining(['train-regiment', 'set-rally'])); expect(barracks.names).not.toContain('train-infantry'); expect(barracks.all).toBe(true);
       await page.evaluate(() => { economies.france.food = economies.france.wood = 900; actionSignature = ''; updateHud(true); });
+      await page.locator('.menu-tab[data-tab="opleiden"]').tap();
       await page.locator('[data-action="train-infantry"]').tap();
       const queue = page.locator('#productionQueuePanel'); await expect(queue).toBeVisible();
       const [q, bar] = await Promise.all([queue.boundingBox(), page.locator('.bottombar').boundingBox()]);
       expect(q.y + q.height).toBeLessThanOrEqual(bar.y);
       await page.locator('.menu-tab[data-tab="aanvullen"]').tap();
-      expect((await page.evaluate(() => look())).names).toEqual(expect.arrayContaining(['auto-regiment', 'set-rally']));
+      expect((await page.evaluate(() => look())).names).toEqual(expect.arrayContaining(['train-regiment', 'set-rally']));
       expect(errors).toEqual([]);
     } finally { await context.close(); }
   });
