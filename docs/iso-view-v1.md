@@ -586,11 +586,17 @@ weergaven; terug in 2D begint de terreincache opnieuw.
   is bijna de helft gewond in plaats van dood. Ze liggen waar ze vielen, bloedend,
   met een klein wit teken. Haalt niemand hen, dan bloeden ze na 90 s dood.
 - **Veldhospitaal** (⛺, 180 🪵 60 🍞, een "ambulance" naar Larrey: linnen tenten, een
-  ambulancekar, brancards en de vlag): twee brancardteams - twee dragers en een
-  brancard - halen de gewonden van hun kant op, de dichtstbijzijnde eerst, en dragen
-  ze naar het hospitaal. Daar herstellen ze in 45 s en gaan ze terug naar hun eigen
-  regiment (als dat nog bestaat, van hun soort is en plaats heeft; anders wachten ze
-  vrij bij het hospitaal). Zonder bevolkingsruimte wachten ze tot er plaats is. De
+  ambulancekar, brancards en de vlag): vier brancardteams - twee dragers en een
+  brancard - halen de gewonden van hun kant op, de dringendste eerst, en dragen
+  ze naar het hospitaal. Daar herstellen ze in 30 s en gaan ze terug naar hun eigen
+  regiment, ook als het leger vol is. Bestaat dat niet meer of is het vol, dan neemt
+  het dichtstbijzijnde regiment van hun soort hen op; alleen wie nergens terecht kan
+  wacht bij de tenten op bevolkingsruimte. Ligt er niemand meer, dan verbinden de
+  teams gewonden in rustende regimenten tot 900 px ver, tot 70% gezondheid.
+- **Naar het hospitaal** (`hospital-orders-v1.js`): de knop *Naar hospitaal* (of een
+  rechtsklik op het hospitaal) legt gehavende regimenten naast de tenten. Binnen 210 px
+  worden acht man tegelijk helemaal opgelapt, zolang ze stilstaan en er geen vijand
+  binnen 220 px is. Een geselecteerd hospitaal toont een kaartje met de cijfers. De
   dragers vechten niet en worden niet beschoten. De Britten zetten na een paar
   minuten hun eigen hospitaal achter hun hoofdgebouw.
 
