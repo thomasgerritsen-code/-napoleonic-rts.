@@ -101,7 +101,9 @@ De volgorde is die van de eigenaar (28 december).
 - [x] **Bestorming:** ladders en takkenbossen voor de Britten, vrijwilligers voorop
 - [x] **Aarden veldwerk:** goedkope borstwering met vuurtrede en schanskorven; redoute en flèche als kant-en-klaar ontwerp
 - [x] **Belegeringswerk:** Britse batterij achter schanskorven, loopgraaf die in stappen nadert
-- [ ] **Versterkte hoeve** met schietgaten, tweede linie binnen het fort
+- [x] **Versterkte hoeve:** een regiment bezet een dorpshuis en hakt er schietgaten in; kanonnen schieten het in brand
+- [ ] **Tweede linie binnen het fort:** terugvallen op een laatste werk op de binnenplaats
+- [ ] **Britten bezetten dorpshuizen**
 
 ## 5. Bronnen
 

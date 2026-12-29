@@ -383,17 +383,58 @@
   }
   // Game pixels per model metre for a house (its footprint length, enlarged).
   const houseScale = (house, meta) => house.w * VILLAGE_SCALE / meta.lengthM;
+  const inHouses = new Map();   // house id -> [unit, info] of the men inside, this frame
+  // A held house: at every man's place a loophole (at first a window he has
+  // knocked out), his musket through it, and planks nailed across the door.
+  // A house shot to pieces is blackened; drawBuildingDamage makes it burn.
+  function heldHouse(house, meta, heading, X, Y) {
+    const S = global.__STRONGPOINT_V1__, s = S?.state(house); if (!s) return;
+    const men = inHouses.get(house.id); if (!men || z() < .4) return;
+    const px = PPM * z(), wall = (meta.eavesM || 2.6) * houseScale(house, meta) * LIFT * z() * .5, cut = s.cut >= 1;
+    for (const [u, m] of men) {
+      const p = u.housePost, nx = Math.cos(p.facing), ny = Math.sin(p.facing); if (ny < .12) continue;   // the far walls are out of view
+      const hx = sx(p.x + nx * 4), hy = gy(p.x + nx * 4, p.y + ny * 4) - wall, ax = -ny, ay = nx * SQ, w = (cut ? .075 : .13) * px, h = (cut ? .2 : .17) * px;
+      const quad = (kw, kh, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(hx - ax * w * kw, hy - ay * w * kw - h * kh); ctx.lineTo(hx + ax * w * kw, hy + ay * w * kw - h * kh); ctx.lineTo(hx + ax * w * kw, hy + ay * w * kw + h * kh); ctx.lineTo(hx - ax * w * kw, hy - ay * w * kw + h * kh); ctx.closePath(); ctx.fill(); };
+      quad(1.9, 1.3, cut ? 'rgba(188,176,150,.75)' : 'rgba(92,66,42,.95)'); quad(1, 1, 'rgba(18,14,12,.96)');
+      // The barrel follows his aim as far as the opening lets it; it kicks back when he fires, and is in while he loads.
+      const turn = Math.max(-.7, Math.min(.7, Math.atan2(Math.sin(u.facing - p.facing), Math.cos(u.facing - p.facing)))), a = p.facing + turn, loading = u.reload > 0 && (TYPES[u.type].reload - u.reload) < TYPES[u.type].reload * .75;
+      m.poke = (m.poke ?? 1) + ((loading ? .15 : 1) - (m.poke ?? 1)) * .15; const l = .8 * px * m.poke, ex = hx + Math.cos(a) * l, ey = hy + Math.sin(a) * SQ * l;
+      ctx.lineCap = 'round'; ctx.strokeStyle = '#4a2f1c'; ctx.lineWidth = Math.max(1, .085 * px); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + (ex - hx) * .7, hy + (ey - hy) * .7); ctx.stroke();
+      ctx.strokeStyle = '#aab0b6'; ctx.lineWidth = Math.max(.8, .045 * px); ctx.beginPath(); ctx.moveTo(hx, hy - .02 * px); ctx.lineTo(ex, ey - .02 * px); ctx.stroke();
+      view.stats.loopholes = (view.stats.loopholes || 0) + 1;
+    }
+  }
+  // Shot to pieces and burnt out: walls sooty, the roof fallen in between its charred rafters. Made once a house.
+  const ruins = new Map();
+  function ruinOf(house, meta, f, heading) {
+    const key = house.id + ':' + heading; if (ruins.has(key)) return ruins.get(key);
+    const c = document.createElement('canvas'); c.width = Math.ceil(f.w); c.height = Math.ceil(f.h); const g = c.getContext('2d');
+    g.drawImage(meta.image, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+    // The shadow on the ground is see-through and must stay as it is: work on the solid picture only.
+    const solid = g.getImageData(0, 0, c.width, c.height), d = solid.data; let top = c.height, low = 0, left = c.width, right = 0;
+    for (let i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 200) { const y = n / c.width | 0, x = n % c.width; if (y < top) top = y; if (y > low) low = y; if (x < left) left = x; if (x > right) right = x; }
+    const seed = strHash(house.id), W = right - left, H = low - top, roof = top + H * .56, noise = (x, y) => Math.sin(x * .061 + seed * 40) + Math.sin(y * .083 + x * .027 + seed * 17) + .6 * Math.sin(x * .19 + y * .13 + seed * 9);
+    for (let y = top; y <= low; y++) for (let x = left; x <= right; x++) {
+      const i = (y * c.width + x) * 4; if (d[i + 3] < 200) continue; const n = noise(x, y), high = 1 - (y - top) / H;
+      let k = .62 - high * .26 + n * .05;                                           // soot, thicker higher up
+      if (y < roof && n > -.55 + Math.max(0, (y - roof + H * .12) / (H * .12)) * 1.6) { const beam = Math.abs(((x - left) + (y - top) * .18) % 15 - 7) < 1.6 || Math.abs((y - top) % 27 - 13) < 1.3; k = beam ? .3 : .09 + .03 * n; }
+      const grey = (d[i] + d[i + 1] + d[i + 2]) / 3; for (let q = 0; q < 3; q++) d[i + q] = (d[i + q] * .45 + grey * .55) * k * [1.04, 1, .96][q];
+    }
+    g.putImageData(solid, 0, 0); ruins.set(key, c); return c;
+  }
   function houseDrawable(house) {
     const V = view.village, kind = V && kindOf(house), meta = V && V.kinds[kind];
     if (!meta) return null;
     const X = sx(house.x), Y = gy(house.x, house.y), reach = house.w * VILLAGE_SCALE * z();
     if (X < -reach || X > innerWidth + reach || Y < -reach * 0.6 || Y > innerHeight + reach * 1.4) return null;
     const heading = headingOf(house, V.headings), f = meta.frames[heading];
-    if (detailed()) chimneys(house, kind, meta, heading);
+    if (detailed() && !global.__STRONGPOINT_V1__?.state(house)?.ruin) chimneys(house, kind, meta, heading);
     const k = houseScale(house, meta) * z() / V.pxPerM;
-    return { gpu: true, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
-      drawScenery(meta.image, f.x, f.y, f.w, f.h, X - f.px * k, Y - f.py * k, f.w * k, f.h * k);
-      view.stats.houses++;
+    const held = inHouses.has(house.id);
+    return { gpu: !held, held, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
+      const ruin = global.__STRONGPOINT_V1__?.state(house)?.ruin ? ruinOf(house, meta, f, heading) : null;
+      drawScenery(ruin || meta.image, ruin ? 0 : f.x, ruin ? 0 : f.y, f.w, f.h, X - f.px * k, Y - f.py * k, f.w * k, f.h * k);
+      view.stats.houses++; heldHouse(house, meta, heading, X, Y);
     } };
   }
 
@@ -1990,7 +2031,8 @@
     if (z() < .45) return;
     const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 }, soot = puff('soot'), flame = puff('flame');
     const thin = view.overview ? .5 : 1, wx = Math.max(-1, Math.min(1, wind.x)), wy = Math.max(-1, Math.min(1, wind.y));
-    for (const b of buildings) {
+    const S = global.__STRONGPOINT_V1__, hit = S?.held().size ? S.burning() : [];
+    for (const b of hit.length ? [...buildings, ...hit] : buildings) {
       if (b.dead || b.complete === false || !(b.maxHp > 0)) continue;
       const health = b.hp / b.maxHp; if (!(health < .6)) continue;
       if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) continue;
@@ -2488,9 +2530,13 @@
   function drawSelection() {
     ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(245,220,112,.95)'; ctx.beginPath();
     for (const u of selectedUnits) {
-      if (u.dead) continue;
+      if (u.dead || u.housePost) continue;
       const r = (u.type === 'cavalry' ? 1.2 : u.type === 'artillery' ? 1.4 : 0.5) * PPM * z();
       ctx.moveTo(sx(u.x) + r, gy(u.x, u.y)); ctx.ellipse(sx(u.x), gy(u.x, u.y), r, r * SQ, 0, 0, 7);
+    }
+    for (const id of new Set([...selectedUnits].map(u => !u.dead && u.housePost?.id).filter(Boolean))) {
+      const S = global.__STRONGPOINT_V1__, h = S?.houses.find(q => q.id === id); if (!h) continue; const k = S.half(h);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].forEach(([a, c], i) => { const p = S.world(h, a * (k.a + 5), c * (k.b + 5)); ctx[i ? 'lineTo' : 'moveTo'](sx(p.x), gy(p.x, p.y)); });
     }
     ctx.stroke();
     const b = typeof selectedBuilding !== 'undefined' ? selectedBuilding : null;
@@ -2699,6 +2745,7 @@
       const v = (u.x - tr.x) * Math.cos(tr.facing) + (u.y - tr.y) * Math.sin(tr.facing);
       if (v > (frontV.get(tr.id) ?? -Infinity)) frontV.set(tr.id, v);
     }
+    inHouses.clear();
     for (const u of units) {
       if (u.dead) continue;
       seen.add(u.id);
@@ -2706,6 +2753,8 @@
       if (onScreen) { const ux = sx(u.x); onScreen = ux >= -80 && ux <= innerWidth + 80; }
       if (onScreen) { const uy = gy(u.x, u.y); onScreen = uy >= -40 && uy <= innerHeight + 140; }
       const m = infoOf(u); track(u, m, t, dt, onScreen);
+      // Inside a house (strongpoint-v1) only his musket shows: houseDrawable draws those.
+      if (u.housePost && global.__STRONGPOINT_V1__) { (inHouses.get(u.housePost.id) || inHouses.set(u.housePost.id, []).get(u.housePost.id)).push([u, m]); continue; }
       if (!onScreen) {
         if (!LIGHT) wetTracks.sample(u, m, trackWetness, elapsed, false); continue;
       }
@@ -2859,7 +2908,7 @@
           for (const man of c) { const p=man.unit; if (p.wy < d.y && p.x > bx0 && p.x < bx1 && p.y > by0 && p.y < by1) { covering=true; covered.add(man); } }
         }
       }
-      if(covering){a=Math.min(a,COVER_ALPHA);st.seeThrough++;}
+      if(covering){a=Math.min(a,d.held?.8:COVER_ALPHA);st.seeThrough++;}
       ctx.globalAlpha = a; d.draw(); ctx.globalAlpha = 1;
     };
     const drawInOrder = d => {
