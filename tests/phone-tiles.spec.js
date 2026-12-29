@@ -26,6 +26,8 @@ for (const [name, width, height] of [['upright', 390, 664], ['on its side', 750,
       const look = what => page.evaluate(w => { pick(w); return look(); }, what);
       const men = await look('men');
       expect(men.tabs).toEqual([]); expect(men.names).toEqual(expect.arrayContaining(['halt', 'line', 'column', 'square'])); expect(men.all).toBe(true); expect(men.small).toBe(0);
+      const home = await page.evaluate(() => { pick('men'); selectedUnits.clear(); selectedBuilding = buildings.find(b => b.side === 'france' && b.type === 'towncenter'); updateHud(true); return look(); });
+      expect(home.tabs).toEqual([]); expect(home.names).toEqual(expect.arrayContaining(['train-worker', 'set-rally']));
       const workers = await look('workers');
       expect(workers.tabs).toEqual(['bouwen', 'vesting', 'werk']); expect(workers.names).toContain('build-house'); expect(workers.names).not.toContain('build-fieldwall');
       expect(workers.all).toBe(true); expect(workers.small).toBe(0); expect(workers.free).toBeGreaterThan(height * .5);

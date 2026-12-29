@@ -115,10 +115,10 @@
     const small = !desk.matches && phone.matches;
     actionsEl.classList.toggle('tiles', small && c.any); actionsEl.classList.toggle('orders', c.army && !c.workers);
     set = c.building ? 'gebouw' : c.workers ? c.army ? 'gemengd' : 'boer' : '';
-    // Only tabs that hold something; one alone needs no tab.
-    const filled = new Set(buttons.filter(el => !el.classList.contains('menu-hidden')).map(tabOf));
+    // Only tabs that hold something; one alone, or a building with few orders, needs none.
+    const shown = buttons.filter(el => !el.classList.contains('menu-hidden')), filled = new Set(shown.map(tabOf));
     const ids = (small ? SETS[set] : desk.matches && set === 'boer' ? SETS.boer : null)?.filter(id => set === 'boer' && !small || filled.has(id)) || [];
-    const on = ids.length > 1, tab = ids.includes(picked[set]) ? picked[set] : ids[0];
+    const on = ids.length > 1 && (set !== 'gebouw' || shown.length > 8), tab = ids.includes(picked[set]) ? picked[set] : ids[0];
     actionsEl.classList.toggle('tabbed', on);
     if (on && tabs.parentNode !== actionsEl) actionsEl.appendChild(tabs); else if (!on) tabs.remove();
     for (const t of tabs.children) { t.setAttribute('aria-selected', String(t.dataset.tab === tab)); t.hidden = !ids.includes(t.dataset.tab); }
