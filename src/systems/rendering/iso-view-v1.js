@@ -1317,7 +1317,7 @@
     if (m.moving) return [key, (u.chargeTimer > 0 ? 'charge_' : 'march_') + d, step(MARCH_STRIDE, 6)];
     if (u.attackMode === 'bayonet') return [key, 'aim_' + d, 1];
     // In square he looks out over his own face of it; the front rank is down on one knee.
-    const ranks = global.__RANK_POSES_V1__?.pose(u, now), kneel = (u.volleyRank === 0 && u.volleyRanks > 1) || (u.loose && !!global.__SHARPSHOOTER_V1__?.kneels(u) && !!view.atlases[key]?.byAnim.has('kaim_' + d)) || (!!ranks?.kneel && !!view.atlases[key]?.byAnim.has('kaim_' + d));
+    const ranks = global.__RANK_POSES_V1__?.pose(u, now), kneel = (u.volleyRank === 0 && u.volleyRanks > 1 && !ranks?.wall) || (u.loose && !!global.__SHARPSHOOTER_V1__?.kneels(u) && !!view.atlases[key]?.byAnim.has('kaim_' + d)) || (!!ranks?.kneel && !!view.atlases[key]?.byAnim.has('kaim_' + d));
     if (Number.isFinite(ranks?.facing) && !(since < 0.42)) d = DIRS[dirOf(ranks.facing)];
     if (Number.isFinite(u.misfiredAt) && elapsed-u.misfiredAt>=0 && elapsed-u.misfiredAt<.42) return [key,'misfire_'+d,Math.min(2,Math.floor((elapsed-u.misfiredAt)/.14))];
     if (Number.isFinite(u.musketShotAt)) {
@@ -1325,6 +1325,9 @@
       if(age>=0&&age<.42)return[key,(kneel?'kfire_':'fire_')+d,Math.min(2,Math.floor(age/.14))];
       if(kneel&&age>=.42&&age<.58*(u.volleyRanks-1)+.65)return[key,'kaim_'+d,0];
     }
+    // Behind the wall of a fort he loads out of sight, on one knee.
+    if (ranks?.wall && kneel && !m.moving) { view.stats.kneeling = (view.stats.kneeling || 0) + 1; return [key, 'kaim_' + d, 0]; }
+    if (ranks?.wall && Number.isFinite(ranks.facing) && !m.moving && !(since < 0.42)) return [key, 'aim_' + d, 1];
     if(Number.isFinite(u.musketReload)&&u.reload>0){const p=Math.max(0,Math.min(1,1-u.reload/u.musketReload));return[key,'reload_'+d,Math.min(3,Math.floor(p*4))];}
     if(u.volleyFireAt>=elapsed&&u.volleyFireAt-elapsed<.45)return[key,(kneel?'kaim_':'aim_')+d,1];
     if (since < 0.42) return [key, (kneel ? 'kfire_' : 'fire_') + d, Math.min(2, Math.floor(since / 0.14))];

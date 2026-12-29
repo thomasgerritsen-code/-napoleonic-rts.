@@ -27,6 +27,10 @@ test('a regiment dragged onto a wall leaves its line and takes cover along it, w
   expect(seen.kind).toBe('wall'); expect(seen.slots).toHaveLength(18);
   const r = await page.evaluate(slots => { const chosen = selectedUnits.size, post = !!A.fortPost; run(60, () => A.fortPost?.reached && men(A).every(u => Math.hypot(u.x - u.targetX, u.y - u.targetY) < 5)); run(2);
     const inf = men(A).filter(u => u.type === 'infantry'); return { chosen, post, dots: inf.filter(u => slots.some(q => Math.hypot(q[0] - u.x, q[1] - u.y) < 9)).length, down: inf.filter(u => __RANK_POSES_V1__.pose(u, performance.now() / 1000 + 5).kneel).length, up: inf.filter(u => __FORT_REACH_V1__.factor(u) > 1).length }; }, seen.slots);
+  // With the enemy before it they rise to fire over the parapet, and go down again to load.
+  const f = await page.evaluate(() => { isVisibleToFrance = () => true; TERRAIN_WOODS.length = 0; const e = createUnit('britain', 'infantry', A.fortPost.x, A.fortPost.y - 230); e.hp = e.maxHp = 1e6; e.reload = 1e6; const inf = men(A).filter(u => u.type === 'infantry'), n = { fired: 0, firedDown: 0, loading: 0, loadingUp: 0 };
+    for (let i = 0; i < 120; i++) { __RTS_DEBUG__.tick(.1); for (const u of inf) { const p = __RANK_POSES_V1__.pose(u, performance.now() / 1000 + i + 10), age = elapsed - (u.musketShotAt ?? -99); if (age >= 0 && age < .3) { n.fired++; if (p.kneel) n.firedDown++; } else if (age > 1 && u.reload > .6) { n.loading++; if (!p.kneel) n.loadingUp++; } } } return n; });
+  expect(f.fired).toBeGreaterThan(5); expect(f.firedDown).toBe(0); expect(f.loading).toBeGreaterThan(20); expect(f.loadingUp).toBeLessThan(f.loading * .1);
   expect(r.chosen).toBe(20); expect(r.post).toBe(true); expect(r.dots).toBeGreaterThan(14); expect(r.down).toBeGreaterThan(11); expect(r.up).toBeGreaterThan(14); expect(errors).toEqual([]);
 });
 test('a gun is dragged to an embrasure; let go in the yard they spread over the walls themselves; away from a fort nothing changes', async ({ page }) => {
