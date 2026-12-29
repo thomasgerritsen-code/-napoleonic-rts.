@@ -6,7 +6,7 @@
   let states=new WeakMap(),offsets=new WeakMap(),active=new Set(),internal=0,ai=0;
   const stats={wavers:0,breaks:0,withdrawals:0,rallies:0,reformed:0,interrupted:0,blocked:0};
   const labels={steady:'',wavering:'AARZELT',broken:'LINIE GEBROKEN',withdrawing:'TREKT TERUG',regrouping:'VERZAMELT',threatened:'ONDER DRUK',reforming:'FORMEERT',ready:'GEREED'};
-  const full=reg=>!!root.__NERVE_V1__&&(reg.initialStrength||0)>=20;
+  const full=reg=>!!root.__NERVE_V1__?.full(reg);
   const living=reg=>regimentMembers(reg).filter(u=>!u.dead&&!u.routing);
   const phaseActive=s=>s&&['broken','withdrawing','regrouping','threatened','reforming'].includes(s.phase);
   const crossing=(reg,m)=>reg.crossingTrafficV068?.forcedColumn||m.some(u=>crossingAtV067(u.x,u.y)||waterAtV067(u.x,u.y));
@@ -54,14 +54,16 @@
     order(reg,goal,full(reg)?'line':'column',heading);
     return true;
   }
-  function recoverable(reg,m){return m.length>Math.max(3,(reg.initialStrength||reg.memberIds.length)/3)&&m.some(u=>u.id===reg.officerId);}
+  // When the officer of a full regiment has fallen, the drummer beats the rally for the men who are left.
+  const leader=(reg,m)=>m.find(u=>u.id===reg.officerId)||(full(reg)?m.find(u=>u.id===reg.drummerId):undefined);
+  function recoverable(reg,m){return m.length>Math.max(3,(reg.initialStrength||reg.memberIds.length)/3)&&!!leader(reg,m);}
   function tick(reg){
     if(!reg||reg.destroyed||!['infantry','cavalry'].includes(groupKindV06(reg)))return;
     const s=state(reg),dt=Math.min(.5,Math.max(0,elapsed-s.lastAt));if(dt<.24)return;
     s.lastAt=elapsed;s.pressure=Math.max(0,s.pressure-dt*1.8);
     const m=living(reg);if(!m.length)return;
-    const c=centroid(m),officer=m.find(u=>u.id===reg.officerId);
-    const morale=m.reduce((n,u)=>n+(u.morale||0),0)/m.length+(officer?5:-20)+(groupKindV06(reg)==='infantry'?(m.some(u=>u.id===reg.drummerId)?5:-8):0);
+    const c=centroid(m),officer=m.find(u=>u.id===reg.officerId),lead=leader(reg,m);
+    const morale=m.reduce((n,u)=>n+(u.morale||0),0)/m.length+(officer?5:full(reg)?-12:-20)+(groupKindV06(reg)==='infantry'?(m.some(u=>u.id===reg.drummerId)?5:-8):0);
     const threats=enemies(reg,c,260),near=threats.length>0;
     if(crossing(reg,m))return;
     if(phaseActive(s)){
@@ -82,7 +84,7 @@
         return;
       }
       if(!arrived)return;
-      if(!officer||distance(officer,c)>95){setPhase(reg,s,'threatened');s.rallyAt=null;return;}
+      if(!lead||distance(lead,c)>95){setPhase(reg,s,'threatened');s.rallyAt=null;return;}
       if(s.phase==='reforming'){
         if(elapsed-s.since>1&&inSlots){s.cohesion=100;setPhase(reg,s,'ready');stats.reformed++;restoreReg(reg);active.delete(reg);reg.manualDisengageUntilV070=elapsed+1;}
         return;
@@ -95,7 +97,9 @@
       return;
     }
     if(s.phase==='ready'&&elapsed-s.since<5)return;
-    const broken=(s.pressure>32&&morale<74)||(s.pressure>2&&morale<50);
+    // Steady fire, or a stronger enemy close by, wears a full regiment down without much pressure at any one moment: it too
+    // steps back in order, before its courage is gone and it falls apart.
+    const broken=(s.pressure>32&&morale<74)||((s.pressure>2||full(reg)&&near)&&morale<50);
     const wavering=(near&&morale<58)||(s.pressure>10&&morale<76);
     if(broken&&elapsed>s.manualUntil&&recoverable(reg,m)&&withdraw(reg,s,m,threats))return;
     if(wavering){
@@ -137,6 +141,11 @@
   dissolveGroupV06=function dissolveAfterCohesion(reg,reason,route){
     const s=states.get(reg);
     if(reason.startsWith('moraal gebroken')&&phaseActive(s)&&elapsed-s.startedAt<10&&recoverable(reg,living(reg)))return;
+    // The fall of the officer takes a full regiment's courage at one blow: it falls back first,
+    // and only runs when that comes too soon after the last time.
+    if(reason.startsWith('moraal gebroken')&&full(reg)&&!phaseActive(s)&&!(elapsed-s?.startedAt<30)){
+      const m=living(reg);if(recoverable(reg,m)&&withdraw(reg,state(reg),m,enemies(reg,centroid(m),260)))return;
+    }
     restoreReg(reg);active.delete(reg);return baseDissolve(reg,reason,route);
   };
   function interrupt(reg){

@@ -11,7 +11,7 @@ const setup=()=>{
  const men=Array.from({length:12},()=>createUnit('france','infantry',3900,1800));
  const reg=createRegiment('france',[...men,createUnit('france','officer',3900,1800),createUnit('france','drummer',3900,1800)]);
  arrangeFacingRegimentV146(reg,3900,1800,'line',0);
- const m=regimentMembers(reg);m.forEach(u=>{u.x=u.targetX;u.y=u.targetY;u.hp=u.maxHp=100;u.morale=54;u.reload=100;});
+ const m=regimentMembers(reg);m.forEach(u=>{u.x=u.targetX;u.y=u.targetY;u.hp=u.maxHp=100;u.morale=43;u.reload=100;});// twelve men keep their nerve as long as a larger regiment (nerve-v1)
  const enemy=createUnit('britain','infantry',4050,1800);enemy.hp=enemy.maxHp=10000;enemy.reload=100;enemy.targetX=enemy.x;enemy.targetY=enemy.y;
  window.__cohesionFixture={reg,m,men,enemy};
  return reg.id;
@@ -55,7 +55,7 @@ test('a protected bridge column never receives a new fallback or scattered slots
   return{state:__BATTLE_COHESION_V1__.state(reg),stats:__BATTLE_COHESION_V1__.stats()};
  });expect(r.stats.withdrawals).toBe(0);expect(r.state.goal).toBeNull();expect(errors).toEqual([]);
 });
-test('renewed danger interrupts the safe rally and a missing officer cannot restore cohesion',async({page})=>{
+test('renewed danger interrupts the safe rally and men without officer and drummer cannot restore cohesion',async({page})=>{
  const errors=await open(page);await page.evaluate(setup);
  const r=await page.evaluate(()=>{
   const{reg,m,men,enemy}=__cohesionFixture;
@@ -65,11 +65,11 @@ test('renewed danger interrupts the safe rally and a missing officer cannot rest
   enemy.x=c.x+100;enemy.y=c.y;enemy.targetX=enemy.x;enemy.targetY=enemy.y;
   RTS_SIM.step(2);const threatened=__BATTLE_COHESION_V1__.state(reg);
   applyDamage(enemy,20000,0);RTS_SIM.step(.3);
-  const officer=m.find(u=>u.id===reg.officerId);applyDamage(officer,1000,0);
+  const officer=m.find(u=>u.id===reg.officerId);applyDamage(officer,1000,0);applyDamage(m.find(u=>u.id===reg.drummerId),1000,0);
   m.filter(u=>!u.dead).forEach(u=>u.morale=80);
   RTS_SIM.step(10);
   return{before,threatened,after:__BATTLE_COHESION_V1__.state(reg),stats:__BATTLE_COHESION_V1__.stats(),officerDead:officer.dead};
- });console.log('COHESION_INTERRUPTED_RALLY',JSON.stringify(r));expect(r.before.phase).toBe('regrouping');expect(r.threatened.phase).toBe('threatened');expect(r.threatened.rallyAt).toBeNull();expect(r.after.phase).not.toBe('ready');expect(r.stats.reformed).toBe(0);expect(r.officerDead).toBe(true);expect(errors).toEqual([]);
+ });console.log('COHESION_INTERRUPTED_RALLY',JSON.stringify(r));expect(r.before.phase).toBe('regrouping');expect(['threatened','withdrawing']).toContain(r.threatened.phase);expect(r.threatened.rallyAt).toBeNull();expect(r.after.phase).not.toBe('ready');expect(r.stats.reformed).toBe(0);expect(r.officerDead).toBe(true);expect(errors).toEqual([]);
 });
 test('a recoverable formation break awards no victory and real destruction still does',async({page})=>{
  const errors=await open(page);await page.evaluate(setup);
