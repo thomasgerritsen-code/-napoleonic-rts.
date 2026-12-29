@@ -76,6 +76,12 @@ function bridgeFor(reg,state) {
   if(near(reg.marchV063.anchorX,reg.marchV063.anchorY)&&living(reg).every(u=>near(u.x,u.y))){
     state.bridgeId=null;state.bridgeProgress=null;state.laneOverrides.clear();return null;
   }
+  // Three in four over for five seconds: they no longer wait on the deck for the last few.
+  const all=living(reg),over=all.filter(u=>crossingLocalV068(b,u.x,u.y).along*direction>b.length/2+35).length;
+  if(over<all.length*.75)state.overSince=null;
+  else if(elapsed-(state.overSince??=elapsed)>5){
+    state.bridgeId=null;state.bridgeProgress=null;state.overSince=null;state.laneOverrides.clear();return null;
+  }
   if(living(reg).every(u=>{
     const local=crossingLocalV068(b,u.x,u.y);
     return local.along*direction>b.length/2+35&&!waterAtV067(u.x,u.y);

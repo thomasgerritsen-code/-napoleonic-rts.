@@ -70,7 +70,7 @@ function navigationVector(u, tx, ty) {
     // then repeated collision impulses push them backwards into the same spot.
     if(u.side===other.side&&(!u.regimentId||u.regimentId!==other.regimentId)){
       // Another man stands on his place, and stays: beside him is near enough.
-      if(NAV_CLOSE_IN&&d<desired+3&&Math.hypot(other.x-tx,other.y-ty)<desired-4&&Math.hypot((other.targetX??other.x)-other.x,(other.targetY??other.y)-other.y)<5)taken=true;
+      if(NAV_CLOSE_IN&&d<desired+3&&Math.hypot(other.x-tx,other.y-ty)<12&&Math.hypot((other.targetX??other.x)-other.x,(other.targetY??other.y)-other.y)<5)taken=true;
       const oxTarget=(other.targetX??other.x)-other.x,oyTarget=(other.targetY??other.y)-other.y;
       const remaining=Math.hypot(oxTarget,oyTarget),otherSpeed=remaining>5?TYPES[other.type].speed:0;
       const rvx=(remaining?oxTarget/remaining:0)*otherSpeed-vx*TYPES[u.type].speed;
@@ -128,10 +128,11 @@ function navigationVector(u, tx, ty) {
 // So near his place and yet no nearer for three seconds: the others stand too close
 // there. He stays where he is and tries again a while later.
 const navCrowded = new WeakMap();
-function crowdedOut(u, tx, ty, d) {
+function crowdedOut(u, tx, ty, d, taken) {
   let c = navCrowded.get(u);
   if (!c || Math.abs(c.x - tx) + Math.abs(c.y - ty) > 6 || elapsed < c.at) navCrowded.set(u, c = { x: tx, y: ty, best: d, at: elapsed });
   if (d < c.best - 1.5) { c.best = d; c.at = elapsed; }
+  if (taken && elapsed - c.at <= 3) c.at = elapsed - 3.01;      // no need to find out
   const waited = elapsed - c.at;
   if (waited > 12) { c.best = d; c.at = elapsed; }
   return waited > 3;
@@ -140,7 +141,7 @@ function crowdedOut(u, tx, ty, d) {
 // Replaces the v0.4 straight-line mover with local steering.
 moveToward = function moveTowardV05(u, tx, ty, dt, speed = TYPES[u.type].speed) {
   const nav = navigationVector(u, tx, ty);
-  if (nav.distance <= 2 || (u.type !== 'artillery' && nav.taken) || (nav.distance < NAV_CLOSE_IN && u.type !== 'worker' && u.type !== 'artillery' && crowdedOut(u, tx, ty, nav.distance))) return true;
+  if (nav.distance <= (NAV_CLOSE_IN && u.type === 'infantry' ? 4 : 2) || (u.type !== 'artillery' && nav.taken && u.type === 'worker') || (nav.distance < NAV_CLOSE_IN && u.type !== 'worker' && u.type !== 'artillery' && crowdedOut(u, tx, ty, nav.distance, nav.taken))) return true;
   const step = Math.min(nav.distance, speed * dt);
   u.x += nav.x * step;
   u.y += nav.y * step;

@@ -63,10 +63,24 @@
   // Turned back, or long since marched on: with the anchor and every man off the deck at
   // the same end, or the anchor more than a column's length away, the bridge is behind them.
   // (Else a regiment was drawn back to its last bridge for ever, out and home again.)
-  function leftBehind(c,march,members){
+  function leftBehind(state,c,march,members,direction){
     const at=crossingLocalV068(c,march.anchorX,march.anchorY),off=c.length/2+35;
     if(Math.hypot(march.anchorX-c.x,march.anchorY-c.y)>c.length/2+430)return true;
+    // The anchor walks beside the bridge or before it: it is not on its way across.
+    if(Math.abs(at.perp)>c.width/2+40||at.along*direction< -off){
+      state.besideSince??=elapsed;
+      if(elapsed-state.besideSince>(at.along*direction<0?.6:3)){state.besideSince=null;return true;}
+    }else state.besideSince=null;
     return Math.abs(at.along)>off&&members.every(u=>{const q=crossingLocalV068(c,u.x,u.y);return q.along*Math.sign(at.along)>off&&!waterAtV067(u.x,u.y);});
+  }
+  // Three in four have been over for some seconds, and the anchor with them: the last few
+  // find their own way across, and the others no longer wait for them on the deck.
+  function mostlyOver(state,c,march,members,direction){
+    const off=c.length/2+35,past=(x,y)=>crossingLocalV068(c,x,y).along*direction>off;
+    if(!past(march.anchorX,march.anchorY)||members.filter(u=>past(u.x,u.y)).length<members.length*.75){state.overSince=null;return false;}
+    state.overSince??=elapsed;
+    if(elapsed-state.overSince<5)return false;
+    state.overSince=null;return true;
   }
   function activeBridge(reg,march,state,members){
     const info=reg.crossingTrafficV068;
@@ -85,7 +99,7 @@
       const q=crossingLocalV068(c,u.x,u.y);
       return q.along*direction>c.length/2+35&&!waterAtV067(u.x,u.y);
     });
-    if(allPast||leftBehind(c,march,members)){state.bridgeId=null;return null;}
+    if(allPast||leftBehind(state,c,march,members,direction)||mostlyOver(state,c,march,members,direction)){state.bridgeId=null;return null;}
     return c;
   }
   function isSafe(u,p,bridge){
