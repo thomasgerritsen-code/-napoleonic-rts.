@@ -12,7 +12,10 @@
   const factor = u => {
     if (u.type !== 'infantry' && u.type !== 'artillery') return 1;
     const nest = u.nestUp && root.__SNIPER_NEST_V1__?.range(u); if (nest) return nest;
-    const d = P.standing(u.x, u.y); return d && d.side === u.side ? (u.loose ? Math.min(1.15, P.kindOf(d).range) : P.kindOf(d).range) || 1 : 1;
+    const d = P.standing(u.x, u.y); if (!d || d.side !== u.side) return 1;
+    const up = P.kindOf(d).range || 1; if (u.type === 'artillery') return up;
+    // Who shoots far already gains less by it: no musket on a wall outranges the heavy guns before it.
+    return u.loose ? Math.min(1.15, up) : Math.min(up, Math.max(1.05, cfg.walk.most / (root.NRTS_CONFIG.troops?.kinds?.[u.troop]?.range || 1)));
   };
   const baseUnit = updateUnit;
   updateUnit = function updateUnitOnFort(u, dt) {

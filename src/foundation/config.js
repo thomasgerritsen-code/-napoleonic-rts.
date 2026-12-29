@@ -325,7 +325,7 @@
         corner:Object.freeze({ label:'Hoektorentje', name:'het hoektorentje', room:1, height:0.4, cover:0.3, inside:true, back:16, out:9 }) }),
       // Dragging troops to a place in a fort (fort-place-v1): how near a fort, the hand on a man (screen px), before it is a drag, how near a wall.
       place:Object.freeze({ reach:900, grip:24, dragPx:12, snap:46 }),
-      walk:Object.freeze({ label:'Weergang', cost:Object.freeze({ wood:8 }), hp:220, depth:36, offset:24, height:0.65, range:1.5 }),
+      walk:Object.freeze({ label:'Weergang', cost:Object.freeze({ wood:8 }), hp:220, depth:36, offset:24, height:0.65, range:1.5, most:1.55 }),
       battery:Object.freeze({ label:'Kanonplatform', cost:Object.freeze({ wood:70, iron:10 }), hp:400, depth:58, offset:35, height:0.5, range:1.3 }),
       tower:Object.freeze({ label:'Muurtoren', cost:Object.freeze({ wood:110, iron:30 }), hp:950, size:52, spacing:90, range:250, reload:2.6, shots:3, damage:18, vision:380 }),
       // Dry ditch before the wall (fort-ditch-v1): from and to (px out from the wall), depth in metres, digging

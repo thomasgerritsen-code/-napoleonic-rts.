@@ -155,7 +155,7 @@
     const corner = line.some(q => bend(q) && Math.abs(q.s - from) < q.d.length / 2 + 60), ahead = d => corner || !bend({ d });
     for (const [part, row] of [[line.filter(q => ahead(q.d)), -1], [line.filter(q => ahead(q.d)), 1], [line, -1], [line, 1]]) {
       const spots = [];
-      for (const { d, s, flip } of part) { const k = Math.max(1, Math.round(d.length / SLOT)); for (let i = 0; i < k; i++) { const u = ((i + 0.5) / k - 0.5) * d.length; const j = shift(d.id * 7 + i * 3 + row); spots.push({ ...at(d, u + j * 5, d.inner * (row * 9 + (row > 0 ? j * 6 : 0))), s: s + u * flip, row, facing: outward(d) + j * .3 }); } }
+      for (const { d, s, flip } of part) { const k = Math.max(1, Math.round(d.length / SLOT)); for (let i = 0; i < k; i++) { const u = ((i + 0.5) / k - 0.5) * d.length; const j = shift(d.id * 7 + i * 3 + row); spots.push({ ...at(d, u + j * 5, d.inner * (row * 9 + (row > 0 ? j * 6 : 0))), s: s + u * flip, row, facing: outward(d) + j * .18 }); } }
       spots.sort((p, q) => Math.abs(p.s - from) - Math.abs(q.s - from));
       for (const p of spots) { if (out.length >= n) return out; if (free(p)) out.push(p); }
     }
