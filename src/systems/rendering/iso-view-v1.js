@@ -140,6 +140,7 @@
     g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle=season.groundTint;
     g.fillRect(0,0,W,H);g.restore();
     view.stats.ice=global.__SNOW_COVER_V1__?.ice(g,{sx,gy,zoom:z(),W,H,cover:global.__RIVER_ICE_V1__?.cover()||0})||0;view.stats.seasonGroundDraws=1;
+    global.__LAKE_ART_V1__?.ice(g,(x,y)=>[sx(x),gy(x,y)],z(),global.__RIVER_ICE_V1__?.cover()||0,W,H);
   }
 
   const hash = (a, b) => { let h = Math.imul(a * 374761393 + b * 668265263, 1274126177) >>> 0; h ^= h >>> 13;
@@ -2832,6 +2833,7 @@
     drawCraters(); drawKit();
     drawRiverGlints(t);
     const sea = global.__SHIP_ART_V1__;
+    if (!view.overview && z() >= .4) global.__LAKE_ART_V1__?.water(ctx, artView(), t, innerWidth, innerHeight);
     if (sea) { sea.load(ASSETS + 'iso/ships/', loadImage); if (!view.overview) sea.water(ctx, artView(), t, innerWidth, innerHeight, camera); }
     drawRainRings(t);
     const k = spriteK(), seen = new Set(), list = [], trackWetness = Math.max(weather()?.wetness || 0,(seasonState()?.snow || 0)*.8);

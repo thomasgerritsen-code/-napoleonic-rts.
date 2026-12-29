@@ -38,7 +38,7 @@
       u.navigationBridgeV2 = null; u.waterCrossingIdV067 = null; return { x: tx, y: ty, detour: false };
     };
     const half = () => RIVER_NAV_HALF_WIDTH_V067, near = (x, y) => (riverHitV067(x, y)?.distance ?? Infinity) < half() + 6;
-    const ashore = (x, y, far) => ({ x: riverCenterXAtYV067(y) + (baseSide(x, y) < 0 ? -1 : 1) * (half() + far), y });
+    const L = root.__LAKES_V1__, ashore = (x, y, far) => L?.wet(x, y) ? L.ashore(x, y, far) : ({ x: riverCenterXAtYV067(y) + (baseSide(x, y) < 0 ? -1 : 1) * (half() + far), y });
     // The ways laid out over the ice, or round it, no longer hold.
     const kept = new Map();
     function reroute(leave, crack = false) {
@@ -56,7 +56,8 @@
           const s = marching ? goal : c, side = baseSide(s.x, s.y) < 0 ? -1 : 1;
           if (marching) kept.set(reg.id, { x: goal.x, y: goal.y });
           // Straight over what still holds, not round by a bridge.
-          leaving = true; try { orderGroupPathV06(reg, riverCenterXAtYV067(c.y) + side * (half() + 90), c.y, reg.formation); } finally { leaving = false; } stats.walkedOff++;
+          const bank = L?.wet(c.x, c.y) ? L.ashore(c.x, c.y, 90) : { x: riverCenterXAtYV067(c.y) + side * (half() + 90), y: c.y };
+          leaving = true; try { orderGroupPathV06(reg, bank.x, bank.y, reg.formation); } finally { leaving = false; } stats.walkedOff++;
         } else if (later && !crack) { kept.delete(reg.id); orderGroupPathV06(reg, later.x, later.y, reg.formation); stats.rerouted++; }
         else if (marching) { orderGroupPathV06(reg, goal.x, goal.y, reg.formation); stats.rerouted++; }
       }

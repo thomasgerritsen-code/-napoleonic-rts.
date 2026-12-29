@@ -7,12 +7,12 @@
   if (document.readyState !== 'complete') { addEventListener('load', () => installBankOrdersV1(root), { once: true }); return; }
   if (root.__BANK_ORDERS_V1__ || typeof orderGroupPathV06 !== 'function' || typeof riverCurveXAtYV296 !== 'function') return;
   const ROOM = 70, stats = { moved: 0 };
-  const river = (x, y) => riverHitV067(x, y)?.distance ?? Infinity, side = (x, y) => x < riverCurveXAtYV296(y) ? -1 : 1;
+  const hit = root.__LAKES_V1__?.river || riverHitV067, river = (x, y) => hit(x, y)?.distance ?? Infinity, side = (x, y) => x < riverCurveXAtYV296(y) ? -1 : 1;
   // On a bridge or before its mouth an order is meant as it is.
   const onBridge = (x, y) => WATER_CROSSINGS_V067.some(c => { const q = crossingLocalV068(c, x, y); return Math.abs(q.along) < c.length / 2 + 30 && Math.abs(q.perp) < c.width / 2; });
   function dry(x, y, from) {
     const need = RIVER_NAV_HALF_WIDTH_V067 + ROOM; if (river(x, y) >= need || onBridge(x, y)) return { x, y };
-    const s = waterAtV067(x, y) ? side(from.x, from.y) : side(x, y); let px = x;
+    const s = river(x, y) <= RIVER_NAV_HALF_WIDTH_V067 && waterAtV067(x, y) ? side(from.x, from.y) : side(x, y); let px = x;
     for (let i = 0; i < 40 && (river(px, y) < need || side(px, y) !== s); i++) px += s * 10;
     return px > 40 && px < WORLD.width - 40 ? { x: px, y } : { x, y };
   }

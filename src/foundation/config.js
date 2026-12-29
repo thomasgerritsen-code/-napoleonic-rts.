@@ -173,7 +173,7 @@
       hunt:Object.freeze({ range:1100, shot:190, aim:1.6, load:7, hits:.7, small:500, meat:Object.freeze({ stag:70, hind:55, rabbit:15 }) }),
       kinds:Object.freeze({
         hunt:Object.freeze({ label:'Jachthut', folk:'jagers', w:62, h:46, hp:260, hands:3, cost:Object.freeze({ wood:70 }), title:'Drie jagers schieten herten en konijnen in de omtrek, ook in de winter.', hint:'Plaats de jachthut bij een bos: daar staan de herten.' }),
-        fishery:Object.freeze({ label:'Vissershut', folk:'vissers', w:62, h:46, hp:260, hands:4, load:20, seconds:9, winter:.5, cold:'ze vissen door een gat in het ijs, half zo snel', cost:Object.freeze({ wood:90 }), title:'Vier vissers aan de rivier, het hele jaar door.', hint:'Plaats de vissershut vlak bij de rivier.' }),
+        fishery:Object.freeze({ label:'Vissershut', folk:'vissers', w:62, h:46, hp:260, hands:4, load:20, seconds:9, winter:.5, cold:'ze vissen door een gat in het ijs, half zo snel', cost:Object.freeze({ wood:90 }), title:'Vier vissers aan de rivier of een meer, het hele jaar door.', hint:'Plaats de vissershut vlak bij de rivier of een meer.' }),
         ranch:Object.freeze({ label:'Veeboerderij', folk:'veehouders', w:96, h:66, hp:420, hands:3, load:30, seconds:11, winter:.65, cold:'het vee staat op stal en geeft minder', cost:Object.freeze({ wood:150, food:60 }), title:'Koeien voor melk, kaas en vlees, het hele jaar door.', hint:'Plaats de veeboerderij op vrije grond, liefst dicht bij je opslagplaats.' }) }) }) : null,
     // Tent camps (camp-v1): bread in stock and by the cart, how far men count as in camp and how near the enemy keeps them from
     // resting, courage and health a second (up to a share), the side of the redoubt round it and who digs it.
