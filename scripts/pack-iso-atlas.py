@@ -88,7 +88,7 @@ CAV_SIDES = {side + v: prefix + "c" + v for side, prefix in (("france", "fr"), (
              for v in ("", "2", "o", "t")}
 # Period regiments: cuirassiers (k) and Polish lancers (l) for France, Scots Greys (g).
 CAV_SIDES.update({"francek": "frck", "francel": "frcl", "britaing": "brcg"})
-LOOSE_SIDES = {"franceh": "frch", "britainh": "brch"}
+LOOSE_SIDES = {"franceh": "frch", "britainh": "brch", "franceh2": "frch2", "britainh2": "brch2"}
 THROWN_SIDES = {"francef": "frcf", "britainf": "brcf", "francekf": "frckf", "francelf": "frclf", "britaingf": "brcgf"}
 CAV_SIDES.update({**LOOSE_SIDES, **THROWN_SIDES})
 # Artillery: kind -> (folder piece, sprite letter, states, cell, pivot)

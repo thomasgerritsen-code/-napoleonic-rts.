@@ -122,3 +122,25 @@ test('a man staggered by a ball still kicks up dust; one struck hand to hand doe
   }, foe);
   expect(await dust(false)).toBe(1); expect(await dust(true)).toBe(0); expect(errors).toEqual([]);
 });
+
+test('a horse without its rider keeps its colour: black for a cuirassier, bay for a lancer, grey for a Scots Grey', async ({ page }) => {
+  const seen = []; page.on('response', q => seen.push(q.url()));
+  const errors = await open(page);
+  await page.evaluate(async () => {
+    const R = __BATTLE_REMAINS_V1__;
+    units.length = 0; R.reset(); camera.x = 3700; camera.y = 2300; camera.zoom = .8; paused = true;
+    const kinds = { cuirassier: 'france', lancer: 'france', greys: 'britain' }, riders = Object.entries(kinds).map(([k, side], i) => [k, Array.from({ length: 6 }, (_, j) => man(side, 'cavalry', k, 3560 + j * 40, 2220 + i * 60))]);
+    window.riders = riders;
+  });
+  // Their sheets come once they are in sight.
+  const want = ['frch2_iso_loose', 'frckf_iso_thrown', 'frch_iso_loose', 'frclf_iso_thrown', 'brch2_iso_loose', 'brcgf_iso_thrown'];
+  await expect.poll(() => want.filter(w => !seen.some(u => u.includes(w) && u.includes('.webp'))), { timeout: 60_000 }).toEqual([]);
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(async () => {
+    const R = __BATTLE_REMAINS_V1__, frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); };
+    const out = {}; for (const [k, list] of riders) { for (const u of list) { u.hp = 0; u.dead = true; } await frames(3); const ids = new Set(list.map(u => u.id)); out[k] = [...new Set(R.horses().filter(h => ids.has(h.id)).map(h => h.sheet))]; }
+    return { out, drawn: __ISO_VIEW_V1__.stats().looseHorses };
+  });
+  expect(r.out).toEqual({ cuirassier: ['frch2'], lancer: ['frch'], greys: ['brch2'] }); expect(r.drawn).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
