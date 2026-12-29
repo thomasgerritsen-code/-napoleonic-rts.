@@ -66,9 +66,9 @@
     return hit;
   }
   // What lies in the way: on the walls and the ditch, or in the yard.
-  function obstacle(p, at, c, s, turn) {
-    const mine = F.works().filter(q => q.side === 'france' && F.barrier(q)).length;
-    if (mine + p.pieces.length + p.towers.length > all.maxPieces) return `hoogstens ${all.maxPieces} stukken muur`;
+  const full = p => F.works().filter(q => q.side === 'france' && F.barrier(q)).length + p.pieces.length + p.towers.length > all.maxPieces;
+  function obstacle(p, at, c, s) {
+    if (full(p)) return `hoogstens ${all.maxPieces} stukken muur`;
     for (const q of p.pieces) { const why = F.blocked(...at(q.x, q.y)) || F.blocked(...at(q.x + Math.sin(q.angle) * MID, q.y - Math.cos(q.angle) * MID)); if (why) return why; }
     const [ox, oy] = at(0, 0), far = Math.max(...p.outline.map(q => Math.hypot(...q))) + 60;
     const covers = (q, m) => {
@@ -83,15 +83,17 @@
   }
   function plan(kind, a, b = a) {
     const p = PLANS[kind], k = cfg[kind], look = facing(a, b), turn = look + Math.PI / 2, c = Math.cos(turn), s = Math.sin(turn);
+    // Not here? Then as near as it does fit, looking the same way.
+    if (!full(p)) a = root.__FREE_SPOT_V1__?.near(`${kind}:${look.toFixed(1)}`, a.x, a.y, k.slide, (ox, oy) => obstacle(p, (x, y) => [ox + x * c - y * s, oy + x * s + y * c], c, s), F.works().length) || a;
     const at = (x, y) => [a.x + x * c - y * s, a.y + x * s + y * c], put = (q, more) => { const [x, y] = at(q.x, q.y); return { ...q, ...more, x, y, angle: q.angle + turn }; };
     const works = p.pieces.map(q => put(q, q.type === 'fieldbattery' ? { inner: 1 } : null));
     const ditch = p.pieces.map((q, i) => put({ type: 'fieldditch', x: q.x + Math.sin(q.angle) * MID, y: q.y - Math.cos(q.angle) * MID, angle: q.angle, length: q.length }, { outer: -1, front: i }));
     const spot = (type, [x, y], length) => { const [px, py] = at(x, y); return { type, x: px, y: py, angle: 0, length }; };
     const towers = p.towers.map(q => spot('forttower', q, all.tower.size)), yard = Object.entries(p.yard).map(([type, q]) => spot(type, q, all.yard[type === 'fieldpost' ? 'post' : 'magazine'].size));
-    const problem = obstacle(p, at, c, s, turn) || (canAfford('france', k.cost) ? null : `niet genoeg grondstoffen, ${F.costText(k.cost)} nodig`);
+    const problem = obstacle(p, at, c, s) || (canAfford('france', k.cost) ? null : `niet genoeg grondstoffen, ${F.costText(k.cost)} nodig`);
     // The way in stays open in the drawing, so one sees which side is the back.
     const pieces = [...works.filter(q => q.type !== 'fieldgate'), ...[...towers, ...yard].map(q => ({ ...q, depth: q.length }))];
-    return { pieces, works, ditch, towers, yard, facing: look, cost: k.cost, name: k.label, problem };
+    return { x: a.x, y: a.y, pieces, works, ditch, towers, yard, facing: look, cost: k.cost, name: k.label, problem };
   }
   function build(kind, a, b = a, workers = F.chosenWorkers()) {
     if (!workers.length || F.online() || gameOver) return 0;
@@ -105,7 +107,7 @@
   }
 
   const tool = (kind, title) => F.addTool(kind, { action: `build-${kind}`, html: `${cfg[kind].label}<br><small>${F.costText(cfg[kind].cost)}</small>`, cost: cfg[kind].cost, able: () => true, plan: (a, b) => plan(kind, a, b), place: (a, b) => !!build(kind, a, b), title,
-    hint: 'Tik een open plek aan, of sleep naar de vijand toe', intro: 'Tik een open plek aan, of sleep in de richting van de vijand. De poort komt aan de achterkant.' });
+    hint: 'Tik een plek aan, of sleep naar de vijand toe', intro: 'Tik een plek aan, of sleep in de richting van de vijand. Past het daar niet, dan schuift het fort naar de dichtstbijzijnde vrije plek. De poort komt aan de achterkant.' });
   tool('fort', 'Compleet stenen fort: vier muurtorens, vier schietgaten, gracht met brug en een commandopost.');
   tool('starfort', 'Stervormig fort: vier bastions met acht schietgaten die de muren ernaast bestrijken, gracht, kruitmagazijn en commandopost.');
 

@@ -328,12 +328,12 @@
       // a ring may be (px squared) to have a yard and a rampart.
       ring:Object.freeze({ join:14, least:6000, most:600000 }),
       // A complete fort in one go (fortress-v1): strength of 60 px of its rampart and of its gate, and how many a side may have.
-      fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:1200, iron:260 }), hp:640, gateHp:640, sight:430, max:1 }),
+      fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:1200, iron:260 }), hp:640, gateHp:640, sight:430, max:1, slide:1500 }),
       // Whole forts of ordinary walls in one go (fort-design-v1): half the side of the square; of the star also how far its
       // bastions take up the walls, how long their flanks are and how far their points lie out (px).
       designs:Object.freeze({
-        fort:Object.freeze({ label:'Klein fort', cost:Object.freeze({ wood:560, iron:80 }), half:150 }),
-        starfort:Object.freeze({ label:'Sterfort', cost:Object.freeze({ wood:860, iron:160 }), half:180, gorge:90, flank:60, point:82 }) }),
+        fort:Object.freeze({ label:'Klein fort', cost:Object.freeze({ wood:560, iron:80 }), half:150, slide:600 }),
+        starfort:Object.freeze({ label:'Sterfort', cost:Object.freeze({ wood:860, iron:160 }), half:180, gorge:90, flank:60, point:82, slide:900 }) }),
       // Manning a fort in one order (fort-garrison-v1): how far the button works and enemies are looked for, room per man
       // along the parapet, the widest gap in one stretch of it, and from how many regiments of foot one stays behind as a reserve.
       garrison:Object.freeze({ call:900, watch:1100, slot:15, gap:76, reserveFrom:4 }),

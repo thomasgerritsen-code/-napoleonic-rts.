@@ -315,6 +315,7 @@
   }
   // The same by command (the server, for the side it has made the local one).
   function byHand(tool, a, b) {
+    if (tool === 'resume') return (root.__FORT_RESUME_V1__?.at(b.x, b.y) || 0) > 0;
     const { wood, iron } = economies.france;
     if (tool === 'wall') buildWall(a, b); else if (tool === 'gate') buildGate(b.x, b.y); else if (tool === 'repair') repair(); else tools.get(tool)?.place(a, b);
     return economies.france.wood !== wood || economies.france.iron !== iron;

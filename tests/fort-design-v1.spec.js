@@ -28,16 +28,16 @@ for (const [kind, guns, towers, extra] of [['fort', 4, 4, []], ['starfort', 8, 0
   expect(r.first).toMatch(/fieldwall|fieldgate|fieldbattery/); expect(r.kinds).toEqual(expect.arrayContaining(extra)); expect(errors).toEqual([]);
 });
 
-test('it turns with the drag, is refused where something stands, and the walls come before the ditch', async ({ page }) => {
+test('it turns with the drag, slides to free ground where something stands, and the walls come before the ditch', async ({ page }) => {
   const errors = await open(page);
   const r = await page.evaluate(() => {
     const p = D.plan('fort', { x: X, y: Y }, { x: X + 100, y: Y }), gate = p.works.find(s => s.type === 'fieldgate'), home = buildings.find(b => b.side === 'france' && b.type === 'towncenter');
-    const no = D.plan('starfort', { x: home.x, y: home.y }).problem; economies.france.wood = 10; const poor = D.plan('fort', { x: X, y: Y }).problem; economies.france.wood = 9000;
-    for (let i = 0; i < 7; i++) w.push(createUnit('france', 'worker', X + i * 12, Y + 330)); lay('fort'); const twice = D.plan('fort', { x: X + 100, y: Y }).problem;
+    const s = D.plan('starfort', { x: home.x, y: home.y }), no = !s.problem && Math.hypot(s.x - home.x, s.y - home.y); economies.france.wood = 10; const poor = D.plan('fort', { x: X, y: Y }).problem; economies.france.wood = 9000;
+    for (let i = 0; i < 7; i++) w.push(createUnit('france', 'worker', X + i * 12, Y + 330)); lay('fort'); const q = D.plan('fort', { x: X + 100, y: Y }), twice = !q.problem && Math.hypot(q.x - X, q.y - Y);
     let early = 0; for (let i = 0; i < 80 && of('fieldwall').some(s => !s.complete); i++) { tick(1); if (of('fieldwall').filter(s => !s.complete).length > 8) early += of('fieldditch').filter(s => s.complete).length; }
-    return { west: gate.x < X - 100 && Math.abs(gate.y - Y) < 2, no: !!no, poor, twice, walls: of('fieldwall').every(s => s.complete), early };
+    return { west: gate.x < X - 100 && Math.abs(gate.y - Y) < 2, no, poor, twice, walls: of('fieldwall').every(s => s.complete), early };
   });
-  expect(r).toMatchObject({ west: true, no: true, twice: 'er staat al een verdedigingswerk', walls: true, early: 0 }); expect(r.poor).toContain('niet genoeg'); expect(errors).toEqual([]);
+  expect(r).toMatchObject({ west: true, walls: true, early: 0 }); expect(r.no).toBeGreaterThan(150); expect(r.twice).toBeGreaterThan(300); expect(r.poor).toContain('niet genoeg'); expect(errors).toEqual([]);
 });
 
 test('"Bezet fort" spreads regiments and guns over it, and nobody is left outside', async ({ page }) => {

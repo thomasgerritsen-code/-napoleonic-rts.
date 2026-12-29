@@ -25,7 +25,7 @@
     gather: d => id(d.resourceId) ? {resourceId:d.resourceId} : null,
     rally: d => finite(d.x) && finite(d.y) ? {x:d.x,y:d.y} : null,
     // A part of a fort: the tool, and the line it was drawn along (a point twice for a single spot).
-    fieldwork: d => ['wall','gate','repair','palisade','earthwork','redoubt','fleche','walk','battery','forttower','bastion','fort','starfort','ditch','abatis','cheval','barricade','fieldmagazine','fieldpost','strengthen'].includes(d.tool) &&
+    fieldwork: d => ['wall','gate','repair','resume','palisade','earthwork','redoubt','fleche','walk','battery','forttower','bastion','fort','starfort','ditch','abatis','cheval','barricade','fieldmagazine','fieldpost','strengthen'].includes(d.tool) &&
       [d.ax,d.ay,d.bx,d.by].every(finite) ? {tool:d.tool, ax:d.ax, ay:d.ay, bx:d.bx, by:d.by} : null,
     action: d => ['quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment',
       'defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','crew-gun','farm-assign','resume-construction','skirmish','fort-man'].includes(d.action) ? {action:d.action} : null

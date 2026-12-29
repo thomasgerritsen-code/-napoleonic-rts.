@@ -22,7 +22,7 @@
     'rotate-left': 'formatie', 'rotate-right': 'formatie', skirmish: 'formatie',
     'create-regiment': 'regiment', 'reinforce-regiment': 'regiment', 'select-nearby-infantry': 'regiment', 'add-nearest-regiment': 'regiment',
     'toggle-regiment-tap-selection': 'regiment', 'create-cavalry-regiment': 'regiment', 'create-battery': 'regiment', 'crew-gun': 'regiment',
-    'farm-assign': 'werk', 'mine-assign': 'werk', 'lumber-assign': 'werk', 'resume-construction': 'werk', 'set-rally': 'productie', 'tower-upgrade': 'productie', 'fieldwork-repair': 'werk', 'fort-strengthen': 'bouwen', 'fort-hold': 'bevel', 'fort-man': 'bevel',
+    'farm-assign': 'werk', 'mine-assign': 'werk', 'lumber-assign': 'werk', 'resume-construction': 'werk', 'set-rally': 'productie', 'tower-upgrade': 'productie', 'fieldwork-repair': 'werk', 'fieldwork-resume': 'werk', 'fort-strengthen': 'bouwen', 'fort-hold': 'bevel', 'fort-man': 'bevel',
     'quick-regiment': 'regiment', 'quick-regiment-barracks': 'productie', 'train-missing': 'productie', 'auto-regiment': 'productie'
   };
   function groupOf(el) {
@@ -87,17 +87,19 @@
   `;
   document.head.appendChild(style);
   actionsEl.classList.add('menu-v1');
-  // A peasant's many buttons lie on three tabs. On a phone every selection gets
+  // A peasant's many buttons lie on four tabs. On a phone every selection gets
   // tiles (period-hud.css, .tiles) and a building or a mixed group has tabs too,
   // so what you need is in view instead of somewhere along one long row.
   const media = q => root.matchMedia ? root.matchMedia(q) : { matches: false };
   const desk = media('(pointer:fine) and (min-width:861px) and (min-height:481px)'), phone = media('(pointer:coarse),(max-width:860px)');
-  const TABS = [['leger', 'Bevelen'], ['bouwen', 'Gebouwen'], ['vesting', 'Vestingwerken'], ['werk', 'Werk'], ['opleiden', 'Opleiden'], ['aanvullen', 'Regiment']];
-  const SETS = { boer: ['bouwen', 'vesting', 'werk'], gemengd: ['leger', 'bouwen', 'vesting', 'werk'], gebouw: ['opleiden', 'aanvullen'] };
-  const FORT = /^(build-(field\w+|palisade|redoubt|fleche|forttower|tower|bastion|fort|starfort|fortress)|fort-strengthen|fieldwork-repair)$/;
+  const TABS = [['leger', 'Bevelen'], ['bouwen', 'Gebouwen'], ['forten', 'Forten'], ['vesting', 'Muren'], ['werk', 'Werk'], ['opleiden', 'Opleiden'], ['aanvullen', 'Regiment']];
+  const SETS = { boer: ['bouwen', 'forten', 'vesting', 'werk'], gemengd: ['leger', 'bouwen', 'forten', 'vesting', 'werk'], gebouw: ['opleiden', 'aanvullen'] };
+  const FORT = /^(build-(field\w+|palisade|forttower|tower|bastion)|fort-strengthen|fieldwork-repair)$/;
+  const WHOLE = /^build-(fort|starfort|fortress|redoubt|fleche)$/;                 // laid out in one go
   const FILL = /^(quick-regiment-barracks|quick-cavalry-stable|train-missing|train-cavalry-missing|auto-regiment|set-rally)$/;
   function tabOf(el) {
     const a = el.dataset.action || '', g = groupOf(el);
+    if (WHOLE.test(a)) return 'forten';
     if (FORT.test(a)) return 'vesting';
     if (g === 'productie') return FILL.test(a) ? 'aanvullen' : 'opleiden';
     return g === 'bouwen' || g === 'werk' ? g : g === 'overig' ? '' : 'leger';

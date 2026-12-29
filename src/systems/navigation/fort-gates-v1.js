@@ -82,7 +82,7 @@
       for (let j = 0; j < N; j++) if (n.near[i][j] && best[i] + n.near[i][j] < best[j]) { best[j] = best[i] + n.near[i][j]; from[j] = i; }
     }
     if (end < 0 || total > dist(a, b) + G.detour) return null;
-    const out = []; for (let i = end; i >= 0; i = from[i]) out.unshift({ x: n.nodes[i].x, y: n.nodes[i].y, gate: 1 });
+    const out = []; for (let i = end; i >= 0; i = from[i]) out.unshift(n.gates.length ? { x: n.nodes[i].x, y: n.nodes[i].y, gate: 1 } : { x: n.nodes[i].x, y: n.nodes[i].y });
     return out;
   }
 
@@ -180,7 +180,7 @@
   }
   const baseUnit = updateUnit;
   updateUnit = function updateGunOrManThroughGates(u, dt) {
-    const n = u.type === 'artillery' ? nets[u.side] : null; if (!n?.box || u.dead) return throughGates(u, dt);
+    const n = u.type === 'artillery' ? nets[u.side] : null; if (!n?.box || u.dead) return throughGates(u, dt); if (!n.gates.length) return baseUnit(u, dt);
     keepTrack(u); const from = { x: u.x, y: u.y }, r = throughGates(u, dt); if (getRegiment(u.regimentId)?.path) lead(u, n, dt, from); markTrack(u, n); return r;
   };
   function throughGates(u, dt) {

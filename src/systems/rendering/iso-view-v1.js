@@ -1888,10 +1888,17 @@
   // ---- cloud shadows: on a fair day the shadows of a few clouds drift over the field ----
   // Drawing only. One soft, lumpy blob is baked once; each frame draws at most
   // a few of it, stretched over the ground (a fixed field of clouds that repeats
-  // every CLOUD_TILE world units, carried downwind by the frame clock: no state).
+  // every CLOUD_TILE world units, carried downwind step by step: wind times the whole clock would throw
+  // the field about at every shift of the wind, the wilder the longer one plays).
   // They thin out as the sky clouds over and are gone in rain, fog, Overzicht or
   // far zoomed out.
   const CLOUD_TILE = 2600, CLOUDS = [[.1, .2, 1], [.55, .05, .8], [.35, .6, 1.15], [.85, .7, .9], [.7, .4, .7]];
+  const drift = { at: null, x: 0, y: 0, rain: 0 };
+  function driftOn(now) {
+    const dt = drift.at === null ? 0 : Math.max(0, Math.min(.25, now - drift.at)); drift.at = now; if (!dt) return;
+    const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 }, x = Math.max(-1, Math.min(1, wind.x)), y = Math.max(-1, Math.min(1, wind.y));
+    drift.x += x * 2.2 * PPM * dt; drift.y += y * 2.2 * PPM * dt; drift.rain += x * 160 * dt;
+  }
   let cloudBlob = null;
   function cloudShadowBlob() {
     if (cloudBlob) return cloudBlob;
@@ -1914,17 +1921,18 @@
   sky.style.cssText = 'position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none';
   (global.__ISO_GL_SCENE_V1__?.fx || canvas).insertAdjacentElement('afterend', sky);
   function drawCloudShadows(now) {
-    view.stats.cloudShadows = 0;
-    paintCloudShadows(now);
+    view.stats.cloudShadows = 0; driftOn(now); view.stats.cloudDrift = [drift.x, drift.y];
+    paintCloudShadows();
     const display = view.stats.cloudShadows ? 'block' : 'none';
     if (sky.style.display !== display) sky.style.display = display;
   }
-  function paintCloudShadows(now) {
+  function paintCloudShadows() {
     const w = weather(); if (!w || view.overview || z() < .5) return;
-    const strength = Math.max(0, Math.min(1, 1 - w.dark * 6 - w.rain * 2 - w.fog * 3));
+    // By night there is no sun to throw them: gone by dark, back with the morning.
+    const night = global.__DAY_NIGHT_V1__?.state()?.night || 0;
+    const strength = Math.max(0, Math.min(1, 1 - w.dark * 6 - w.rain * 2 - w.fog * 3)) * Math.max(0, 1 - night * 2);
     if (strength < .05) return;
-    const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 };
-    const speed = 9 * PPM, ox = Math.max(-1, Math.min(1, wind.x)) * speed * now, oy = Math.max(-1, Math.min(1, wind.y)) * speed * now;
+    const ox = drift.x, oy = drift.y;
     const W = frameWidth || innerWidth, H = frameHeight || innerHeight, a = flatScreenToWorld(0, 0), b = flatScreenToWorld(W, H), zz = z(), blob = cloudShadowBlob();
     const pw = Math.ceil(W * CLOUD_S), ph = Math.ceil(H * CLOUD_S);
     if (sky.width !== pw || sky.height !== ph) { sky.width = pw; sky.height = ph; sky.style.width = `${pw / CLOUD_S}px`; sky.style.height = `${ph / CLOUD_S}px`; }
@@ -3210,7 +3218,7 @@
       const n = Math.round((W * H / 3600) * w.rain),snow=seasonState()?.snow||0,flakes=Math.round(n*snow),drops=n-flakes;
       g.strokeStyle = 'rgba(205,214,228,.38)'; g.lineWidth = 1; g.beginPath();
       for (let i = 0; i < drops; i++) {
-        const x = ((hash(i, 1) * (W + 200) + now * vx * (0.8 + hash(i, 2) * 0.4)) % (W + 200) + (W + 200)) % (W + 200) - 100;
+        const x = ((hash(i, 1) * (W + 200) + drift.rain * (0.8 + hash(i, 2) * 0.4)) % (W + 200) + (W + 200)) % (W + 200) - 100;
         const y = ((hash(i, 3) * (H + 100) + now * vy * (0.8 + hash(i, 4) * 0.4)) % (H + 100)) - 50;
         g.moveTo(x, y); g.lineTo(x - nx * len, y - ny * len);
       }
@@ -3218,7 +3226,7 @@
       if(flakes){
         g.fillStyle='rgba(244,248,252,.82)';g.beginPath();
         for(let i=0;i<flakes;i++){
-          const x=((hash(i,21)*(W+100)+now*vx*.25+Math.sin(now*.7+i)*9)%(W+100)+(W+100))%(W+100)-50;
+          const x=((hash(i,21)*(W+100)+drift.rain*.25+Math.sin(now*.7+i)*9)%(W+100)+(W+100))%(W+100)-50;
           const y=(hash(i,23)*(H+40)+now*(45+hash(i,24)*35))%(H+40)-20,r=1+hash(i,25)*1.2;
           g.moveTo(x+r,y);g.arc(x,y,r,0,Math.PI*2);
         }g.fill();

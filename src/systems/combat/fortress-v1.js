@@ -122,9 +122,11 @@
     return null;
   }
   function plan(a, b) {
+    // Not here? Then as near as it does fit.
+    const spot = forts.length < cfg.max && root.__FREE_SPOT_V1__?.near('fortress', b.x, b.y, cfg.slide, blocked, F.works().length); if (spot) b = spot;
     const pieces = PIECES.map(p => ({ x: b.x + p.x, y: b.y + p.y, angle: p.angle, length: p.length }));
     const problem = blocked(b.x, b.y) || (canAfford('france', cfg.cost) ? null : `niet genoeg grondstoffen, ${F.costText(cfg.cost)} nodig`);
-    return { pieces, cost: cfg.cost, name: cfg.label, problem };
+    return { x: b.x, y: b.y, pieces, cost: cfg.cost, name: cfg.label, problem };
   }
   const TYPE = { wall: 'fieldwall', pier: 'fieldwall', gate: 'fieldgate', gun: 'fieldbattery', flank: 'fieldbattery' };
   const strength = s => Math.round((s.type === 'fieldgate' ? cfg.gateHp : cfg.hp * s.length / 60));
@@ -143,7 +145,7 @@
     if (!workers.length || gameOver) return null;
     if (F.online()) { say('Een complete vesting kan nog niet in een online partij; losse muren wel.'); return null; }
     const q = plan(p, p); if (q.problem) { say(`Vesting kan hier niet: ${q.problem}.`); return null; }
-    pay('france', cfg.cost); const made = raise('france', p.x, p.y);
+    pay('france', cfg.cost); const made = raise('france', q.x, q.y);
     F.assign(workers); updateHud(true); say(`De vesting is uitgezet (${F.costText(cfg.cost)}). Hoe meer boeren, hoe sneller de wallen er staan.`);
     return made;
   }
@@ -253,7 +255,7 @@
 
   F.addTool('fortress', { action: 'build-fortress', html: `Vesting<br><small>${F.costText(cfg.cost)}</small>`, cost: cfg.cost, able: () => refresh().length < cfg.max, plan, place: (a, b) => !!build(b),
     title: 'Complete vesting: wallen, vier bastions met schietgaten, poortgebouw, gracht, kazernes en kruitmagazijn. Groot en duur, maar een leger houdt haar lang.',
-    hint: 'Wijs een groot, open en vlak stuk land aan', intro: 'Wijs het midden aan van een groot, open stuk land. De poort komt aan de onderkant.' });
+    hint: 'Tik een plek aan; de vesting schuift naar vrije grond', intro: 'Tik aan waar de vesting moet komen. Past zij daar niet, dan schuift zij naar de dichtstbijzijnde vrije plek. De poort komt aan de onderkant.' });
 
   const api = Object.freeze({ version: '1.0', config: cfg, pieces: PIECES, gate: GATE, houses: HOUSES, reach: REACH, size: { A, B, G, S, DITCH, GLACIS, FOOT, DECK }, forts: refresh, fortAt, heightAt, level, inward, plan, build, raise,
     covers: (x, y, margin = GLACIS - 60) => { const f = forts.length ? fortAt(x, y) : null; return !!f && inward(x - f.x, y - f.y) > -margin; } });

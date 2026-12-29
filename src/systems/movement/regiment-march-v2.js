@@ -60,6 +60,14 @@
     const heading=next&&distance(next,last)>1?alongDirection(next,last):defaultHeading;
     return{x:last.x-Math.cos(heading)*rest,y:last.y-Math.sin(heading)*rest,heading};
   }
+  // Turned back, or long since marched on: with the anchor and every man off the deck at
+  // the same end, or the anchor more than a column's length away, the bridge is behind them.
+  // (Else a regiment was drawn back to its last bridge for ever, out and home again.)
+  function leftBehind(c,march,members){
+    const at=crossingLocalV068(c,march.anchorX,march.anchorY),off=c.length/2+35;
+    if(Math.hypot(march.anchorX-c.x,march.anchorY-c.y)>c.length/2+430)return true;
+    return Math.abs(at.along)>off&&members.every(u=>{const q=crossingLocalV068(c,u.x,u.y);return q.along*Math.sign(at.along)>off&&!waterAtV067(u.x,u.y);});
+  }
   function activeBridge(reg,march,state,members){
     const info=reg.crossingTrafficV068;
     if(info?.forcedColumn){
@@ -77,7 +85,7 @@
       const q=crossingLocalV068(c,u.x,u.y);
       return q.along*direction>c.length/2+35&&!waterAtV067(u.x,u.y);
     });
-    if(allPast){state.bridgeId=null;return null;}
+    if(allPast||leftBehind(c,march,members)){state.bridgeId=null;return null;}
     return c;
   }
   function isSafe(u,p,bridge){
