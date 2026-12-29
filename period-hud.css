@@ -178,8 +178,8 @@ body.period #battleProgress { color: #5a3f12; }
   background: linear-gradient(#f0e3c0, #e2d0a4); color: #35260f; border: 1px solid #7d5f2c; box-shadow: 0 0 0 3px #e9dab4, 0 0 0 4px #7d5f2c, 0 6px 18px rgba(0,0,0,.45); }
 #householdPanel[hidden], #idleWorkers[hidden], #householdPanel [hidden] { display: none; }
 #householdPanel header { display: flex; justify-content: space-between; align-items: center; } #householdPanel header strong { font-size: 1.02rem; letter-spacing: .03em; }
-#householdPanel .villages { margin: 7px 0 2px; padding-top: 6px; border-top: 1px solid rgba(92,66,34,.45); max-height: 34vh; overflow-y: auto; }
-#householdPanel .villages > small { display: block; margin-top: 4px; font-style: italic; }
+#householdPanel .villages, #householdPanel .town { margin: 7px 0 2px; padding-top: 6px; border-top: 1px solid rgba(92,66,34,.45); max-height: 34vh; overflow-y: auto; }
+#householdPanel .villages > small, #householdPanel .town > small { display: block; margin-top: 4px; font-style: italic; }
 #householdPanel .villages button { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 4px; padding: 6px 9px; background: rgba(92,66,34,.12); border-color: rgba(92,66,34,.4); color: inherit; font-size: .9rem; line-height: 1.2; text-align: left; } #householdPanel .villages button small { font-weight: 500; }
 #householdPanel table { width: 100%; border-collapse: collapse; } #householdPanel th { text-align: left; font-weight: 600; } #householdPanel thead th { font-size: .72rem; font-weight: 500; font-style: italic; }
 #householdPanel td, #householdPanel thead th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; } #householdPanel tbody tr { border-top: 1px solid rgba(92,66,34,.3); }

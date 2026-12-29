@@ -133,7 +133,7 @@
     return r;
   };
   const panel = document.getElementById('householdPanel'); if (!panel) return;
-  const box = document.createElement('div'); box.className = 'villages town'; panel.querySelector('.note').before(box);
+  const box = document.createElement('div'); box.className = 'town'; panel.querySelector('.note').before(box);
   let shown = '';
   setInterval(() => {
     if (panel.hidden) return; if (root.__ONLINE_MATCH_V1__?.active) look();
