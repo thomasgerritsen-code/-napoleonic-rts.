@@ -78,12 +78,19 @@ ROLE_CELL = (176, 160)
 ROLE_PIVOT = {"x": 88, "y": 140}
 CAV_CELL, CAV_PIVOT = (224, 192), {"x": 112, "y": 152}
 CAVALRY = {"cavalry": [("idle", 2), ("walk", 6), ("trot", 6)],
-           "cavfight": [("gallop", 6), ("slash", 3), ("rear", 2), ("die", 4)]}
+           "cavfight": [("gallop", 6), ("slash", 3), ("rear", 2), ("die", 4)],
+           # The horse alone (--loose), its own folder franceh / britainh.
+           "loose": [("idle", 2), ("graze", 2), ("walk", 6), ("gallop", 6)],
+           # The rider alone (--thrown).
+           "thrown": [("thrown", 4)]}
 # Troopers in two coat colours, plus the squadron's officer (o) and trumpeter (t).
 CAV_SIDES = {side + v: prefix + "c" + v for side, prefix in (("france", "fr"), ("britain", "br"))
              for v in ("", "2", "o", "t")}
 # Period regiments: cuirassiers (k) and Polish lancers (l) for France, Scots Greys (g).
 CAV_SIDES.update({"francek": "frck", "francel": "frcl", "britaing": "brcg"})
+LOOSE_SIDES = {"franceh": "frch", "britainh": "brch"}
+THROWN_SIDES = {"francef": "frcf", "britainf": "brcf", "francekf": "frckf", "francelf": "frclf", "britaingf": "brcgf"}
+CAV_SIDES.update({**LOOSE_SIDES, **THROWN_SIDES})
 # Artillery: kind -> (folder piece, sprite letter, states, cell, pivot)
 ARTILLERY = {
     "gun": ("gun", "g", [("idle", 1), ("fire", 2), ("roll", 4)], (256, 176), {"x": 128, "y": 112}),
@@ -232,7 +239,9 @@ def main(argv: list[str]) -> int:
         jobs = [(side, kind) for side in SIDES for kind in SHEETS]
         jobs += [(side, role) for side in ("france", "britain") for role in ROLES]
         jobs += [(side, kind) for side in ("france", "britain") for kind in ARTILLERY]
-        jobs += [(side, kind) for side in CAV_SIDES for kind in CAVALRY]
+        jobs += [(side, kind) for side in CAV_SIDES for kind in CAVALRY 
+                 if kind == ("loose" if side in LOOSE_SIDES else "thrown" if side in THROWN_SIDES else kind)
+                 and (kind not in ("loose", "thrown") or side in LOOSE_SIDES or side in THROWN_SIDES)]
         jobs += [("wild", kind) for kind in WILDLIFE]
         if args.only:
             special = {**dict.fromkeys(ROLES, "roles"), **dict.fromkeys(ARTILLERY, "artillery"),

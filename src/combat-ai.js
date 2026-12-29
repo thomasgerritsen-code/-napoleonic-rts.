@@ -4,7 +4,7 @@
 // The source is private simulation data; clients receive only visual projectiles.
 let combatDamageSource = null;
 function combatSourceFor(unit) {
-  return {side:unit.side, regimentId:unit.regimentId || null,
+  return {side:unit.side, x:unit.x, y:unit.y, regimentId:unit.regimentId || null,
     damageFactor:window.__REGIMENT_EXPERIENCE__?.attackMultiplier(unit.regimentId) || 1};
 }
 function dealCombatDamage(source, victim, damage, shock = 8) {
@@ -224,6 +224,6 @@ function toggleArtillery() {
   if (!group.length) return;
   const next = group[0].artilleryMode === 'round' ? 'grape' : 'round';
   group.forEach(u => u.artilleryMode = next);
-  statusEl.textContent = next === 'grape' ? 'Grapeshot geladen.' : 'Ronde kogel geladen.';
+  statusEl.textContent = next === 'grape' ? 'Kartets geladen.' : 'Ronde kogel geladen.';
   actionSignature = ''; updateHud(true);
 }

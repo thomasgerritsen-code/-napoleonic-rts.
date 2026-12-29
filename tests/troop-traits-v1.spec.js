@@ -83,3 +83,42 @@ test('a horse needs room to get under way, and a shell throws men aside', async 
   expect(r.horse[0]).toBeLessThan(r.horse[7] * .7); expect(r.heavy[0] / r.heavy[7]).toBeLessThan(r.horse[0] / r.horse[7]); expect(r.foot[0] / r.foot[7]).toBeGreaterThan(r.horse[0] / r.horse[7]);
   expect(r.thrown).toBeGreaterThan(3); expect(r.moved).toBeGreaterThan(3); expect(errors).toEqual([]);
 });
+
+test('a man falls the way he is struck, a shell flings him, and men in flight throw their arms away', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const X = 3700, Y = 2300, mk = (x, y, facing) => { const u = man('britain', 'infantry', null, x, y); u.facing = facing; u.hp = 1; return u; };
+    const shot = mk(X, Y, Math.PI), shelled = mk(X, Y + 300, 0), aim = man('britain', 'infantry', null, X - 20, Y + 300);
+    dealCombatDamage({ side: 'france', x: X - 100, y: Y }, shot, 50);
+    projectiles.push({ x: aim.x, y: aim.y, target: aim, side: 'france', artillery: true, damage: 0, speed: 1, dead: false });
+    dealCombatDamage({ side: 'france', x: X - 900, y: Y + 300 }, shelled, 90); projectiles.length = 0;
+    const R = __BATTLE_REMAINS_V1__; for (let i = 0; i < 20; i++) R.flees({ id: 100 + i, type: 'infantry', side: 'britain' }, X, Y);
+    return { shot: shot.fellV1, shelled: shelled.fellV1, kit: R.kit().length };
+  });
+  expect(r.shot.dir).toBeCloseTo(0); expect(r.shot.shell).toBe(false); expect(r.shelled).toEqual({ dir: 0, shell: true, power: 1 }); expect(r.kit).toBeGreaterThan(8);
+  expect(errors).toEqual([]);
+});
+
+test('a horse whose rider is shot bolts away from the blow, tires and stands grazing; gunfire sets it off again', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const R = __BATTLE_REMAINS_V1__, X = 3700, Y = 2300; R.reset(); R.update(100);
+    R.bolt({ id: 7, side: 'france', fellV1: { dir: 0 } }, X, Y, Math.PI, 100);
+    let t = 100; const go = s => { for (const end = t + s; t < end; t += .05) R.update(t); }, h = R.horses()[0];
+    go(3); const away = Math.hypot(h.x - X, h.y - Y), run = h.state; const seen = new Set(); for (let i = 0; i < 60; i++) { go(1); seen.add(h.state); }
+    h.state = 'graze'; h.until = t + 50; projectiles.push({ x: h.x + 30, y: h.y, dead: false }); go(1); projectiles.length = 0; const startled = h.state; go(120);
+    return { away, run, seen: [...seen].sort(), startled, left: R.horses().length };
+  });
+  expect(r.run).toBe('run'); expect(r.away).toBeGreaterThan(200); expect(r.seen).toEqual(expect.arrayContaining(['graze', 'walk'])); expect(r.startled).toBe('run'); expect(r.left).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('a man staggered by a ball still kicks up dust; one struck hand to hand does not', async ({ page }) => {
+  const errors = await open(page);
+  const dust = async foe => page.evaluate(async foe => {
+    units.length = 0; const u = man('france', 'infantry', null, 3700, 2300); if (foe) man('britain', 'infantry', null, 3714, 2300); camera.x = 3700; camera.y = 2300; camera.zoom = 1.5;
+    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => setTimeout(r, 900)); await frame();
+    u.meleeAction = 'recoil'; u.meleeActionAt = elapsed; u.meleeActionUntil = elapsed + 9; u.hp -= 20; await frame(); return __ISO_VIEW_V1__.atmosphere().hits.length;
+  }, foe);
+  expect(await dust(false)).toBe(1); expect(await dust(true)).toBe(0); expect(errors).toEqual([]);
+});

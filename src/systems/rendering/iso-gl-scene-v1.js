@@ -6,24 +6,26 @@
 // back into a 2D canvas (that stall is why the older GPU sprite path stays off
 // on phones): the browser lays the layers over each other.
 // Sprites are cut into 512 px tiles in one array texture (a bounded LRU, as
-// iso-gpu-v1). Whatever the scene still draws by hand (a blood pool, a bridge,
+// iso-gpu-v1); small pictures share a layer (a fort is a hundred little pieces). Whatever the scene still draws by hand (a blood pool, a bridge,
 // a man clipped by his trench) the iso view draws into a 2D scratch canvas,
 // and that region is laid in as a texture at its place in the painter's order.
 // On phones it is on by default: there the canvas drew every sprite with a
 // draw call of its own (the older GPU path stays off there, see iso-gpu-v1),
 // and this layer draws the whole scene in one or two. Without WebGL2, or when
-// the context is lost or fails, the canvas draws as before. ?gl=0 keeps it
-// off; on desktop it is opt-in with ?gl=1.
+// the context is lost or fails, the canvas draws as before. On a computer it is on
+// when there is a real graphics chip (without one the canvas is as quick).
+// ?gl=0 keeps it off, ?gl=1 puts it on whatever the chip.
 (function installIsoGlScene(root) {
   const params = new URLSearchParams(location.search);
   const game = document.getElementById('game');
   if (!game || root.__ISO_GL_SCENE_V1__) return;
   const mobile = root.__MOBILE_RENDER_BUDGET_V1__?.state?.()?.mobile ??
     (matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) <= 700);
-  let enabled = params.get('gl') === '1' || (mobile && params.get('gl') !== '0'), paused = false;
+  let enabled = params.get('gl') !== '0', paused = false;
   const TILE = 512, STORAGE = TILE + 2, LAYER_BYTES = STORAGE * STORAGE * 4;
   const budget = (mobile ? 96 : 160) * 2 ** 20, layerCount = Math.floor(budget / LAYER_BYTES);
-  const MAX_UPLOADS = mobile ? 8 : 16;          // new tiles a frame (the rest wait a frame, drawn by hand)
+  const MAX_UPLOADS = mobile ? 8 : 16;          // new tiles a frame, small ones by their share (the rest wait a frame, drawn by hand)
+  const CELLS = [64, 128, 257, STORAGE];        // sizes of a place in a layer: 64, 16, 4 or 1 of them, or a mix of width and height
   const stats = { frames: 0, draws: 0, sprites: 0, inserts: 0, insertPixels: 0, uploads: 0, evictions: 0,
     bytes: 0, fallbacks: 0, contextLosses: 0, lastError: null, software: false };
   const el = document.createElement('canvas');
@@ -38,7 +40,7 @@
   const scratch = document.createElement('canvas'), scratchCtx = scratch.getContext('2d');
 
   let gl = null, sprite = null, plain = null, arrayTexture = null, insertTexture = null, lost = false, failed = false;
-  let freeLayers = [], pending = [], frame = 0, uploaded = 0, width = 0, height = 0, dpr = 1;
+  let freeLayers = [], slots = new Map(), layers = new Map(), pending = [], frame = 0, uploaded = 0, width = 0, height = 0, dpr = 1;
   const textures = new Map(), sourceIds = new WeakMap(); let nextSourceId = 1;
   const vertices = new Float32Array(6 * 6 * 2048);
 
@@ -82,13 +84,14 @@
     else {
       const debug = gl.getExtension('WEBGL_debug_renderer_info');
       stats.software = /swiftshader|llvmpipe|softpipe|lavapipe|software rasterizer/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : '');
-      setup();
+      if (stats.software && !mobile && params.get('gl') !== '1') { enabled = false; gl.getExtension('WEBGL_lose_context')?.loseContext(); gl = null; }
+      else setup();
     }
   } catch (error) { failed = true; stats.lastError = error.message; }
   const active = () => enabled && !paused && !!gl && !lost && !failed;
   function clearTextures() {
     if (arrayTexture && !lost) gl.deleteTexture(arrayTexture);
-    arrayTexture = null; freeLayers = []; textures.clear(); stats.bytes = 0; pending = [];
+    arrayTexture = null; freeLayers = []; slots.clear(); layers.clear(); textures.clear(); stats.bytes = 0; pending = [];
   }
   el.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; stats.contextLosses++; clearTextures(); insertTexture = null; });
   el.addEventListener('webglcontextrestored', () => { lost = false; try { setup(); failed = false; } catch (error) { failed = true; stats.lastError = error.message; } });
@@ -117,7 +120,24 @@
     if (el.style.display !== d) el.style.display = d;
     if (fx.style.display !== d) fx.style.display = d;
   }
-  function drop(key, entry) { freeLayers.push(entry.layer); textures.delete(key); stats.bytes -= entry.bytes; stats.evictions++; }
+  function drop(key, entry) {
+    const { slot } = entry, layer = layers.get(slot.layer), free = slots.get(layer.kind);
+    textures.delete(key); stats.evictions++;
+    if (--layer.used) { free.push(slot); return; }
+    // The last picture of a layer: the whole layer is free again, for any size.
+    slots.set(layer.kind, free.filter(s => s.layer !== slot.layer)); layers.delete(slot.layer); freeLayers.push(slot.layer); stats.bytes -= LAYER_BYTES;
+  }
+  // A place for a picture of w x h (with its border); null when none is free.
+  function takeSlot(w, h) {
+    const cw = CELLS.find(c => c >= w), ch = CELLS.find(c => c >= h), kind = cw * 1000 + ch;
+    let free = slots.get(kind); if (!free) slots.set(kind, free = []);
+    if (!free.length) {
+      const layer = freeLayers.pop(); if (layer === undefined) return null;
+      layers.set(layer, { kind, used: 0 }); stats.bytes += LAYER_BYTES;
+      for (let y = 0; y + ch <= STORAGE; y += ch) for (let x = 0; x + cw <= STORAGE; x += cw) free.push({ layer, x, y });
+    }
+    const slot = free.pop(); layers.get(slot.layer).used++; return slot;
+  }
   function allocateArray() {
     if (arrayTexture) return;
     arrayTexture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, arrayTexture);
@@ -135,23 +155,24 @@
     let entry = textures.get(key);
     if (entry) { textures.delete(key); textures.set(key, entry); entry.usedAt = performance.now(); entry.frame = frame; return entry; }
     if (uploaded >= MAX_UPLOADS) return null;
-    for (const [oldKey, old] of textures) { if (stats.bytes + LAYER_BYTES <= budget) break; if (old.frame !== frame) drop(oldKey, old); }
-    if (stats.bytes + LAYER_BYTES > budget) return null;
     allocateArray();
-    const layer = freeLayers.pop(); if (layer === undefined) return null;
+    const tw = w + 2, th = h + 2; let slot = takeSlot(tw, th);
+    if (!slot) for (const [oldKey, old] of textures) { if (old.frame === frame) continue; drop(oldKey, old); slot = takeSlot(tw, th); if (slot) break; }
+    if (!slot) return null;
     // A pixel of the neighbouring source keeps tile seams out under linear filtering.
-    tileCanvas.width = tileCanvas.height = STORAGE;
+    tileCanvas.width = tw; tileCanvas.height = th;
     const px = Math.max(0, x - 1), py = Math.max(0, y - 1), pw = Math.min(image.width, x + w + 1) - px, ph = Math.min(image.height, y + h + 1) - py;
     tileCtx.drawImage(image, px, py, pw, ph, px - x + 1, py - y + 1, pw, ph);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, arrayTexture);
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, STORAGE, STORAGE, 1, gl.RGBA, gl.UNSIGNED_BYTE, tileCanvas);
-    entry = { layer, bytes: LAYER_BYTES, frame, usedAt: performance.now() }; textures.set(key, entry);
-    uploaded++; stats.uploads++; stats.bytes += LAYER_BYTES;
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, slot.x, slot.y, slot.layer, tw, th, 1, gl.RGBA, gl.UNSIGNED_BYTE, tileCanvas);
+    entry = { slot, layer: slot.layer, x: slot.x, y: slot.y, frame, usedAt: performance.now() }; textures.set(key, entry);
+    uploaded += Math.max(1 / 8, tw * th / (STORAGE * STORAGE)); stats.uploads++;
     return entry;
   }
   // Queue a drawImage (4 or 8 arguments after the image, css px) at this opacity.
-  // False when it cannot (yet): the caller draws it by hand.
-  function draw(image, args, alpha = 1) {
+  // False when it cannot (yet): the caller draws it by hand. 'before' runs just
+  // before it is queued (what was drawn by hand until now goes first).
+  function draw(image, args, alpha = 1, before = null) {
     if (!active()) return false;
     let sx = 0, sy = 0, sw = image.width, sh = image.height, dx, dy, dw, dh;
     if (args.length === 4) [dx, dy, dw, dh] = args;
@@ -170,9 +191,10 @@
         if (!entry) { stats.fallbacks++; return false; }
         const x0 = Math.max(sx, tx), y0 = Math.max(sy, ty), x1 = Math.min(endX, tx + tw), y1 = Math.min(endY, ty + th);
         pieces.push({ layer: entry.layer, x: dx + (x0 - sx) / sw * dw, y: dy + (y0 - sy) / sh * dh, w: (x1 - x0) / sw * dw, h: (y1 - y0) / sh * dh,
-          u0: (x0 - tx + 1) / STORAGE, v0: (y0 - ty + 1) / STORAGE, u1: (x1 - tx + 1) / STORAGE, v1: (y1 - ty + 1) / STORAGE, a: alpha });
+          u0: (entry.x + x0 - tx + 1) / STORAGE, v0: (entry.y + y0 - ty + 1) / STORAGE, u1: (entry.x + x1 - tx + 1) / STORAGE, v1: (entry.y + y1 - ty + 1) / STORAGE, a: alpha });
       }
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
+    before?.();
     for (const p of pieces) pending.push(p);
     stats.sprites++;
     return true;

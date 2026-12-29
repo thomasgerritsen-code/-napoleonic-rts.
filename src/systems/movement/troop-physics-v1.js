@@ -42,7 +42,13 @@
   const baseDamage = dealCombatDamage;
   dealCombatDamage = function dealCombatDamageWithWeight(source, victim, damage, shock = 8) {
     const hp = victim?.hp, ok = victim && victim.kind === 'unit' && !victim.dead && !victim.routing && (victim.type === 'infantry' || victim.type === 'cavalry' || victim.type === 'officer');
-    const from = ok ? near(victim) : null, r = baseDamage(source, victim, damage, shock);
+    const struck = ok || (victim?.kind === 'unit' && !victim.dead), from = struck ? near(victim) : null, r = baseDamage(source, victim, damage, shock);
+    // How he was struck down, for the way he falls (iso view): the way the blow went and its weight.
+    if (struck && victim.dead) {
+      const by = source && Number.isFinite(source.x) ? source : null, hit = from?.artillery ? from.target : null, burst = hit && hit !== victim;
+      const o = burst ? hit : by || from;
+      victim.fellV1 = { dir: o ? Math.atan2(victim.y - o.y, victim.x - o.x) : null, shell: !!from?.artillery, power: from?.artillery ? Math.min(1, damage / cfg.fullBlast) : 0 };
+    }
     if (!ok || victim.dead || victim.routing || victim.hp >= hp || !from) return r;
     const a = Math.atan2(victim.y - (from.target?.y ?? from.y), victim.x - (from.target?.x ?? from.x));
     const on = Math.hypot(victim.x - (from.target?.x ?? from.x), victim.y - (from.target?.y ?? from.y)) < 3;

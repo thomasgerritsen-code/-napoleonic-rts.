@@ -109,7 +109,7 @@
     if (group.some(u => u.type === 'cavalry')) fragment.append(makeDynamicButton('charge', 'Cavalerie<br><small>charge</small>'));
     if (group.some(u => u.type === 'artillery')) {
       const mode = group.find(u => u.type === 'artillery').artilleryMode;
-      fragment.append(makeDynamicButton('artillery-mode', mode === 'round' ? 'Kanonkogel<br><small>→ grapeshot</small>' : 'Grapeshot<br><small>→ kogel</small>'));
+      fragment.append(makeDynamicButton('artillery-mode', mode === 'round' ? 'Kanonkogel<br><small>→ kartets</small>' : 'Kartets<br><small>→ kogel</small>'));
     }
 
     actionsEl.prepend(fragment);

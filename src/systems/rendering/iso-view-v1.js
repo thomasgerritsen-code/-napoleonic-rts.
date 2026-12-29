@@ -55,22 +55,38 @@
   // drawable that is drawn by hand altogether (clipped, procedural); its 2D
   // drawing, like any 2D drawing in the scene, lands on the scratch canvas
   // ('dirty'), and that is laid into the WebGL layer before the next sprite.
-  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null };
+  // Each time that is a copy to the graphics chip, so hand drawings that follow
+  // each other go together ('area': the part of the screen they cover).
+  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null };
   function glSprite(image, args) {
-    if (glFrame.dirty) glInsert(glFrame.current);
-    return glFrame.scene.draw(image, args, ctx.globalAlpha);
+    if (glFrame.dirty) glNote(glFrame.current);
+    if (glFrame.scene.draw(image, args, ctx.globalAlpha, glBefore)) return true;
+    // Not in the chip's memory (yet): by hand, and only the part it covers is copied.
+    const m = ctx.getTransform(); if (m.b || m.c || m.e || m.f) return false;
+    const [x, y, w, h] = args.slice(-4); glCover([x - 2, y - 2, x + w + 2, y + h + 2]);
+    ctx.drawImage(image, ...args); glFrame.dirty = false;
+    return true;
   }
-  function glInsert(d) {
-    const S = glFrame.scene, c = S.scratch, k = c.width / Math.max(1, innerWidth);
+  const glBefore = () => { if (glFrame.area) glInsert(); };
+  function glCover(r) {
+    const a = glFrame.area;
+    glFrame.area = a ? [Math.min(a[0], r[0]), Math.min(a[1], r[1]), Math.max(a[2], r[2]), Math.max(a[3], r[3])] : r;
+  }
+  // What this drawable drew by hand waits on the scratch canvas for the next copy.
+  function glNote(d) {
     let r;
     const area = d?.area || d?.box;
     if (area) { const [x0, y0, x1, y1] = area; r = [x0 - 24, y0 - 24, x1 + 24, y1 + 24]; }
     else if (d?.unit) { const e = 170 * Math.max(0.5, z()); r = [d.unit.x - e, d.unit.y - e * 1.4, d.unit.x + e, d.unit.y + e * 0.7]; }
-    else r = [0, 0, innerWidth, innerHeight];
+    else { r = [0, 0, innerWidth, innerHeight]; view.stats.glWhole = (view.stats.glWhole || 0) + 1; }
+    glCover(r); glFrame.dirty = false;
+  }
+  function glInsert() {
+    const S = glFrame.scene, c = S.scratch, k = c.width / Math.max(1, innerWidth), r = glFrame.area;
     S.insert(c, r[0] * k, r[1] * k, r[2] * k, r[3] * k);
     // A clean slate for the next hand drawing.
     const g = S.scratchCtx; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore();
-    glFrame.dirty = false;
+    glFrame.area = null; glFrame.dirty = false;
   }
   // Any 2D drawing on the scratch canvas marks it for laying in.
   function watchScratch(g) {
@@ -912,6 +928,7 @@
     }
   });
   let detailRelief = null;
+  const marks = global.__FIELD_MARKS_V1__;
   function drawGroundDetail(g = ctx) {
     view.stats.groundDetailDraws = 0;
     if (!assetState.ready || !detailed() || z() < .85) return;
@@ -1028,7 +1045,8 @@
     const d = presentation.update(m.motion, u, dt, now, elapsed, visible);
     // A real observed hit can kick up a little earth at the feet. Hidden units,
     // healing, close-combat reactions, water and bridge decks produce no dust.
-    if (visible && u.hp < m.hp && u.type !== 'worker' && !(u.meleeActionUntil > elapsed) &&
+    // (A man staggered by a ball, with no enemy at hand, does: troop-physics-v1.)
+    if (visible && u.hp < m.hp && u.type !== 'worker' && !(u.meleeActionUntil > elapsed && units.some(e => e.side !== u.side && !e.dead && Math.abs(e.x - u.x) < 45 && Math.abs(e.y - u.y) < 45)) &&
       !global.__CHARGE_STUMBLE_V1__?.down(u) && !waterAtV067(u.x,u.y) && !deckAt(u.x,u.y)) {
       view.impacts.push({x:u.x,y:u.y,born:now,wet:(weather()?.wetness||0)>.4,seed:hash(u.id,Math.floor(elapsed*100))});
       const max = MOBILE_RENDER ? 48 : 96;
@@ -1057,11 +1075,11 @@
     if (u.type === 'cavalry' || u.type === 'drummer' || u.type === 'worker' || u.attackMode === 'bayonet') return;
     if (u.side !== 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(u)) return;
     global.__LIGHTING_V1__?.flash(u.x, u.y, u.type, now);
-    const reach = gun ? 2.4 : 1.1, height = gun ? 0.9 : 1.45, n = gun ? 5 : 1;
+    const reach = gun ? 2.4 : 1.1, height = gun ? 0.9 : 1.45, n = gun ? 6 : 1;
     for (let i = 0; i < n; i++) {
       const s = hash(u.id + i * 7, Math.floor(now * 10));
       view.smoke.push({ wx: u.x + Math.cos(a) * (reach + i * 0.6) * PPM, wy: u.y + Math.sin(a) * (reach + i * 0.6) * PPM,
-        h: height, born: now, facing:a, life: (gun ? 5 : 3) + s * 1.5, size: (gun ? 1.1 : 0.35) + s * (gun ? 0.8 : 0.25), seed: s, musket: !gun });
+        h: height, born: now, facing:a, life: (gun ? 5 : 3) + s * 1.5, size: (gun ? 1.35 : 0.35) + s * (gun ? 1 : 0.25), seed: s, musket: !gun, flame: gun && !i });
     }
     if (gun) view.gunFire.set(u.regimentId || u.id, now);
     if (view.smoke.length > SMOKE_MAX) view.smoke.splice(0, view.smoke.length - SMOKE_MAX);
@@ -1129,7 +1147,7 @@
     const since = now - m.firedAt, step = (_stride, n) => Math.floor(m.motion.phase * n) % n;
     if (u.type === 'cavalry' || mountedKey(u, p)) {
       // Period regiments have their own riders (troops-v1); huzaren ride the bays.
-      const key = cavalryKey(u, p);
+      const key = cavalryKey(u, p); if (!looseDone.has(key)) wantLoose(key, p === 'fr' ? 'france' : 'britain');
       if (action === 'recoil' || action === 'brace') return [key, 'rear_' + actionDir, Math.min(1, Math.floor(actionAge / .2))];
       if (action === 'parry') return [key, 'slash_' + actionDir, actionAge < .12 ? 0 : 2];
       if (action === 'strike') {
@@ -1236,32 +1254,70 @@
   }
   // Fall: the man's own look and a fall chosen by his id; it plays once and stays.
   // The atlas and fall of a man going down facing d (null for guns and peasants).
+  // Struck from the front he goes over backwards or doubles up, from behind he pitches
+  // on his face, from the side he spins round; a shell throws him on his back.
+  function fallWay(u) {
+    const h = hash(u.id, 4), blow = u.fellV1;
+    if (!Number.isFinite(blow?.dir)) return ['die', 'diefwd', 'dieside'][Math.floor(h * 3)];
+    if (blow.shell) return h < .7 ? 'die' : 'dieside';
+    const off = Math.abs(Math.atan2(Math.sin(blow.dir - (u.facing || 0)), Math.cos(blow.dir - (u.facing || 0))));
+    return off > 2.2 ? (h < .7 ? 'die' : 'diefwd') : off < .9 ? 'diefwd' : 'dieside';
+  }
   function fallOf(u, d) {
-    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br', fall = ['die', 'diefwd', 'dieside'][Math.floor(hash(u.id, 4) * 3)] + '_' + d;
+    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br', fall = fallWay(u) + '_' + d;
     if (u.type === 'cavalry') return { key: cavalryKey(u, p), anim: 'die_' + d };
     if (mountedKey(u, p)) return { key: mountedKey(u, p), anim: 'die_' + d };
     if (u.type === 'artillery' || u.type === 'worker') return null;
     if (crewIds.has(u.id)) return { key: p + 'a', anim: fall };
     return { key: u.type === 'officer' || u.type === 'drummer' ? p : lookOf(u), anim: fall };
   }
+  // The sheets of a rider thrown and of a horse alone; they come when horse first ride on the field.
+  const thrownKey = key => key.replace(/[2o]$/, '') + 'f';
+  const looseKey = side => (side === 'france' ? 'fr' : 'br') + 'ch';
+  const PARTS = /^(fr|br)co?$/;   // riders with sheets for both
+  const looseWanted = new Set(), looseDone = new Set();
+  function wantLoose(key, side) {
+    if (LIGHT || !assetState.ready || assetState.background) return;
+    looseDone.add(key); if (!PARTS.test(key)) return;
+    for (const [k, kind] of [[thrownKey(key), 'thrown'], [looseKey(side), 'loose']]) if (!looseWanted.has(k)) { looseWanted.add(k); load(k, [kind]).catch(error => console.warn('iso: los paard', k, error)); }
+  }
   function addCorpse(m, now) {
-    const f = fallOf(m.u, DIRS[m.dir]); if (!f) return;
+    const blow = m.u.fellV1, R = global.__BATTLE_REMAINS_V1__;
+    // Thrown by a shell, he falls facing the burst.
+    const f = fallOf(m.u, DIRS[blow?.shell && Number.isFinite(blow.dir) ? dirOf(blow.dir + Math.PI) : m.dir]); if (!f) return;
+    // A rider shot from the saddle: the man falls, the horse bolts.
+    // (Only bays so far: a black or a grey would change colour, so those go down together.)
+    if (R && !LIGHT && PARTS.test(f.key) && !blow?.shell && R.parts(m.u)) {
+      const side = m.u.nativeSide || m.u.side, k = thrownKey(f.key);
+      if (view.atlases[k] && view.atlases[looseKey(side)]) { R.bolt(m.u, m.x, m.y, m.u.facing || 0, elapsed); f.key = k; f.anim = 'thrown_' + DIRS[m.dir]; }
+    }
     // A wounded man (medics-v1) lies there alive: he is drawn with the wounded, not as a corpse.
     const w = global.__MEDICS_V1__?.byId?.(m.u.id);
     if (w) { w.iso = { ...f, t0: now }; return; }
-    pushCorpse(m.x, m.y, f, now, m.u.id);
+    pushCorpse(m.x, m.y, f, now, m.u.id, blow);
   }
-  function pushCorpse(x, y, f, t0, id = 0) {
-    view.corpses.push({ x, y, key: f.key, anim: f.anim, t0, id });
+  function pushCorpse(x, y, f, t0, id = 0, blow = null) {
+    // Carried on by the blow: a ball knocks him back a step, a shell flings him.
+    const far = Number.isFinite(blow?.dir) ? (blow.shell ? 16 + 34 * blow.power : 5) : 0;
+    view.corpses.push({ x: x + Math.cos(blow?.dir || 0) * far, y: y + Math.sin(blow?.dir || 0) * far, key: f.key, anim: f.anim, t0, id, far, dir: blow?.dir || 0, up: blow?.shell ? .5 + .9 * blow.power : 0 });
     if (view.corpses.length > CORPSE_MAX) view.corpses.splice(0, view.corpses.length - CORPSE_MAX);
   }
   // ---- the wounded and the stretcher teams (medics-v1) ----
   // A wounded man lies as he fell, bleeding, with a small white mark so he is told
   // from the dead; the bearers carry him off between them on a canvas stretcher.
+  // Drawn once and copied: a hand drawing for every wounded man would be a copy to the chip each.
+  let woundStamp = null;
+  function woundMark() {
+    if (woundStamp) return woundStamp;
+    const c = woundStamp = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 32;
+    g.fillStyle = 'rgb(250,248,240)'; g.beginPath(); g.arc(16, 16, 15.5, 0, 7); g.fill();
+    g.fillStyle = 'rgb(150,20,20)'; g.fillRect(13, 6, 6, 20); g.fillRect(6, 13, 20, 6);
+    return c;
+  }
   function medicsDrawables(list, t, k) {
     const M = global.__MEDICS_V1__; if (!M) return;
     const seen = w => w.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance({ side: w.side, x: w.x, y: w.y });
-    let lying = 0, teams = 0;
+    let lying = 0, teams = 0; const k0 = Math.max(0.6, z());
     for (const w of M.wounded()) {
       if (!w.iso) w.iso = { ...(fallOf(w.u, 'e') || { key: '', anim: '' }), t0: t - 1 };
       if (w.state === 'dead' && !w.corpse) { w.corpse = true; if (w.iso.key) pushCorpse(w.x, w.y, w.iso, w.iso.t0); continue; }
@@ -1269,13 +1325,12 @@
       const X = sx(w.x), Y = gy(w.x, w.y);
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
       lying++;
-      list.push({ y: w.y - 0.5, draw: () => {
+      list.push({ gpu: true, y: w.y - 0.5, area: [X - 60 * k0, Y - 60 * k0, X + 60 * k0, Y + 30 * k0], draw: () => {
         bloodPool(X, Y, t - w.iso.t0, hash(w.id, 7));
         drawSprite(view.atlases[w.iso.key], w.iso.anim, Math.min(3, Math.floor((t - w.iso.t0) / DIE_FRAME)), X, Y, k);
         // Alive: a small white mark over him, slowly fading in and out.
         const a = 0.55 + 0.35 * Math.sin(t * 2.4 + w.id), mr = Math.max(2.2, 3 * z()), my = Y - 0.7 * LIFT * PPM * z();
-        ctx.fillStyle = `rgba(250,248,240,${a})`; ctx.beginPath(); ctx.arc(X, my, mr, 0, 7); ctx.fill();
-        ctx.fillStyle = `rgba(150,20,20,${a})`; ctx.fillRect(X - mr * 0.18, my - mr * 0.6, mr * 0.36, mr * 1.2); ctx.fillRect(X - mr * 0.6, my - mr * 0.18, mr * 1.2, mr * 0.36);
+        const old = ctx.globalAlpha; ctx.globalAlpha = old * a; drawImage(woundMark(), X - mr, my - mr, mr * 2, mr * 2); ctx.globalAlpha = old;
       } });
     }
     for (const tm of M.teams()) {
@@ -1285,7 +1340,7 @@
       teams++;
       const carried = tm.state === 'carry' && tm.target, c = Math.cos(tm.facing), sn = Math.sin(tm.facing), half = 0.95 * PPM;
       const ends = [[tm.x - c * half, tm.y - sn * half], [tm.x + c * half, tm.y + sn * half]].sort((a, b) => a[1] - b[1]);
-      list.push({ y: tm.y, draw: () => {
+      list.push({ y: tm.y, area: [X - 70 * k0, Y - 80 * k0, X + 70 * k0, Y + 40 * k0], draw: () => {
         const p = (tm.nativeSide || tm.side) === 'france' ? 'fr' : 'br', d = DIRS[dirOf(tm.facing)], atlas = view.atlases[p + 'w'];
         const anim = (tm.moving ? 'march_' : 'idle_') + d, f = tm.moving ? Math.floor((t * 4 + tm.id) % 6) : Math.floor(t / 0.7 + tm.id) % 2;
         drawSprite(atlas, anim, f, sx(ends[0][0]), gy(ends[0][0], ends[0][1]), k);
@@ -1322,6 +1377,30 @@
     }
     st().wildlife = n;
   }
+  // Horses without their riders (battle-remains-v1).
+  function looseHorseDrawables(list, t, k) {
+    const R = global.__BATTLE_REMAINS_V1__; if (!R) return;
+    R.update(elapsed); let n = 0;
+    for (const h of R.horses()) {
+      const X = sx(h.x), Y = gy(h.x, h.y), atlas = view.atlases[looseKey(h.side)];
+      if (!atlas || X < -80 || X > innerWidth + 80 || Y < -40 || Y > innerHeight + 90) continue;
+      if (typeof isVisibleToFrance === 'function' && !isVisibleToFrance({ side: 'wild', x: h.x, y: h.y })) continue;
+      const [anim, f] = R.frame(h, elapsed);
+      list.push({ gpu: true, y: h.y, draw: () => drawSprite(atlas, anim + '_' + DIRS[dirOf(h.facing)], f, X, Y, k) }); n++;
+    }
+    st().looseHorses = n;
+  }
+  // Muskets, shakos and drums men threw away as they ran, flat on the grass.
+  function drawKit() {
+    const R = global.__BATTLE_REMAINS_V1__; if (!R || z() < .55) return;
+    const k = PPM * z() / R.scale; let n = 0;
+    for (const q of R.kit()) {
+      const X = sx(q.x), Y = gy(q.x, q.y); if (X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 40) continue;
+      if (typeof isVisibleToFrance === 'function' && !isVisibleToFrance({ side: 'wild', x: q.x, y: q.y })) continue;
+      const [c, x, y, s] = R.cell(q); drawImage(c, x, y, s, s, X - s / 2 * k, Y - s / 2 * k, s * k, s * k); n++;
+    }
+    st().kit = n;
+  }
   const seenTeam = tm => tm.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance({ side: tm.side, x: tm.x, y: tm.y });
   const st = () => view.stats;
   // ---- hand grenades (grenades-v1): the lit grenade in its arc, the burst, the scorch ----
@@ -1339,7 +1418,7 @@
     const now = performance.now() / 1000;
     for (const b of G.bursts()) {
       const age = elapsed - b.t; if (age < 0 || age > 0.5) continue;
-      const X = sx(b.x), Y = gy(b.x, b.y), big = b.size || 1, R = G.config.radius * z() * (0.4 + age * 1.4) * big;
+      const X = sx(b.x), Y = gy(b.x, b.y), big = b.size || 1;
       if (!burstSeen.has(b)) {
         burstSeen.add(b);
         // Smoke from the burst, and the bang.
@@ -1347,9 +1426,7 @@
         if (view.smoke.length > SMOKE_MAX) view.smoke.splice(0, view.smoke.length - SMOKE_MAX);
         try { labAudio.ctl?.cannon?.(panOf(X), true); } catch (_) {}
       }
-      const a = 1 - age / 0.5, gr = ctx.createRadialGradient(X, Y - R * 0.3, 0, X, Y - R * 0.3, R);
-      gr.addColorStop(0, `rgba(255,244,200,${a})`); gr.addColorStop(0.35, `rgba(255,160,60,${0.85 * a})`); gr.addColorStop(1, 'rgba(255,90,20,0)');
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(X, Y - R * 0.3, R, R * 0.8, 0, 0, 7); ctx.fill();
+      marks.fire(ctx, X, Y, PPM * z(), 5 * big, age / 0.5, hash(b.x, b.y));
     }
   }
   function drawScorches() {
@@ -1358,21 +1435,20 @@
       const age = elapsed - c.t; if (age < 0 || age > 60) continue;
       const X = sx(c.x), Y = gy(c.x, c.y); if (X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 40) continue;
       const r = 0.75 * PPM * z(), a = Math.min(1, (60 - age) / 20);
-      ctx.fillStyle = `rgba(30,24,18,${0.5 * a})`; ctx.beginPath(); ctx.ellipse(X, Y, r, r * SQ, 0, 0, 7); ctx.fill();
+      marks.scorch(ctx, X, Y, r * 1.2, a, hash(c.x, c.y));
     }
   }
   // Blood seeping out under a fallen man: a dark pool that spreads over a few seconds.
   // ---- small hand-drawn pieces as sprites, for the WebGL scene ----
-  // A pool of blood (two turned ovals), a berry and a rock, drawn once on one
-  // sheet - the ovals at 16 turns - and laid by the graphics chip at any size
-  // and opacity. Only the WebGL scene uses them; the canvas keeps its paths.
+  // A pool of blood (field-marks-v1, at 16 turns), a berry and a rock, drawn once on one
+  // sheet and laid by the graphics chip at any size and opacity. The berry and
+  // the rock only in the WebGL scene; the canvas keeps its paths.
   const handSheet = (() => {
     const N = 16, S = 64, c = document.createElement('canvas'); c.width = S * N; c.height = S * 3;
     const g = c.getContext('2d');
     for (let i = 0; i < N; i++) {
       const a = i / N * Math.PI;
-      g.fillStyle = 'rgb(92,10,8)'; g.beginPath(); g.ellipse(S * i + S / 2, S / 2, 30, 30 * SQ * 0.9, a, 0, 7); g.fill();
-      g.fillStyle = 'rgb(55,4,4)'; g.beginPath(); g.ellipse(S * i + S / 2, S * 1.5, 30, 30 * SQ, a, 0, 7); g.fill();
+      marks.blood(g, S * i + S / 2, S / 2, 30, a, false, i); marks.blood(g, S * i + S / 2, S * 1.5, 30, a, true, i);
     }
     g.fillStyle = '#8c1f2a'; g.beginPath(); g.arc(S / 2, S * 2.5, 30, 0, 7); g.fill();
     // A rock at s = 24 (drawRock's shapes), its foot at (S + 28, 2S + 36).
@@ -1396,9 +1472,7 @@
   function bloodPool(X, Y, age, seed) {
     const g = Math.min(1, Math.max(0, age) / BLOOD_SPREAD), r = (0.25 + 0.4 * g) * PPM * z() * (0.85 + seed * 0.3);
     const ox = (seed - 0.5) * 0.5 * PPM * z();
-    if (glHand()) { sheetOval(0, X + ox, Y, r, seed * 2, 0.55 + 0.25 * g); if (g > 0) sheetOval(1, X + ox * 0.8, Y, r * 0.55, seed * 2, 0.5 * g); return; }
-    ctx.fillStyle = `rgba(92,10,8,${0.55 + 0.25 * g})`; ctx.beginPath(); ctx.ellipse(X + ox, Y, r, r * SQ * 0.9, seed * 2, 0, 7); ctx.fill();
-    ctx.fillStyle = `rgba(55,4,4,${0.5 * g})`; ctx.beginPath(); ctx.ellipse(X + ox * 0.8, Y, r * 0.55, r * 0.55 * SQ, seed * 2, 0, 7); ctx.fill();
+    sheetOval(0, X + ox, Y, r, seed * 2, 0.42 + 0.22 * g); if (g > 0) sheetOval(1, X + ox * 0.8, Y, r * 0.62, seed * 2, 0.5 * g);
   }
 
   // ---- props for buildings and resources ----
@@ -1430,7 +1504,7 @@
     if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) return null;
     const margin=Math.max(180,b.w*z()*2,b.h*z()*3),cx=sx(b.x),cy=gy(b.x,b.y);
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
-    if (b.type === 'farm') return { y: b.y, draw: () => drawFarm(b) };
+    if (b.type === 'farm') return { y: b.y, area: [cx - margin, cy - margin, cx + margin, cy + margin], draw: () => drawFarm(b) };
     const siteArt=b.type==='mine'?global.__MINING_ART_V1__:b.type==='lumbercamp'?global.__LUMBER_ART_V1__:null;
     if (siteArt) {
       const image=siteArt.sprite(b.type,b.nativeSide||b.side),base={image,w:256,h:224,pivot:{x:128,y:144}},prop=z()>=.85&&!view.overview?buildingPresentation?.decorate(b.type,b.nativeSide||b.side,base)||base:base,k=b.w*z()*1.5/256;
@@ -1619,6 +1693,8 @@
     const shapes = [puff('p0'), puff('p1'), puff('p2')], burst = puff('b'), wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || {x:.72,y:-.28,strength:1};
     const thin = view.overview ? .52 : 1;
     let drawn = 0;
+    // The tongue of fire at a gun's mouth, under its smoke.
+    for (const s of view.smoke) if (s.flame && now - s.born < .16) { const fx = Math.cos(s.facing), fy = Math.sin(s.facing) * SQ; marks.flame(ctx, sx(s.wx - fx * PPM), gy(s.wx, s.wy - Math.sin(s.facing) * PPM) - s.h * LIFT * PPM * z(), fx, fy, 3.4 * PPM * z(), 1 - (now - s.born) / .2); }
     for (const s of view.smoke) {
       atmosphere.advanceSmoke(s,now,wind);
       // Smoke stays thin enough to see the men through it (thinner still in Overzicht).
@@ -1775,15 +1851,30 @@
     }
     return (cloudBlob = c);
   }
+  // They are so soft that an eighth of the sharpness will do: a small canvas the
+  // page stretches over the scene. (Drawn full size they covered the screen two
+  // or three times over, every frame.)
+  const CLOUD_S = 1 / 8, sky = document.createElement('canvas'), skyCtx = sky.getContext('2d');
+  sky.id = 'iso-sky'; sky.dataset.overlay = 'iso'; sky.setAttribute('aria-hidden', 'true');
+  sky.style.cssText = 'position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none';
+  (global.__ISO_GL_SCENE_V1__?.fx || canvas).insertAdjacentElement('afterend', sky);
   function drawCloudShadows(now) {
     view.stats.cloudShadows = 0;
+    paintCloudShadows(now);
+    const display = view.stats.cloudShadows ? 'block' : 'none';
+    if (sky.style.display !== display) sky.style.display = display;
+  }
+  function paintCloudShadows(now) {
     const w = weather(); if (!w || view.overview || z() < .5) return;
     const strength = Math.max(0, Math.min(1, 1 - w.dark * 6 - w.rain * 2 - w.fog * 3));
     if (strength < .05) return;
     const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 };
     const speed = 9 * PPM, ox = Math.max(-1, Math.min(1, wind.x)) * speed * now, oy = Math.max(-1, Math.min(1, wind.y)) * speed * now;
     const W = frameWidth || innerWidth, H = frameHeight || innerHeight, a = flatScreenToWorld(0, 0), b = flatScreenToWorld(W, H), zz = z(), blob = cloudShadowBlob();
-    ctx.globalAlpha = .45 * strength;
+    const pw = Math.ceil(W * CLOUD_S), ph = Math.ceil(H * CLOUD_S);
+    if (sky.width !== pw || sky.height !== ph) { sky.width = pw; sky.height = ph; sky.style.width = `${pw / CLOUD_S}px`; sky.style.height = `${ph / CLOUD_S}px`; }
+    skyCtx.setTransform(1, 0, 0, 1, 0, 0); skyCtx.globalAlpha = 1; skyCtx.clearRect(0, 0, pw, ph);
+    skyCtx.setTransform(CLOUD_S, 0, 0, CLOUD_S, 0, 0); skyCtx.globalAlpha = .45 * strength;
     for (const [u, v, k] of CLOUDS) {
       const R = 620 * k;
       const cx0 = u * CLOUD_TILE + ox, cy0 = v * CLOUD_TILE + oy;
@@ -1791,11 +1882,10 @@
         for (let ty = Math.floor((a.y - R - cy0) / CLOUD_TILE); ty * CLOUD_TILE + cy0 <= b.y + R; ty++) {
           const x = cx0 + tx * CLOUD_TILE, y = cy0 + ty * CLOUD_TILE, X = sx(x), Y = gy(x, y), rw = R * zz, rh = rw * SQ;
           if (X + rw < 0 || X - rw > W || Y + rh < 0 || Y - rh > H) continue;
-          ctx.drawImage(blob, X - rw, Y - rh, rw * 2, rh * 2);
+          skyCtx.drawImage(blob, X - rw, Y - rh, rw * 2, rh * 2);
           view.stats.cloudShadows++;
         }
     }
-    ctx.globalAlpha = 1;
   }
   // ---- birds: now and then a small flock crosses the field, its shadow on the ground ----
   // Drawing only: three flocks on their own slow cycles, each crossing the view
@@ -2034,15 +2124,10 @@
         continue;
       }
       const r = 0.9 * PPM * z(), a = Math.min(1, (90 - age) / 30);
-      ctx.fillStyle = `rgba(52,40,28,${0.55 * a})`; ctx.beginPath(); ctx.ellipse(X, Y, r, r * SQ, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = `rgba(28,22,15,${0.6 * a})`; ctx.beginPath(); ctx.ellipse(X, Y, r * 0.55, r * 0.55 * SQ, 0, 0, 7); ctx.fill();
+      marks.crater(ctx, X, Y, r, a, hash(c.x, c.y));
       if (age < 0.9) {
         // Earth thrown up, and the ball skipping on along its line.
-        ctx.fillStyle = `rgba(120,96,62,${0.8 * (1 - age / 0.9)})`;
-        for (let i = 0; i < 7; i++) {
-          const ang = hash(c.t * 10 + i, 3) * 7, sp = (0.6 + hash(i, c.t) * 0.8) * PPM * z() * age * 2.2;
-          ctx.beginPath(); ctx.arc(X + Math.cos(ang) * sp, Y + Math.sin(ang) * sp * SQ - Math.sin(Math.min(1, age / 0.9) * Math.PI) * 0.9 * PPM * z(), Math.max(1, 1.6 * z()), 0, 7); ctx.fill();
-        }
+        marks.earth(ctx, X, Y, PPM * z(), 3.6, age / 0.9, hash(c.x, c.y));
         if (age < 0.6) {
           const run = age / 0.6, bx = c.x + c.dx * run * 3.5 * PPM, by = c.y + c.dy * run * 3.5 * PPM, bh = Math.sin(run * Math.PI) * 0.8 * LIFT * PPM * z();
           ctx.fillStyle = '#1d1c1a'; ctx.beginPath(); ctx.arc(sx(bx), gy(bx, by) - bh, Math.max(1.6, 2.4 * z()), 0, 7); ctx.fill();
@@ -2503,7 +2588,9 @@
       try {
         groundG.setTransform(dpr, 0, 0, dpr, 0, 0); groundG.globalAlpha = 1; groundG.globalCompositeOperation = 'source-over';
         drawTerrain(groundG); groundG.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawGroundDetail(groundG); drawSeasonGround(groundG); drawWetTint(groundG);
+        drawGroundDetail(groundG);
+        if (view.ground && z() > .8) marks.grain(groundG, sx(0), sy(0), z(), W, H, Math.min(1, (z() - .8) / .4) * (1 - (seasonState()?.snow || 0) * .85));
+        drawSeasonGround(groundG); drawWetTint(groundG);
       } finally { frameWidth = oldW; frameHeight = oldH; }
       groundBake = { key, x: camera.x, y: camera.y, incomplete: view.groundIncomplete };
       view.stats.groundBakes = (view.stats.groundBakes || 0) + 1;
@@ -2537,7 +2624,7 @@
     for (const f of forts) global.__FORTRESS_ART_V1__.ground(ctx, f, artView(), innerWidth, innerHeight);
     const ditch = global.__FORT_DITCH_V1__, ditchRuns = ditch?.stats().pieces ? ditch.runs().filter(r => !r.pieces[0].fortress) : [];
     if (ditchRuns.length) global.__FIELDWORKS_ART_V1__?.ditches(ctx, ditchRuns, ditch.config, artView(), innerWidth, innerHeight);
-    drawCraters();
+    drawCraters(); drawKit();
     drawRiverGlints(t);
     drawRainRings(t);
     const k = spriteK(), seen = new Set(), list = [], trackWetness = Math.max(weather()?.wetness || 0,(seasonState()?.snow || 0)*.8);
@@ -2566,6 +2653,7 @@
       const orders = global.__REGIMENT_ORDERS_V1__, deck = deckAt(u.x, u.y);
       const sunk = !deck && (orders?.trenchAt?.(u.x, u.y) || orders?.diggingAt?.(u.x, u.y));
       const musketeer = u.type === 'infantry' && !crewIds.has(u.id);
+      if (u.routing && !m.fled) { m.fled = true; global.__BATTLE_REMAINS_V1__?.flees(u, u.x, u.y); } else if (m.fled && !u.routing) m.fled = false;
       // Musketeers in a trench being dug are at work with the spade, deeper as it grows.
       // ...also while they revet or fortify a finished one (an upgrade bought for resources).
       m.digging = sunk && (sunk.progress < 1 || sunk.upgrade) && musketeer && orders?.diggingAt?.(u.x, u.y) ? sunk : null;
@@ -2649,13 +2737,14 @@
       view.info.delete(id);
     }
     for (const c of view.corpses) {
-      const X = sx(c.x), Y = gy(c.x, c.y);
+      const age = t - c.t0, fly = c.far && age < .6 ? 1 - age / .6 : 0, back = c.far * fly * fly;
+      const X = sx(c.x - Math.cos(c.dir) * back), Y = gy(c.x, c.y - Math.sin(c.dir) * back) - Math.sin(fly * Math.PI) * c.up * LIFT * PPM * z();
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
-      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { bloodPool(X, Y, t - c.t0, hash(c.x, c.y)); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); } });
+      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { if (!fly) bloodPool(X, Y, age, hash(c.x, c.y)); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); } });
     }
     st.corpses = view.corpses.length;
     medicsDrawables(list, t, k);
-    if (!LIGHT) wildlifeDrawables(list, t, k);
+    if (!LIGHT) { wildlifeDrawables(list, t, k); looseHorseDrawables(list, t, k); }
     for (const b of buildings) { const d = buildingDrawable(b); if (d) list.push(d); }
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
@@ -2681,8 +2770,7 @@
     drawRanges();
     drawSelection();
     drawOrders(t);
-    ctx.fillStyle = 'rgba(70,110,230,.38)'; ctx.fill(rings.france);
-    ctx.fillStyle = 'rgba(225,60,50,.38)'; ctx.fill(rings.britain);
+    ctx.fillStyle = 'rgba(58,92,190,.26)'; ctx.fill(rings.france); ctx.fillStyle = 'rgba(190,52,42,.26)'; ctx.fill(rings.britain);
     list.sort((p, q) => p.y - q.y);
     const men = list.filter(d => d.unit), covered = new Set();
     // The men by screen cell, for the see-through test: a crown or roof looks
@@ -2719,15 +2807,15 @@
       if (!glOn) { if (d.gpu) gpu?.begin(ctx); else gpu?.end(); drawOne(d); return; }
       glFrame.current = d; glFrame.hand = !d.gpu;
       try { drawOne(d); } finally { glFrame.hand = false; }
-      if (glFrame.dirty) glInsert(d);
+      if (glFrame.dirty) glNote(d);
     };
     for (const d of list) drawInOrder(d);
     // Several faded crowns can still hide a soldier. Reuse only the covered
     // visible unit drawables in depth order, including their trench clipping.
     // This adds no textures, world scans or information from outside vision.
     st.readabilityOverlays=covered.size;
-    for(const man of men)if(covered.has(man)){if(!glOn){if(man.gpu)gpu?.begin(ctx);else gpu?.end();man.draw();}else{glFrame.current=man;glFrame.hand=!man.gpu;try{man.draw();}finally{glFrame.hand=false;}if(glFrame.dirty)glInsert(man);}}
-    if (glOn) { S.flush(); glFrame.mode = 'fx'; ctx = S.fxCtx; } else gpu?.end();
+    for(const man of men)if(covered.has(man)){if(!glOn){if(man.gpu)gpu?.begin(ctx);else gpu?.end();man.draw();}else{glFrame.current=man;glFrame.hand=!man.gpu;try{man.draw();}finally{glFrame.hand=false;}if(glFrame.dirty)glNote(man);}}
+    if (glOn) { if (glFrame.area) glInsert(); S.flush(); glFrame.mode = 'fx'; ctx = S.fxCtx; } else gpu?.end();
     drawCloudShadows(t);
     drawProjectiles();
     drawGrenades();
@@ -2760,7 +2848,7 @@
   let inner = global.renderStableFrameV1;
   function stableFrame(drawGame, now) {
     if (!assetState.ready) return;
-    if (!view.on) { grade.hide(); hideFog(); topLayer.hide(); global.__ISO_GL_SCENE_V1__?.show(false); return typeof inner === 'function' ? inner(drawGame, now) : drawGame(); }
+    if (!view.on) { grade.hide(); hideFog(); sky.style.display = 'none'; topLayer.hide(); global.__ISO_GL_SCENE_V1__?.show(false); return typeof inner === 'function' ? inner(drawGame, now) : drawGame(); }
     // The game is drawn in the iso view only: the 2D renderer does not run at all
     // (its effect lists are capped where they are filled; exploring is simulation).
     const t0 = performance.now();
@@ -3154,6 +3242,8 @@
     const lipV = u => Math.max(across(u), 2);
     return { n, us, lift, lipV };
   }
+  // Screen box round a trench with its bank and baskets.
+  const trenchArea = (X, Y, half, w) => { const e = (half + w + 90) * z(); return [X - e, Y - e, X + e, Y + e]; };
   function parapetDrawable(t) {
     const X = sx(t.x), Y = gy(t.x, t.y);
     if (X < -400 || X > innerWidth + 400 || Y < -200 || Y > innerHeight + 200) return null;
@@ -3162,7 +3252,7 @@
     // A rounded bank of thrown-up earth: a short steep face to the trench, a
     // long gentle slope out towards the enemy that greens over at its foot,
     // tapering off round the ends of the cut.
-    return { y: ridgeY, draw: () => {
+    return { y: ridgeY, area: trenchArea(X, Y, half, w), draw: () => {
       const { n, us, lift, lipV } = parapetShape(t, f);
       const inner = us.map(u => at(u, lipV(u))), ridge = us.map(u => at(u, lipV(u) + 7, lift(u)));
       const outer = us.map((u, i) => at(u * 1.05, lipV(u) + 30 + 8 * hash(t.id + i, 4)));
@@ -3212,7 +3302,7 @@
     const near = Math.sin(t.facing) > 0, ridge = t.y + Math.sin(t.facing) * (w + 7);
     const step = GABION_GAP * PPM, n = Math.max(1, Math.floor((2 * half - w * 1.2) / step));
     const k = spriteK(), out = [];
-    out.push({ y: ridge + (near ? 1 : 0.2), draw: () => {
+    out.push({ y: ridge + (near ? 1 : 0.2), area: trenchArea(X, Y, half, w), draw: () => {
       // Back to front on screen, so nearer baskets overlap farther ones.
       const spots = [];
       for (let i = 0; i <= n; i++) {
@@ -3250,12 +3340,10 @@
       const m = regimentMembers(reg).filter(u => !u.dead); if (!m.length) continue;
       if (reg.side === 'britain' && typeof isVisibleToFrance === 'function' && !m.some(u => isVisibleToFrance(u))) continue;
       const info = D.regimentMorale(reg); if (!info) continue;
-      const c = centroid(m), X = sx(c.x), Y = gy(c.x, c.y) - 2.4 * LIFT * PPM * z() - (reg.defend ? 34 : 14);
+      const c = centroid(m), X = sx(c.x), Y = gy(c.x, c.y) - 2.4 * LIFT * PPM * z() - (reg.defend ? 46 : 14);
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 40) continue;
-      const w = 34 + 6 * Math.min(2, z()), h = 5, f = Math.max(0, Math.min(1, info.morale / 100));
-      ctx.fillStyle = 'rgba(15,13,10,.75)'; ctx.fillRect(X - w / 2 - 1.5, Y - 1.5, w + 3, h + 3);
-      ctx.fillStyle = `hsl(${Math.round(f * 115)},70%,${42 + f * 8}%)`; ctx.fillRect(X - w / 2, Y, w * f, h);
-      ctx.strokeStyle = reg.side === 'france' ? 'rgba(120,150,235,.9)' : 'rgba(230,110,100,.9)'; ctx.lineWidth = 1; ctx.strokeRect(X - w / 2 - 1.5, Y - 1.5, w + 3, h + 3);
+      const w = 34 + 6 * Math.min(2, z()), h = 6, f = Math.max(0, Math.min(1, info.morale / 100));
+      marks.plaque(ctx, X, Y, w, h, f, reg.side);
       ctx.font = '600 13px "NRTS Icons",Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       if (info.routing >= 0.5) { ctx.fillStyle = '#fff'; ctx.fillText('🏳', X, Y - 2); }
       else if (info.wavering) { ctx.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ff5a45' : '#ffd0c8'; ctx.font = '700 14px Georgia,serif'; ctx.fillText('!', X, Y - 1); }
@@ -3329,6 +3417,7 @@
     // Unit ids restart at one; no animation, corpse or shot may refer to the
     // previous battle. Keep the loaded artwork and static terrain caches.
     for (const map of [view.info, view.regFire, view.gunFire, view.towerFired, view.trenchLips, view.trenchCrests]) map.clear();
+    global.__BATTLE_REMAINS_V1__?.reset();
     view.corpses.length = view.smoke.length = view.impacts.length = 0;
     groundDetail.reset(); detailRelief = null;
     wetTracks.reset(); clearTrackPaths(); global.__SEASONAL_PROPS_V1__?.reset(); view.stats.tracks = view.stats.rainDrops = view.stats.trackDrawCalls = 0;

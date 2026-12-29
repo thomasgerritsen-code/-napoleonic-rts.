@@ -226,18 +226,18 @@
     // What only this kind of soldier can do, and its undoing (troop-traits-v1). Factors on damage unless
     // noted; 'vs' by what it strikes, 'takes' by what strikes it.
     troopTraits: OPEN_MAP ? Object.freeze({ kinds:Object.freeze({
-      infantry: Object.freeze({ volley:0.92 }),
+      infantry: Object.freeze({ volley:0.92, label:'Linie-infanterie', pro:'staat vast: laadt in linie 8% sneller en maakt een hecht carré tegen ruiters', con:'geen bijzondere gave: verliest van dichtbij van elitetroepen' }),
       grenadier: Object.freeze({ vs:{ foot:1.15 }, hews:{ gate:1.2 }, takes:{ ball:1.1 } }),
       voltigeur: Object.freeze({ takes:{ ball:0.75, horse:1.5 }, square:0.45 }),
       guard: Object.freeze({ vs:{ cavalry:1.25 }, aura:{ reach:420, shock:0.7, breaks:0.5, dismay:28 } }),
       sapper: Object.freeze({ hews:{ wall:2.2, gate:3 }, takes:{ horse:1.25 } }),
       rifle: Object.freeze({ picks:true, takes:{ horse:1.6, melee:1.35 }, square:0.4 }),
-      cavalry: Object.freeze({ vs:{ routing:1.2 } }),
+      cavalry: Object.freeze({ vs:{ routing:1.2 }, label:'Lichte cavalerie', pro:'snel ter plaatse; 20% harder tegen vluchtenden', con:'loopt stuk op een carré en verliest van zware ruiters' }),
       cuirassier: Object.freeze({ vs:{ cavalry:1.25 }, takes:{ melee:0.75 }, spent:{ seconds:6, takes:1, stamina:45 } }),
       lancer: Object.freeze({ vs:{ routing:1.25 }, reach:0.6, takes:{ horse:1.2 } }),
       hussar: Object.freeze({ vs:{ routing:1.7, guns:1.5, steady:0.65 } }),
       greys: Object.freeze({ terror:1.6, spent:{ seconds:10, takes:1.4, stamina:35 } }),
-      artillery: Object.freeze({ setUp:2 }),
+      artillery: Object.freeze({ setUp:2, label:'Veldgeschut', pro:'schiet het verst; van dichtbij kartets tegen dichte rijen', con:'2 seconden nodig om op te stellen; weerloos als de vijand bij het kanon komt' }),
       heavy12: Object.freeze({ bowls:0.45, setUp:5, takes:{ horse:1.3 } }),
       howitzer: Object.freeze({ dead:110, setUp:3 }),
       horseart: Object.freeze({ setUp:0.5, takes:{ ball:1.25 } }),
