@@ -167,6 +167,10 @@
         innkeeper:Object.freeze({}), priest:Object.freeze({}) }),
       levels:Object.freeze([ { label:'gehucht', yield:1, after:0 }, { label:'dorp', yield:1.3, after:240 }, { label:'marktstadje', yield:1.7, after:720 } ].map(Object.freeze)) }) : null,
     storehouse: OPEN_MAP ? Object.freeze({ w:112, h:74, hp:700, from:200, cost:Object.freeze({ wood:140 }) }) : null,
+    // Tent camps (camp-v1): bread in stock and by the cart, how far men count as in camp and how near the enemy keeps them from
+    // resting, courage and health a second (up to a share), the side of the redoubt round it and who digs it.
+    camp: OPEN_MAP ? Object.freeze({ w:110, h:78, hp:260, pop:10, cost:Object.freeze({ wood:80 }), keep:120, load:40, speed:46, reach:75, radius:210, alarm:330, capture:46, guard:110, replaceSeconds:60,
+      rest:1.2, heal:.8, healTo:.8, apart:420, fort:200, diggers:5 }) : null,
     logging: OPEN_MAP ? Object.freeze({ wood:120, hp:500, radius:420, minTrees:3 }) : null,
     // The household (household-v1, farming, logging): a field feeds as many hands as a wood does. chop = seconds per five wood,
     // grow = grain a second for a field, perFarm = hands on a field; share = how peasants divide themselves.

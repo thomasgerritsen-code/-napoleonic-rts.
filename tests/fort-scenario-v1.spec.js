@@ -38,6 +38,7 @@ test('the last wave beaten is a victory; an enemy alone in the yard a defeat; ag
 });
 
 test('the rest of a spent wave turns back instead of standing about', async ({ page }) => {
+  test.setTimeout(75_000);   // over a minute of battle, reckoned through
   await open(page);
   const r = await page.evaluate(() => { S.launch(); foes().slice(9).forEach(u => { u.dead = true; }); for (const u of foes()) u.regimentId = null; tick(33); const beaten = S.state().beaten; tick(40); return [beaten, foes().length, S.state().phase]; });
   expect(r[0]).toBe(1); expect(r[1]).toBe(0);

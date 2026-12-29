@@ -10,6 +10,8 @@ async function startAuthority(page){
 test('iron requires a paid mine on a deposit, completed construction and real worker deliveries',async({page})=>{
   const errors=await startAuthority(page);
   const r=await page.evaluate(()=>{
+    // The smiths of the villages bring iron too: here only the mine counts.
+    __VILLAGE_TRADES_V1__.villages().forEach(v=>{v.side=null;});
     const api=__MINES_V1__,d=api.deposits()[0],capacity=d.amount,ws=livingUnits('france'),u=ws[0],wood=economies.france.wood;
     selectedUnits.clear();selectedUnits.add(u);
     const raw=resources.filter(r=>r.type==='iron'&&!r.deposit).length,initial=assignGather(d);

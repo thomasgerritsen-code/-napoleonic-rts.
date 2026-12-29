@@ -14,7 +14,7 @@
   // v: { sx, gy, z, k, dir(facing), draw(image, ...), driver(cart, x, y), load, folder, seen(cart), t }
   function draw(list, v) {
     let n = 0;
-    for (const c of [...(root.__ARMY_SUPPLY_V1__?.carts() || []), ...(root.__VILLAGE_TRADES_V1__?.carts() || [])]) {
+    for (const c of [...(root.__ARMY_SUPPLY_V1__?.carts() || []), ...(root.__VILLAGE_TRADES_V1__?.carts() || []), ...(root.__CAMP_V1__?.carts() || [])]) {
       if (!v.seen(c)) continue;
       const X = v.sx(c.x), Y = v.gy(c.x, c.y), r = 110 * Math.max(.6, v.z);
       if (X < -r || X > innerWidth + r || Y < -r || Y > innerHeight + r) continue;

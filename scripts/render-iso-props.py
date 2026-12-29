@@ -888,6 +888,35 @@ def build_market(root):
         part("ball", (0.3, 1.0, 0.8, 1.15), (-2.1 + i * 0.12, -0.7 + i * 0.5, 0.32), M("#c7b38a", "cloth", 0.95), root, name="sack")
 
 
+def build_camp(root, side):
+    """A camp of the line: four white ridge tents about a fire with its kettle, muskets stacked,
+    sacks and a cask, a bench of logs, and the colours on a pole."""
+    rng = random.Random(83)
+    kit.yard(root, 6.4, 4.6, (0, 0), "#77684c")
+    canvas, dark = M("#e4dcc6", "cloth", 0.95, scale=2, alt="#cfc6ae"), M("#5a4026", "planks", 0.8)
+    for x, y, turn in ((-3.7, 1.9, 74), (-0.1, 2.7, 90), (3.6, 1.9, 104), (-4.3, -1.7, 38)):
+        ridge_tent(empty("tent", root, (x, y, 0), (0, 0, turn)), 0, 0, 3.1, 2.7, 2.2, canvas, dark)
+    fire = empty("fire", root, (0.2, -1.2, 0))
+    for i in range(9):
+        a = i * 0.7; part("ball", (0.16, 1, 1, 0.8), (0.62 * math.cos(a), 0.62 * math.sin(a), 0.08), M("#8d877a", "plain", 0.9), fire, name="stone", segments=8)
+    for i in range(4):
+        part("cyl", (0.07, 0.9), (0, 0, 0.14), M("#3b2b1f", "bark", 0.9), fire, rot=(0, 80, i * 45), name="brand", segments=8)
+    part("ball", (0.24, 1, 1, 1.2), (0, 0, 0.3), M("#ff8a30", "plain", 0.4), fire, name="glow", segments=10)
+    for i in range(3):
+        a = i * 2.1; part("cyl", (0.035, 1.9), (0.36 * math.cos(a), 0.36 * math.sin(a), 0.86), dark, fire, rot=(0, -24, math.degrees(a)), name="tripod", segments=6)
+    part("ball", (0.27, 1, 1, 0.85), (0, 0, 0.85), M("#2c2c2c", "plain", 0.5, metal=0.6), fire, name="kettle", segments=14)
+    log(root, 1.9, 0.17, (0.3, -2.7, 0.17)); log(root, 1.5, 0.17, (-1.5, -1.1, 0.17), rot=(90, 0, 0))
+    steel, stock = M("#9a9ea2", "plain", 0.35, metal=0.8), M("#6b4325", "planks", 0.7)
+    for cx, cy in ((2.5, -1.5), (3.8, -0.9), (3.6, -2.4)):       # muskets stacked, butts out
+        for i in range(4):
+            a = i * math.pi / 2 + 0.4; m = empty("musket", root, (cx + 0.34 * math.cos(a), cy + 0.34 * math.sin(a), 0), (0, -17, math.degrees(a)))
+            part("box", (0.09, 0.06, 0.75), (0, 0, 0.38), stock, m, name="stock"); part("cyl", (0.026, 1.0), (0, 0, 1.2), steel, m, name="barrel", segments=6)
+    clutter(root, -2.3, -2.9, "barrel")
+    for i in range(3):
+        part("ball", (0.3, 1.0, 0.8, 1.1), (-3.0 + i * 0.32, -2.6 - rng.uniform(0, 0.4), 0.3), M("#c7b38a", "cloth", 0.95), root, name="sack")
+    pennant(root, 1.7, 0.9, ("#24315c", "#efeee8", "#b02a2e") if side == "fr" else ("#c0282d", "#22336b"), height=4.4)
+
+
 def _horse(root, x, y, yaw, coat):
     """A plain saddled horse standing at a rail, facing along `yaw` degrees."""
     r = math.radians(yaw)
@@ -1076,6 +1105,7 @@ BUILDERS = {
     "smithy_br": lambda r: build_smithy(r, "br"),
     # The trades of the villages (village-trades-v1), kept in their own folder: --out .../iso/trades
     "smithy": build_smithy, "woodpile": build_woodpile, "market": build_market,
+    "camp_fr": lambda r: build_camp(r, "fr"), "camp_br": lambda r: build_camp(r, "br"),
     **{f"windmill{i}": (lambda r, i=i: build_windmill(r, turn=5 + i * 15)) for i in range(6)},
     "telegraph_fr": lambda r: build_telegraph(r, "fr"),
     "telegraph_br": lambda r: build_telegraph(r, "br"),

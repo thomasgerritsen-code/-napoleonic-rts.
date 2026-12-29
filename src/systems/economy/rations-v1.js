@@ -12,7 +12,9 @@
   const perMinute = side => Math.round(soldiers(side) * cfg.foodPerMinute * 10) / 10;
   function meal(dt) {
     const n = { france: 0, britain: 0 };
-    for (const u of units) if (!u.dead && u.type !== 'worker' && u.side in n) n[u.side]++;
+    // Whoever lies in a tent camp eats what the cart brought there (camp-v1).
+    const camp = root.__CAMP_V1__;
+    for (const u of units) if (!u.dead && u.type !== 'worker' && u.side in n && !camp?.fed(u)) n[u.side]++;
     for (const side of SIDES) {
       owed[side] += n[side] * cfg.foodPerMinute * dt / 60;
       const want = Math.floor(owed[side]), e = economies[side], eaten = Math.min(want, Math.max(0, Math.floor(e.food)));
@@ -22,7 +24,7 @@
     if (hungry.france <= cfg.grace && hungry.britain <= cfg.grace) return;
     // Nobody stays braver than his stomach allows; the longer without bread, the lower.
     const most = {}; for (const side of SIDES) most[side] = hungry[side] > cfg.grace ? Math.max(cfg.floor, 100 - (hungry[side] - cfg.grace) * cfg.moralePerSecond) : 100;
-    for (const u of units) if (!u.dead && u.type !== 'worker' && u.morale > most[u.side]) u.morale = most[u.side];
+    for (const u of units) if (!u.dead && u.type !== 'worker' && u.morale > most[u.side] && !camp?.fed(u)) u.morale = most[u.side];
   }
   const baseBuildings = updateBuildings;
   updateBuildings = function updateBuildingsWithRations(dt) {
