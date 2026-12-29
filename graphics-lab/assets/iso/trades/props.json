@@ -1,0 +1,132 @@
+{
+ "props": {
+  "market": {
+   "footprint": {
+    "d": 3.18,
+    "w": 4.57
+   },
+   "h": 197,
+   "heightM": 2.68,
+   "image": "market.webp",
+   "pivot": {
+    "x": 115,
+    "y": 128
+   },
+   "w": 281
+  },
+  "smithy": {
+   "footprint": {
+    "d": 8.29,
+    "w": 8.93
+   },
+   "h": 351,
+   "heightM": 4.99,
+   "image": "smithy.webp",
+   "pivot": {
+    "x": 211,
+    "y": 215
+   },
+   "w": 494
+  },
+  "windmill0": {
+   "footprint": {
+    "d": 7.9,
+    "w": 7.9
+   },
+   "h": 458,
+   "heightM": 9.09,
+   "image": "windmill0.webp",
+   "pivot": {
+    "x": 190,
+    "y": 297
+   },
+   "w": 510
+  },
+  "windmill1": {
+   "footprint": {
+    "d": 7.9,
+    "w": 7.9
+   },
+   "h": 443,
+   "heightM": 8.92,
+   "image": "windmill1.webp",
+   "pivot": {
+    "x": 190,
+    "y": 283
+   },
+   "w": 508
+  },
+  "windmill2": {
+   "footprint": {
+    "d": 7.9,
+    "w": 7.9
+   },
+   "h": 444,
+   "heightM": 8.52,
+   "image": "windmill2.webp",
+   "pivot": {
+    "x": 190,
+    "y": 287
+   },
+   "w": 502
+  },
+  "windmill3": {
+   "footprint": {
+    "d": 7.9,
+    "w": 7.9
+   },
+   "h": 458,
+   "heightM": 8.75,
+   "image": "windmill3.webp",
+   "pivot": {
+    "x": 190,
+    "y": 299
+   },
+   "w": 505
+  },
+  "windmill4": {
+   "footprint": {
+    "d": 7.9,
+    "w": 7.9
+   },
+   "h": 464,
+   "heightM": 9.05,
+   "image": "windmill4.webp",
+   "pivot": {
+    "x": 190,
+    "y": 303
+   },
+   "w": 510
+  },
+  "windmill5": {
+   "footprint": {
+    "d": 7.9,
+    "w": 7.9
+   },
+   "h": 464,
+   "heightM": 9.13,
+   "image": "windmill5.webp",
+   "pivot": {
+    "x": 190,
+    "y": 302
+   },
+   "w": 511
+  },
+  "woodpile": {
+   "footprint": {
+    "d": 5.11,
+    "w": 3.9
+   },
+   "h": 178,
+   "heightM": 1.41,
+   "image": "woodpile.webp",
+   "pivot": {
+    "x": 96,
+    "y": 92
+   },
+   "w": 235
+  }
+ },
+ "pxPerM": 41.2903,
+ "source": "scripts/render-iso-props.py (Blender, original procedural models)"
+}

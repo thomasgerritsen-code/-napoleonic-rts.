@@ -30,6 +30,11 @@ test('the villagers are at their trade, the panel names the villages and a villa
   test.setTimeout(90_000); const errors = await open(page);
   await page.evaluate(() => { const v = __VILLAGE_TRADES_V1__.villages().find(q => q.side === 'france'); v.peace = 239; for (let i = 0; i < 90; i++) update(1 / 30); camera.x = v.x; camera.y = v.y; camera.zoom = 1.2; clampCamera(); __RURAL_LIFE_V1__.update(elapsed); });
   const r = await page.evaluate(() => { const g = __RURAL_LIFE_V1__.groups().filter(q => q.kind === 'village'), v = __VILLAGE_TRADES_V1__.villages().find(q => q.side === 'france'); return { n: g.length, states: [...new Set(g.flatMap(q => q.animals.map(a => a.trade + ':' + a.work)))].sort(), level: v.level, food: __VILLAGE_TRADES_V1__.yieldOf(v).wood }; });
+  // Every village has its mill, smithy and wood yard, off the road; stalls come as it grows.
+  const w = await page.evaluate(() => { const I = __RURAL_LIFE_V1__.items().filter(i => i.late), v = __VILLAGE_TRADES_V1__.villages().find(q => q.side === 'france'), own = I.filter(i => i.village === v && i.prop === 'market');
+    const seen = l => { v.level = l; return own.filter(i => i.when()).length; }, out = { mills: I.filter(i => i.prop === 'windmill').length, smithies: I.filter(i => i.prop === 'smithy').length, road: I.filter(i => roadNetworkAtV066(i.x, i.y)).length, stalls: [seen(0), seen(1), seen(2)] }; v.level = 1; return out; });
+  expect(w).toMatchObject({ mills: 9, road: 0, stalls: [0, 1, 2] }); expect(w.smithies).toBeGreaterThan(7);
+  await page.waitForFunction(() => __ISO_VIEW_V1__.stats().dressing > 0);
   expect(r.n).toBe(9); expect(r.states).toContain('smith:build'); expect(r.states).toContain('woodcutter:work'); expect(r.states).toContain('farmer:farm'); expect(r.level).toBe(1); expect(r.food).toBeCloseTo(18 * 1.3, 1);
   await page.click('.topbar .resources'); await expect(page.locator('#householdPanel .villages')).toContainText('1 van 9'); await expect(page.locator('#householdPanel [data-village]')).toContainText('St.-Martin');
   expect(errors).toEqual([]);

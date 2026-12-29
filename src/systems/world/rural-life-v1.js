@@ -78,11 +78,29 @@
     return { x: f.x - ux * 40, y: f.y - uy * 40 + 14 };
   }
   function people() {
+    const F = root.__FIELD_SITES_V1__;
     for (const v of root.__VILLAGE_TRADES_V1__?.villages() || []) {
       const g = { kind: 'village', village: v, x: v.x, y: v.y, r: 230, animals: [], home: { x: v.x, y: v.y }, scared: -1e9, moveAt: Infinity };
+      const bare = (x, y, room, first) => {
+        // The nearest open spot round a place, off the road and clear of houses, crops and what stands there already.
+        for (let r = first; r < first + 150; r += 22) for (let i = 0; i < 12; i++) {
+          const a = (i + v.id) * Math.PI / 6, p = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * .8 };
+          if (typeof roadNetworkAtV066 === 'function' && [[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]].some(([dx, dy]) => roadNetworkAtV066(p.x + dx, p.y + dy) || waterAtV067(p.x + dx, p.y + dy))) continue;
+          if (v.folk.some(h => Math.hypot(h.x - p.x, h.y - p.y) < room + 38) || items.some(it => Math.hypot(it.x - p.x, it.y - p.y) < room + (it.room || 14))) continue;
+          if (F?.sites.some(s => F.inside(s, p.x, p.y))) continue;
+          return p;
+        }
+        return null;
+      };
+      const put = (prop, x, y, room, first, scale, when) => { const p = bare(x, y, room, first); if (p) items.push({ prop, ...p, scale, room, late: true, village: v, when }); return p; };
+      const yards = new Map();
+      if (v.folk.some(f => f.trade === 'baker' || f.trade === 'farmer')) put('windmill', v.x, v.y, 34, 150, 1.75);
+      for (const f of v.folk) if (f.trade === 'smith' || f.trade === 'woodcutter') { const p = put(f.trade === 'smith' ? 'smithy' : 'woodpile', f.x, f.y, f.trade === 'smith' ? 26 : 15, 50, f.trade === 'smith' ? 1.35 : 1.15); if (p) yards.set(f, p); }
+      // The market comes when the hamlet has grown to a village, a second stall with the town.
+      put('market', v.x, v.y, 14, 26, 1.2, () => v.level >= 1); put('market', v.x, v.y, 14, 40, 1.2, () => v.level >= 2);
       for (const f of v.folk) {
         const d = Math.hypot(v.x - f.x, v.y - f.y) || 1, ux = (v.x - f.x) / d, uy = (v.y - f.y) / d;
-        const door = { x: f.x + ux * 20, y: f.y + uy * 20 + 12 }, bench = beside(f, ux, uy), well = { x: v.x + (rnd() - .5) * 60, y: v.y + 18 + rnd() * 26 };
+        const door = { x: f.x + ux * 20, y: f.y + uy * 20 + 12 }, yard = yards.get(f), bench = yard ? { x: yard.x + 8, y: yard.y + (f.trade === 'smith' ? 26 : 16) } : beside(f, ux, uy), well = { x: v.x + (rnd() - .5) * 60, y: v.y + 18 + rnd() * 26 };
         add(g, LOOKS[f.trade] || 'reaper', bench, { trade: f.trade, work: WORK[f.trade], home: door, spots: [bench, bench, bench, well, door], at: 0, state: WORK[f.trade] });
       }
       groups.push(g);

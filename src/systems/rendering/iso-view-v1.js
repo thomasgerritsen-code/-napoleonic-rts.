@@ -514,12 +514,22 @@
     }
     return items;
   }
+  // What the trades of a village stand in (iso/trades: smithy, woodpile, market, windmill): fetched when the first comes into view.
+  let tradesAsked = false;
+  function loadTrades() {
+    if (tradesAsked || !assetState.ready) return; tradesAsked = true;
+    fetch(ASSETS + 'iso/trades/props.json').then(r => r.json()).then(m => { for (const [kind, meta] of Object.entries(m.props)) if (!LIGHT || !/^windmill[1-9]/.test(kind))
+      loadImage(ASSETS + 'iso/trades/' + meta.image).then(image => { view.props[kind] = { ...meta, image }; global.__SNOW_COVER_V1__?.register(image, kind); }).catch(() => {}); }).catch(error => console.warn('iso: ambachten', error));
+  }
+  // The sails turn while the village is at peace.
+  const propOf = it => it.prop !== 'windmill' ? view.props[it.prop] : view.props['windmill' + (it.village?.uneasy ? 0 : Math.floor(elapsed * 3.2 + it.x) % 6)] || view.props.windmill0;
   function dressingDrawable(it) {
     if (!detailed()) return null;
     const X = sx(it.x), Y = gy(it.x, it.y);
     if (X < -150 || X > innerWidth + 150 || Y < -60 || Y > innerHeight + 220) return null;
     if (it.prop) {
-      const prop = view.props[it.prop]; if (!prop) return null;
+      if (it.when && !it.when()) return null;
+      const prop = propOf(it); if (!prop) { if (it.late) loadTrades(); return null; }
       const k = DRESS_PPM * it.scale * z() / SPRITE_PPM;
       return { gpu: true, y: it.y, box: box(X, Y, prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
         drawPlant(prop,it.prop,it.x,it.y, X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k); view.stats.dressing++; } };

@@ -14,7 +14,7 @@ test('flocks and herds stand on dry open grass, off the roads and out of the cor
       n++; if (waterAtV067(a.x, a.y)) wet++; if (roadNetworkAtV066(a.x, a.y)) road++;
       if (__FIELD_SITES_V1__.sites.some(s => __FIELD_SITES_V1__.inside(s, a.x, a.y))) corn++;
     }
-    return { n, wet, road, corn, kinds: [...new Set(L.groups().map(g => g.kind))].sort(), props: [...new Set(L.items().map(i => i.prop))].sort() };
+    return { n, wet, road, corn, kinds: [...new Set(L.groups().map(g => g.kind))].sort(), props: [...new Set(L.items().filter(i => !i.late).map(i => i.prop))].sort() };
   });
   expect(r.n).toBeGreaterThan(90);
   expect(r).toMatchObject({ wet: 0, road: 0, corn: 0, kinds: ['flock', 'gang', 'herd', 'village'] });

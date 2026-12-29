@@ -28,7 +28,7 @@
     villages = scenery.map((v, id) => ({ id, name: v.name, x: Math.round(v.x), y: Math.round(v.y), side: null, claim: null, progress: 0, uneasy: false, peace: 0, level: 0,
       store: { food: 0, wood: 0, iron: 0 }, cart: null, cartAt: 0, folk: tradesOf(v) }));
     // Each side has the village nearest to its town hall from the start.
-    for (const side of SIDES) {
+    for (const side of root.__FORT_SCENARIO_V1__ ? [] : SIDES) {
       const h = hall(side); if (!h) continue;
       const free = villages.filter(v => !v.side).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
       if (free && Math.hypot(free.x - h.x, free.y - h.y) < cfg.homeReach) free.side = side;
@@ -97,7 +97,8 @@
   }
   const baseUpdate = updateBuildings;
   updateBuildings = function updateBuildingsWithVillages(dt) {
-    const r = baseUpdate(dt); if (online() || gameOver) return r;
+    // The battles for a fort (fort-scenario-v1) have their own supplies: there the villages take no side.
+    const r = baseUpdate(dt); if (online() || gameOver || root.__FORT_SCENARIO_V1__) return r;
     if (!villages.length) found();
     for (const v of villages) if (v.cart) drive(v, dt);
     if ((clock += dt) < 1) return r;
