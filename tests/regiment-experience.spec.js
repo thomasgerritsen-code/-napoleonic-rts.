@@ -60,8 +60,8 @@ test('real musket, cavalry, artillery and grenade casualties promote regiments a
   return {progress,joined,inherited,wins:army.victories,cavalry:cavalry.victories,cannon:cannon.victories,grenadiers:grenadiers.victories,title:selectionTitleEl.textContent,details:selectionDetailsEl.textContent};
  });
  expect(r.progress).toEqual(['Ervaren','Ervaren','Veteraan','Veteraan','Veteraan','Elite'].map((rank,i)=>({wins:i+1,rank})));
- expect(r).toMatchObject({joined:1,inherited:1.15,wins:6,cavalry:1,cannon:2,grenadiers:1});
- expect(r.title).toContain('Elite');expect(r.details).toContain('6 regimenten verslagen');expect(r.details).toContain('schade +15%');
+ expect(r).toMatchObject({joined:1,inherited:1.3,wins:6,cavalry:1,cannon:2,grenadiers:1});
+ expect(r.title).toContain('Elite');expect(r.details).toContain('6 regimenten verslagen');expect(r.details).toContain('schade +30%');
  await page.screenshot({path:test.info().outputPath('regiment-elite.png')});expect(errors).toEqual([]);
  const reset=await page.evaluate(()=>{resetGame();const r=__rankFixture.group('france');return {rank:__REGIMENT_EXPERIENCE__.rankOf(r).label,wins:r.victories||0};});expect(reset).toEqual({rank:'Recruut',wins:0});
 });

@@ -157,6 +157,15 @@
       workers:6, infantry:0, cavalry:0 }) : null,
     mining: OPEN_MAP ? Object.freeze({ wood:250, hp:700, depositRadius:80 }) : null,
     // The general store where the peasants bring everything; from: distance to the town hall at the start.
+    // Houses that grow on their plot (house-growth-v1); the British commander enlarges his from `aiFrom` houses on.
+    houses: OPEN_MAP ? Object.freeze({ aiFrom:3, levels:Object.freeze([ { label:'Woning', pop:15, hp:450 }, { label:'Groot woonhuis', pop:30, hp:700, seconds:14, cost:Object.freeze({ wood:110 }) },
+      { label:'Herenhuis', pop:50, hp:1000, seconds:22, cost:Object.freeze({ wood:180 }) } ].map(Object.freeze)) }) : null,
+    // The villages (village-trades-v1): who makes what in a minute; `radius` px round the middle that counts as in it, seconds alone in it to
+    // hold it, courage a second at rest, the least a cart leaves with, and how a village grows after seconds of peace.
+    villages: OPEN_MAP ? Object.freeze({ radius:230, homeReach:1700, holdSeconds:8, rest:.8, load:24, keep:80, speed:46, capture:46, guard:110, replaceSeconds:60,
+      trades:Object.freeze({ farmer:Object.freeze({ goods:'food', rate:7 }), baker:Object.freeze({ goods:'food', rate:5 }), woodcutter:Object.freeze({ goods:'wood', rate:9 }), smith:Object.freeze({ goods:'iron', rate:4 }),
+        innkeeper:Object.freeze({}), priest:Object.freeze({}) }),
+      levels:Object.freeze([ { label:'gehucht', yield:1, after:0 }, { label:'dorp', yield:1.3, after:240 }, { label:'marktstadje', yield:1.7, after:720 } ].map(Object.freeze)) }) : null,
     storehouse: OPEN_MAP ? Object.freeze({ w:112, h:74, hp:700, from:200, cost:Object.freeze({ wood:140 }) }) : null,
     logging: OPEN_MAP ? Object.freeze({ wood:120, hp:500, radius:420, minTrees:3 }) : null,
     // The household (household-v1, farming, logging): a field feeds as many hands as a wood does. chop = seconds per five wood,
@@ -170,9 +179,9 @@
     // Combat honours belong to the regiment and survive reinforcement.
     regimentExperience: OPEN_MAP ? Object.freeze({ ranks:Object.freeze([
       Object.freeze({ label:'Recruut', victories:0, damage:1, shock:1 }),
-      Object.freeze({ label:'Ervaren', victories:1, damage:1.05, shock:.95 }),
-      Object.freeze({ label:'Veteraan', victories:3, damage:1.10, shock:.90 }),
-      Object.freeze({ label:'Elite', victories:6, damage:1.15, shock:.85 })]) }) : null,
+      Object.freeze({ label:'Ervaren', victories:1, damage:1.1, shock:.9 }),
+      Object.freeze({ label:'Veteraan', victories:3, damage:1.2, shock:.8 }),
+      Object.freeze({ label:'Elite', victories:6, damage:1.3, shock:.7 })]) }) : null,
     // Flank/rear blows, shells on the works, tirailleurs, morale shown (open map only).
     battleDepth: OPEN_MAP ? Object.freeze({ flankDamage:1.25, rearDamage:1.5, flankShock:1.5, rearShock:2.0, waverAt:45,
       shellDamage:14, breachedCover:0.8, repairPerSecond:2, towerSplash:44, towerShellDamage:30, maxCraters:80,
