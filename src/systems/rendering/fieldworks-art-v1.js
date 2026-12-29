@@ -82,6 +82,7 @@
   // `paint(image, sx, sy, sw, sh, dx, dy, dw, dh)`: the view's own sprite painter.
   function draw(paint, s, v) {
     if (!set) return false;
+    if (root.__FORT_RING_ART_V1__?.draw(paint, s, v)) return true;
     const [name, frame] = frameOf(s), sheet = set.sheets[name]; if (!sheet) return false;
     if (sheet.late) { if (!sheet.asked) fetchLate(sheet); return false; }
     const n = sheet.frames[frame].length;
@@ -96,6 +97,7 @@
     if (!set || !list.length) return;
     g.fillStyle = 'rgba(16,20,10,.42)'; g.beginPath();
     for (const s of list) {
+      if (root.__FORT_RING_ART_V1__?.earth(s)) continue;      // it lies on the sheet of its fort
       const c = Math.cos(s.angle), n = Math.sin(s.angle), L = s.length / 2 + 1, W = s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost' ? s.length / 2 * (s.type === 'forttower' ? 1 : 0.8) : s.depth ? s.depth / 2 : s.type === 'pier' ? 8 : HALF, up = s.ruin ? 0.25 : (HEIGHT[s.type] || 1) * (s.complete ? 1 : Math.max(0.2, s.construction)), d = up * SUN, pts = [];
       for (const [u, w] of [[-L, -W], [L, -W], [L, W], [-L, W]]) { const x = s.x + c * u - n * w, y = s.y + n * u + c * w; pts.push([x, y], [x + d, y + d]); }
       hull(pts).forEach((p, i) => { const q = v.at(p[0], p[1], 0); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
@@ -146,24 +148,28 @@
   }
   function paintDitch(g, run, cfg, v) {
     const SLOPE = 8, { from, to, depth } = cfg;
-    const L = d => lineOf(run, d), a0 = L(from), b0 = L(to), a1 = L(from + SLOPE), b1 = L(to - SLOPE), rim0 = L(from - 5), rim1 = L(to + 9), S = p => v.at(p.x, p.y, 0);
+    // An end that does not close narrows and runs out into the grass.
+    const L = d => {
+      const q = lineOf(run, d); if (run.closed || run.pieces.length < 3) return q;
+      const m = lineOf(run, (from + to) / 2), end = i => ({ x: m[i].x + (q[i].x - m[i].x) * 0.3, y: m[i].y + (q[i].y - m[i].y) * 0.3 }); return q.map((p, i) => i && i < q.length - 1 ? p : end(i));
+    }, a0 = L(from), b0 = L(to), a1 = L(from + SLOPE), b1 = L(to - SLOPE), rim0 = L(from - 5), rim1 = L(to + 9), S = p => v.at(p.x, p.y, 0);
     const cut = new Path2D(), rim = new Path2D(), bed = new Path2D(), shade = new Path2D(), faces = new Map(), fill = new Path2D(), stones = [new Path2D(), new Path2D()], tufts = [new Path2D(), new Path2D()], foot = new Path2D(), sods = new Path2D(), streaks = new Path2D(), clods = new Path2D(), lips = new Path2D();
     const quad = (path, ...q) => { path.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) path.lineTo(q[i][0], q[i][1]); path.closePath(); };
     run.pieces.forEach((d, i) => {
       const j = i + 1;
-      const deep = depth * Math.min(1, d.construction), low = p => v.at(p.x, p.y, -deep), A0 = S(a0[i]), A1 = S(a0[j]), B0 = S(b0[i]), B1 = S(b0[j]);
+      const deep = depth * Math.min(1, d.construction), last = run.pieces.length, level = !run.closed && last > 2, low = (p, e) => v.at(p.x, p.y, -deep * (level && (e === 0 && i === 0 || e === 1 && j === last) ? 0 : 1)), A0 = S(a0[i]), A1 = S(a0[j]), B0 = S(b0[i]), B1 = S(b0[j]);
       quad(rim, S(rim0[i]), S(rim0[j]), S(rim1[j]), S(rim1[i])); quad(cut, A0, A1, B1, B0);
-      quad(bed, low(a1[i]), low(a1[j]), low(b1[j]), low(b1[i]));
+      quad(bed, low(a1[i], 0), low(a1[j], 1), low(b1[j], 1), low(b1[i], 0));
       // Both banks; the one on the near side falls below its own lip and is cut off.
       for (const [p, q, r, t, s] of [[a0[i], a0[j], a1[j], a1[i], 1], [b0[i], b0[j], b1[j], b1[i], -1]]) {
         const l = Math.hypot(q.x - p.x, q.y - p.y) || 1, nx = -(q.y - p.y) / l * s, ny = (q.x - p.x) / l * s, sun = Math.round((-nx - ny) * 2) / 2;
-        if (!faces.has(sun)) faces.set(sun, new Path2D()); quad(faces.get(sun), S(p), S(q), low(r), low(t));
+        if (!faces.has(sun)) faces.set(sun, new Path2D()); quad(faces.get(sun), S(p), S(q), low(r, 1), low(t, 0));
         // Turf along the top of the bank, damp soil at its foot, runnels down it.
-        const P = S(p), Q = S(q), R = low(r), T = low(t), on = (e, k) => { const x0 = P[0] + (Q[0] - P[0]) * e, y0 = P[1] + (Q[1] - P[1]) * e; return [x0 + (T[0] + (R[0] - T[0]) * e - x0) * k, y0 + (T[1] + (R[1] - T[1]) * e - y0) * k]; };
+        const P = S(p), Q = S(q), R = low(r, 1), T = low(t, 0), on = (e, k) => { const x0 = P[0] + (Q[0] - P[0]) * e, y0 = P[1] + (Q[1] - P[1]) * e; return [x0 + (T[0] + (R[0] - T[0]) * e - x0) * k, y0 + (T[1] + (R[1] - T[1]) * e - y0) * k]; };
         quad(foot, on(0, 0.62), on(1, 0.62), R, T);
         sods.moveTo(P[0], P[1]); for (let k = 0; k <= 6; k++) { const o = on(k / 6, k % 6 ? 0.12 + 0.3 * v.hash(d.id + s, k + 33) : 0.2); sods.lineTo(o[0], o[1]); } sods.lineTo(Q[0], Q[1]); sods.closePath();
         for (let k = 0; k < 5; k++) { const e = v.hash(d.id + s, k + 60), o = on(e, 0.25), m = on(e, 0.6 + 0.35 * v.hash(d.id, k + 71)); streaks.moveTo(o[0], o[1]); streaks.lineTo(m[0], m[1]); }
-        if (sun < 0) { const e = 13 * -sun; quad(shade, low(t), low(r), low({ x: r.x + nx * e, y: r.y + ny * e }), low({ x: t.x + nx * e, y: t.y + ny * e })); }
+        if (sun < 0) { const e = 13 * -sun; quad(shade, low(t, 0), low(r, 1), low({ x: r.x + nx * e, y: r.y + ny * e }, 1), low({ x: t.x + nx * e, y: t.y + ny * e }, 0)); }
       }
       lips.moveTo(A0[0], A0[1]); lips.lineTo(A1[0], A1[1]); lips.moveTo(B0[0], B0[1]); lips.lineTo(B1[0], B1[1]);
       if (d.filled) quad(fill, S(a0[i]), S(a0[j]), v.at(b0[j].x, b0[j].y, -0.15), v.at(b0[i].x, b0[i].y, -0.15));

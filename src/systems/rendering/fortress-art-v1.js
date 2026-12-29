@@ -6,10 +6,11 @@
 // cross-section beside a gap. Each part is drawn between the men before and
 // behind it. `v` is the view of fieldworks-art-v1: at(), scale(), zoom.
 (function installFortressArt(root) {
+  const REV = '?build=ring1';      // places and sheets belong together: never an old one from the cache beside a new one
   let set = null, loading = null;
   function load(dir, loadImage) {
-    return loading ||= fetch(dir + 'fortress.json').then(r => r.json()).then(async m => {
-      const [ground, ...sheets] = await Promise.all([m.ground.image, ...Object.values(m.sheets)].map(q => loadImage(dir + q)));
+    return loading ||= fetch(dir + 'fortress.json' + REV).then(r => r.json()).then(async m => {
+      const [ground, ...sheets] = await Promise.all([m.ground.image, ...Object.values(m.sheets)].map(q => loadImage(dir + q + REV)));
       m.ground.image = ground; Object.keys(m.sheets).forEach((k, i) => { m.sheets[k] = sheets[i]; }); set = m;
     }).catch(e => { console.warn('fortress', e); setTimeout(() => { loading = null; }, 5000); });
   }

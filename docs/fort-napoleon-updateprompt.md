@@ -104,6 +104,7 @@ De volgorde is die van de eigenaar (28 december).
 - [x] **Versterkte hoeve:** een regiment bezet een dorpshuis en hakt er schietgaten in; kanonnen schieten het in brand
 - [x] **Tweede linie binnen het fort:** kazerne, gouverneurshuis, kapel, smederij en magazijn zijn te bezetten; een verdreven regiment trekt zich er vanzelf in terug, het Britse garnizoen ook
 - [x] **Britten bezetten dorpshuizen:** een voorpost op de weg als er regimenten over zijn, en een achterhoede die een afgebroken golf dekt (nog open: tijdens een aanval grijpen ze geen huis vlak bij het gevecht)
+- [x] **Eén geheel:** muren die een ring sluiten zijn één fort (`fort-ring-v1`): aarden wal rondom, binnenplaats, wegen vanaf de poort; getekend als doorlopende vlakken in steen, baksteen en gras van de vesting (`fort-ring-art-v1`, `scripts/make-fort-skin.py`), torens en kruitmagazijn in dezelfde kleuren, geen naden meer in de vestingmuren
 
 ## 5. Bronnen
 

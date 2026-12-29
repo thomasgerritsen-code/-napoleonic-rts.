@@ -103,6 +103,15 @@ def heavy_wall(root, seed, missing=0.0):
             cut(root, (half - 0.012, THICK + 0.3, 0.17), (-half / 2 + w0 * half, 0, HEIGHT + 0.24), M(("#a69e8c", "#9c9483")[w0], "plaster", 0.95, 1.6), rnd, 0.6)
 
 
+# The dressed stone, brick and slate of the fortress, for the towers of a fort (its walls: make-fort-skin.py).
+def ashlar():
+    return [M(c, "plaster", 0.95, 1.6) for c in ("#b09c78", "#a3906c", "#988563", "#bba886", "#8e7c5d")]
+
+
+def bricks():
+    return [M(c, "plaster", 0.95, 1.6) for c in ("#96503a", "#874531", "#a25a42", "#7b3e2d")]
+
+
 def rubble(root, seed):
     rnd = random.Random(seed)
     for _ in range(26):
@@ -441,7 +450,7 @@ def strong_tower(root, side, level):
     """The wall tower with a sloping foot; the third step adds a timber hoarding round the top."""
     tower(root, side)
     rnd = random.Random(23)
-    mats = [M(c, "plaster", 0.95, 1.6) for c in ("#857d70", "#7b7366", "#8f8778")]
+    mats = ashlar()
     for k in range(3 if level == 2 else 5):
         ring(root, 1.52 - 0.07 * k, 0.3 * (k + 0.5), 0.3, 13, mats, rnd, 0.3)
     if level < 3:
@@ -459,12 +468,12 @@ def strong_tower(root, side, level):
 
 def tower(root, side=None, height=3.0):
     """A round wall tower: loopholes, a jettied parapet, a shingle cap and the flag."""
-    rnd, mats, slit = random.Random(21), stone(), M("#16130f", "plain", 0.4)
+    rnd, mats, red, light, slit = random.Random(21), ashlar(), bricks(), M("#d6c7a2", "plaster", 0.95, 1.6), M("#16130f", "plain", 0.4)
     dark, timber = M("#3b2717", "planks", 0.8), M("#6b4a2d", "planks", 0.8)
     rows = round(height / 0.27)
     for k in range(rows):
         ring(root, 1.24 - 0.13 * k / 11, 0.27 * (k + 0.5), 0.27, 17, mats, rnd)
-    part("cyl", (1.18, 0.27 * rows - 0.04, 1.06), (0, 0, 0.27 * rows / 2 - 0.02), M("#6f685d", "plaster", 0.95), root, segments=24, name="core")
+    part("cyl", (1.18, 0.27 * rows - 0.04, 1.06), (0, 0, 0.27 * rows / 2 - 0.02), M("#6e6048", "plaster", 0.95), root, segments=24, name="core")
     if side is None:
         return
     for a in range(0, 360, 45):
@@ -473,16 +482,16 @@ def tower(root, side=None, height=3.0):
     top = 0.27 * rows
     for i in range(16):
         t = 2 * math.pi * i / 16
-        part("box", (0.5, 0.13, 0.2), (math.cos(t) * 1.3, math.sin(t) * 1.3, top + 0.02), dark, root, rot=(0, 0, math.degrees(t)), name="corbel")
-    part("cyl", (1.52, 0.12), (0, 0, top + 0.16), timber, root, segments=24, name="floor")
-    for k in range(3):
-        # Gaps in the parapet to fire through.
-        ring(root, 1.4, top + 0.36 + 0.27 * k, 0.27, 20, mats, rnd, 0.24, skip=range(0, 20, 4) if k == 2 else ())
+        part("box", (0.5, 0.13, 0.2), (math.cos(t) * 1.3, math.sin(t) * 1.3, top + 0.02), light, root, rot=(0, 0, math.degrees(t)), name="corbel")
+    part("cyl", (1.52, 0.12), (0, 0, top + 0.16), light, root, segments=24, name="floor")
+    for k in range(6):
+        # Gaps in the brick parapet to fire through.
+        ring(root, 1.4, top + 0.29 + 0.135 * k, 0.135, 30, red, rnd, 0.24, skip=[q + e for q in range(0, 30, 6) for e in (0, 1)] if k > 3 else ())
     for i in range(6):
         t = 2 * math.pi * (i + 0.5) / 6
         part("box", (0.12, 0.12, 1.6), (math.cos(t) * 1.2, math.sin(t) * 1.2, top + 1.0), dark, root, rot=(0, 0, math.degrees(t)), name="post")
     part("cyl", (1.14, 1.0), (0, 0, top + 0.75), slit, root, segments=20, name="shade")
-    part("cyl", (1.78, 1.35, 0.05), (0, 0, top + 2.4), M("#55504a", "slate", 0.8), root, segments=20, smooth=False, name="roof")
+    part("cyl", (1.78, 1.35, 0.05), (0, 0, top + 2.4), M("#5f6c79", "slate", 0.7), root, segments=20, smooth=False, name="roof")
     z = top + 3.05
     part("cyl", (0.035, 1.5, 0.03), (0, 0, z + 0.7), M("#d8d2c4", "plain", 0.5), root, name="pole")
     fw, fh, fz = 0.95, 0.62, z + 1.1
@@ -544,13 +553,13 @@ def magazine(root, done=1.0):
         return
     dark = M("#3b2717", "planks", 0.8)
     for x in (-0.95, 0.95):
-        cut(root, (0.3, 0.34, 0.85), (x, -deep - 0.28, 0.42), stone()[1], rnd, 1)
-        cut(root, (0.32, 0.4, 0.16), (x, -deep - 0.26, 0.9), stone()[3], rnd, 1)
+        cut(root, (0.3, 0.34, 0.85), (x, -deep - 0.28, 0.42), ashlar()[1], rnd, 1)
+        cut(root, (0.32, 0.4, 0.16), (x, -deep - 0.26, 0.9), ashlar()[3], rnd, 1)
     # Gables and a heavy roof of stone slabs.
     for x in (-half + 0.16, half - 0.16):
         for k in range(4):
-            cut(root, (0.32, 2 * (deep + 0.12) * (1 - k / 4) - 0.1, 0.2), (x, 0, high + 0.1 + k * 0.2), stone()[(k + 1) % 5], rnd, 0.6)
-    slope, slabs = math.degrees(math.atan2(0.85, deep + 0.3)), [M(c, "slate", 0.85) for c in ("#77736b", "#6b675f", "#827d73")]
+            cut(root, (0.32, 2 * (deep + 0.12) * (1 - k / 4) - 0.1, 0.2), (x, 0, high + 0.1 + k * 0.2), ashlar()[(k + 1) % 5], rnd, 0.6)
+    slope, slabs = math.degrees(math.atan2(0.85, deep + 0.3)), [M(c, "slate", 0.85) for c in ("#64717e", "#596673", "#6e7c89")]
     run = math.hypot(0.85, deep + 0.3)
     for side in (-1, 1):
         for row in range(4):
@@ -559,11 +568,11 @@ def magazine(root, done=1.0):
                 w = (2 * half + 0.24) / 6
                 o = part("box", (w - 0.015, run / 4 + 0.06, 0.08), (-half - 0.12 + w * (i + 0.5), side * (deep + 0.3) * (1 - t), high + 0.03 + 0.85 * t + 0.02 * (row % 2)), slabs[rnd.randrange(3)], root, rot=(-side * slope, 0, 0), name="slab")
                 o.modifiers.new("worn", "BEVEL").width = 0.02
-    part("box", (2 * half + 0.3, 0.24, 0.12), (0, 0, high + 0.93), stone()[3], root, name="ridge")
+    part("box", (2 * half + 0.3, 0.24, 0.12), (0, 0, high + 0.93), ashlar()[3], root, name="ridge")
     part("box", (0.72, 0.1, 0.98), (0, -deep - 0.18, 0.49), dark, root, name="door")
     for z in (0.25, 0.72):
         part("box", (0.7, 0.03, 0.07), (0, -deep - 0.245, z), M("#2f2d2b", "plain", 0.5, metal=0.6), root, name="strap")
-    cut(root, (0.98, 0.16, 0.16), (0, -deep - 0.19, 1.06), stone()[3], rnd, 0.5)
+    cut(root, (0.98, 0.16, 0.16), (0, -deep - 0.19, 1.06), ashlar()[3], rnd, 0.5)
     for x, y in ((-0.62, -1.75), (-0.2, -1.62), (1.5, -1.45)):
         cask(root, x, y)
     cask(root, 1.12, -1.68, 0, 0.17)
@@ -676,7 +685,9 @@ SHEETS = {
 }
 
 
-LATE = {"earth", "mound", "breach", "storm", "longladder"}      # fetched when first drawn, not with the first wall
+# Fetched when first drawn, not with the first wall. Stone walls, their gates and what lies behind them are drawn
+# by fort-ring-art-v1.js now, so their sheets are hardly ever asked for.
+LATE = {"earth", "mound", "breach", "storm", "longladder", "wall", "heavy", "gate", "walk", "battery"}
 
 
 def render_sheet(name: str, out: Path, samples: int) -> dict:

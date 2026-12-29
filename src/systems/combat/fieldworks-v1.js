@@ -332,7 +332,7 @@
   }
   function refreshButtons() {
     const workers = chosenWorkers();
-    const wall = button('build-fieldwall', `Muur<br><small>${costText(cfg.wall.cost)} per stuk</small>`, 'Borstwering: sleep een lijn. Soldaten erachter krijgen dekking; vijanden klimmen er langzaam overheen.');
+    const wall = button('build-fieldwall', `Muur<br><small>${costText(cfg.wall.cost)} per stuk</small>`, 'Borstwering: sleep een lijn. Soldaten erachter krijgen dekking; vijanden klimmen er langzaam overheen. Sluit de ring en het wordt één fort, met een aarden wal rondom om op te staan.');
     wall.classList.toggle('active', mode === 'wall'); wall.disabled = !canAfford('france', cfg.wall.cost);
     const gate = button('build-fieldgate', `Poort<br><small>${costText(cfg.gate.cost)}</small>`, 'Poort in een muur: eigen troepen lopen er gewoon door.');
     gate.classList.toggle('active', mode === 'gate'); gate.disabled = !canAfford('france', cfg.gate.cost) || !works.some(s => s.side === 'france' && s.type === 'fieldwall' && !s.ruin);
