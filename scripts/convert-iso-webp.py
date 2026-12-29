@@ -13,7 +13,8 @@ from pathlib import Path
 
 from PIL import Image
 
-PROPS = Path(__file__).resolve().parents[1] / "graphics-lab/assets/iso/props"
+# The folder to convert: the props, or another one like it (iso/trades) given on the command line.
+PROPS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "graphics-lab/assets/iso/props"
 
 
 def main() -> int:

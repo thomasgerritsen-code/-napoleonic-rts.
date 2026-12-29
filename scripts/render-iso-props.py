@@ -783,9 +783,9 @@ def build_sawmill(root, side):
     pennant(root, 1.9, -0.9, ("#24315c", "#efeee8", "#b02a2e") if side == "fr" else ("#c0282d", "#22336b"))
 
 
-def build_windmill(root, side):
+def build_windmill(root, side=None, turn=20):
     """A tower mill: a tapering whitewashed stone tower, a thatched cap
-    turned to the wind, four lattice sails, a door and a sack or two."""
+    turned to the wind, four lattice sails at `turn` degrees, a door and a sack or two."""
     rng = random.Random(61)
     kit.yard(root, 2.6, 2.6, (0, 0), "#7a6347")
     wall = weathered("#ddd5c2", stone="#a3957b", bare=0.15)
@@ -800,19 +800,27 @@ def build_windmill(root, side):
     part("cyl", (0.16, 0.7), (hub[0], hub[1] + 0.25, hub[2]), M("#5d3f25", "plain", 0.8), root, rot=(90, 0, 0), name="shaft")
     frame = M("#6b4a2d", "planks", 0.85)
     cloth = M("#e8e0cc", "cloth", 0.9)
+    def spar(length, width, thick, along_, side_, r, mat, back, name):
+        """A lath in the plane of the sails: `along_` from the hub on the arm at angle r, `side_` beside it."""
+        x, z = math.cos(r) * along_ - math.sin(r) * side_, math.sin(r) * along_ + math.cos(r) * side_
+        part("box", (length, thick, width), (hub[0] + x, hub[1] - back, hub[2] + z), mat, root, rot=(0, -math.degrees(r), 0), name=name)
     for k in range(4):
-        a = k * 90 + 20
-        r = math.radians(a)
-        cx, cz = math.cos(r) * 2.05, math.sin(r) * 2.05
-        part("box", (4.2, 0.08, 0.12), (hub[0] + cx / 2, hub[1] - 0.1, hub[2] + cz / 2), frame, root, rot=(0, -a, 0), name="stock")
-        part("box", (3.2, 0.04, 0.62), (hub[0] + cx * 0.55 + math.cos(r + 1.57) * 0.33, hub[1] - 0.14,
-                                         hub[2] + cz * 0.55 + math.sin(r + 1.57) * 0.33), cloth, root, rot=(0, -a, 0), name="sail")
+        r = math.radians(k * 90 + turn)
+        spar(3.4, 0.13, 0.1, 1.7, 0, r, frame, 0.1, "stock")
+        spar(2.5, 0.06, 0.05, 2.1, 0.72, r, frame, 0.12, "rail")
+        spar(2.5, 0.05, 0.05, 2.1, 0.37, r, frame, 0.12, "rail")
+        for i in range(9):
+            spar(0.05, 0.74, 0.05, 0.85 + i * 0.31, 0.36, r, frame, 0.13, "lath")
+        # The cloth is reefed: half the lattice shows.
+        spar(1.45, 0.62, 0.03, 1.62, 0.37, r, cloth, 0.17, "sail")
+    part("ball", (0.24,), hub[:1] + (hub[1] - 0.15,) + hub[2:], M("#4a3220", "planks", 0.8), root, name="boss", segments=12)
     for i in range(3):
         part("ball", (0.28, 1.0, 0.8, 1.1), (1.4 + i * 0.45, -1.2 + rng.uniform(-0.1, 0.1), 0.3), M("#c7b38a", "cloth", 0.95), root, name="sack")
-    pennant(root, -1.9, -1.0, ("#24315c", "#efeee8", "#b02a2e") if side == "fr" else ("#c0282d", "#22336b"), height=2.6)
+    if side:
+        pennant(root, -1.9, -1.0, ("#24315c", "#efeee8", "#b02a2e") if side == "fr" else ("#c0282d", "#22336b"), height=2.6)
 
 
-def build_smithy(root, side):
+def build_smithy(root, side=None):
     """A smithy: a low stone forge with a slate roof and a tall chimney, an
     open front under a lean-to where the anvil stands, a quench tub, a pile
     of iron bars and a grindstone."""
@@ -837,7 +845,47 @@ def build_smithy(root, side):
         part("box", (1.3, 0.07, 0.07), (1.4, -1.9 + i * 0.09, 0.05 + (i % 2) * 0.07), M("#55595d", "plain", 0.4, metal=0.8), root,
              rot=(0, 0, rng.uniform(-6, 6)), name="bar")
     part("cyl", (0.45, 0.14), (-1.6, -0.9, 0.55), M("#b8ad97", "plain", 0.9), root, rot=(90, 0, 0), name="grindstone", segments=16)
-    pennant(root, 2.0, -1.0, ("#24315c", "#efeee8", "#b02a2e") if side == "fr" else ("#c0282d", "#22336b"), height=2.6)
+    if side:
+        pennant(root, 2.0, -1.0, ("#24315c", "#efeee8", "#b02a2e") if side == "fr" else ("#c0282d", "#22336b"), height=2.6)
+
+
+def build_woodpile(root):
+    """The woodcutter's yard: stacked logs between stakes, split billets, the axe in the block."""
+    rng = random.Random(71)
+    for row, n in enumerate((6, 5, 4, 3)):
+        for i in range(n):
+            log(root, 2.5 + rng.uniform(-0.12, 0.12), 0.19, (-0.3 + rng.uniform(-0.05, 0.05), 0.5 + (i - (n - 1) / 2) * 0.4, 0.2 + row * 0.34))
+    for x in (-1.2, 0.6):
+        for y in (-0.72, 1.72):
+            part("cyl", (0.06, 1.3), (x, y, 0.65), M("#54402b", "bark", 0.9), root, name="stake", segments=6)
+    part("cyl", (0.32, 0.55), (1.5, -1.3, 0.27), M("#6a4a2f", "bark", 0.9), root, name="block", segments=14)
+    part("cyl", (0.3, 0.02), (1.5, -1.3, 0.56), M("#c9a774", "plain", 0.8), root, name="top", segments=14)
+    part("cyl", (0.03, 0.8), (1.68, -1.42, 0.92), M("#a07a4a", "plain", 0.7), root, rot=(24, 30, 0), name="haft", segments=8)
+    part("box", (0.07, 0.24, 0.16), (1.5, -1.3, 0.62), M("#5b6065", "plain", 0.35, metal=0.9), root, name="axe")
+    for i in range(22):
+        part("box", (0.52, 0.13, 0.12), (rng.uniform(0.7, 2.5), rng.uniform(-2.2, -0.7), 0.06 + 0.1 * (i % 3 == 0)), M(rng.choice(("#c9a774", "#b78f5b", "#94713f")), "planks", 0.9), root,
+             rot=(0, 0, rng.uniform(0, 180)), name="billet")
+
+
+def build_market(root):
+    """A market stall under a striped awning: baskets of apples and cabbages, loaves on the board, a barrel and sacks beside it."""
+    rng = random.Random(73)
+    timber, board = M("#5d3f25", "planks", 0.85), M("#8a6641", "planks", 0.85)
+    part("box", (3.2, 1.2, 0.1), (0, 0, 0.92), board, root, name="board")
+    part("box", (3.1, 0.06, 0.7), (0, -0.56, 0.5), M("#75553a", "planks", 0.9), root, name="front")
+    for x in (-1.5, 1.5):
+        part("box", (0.1, 0.1, 2.0), (x, -0.8, 1.0), timber, root, name="post")
+        part("box", (0.1, 0.1, 2.6), (x, 0.8, 1.3), timber, root, name="post")
+    for i in range(8):
+        part("box", (0.43, 2.0, 0.05), (-1.5 + i * 0.43, -0.05, 2.36), M("#8f4034" if i % 2 else "#cdc2a6", "cloth", 0.9), root, rot=(17, 0, 0), name="awning")
+        part("box", (0.43, 0.04, 0.24), (-1.5 + i * 0.43, -1.0, 1.98), M("#8f4034" if i % 2 else "#cdc2a6", "cloth", 0.9), root, name="valance")
+    for x, tone, r in ((-1.15, "#b23a2c", 0.07), (-0.45, "#7f9a4a", 0.12), (0.3, "#c98b3f", 0.11), (1.05, "#d8b35a", 0.08)):
+        part("cyl", (0.3, 0.2, 0.33), (x, -0.15, 1.07), M("#a37c48", "straw", 0.9), root, name="basket", segments=14)
+        for _ in range(14):
+            part("ball", (r, 1.0, 1.0, 0.85), (x + rng.uniform(-0.2, 0.2), -0.15 + rng.uniform(-0.2, 0.2), 1.2 + rng.uniform(0, 0.1)), M(tone, "plain", 0.7), root, name="ware", segments=10)
+    clutter(root, 2.2, -0.2, "barrel")
+    for i in range(3):
+        part("ball", (0.3, 1.0, 0.8, 1.15), (-2.1 + i * 0.12, -0.7 + i * 0.5, 0.32), M("#c7b38a", "cloth", 0.95), root, name="sack")
 
 
 def _horse(root, x, y, yaw, coat):
@@ -1026,6 +1074,9 @@ BUILDERS = {
     "windmill_br": lambda r: build_windmill(r, "br"),
     "smithy_fr": lambda r: build_smithy(r, "fr"),
     "smithy_br": lambda r: build_smithy(r, "br"),
+    # The trades of the villages (village-trades-v1), kept in their own folder: --out .../iso/trades
+    "smithy": build_smithy, "woodpile": build_woodpile, "market": build_market,
+    **{f"windmill{i}": (lambda r, i=i: build_windmill(r, turn=5 + i * 15)) for i in range(6)},
     "telegraph_fr": lambda r: build_telegraph(r, "fr"),
     "telegraph_br": lambda r: build_telegraph(r, "br"),
     "headquarters_fr": lambda r: build_headquarters(r, "fr"),
@@ -1054,7 +1105,7 @@ def world_points():
 
 
 # Buildings turn to the camera at an angle so two facades and a gable show.
-YAW = {"lumbercamp_fr": 28, "lumbercamp_br": -28, "sawmill_fr": 28, "sawmill_br": -28, "windmill_fr": 20, "windmill_br": -20, "smithy_fr": 26, "smithy_br": -26, "telegraph_fr": 24, "telegraph_br": -24, "headquarters_fr": 30, "headquarters_br": -30, "tower_fr": 20, "tower_br": -20, "hospital_fr": 24, "hospital_br": -24, "barracks_fr": 32, "barracks_br": -32, "farmhouse": -28, "barn": 30, "cottage": 38, "well": 20}
+YAW = {"smithy": 26, "woodpile": -24, "market": 22, **{f"windmill{i}": 24 for i in range(6)}, "lumbercamp_fr": 28, "lumbercamp_br": -28, "sawmill_fr": 28, "sawmill_br": -28, "windmill_fr": 20, "windmill_br": -20, "smithy_fr": 26, "smithy_br": -26, "telegraph_fr": 24, "telegraph_br": -24, "headquarters_fr": 30, "headquarters_br": -30, "tower_fr": 20, "tower_br": -20, "hospital_fr": 24, "hospital_br": -24, "barracks_fr": 32, "barracks_br": -32, "farmhouse": -28, "barn": 30, "cottage": 38, "well": 20}
 
 
 for _name, _yaw in iso_town_buildings.YAW.items():
