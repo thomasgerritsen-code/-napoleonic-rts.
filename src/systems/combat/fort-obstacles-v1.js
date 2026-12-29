@@ -16,7 +16,7 @@
   if (document.readyState !== 'complete') { addEventListener('load', () => installFortObstaclesV1(root), { once: true }); return; }
   const F = root.__FIELDWORKS_V1__;
   if (!F || root.__FORT_OBSTACLES_V1__) return;
-  const TYPES_OF = { abatis: 'fieldabatis', cheval: 'fieldcheval' }, KIND = { fieldabatis: cfg.abatis, fieldcheval: cfg.cheval };
+  const TYPES_OF = { abatis: 'fieldabatis', cheval: 'fieldcheval' }, KIND = { fieldabatis: cfg.abatis, fieldcheval: cfg.cheval, fieldbarricade: all.barricade };
   const stats = { held: 0, chargesBroken: 0, cleared: 0 }, say = text => { statusEl.textContent = text; };
   const own = () => F.works().filter(s => KIND[s.type]);
 
@@ -70,7 +70,7 @@
     const k = KIND[s.type], heavy = u.type === 'cavalry' || u.type === 'artillery' || u.troop === 'mounted', pace = s.side === u.side ? cfg.own : heavy ? k.heavy : k.foot;
     u.x = px + (u.x - px) * pace; u.y = py + (u.y - py) * pace; stats.held++;
     if (u.chargeTimer > 0 || u.chargeMomentumV1) { stats.chargesBroken++; u.chargeTimer = 0; u.chargeMomentumV1 = 0; }
-    if (s.side !== u.side && !heavy && (s.hp -= cfg.clearing * dt) <= 0) { s.hp = 0; s.construction = 0; s.ruin = true; stats.cleared++; if (s.side === 'france') say(`${k.label} opgeruimd door de vijand!`); }
+    if (s.side !== u.side && !heavy && (s.hp -= (k.clearing || cfg.clearing) * dt) <= 0) { s.hp = 0; s.construction = 0; s.ruin = true; stats.cleared++; if (s.side === 'france') say(`${k.label} opgeruimd door de vijand!`); }
     return r;
   };
   const baseBuildings = updateBuildings;

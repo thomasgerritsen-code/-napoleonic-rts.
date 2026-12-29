@@ -251,6 +251,46 @@ def cheval(root, done=True):
         stick(root, high, tip, 0.036, 0.003, fresh)
 
 
+def gabion(root, x, y, r, h, rnd, turn=0.0):
+    """A wicker basket without a bottom, filled with earth."""
+    wicker = [M(c, "planks", 0.95, scale=2.2, alt=d) for c, d in (("#8a6a40", "#64492b"), ("#9b7a4c", "#70532f"))]
+    earth = M("#6b5639", "dirt", 0.95, alt="#58462e")
+    for i in range(6):
+        part("cyl", (r * (1.0 + 0.045 * (i % 2)), h / 6 + 0.004), (x, y, h * (i + 0.5) / 6), wicker[i % 2], root, segments=18, name="wicker")
+    for i in range(11):
+        a = 6.283 * i / 11 + turn
+        px, py = x + math.cos(a) * r * 1.03, y + math.sin(a) * r * 1.03
+        stick(root, (px, py, 0.0), (px + rnd.uniform(-0.015, 0.015), py, h + rnd.uniform(0.05, 0.13)), 0.019, 0.012, wicker[0], 6)
+    part("ball", (r * 0.92, 1, 1, 0.42), (x, y, h - 0.01), earth, root, name="earth")
+
+
+def fascine(root, y, z, half, r, rnd, count=9):
+    """A bundle of brushwood tied with withies, along the work."""
+    barks, _ = pales()
+    for i in range(count):
+        a, d = 6.283 * i / count, r * (0.55 if i % 3 else 0.9)
+        stick(root, (-half + rnd.uniform(-0.05, 0.05), y + math.cos(a) * d, z + math.sin(a) * d), (half + rnd.uniform(-0.05, 0.05), y + math.cos(a) * d + rnd.uniform(-0.02, 0.02), z + math.sin(a) * d), 0.034, 0.024, barks[rnd.randrange(4)], 6)
+
+
+def barricade(root, way=1, done=True):
+    """What closes a breach in haste: gabions, brushwood, a beam and stakes outward (way * y)."""
+    rnd, (barks, fresh) = random.Random(81), pales()
+    half = PIECE / 2
+    fascine(root, 0.36 * way, 0.12, half, 0.12, rnd)
+    if done:
+        gabion(root, -0.33, -0.06 * way, 0.29, 0.74, rnd)
+        gabion(root, 0.33, -0.03 * way, 0.28, 0.68, rnd, 0.3)
+        fascine(root, -0.04 * way, 0.86, half, 0.11, rnd)
+        for i, x in enumerate((-0.6, -0.02, 0.58)):
+            low, high = (x, -0.3 * way, 0.08), (x + rnd.uniform(-0.08, 0.08), 0.62 * way, 0.74 + rnd.uniform(-0.08, 0.1))
+            tip = tuple(high[j] + (high[j] - low[j]) * 0.16 for j in range(3))
+            stick(root, low, high, 0.05, 0.043, barks[i])
+            stick(root, high, tip, 0.043, 0.004, fresh)
+    else:
+        gabion(root, -0.33, -0.05 * way, 0.29, 0.4, rnd)
+    rubble(root, 82)
+
+
 def embrasure(root, done=True):
     """Two pieces of wall with a gap in the crest for the muzzle, lined with timber."""
     rnd, half, gap, sill = random.Random(11), GATE / 2, 0.52, 0.5
@@ -499,6 +539,8 @@ SHEETS = {
     # Heaped outward: one row for each side, as the headings span half a turn.
     "obstacle": (136, 116, (68, 72), [("abatis", lambda r: abatis(r)), ("abatisback", lambda r: abatis(r, -1)), ("abatislow", lambda r: abatis(r, 1, False)),
                  ("cheval", cheval), ("chevallow", lambda r: cheval(r, False)), ("wreck", lambda r: splinters(r, 56, 0.85, 14))]),
+    # As long as a piece of wall, for the breach in it (fort-hold-v1).
+    "breach": (92, 100, (46, 64), [("barricade", lambda r: barricade(r)), ("barricadeback", lambda r: barricade(r, -1)), ("barricadelow", lambda r: barricade(r, 1, False))]),
     "bridge": (120, 120, (60, 74), [("bridge", bridge)]),
     # Round: one heading serves every wall.
     "tower": (168, 336, (84, 272), [("tower_fr", lambda r: tower(r, "fr")), ("tower_br", lambda r: tower(r, "br")), ("towerlow", lambda r: tower(r, None, 0.8)),

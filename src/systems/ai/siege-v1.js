@@ -113,7 +113,9 @@
     if (close?.kind === 'unit') return close;
     const s = siege.pieces.filter(q => !isOpen(q) && dist(q, unit) <= range).sort((a, b) => a.hp - b.hp)[0];
     if (s) return s;
-    // The way in is open: then a tower, if one is in reach.
+    // The way in is open: then what was thrown up in it, until their own men go in, or a tower.
+    const bar = [...siege.parts.values()].some(p => p.stage === 'storm') ? null : F.works().find(q => q.type === 'fieldbarricade' && !q.ruin && dist(q, unit) <= range && siege.pieces.some(s => s.id === q.wall));
+    if (bar) return bar;
     return F.works().find(q => q.side === 'france' && q.type === 'forttower' && F.stands(q) && dist(q, unit) <= range) || baseNearest(unit, range);
   };
   const baseFire = fire;

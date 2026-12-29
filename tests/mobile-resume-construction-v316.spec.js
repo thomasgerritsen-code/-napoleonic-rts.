@@ -11,6 +11,8 @@ async function start(page){
   await page.goto('/?test=mobile-build-v316',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__RESUME_CONSTRUCTION_V315__?.resumeMobileAt &&
     window.__RTS_DEBUG__?.tick);
+  // The game is hidden until it has loaded; a tap before that lands on nothing.
+  await page.waitForFunction(()=>getComputedStyle(document.getElementById('app')).visibility==='visible');
   return errors;
 }
 async function site(page,type='house'){

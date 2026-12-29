@@ -267,6 +267,12 @@
       obstacles:Object.freeze({ max:80, own:0.6, clearing:3,
         abatis:Object.freeze({ label:'Verhakking', cost:Object.freeze({ wood:14 }), hp:320, length:44, depth:32, foot:0.25, heavy:0.08 }),
         cheval:Object.freeze({ label:'Spaanse ruiters', cost:Object.freeze({ wood:12 }), hp:180, length:44, depth:24, foot:0.5, heavy:0.05 }) }),
+      // A breach held (fort-hold-v1). The barricade: per piece of wall, cost and pace as for an obstacle. hold: how near a
+      // tap must fall and a regiment be for the button; the barricade lies so far in (behind a rampart), the first line so
+      // far behind it and each reserve again; share of its strength and morale at which a regiment is relieved; one man's
+      // work a second while no enemy is within `quiet`; what soldiers throw up has `rough` of the strength.
+      barricade:Object.freeze({ label:'Versperring', cost:Object.freeze({ wood:8 }), hp:170, depth:20, foot:0.3, heavy:0.06, clearing:8, cover:Object.freeze({ damage:0.6, shock:0.6 }) }),
+      hold:Object.freeze({ tap:30, call:700, offset:5, offsetDeep:22, stand:44, behind:85, spent:0.5, nerve:32, near:90, quiet:190, pause:2, work:0.0045, rough:0.6, wreck:25 }),
       // Inside the fort (fort-yard-v1). The magazine gives every gun in reach a round each so many seconds, and
       // blows up when shot to pieces; the post restores so much morale a second. shell: how near a ball must fall.
       yard:Object.freeze({

@@ -421,6 +421,8 @@ test('v342 click a regiment, click the field: it marches there in column, forms 
   await page.keyboard.press('Escape');
   expect((await stats(page)).selected).toEqual([]);
   await page.getByRole('button',{name:'Voorwaarts mars'}).click();
+  // The next frame puts them back in the road column.
+  await frames(page);
   s=await stats(page);
   expect(s.commands).toEqual([null,null]);
   expect(s.formations[0]).toBe('column');
