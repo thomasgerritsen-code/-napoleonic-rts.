@@ -97,7 +97,8 @@
       moveToward(u,tc.x,tc.y,dt);return;
     }
     if(u.carry>0 && u.carryType){
-      economies[u.side][u.carryType]+=u.carry;
+      // With a mill in the town every harvest gives more (town-v1).
+      economies[u.side][u.carryType]+=u.carryType==='food'?Math.round(u.carry*(root.__TOWN_V1__?.grain(u.side)??1)):u.carry;
     }
     u.carry=0;u.carryType=null;
     const field=getFarm(u.farmId);

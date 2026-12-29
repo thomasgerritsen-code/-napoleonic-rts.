@@ -35,7 +35,7 @@
     return best && { x: best.x, y: best.y + (best.h || 30) * 0.8 };
   }
   function build() {
-    built = true; groups.length = items.length = 0; seed = 1809;
+    built = true; groups.length = items.length = 0; town.sign = null; seed = 1809;
     land.pastures.forEach(([x, y, wide], n) => {
       const sea = root.__SEA_V1__, r = sea ? Math.min(wide, sea.inland(x, y)) : wide;      // on an island the flock keeps off the beach
       const sheep = n % 2 === 0, g = { kind: sheep ? 'flock' : 'herd', x, y, r: Math.min(r * 0.72, sheep ? 105 : 130), animals: [], home: home(x, y), scared: -1e9 };
@@ -125,6 +125,37 @@
     }
   }
 
+  // The townsfolk of the player's own settlement and the enemy's (town-v1): the miller, the smith and the priest at their
+  // work, and from the houses people who go to market, to church and to the well. Never through a building that stands between.
+  const TOWN = { market: 'innkeeper', mill: 'baker', smithy: 'smith', church: 'priest' }, FOLK = 26;
+  const front = (b, dx = 0) => ({ x: b.x + dx, y: b.y + b.h * .5 + 26 });
+  function clear(a, b) {
+    for (let i = 0; i <= 8; i++) {
+      const x = a.x + (b.x - a.x) * i / 8, y = a.y + (b.y - a.y) * i / 8;
+      if (waterAtV067(x, y) || buildings.some(q => !q.dead && q.type !== 'farm' && Math.abs(q.x - x) < q.w * .5 + 8 && Math.abs(q.y - y) < q.h * .5 + 14)) return false;
+    }
+    return true;
+  }
+  function town() {
+    const T = root.__TOWN_V1__; if (!T || typeof buildings === 'undefined') return;
+    const goals = buildings.filter(b => !b.dead && b.complete !== false && (T.is(b) || b.type === 'house' || b.type === 'towncenter' || b.type === 'storehouse'));
+    const sign = goals.map(b => b.id + (b.houseLevel || '')).join(); if (sign === town.sign) return; town.sign = sign;
+    for (let i = groups.length - 1; i >= 0; i--) if (groups[i].dweller && !goals.includes(groups[i].dweller)) groups.splice(i, 1);
+    const count = side => groups.reduce((n, g) => n + (g.dweller?.side === side ? g.animals.length : 0), 0);
+    for (const b of goals) {
+      const trade = TOWN[b.type]; if (!trade && b.type !== 'house') continue;
+      let g = groups.find(q => q.dweller === b); const want = trade ? 1 : b.houseLevel > 1 ? 2 : 1;
+      if (!g) { g = { kind: 'village', dweller: b, x: b.x, y: b.y, r: 200, animals: [], home: front(b), scared: -1e9, moveAt: Infinity }; groups.push(g); }
+      const near = goals.filter(q => q !== b && q.side === b.side && Math.hypot(q.x - b.x, q.y - b.y) < (q.type === 'house' ? 300 : 620));
+      while (g.animals.length < want && count(b.side) < FOLK) {
+        const n = g.animals.length, door = front(b, n * 16 - 8), bench = front(b, 26);
+        add(g, trade || ((b.id + n) % 2 ? 'townswoman' : 'craftsman'), door, { trade: trade || 'market', work: b.type === 'smithy' ? 'build' : 'idle', home: door, door, at: 0, state: 'idle', bench: trade ? bench : door });
+      }
+      // Those with a trade stay mostly at it; the others are out and about.
+      for (const a of g.animals) { const out = near.map(q => front(q, (a.id * 17) % 50 - 25)).filter(p => clear(a.door, p)); a.spots = trade ? [a.bench, a.bench, a.bench, a.door, a.bench] : [a.door, ...out, ...out]; if (!trade) a.back = true; }
+    }
+  }
+
   // ---- what frightens them ----
   // Only by troops the player sees himself: a flock that runs must not give a hidden enemy away.
   const known = u => u.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(u);
@@ -174,7 +205,9 @@
     const man = beast(a) === 'man', r = rnd();
     if (a.spots) {
       // Most of the day at the work; now and then a walk to the well or home.
-      const to = a.spots[a.at = Math.floor(r * a.spots.length)];
+      // From another door the townsfolk go home first: that way they know to be free.
+      const abroad = a.back && Math.hypot(a.x - a.door.x, a.y - a.door.y) > 6;
+      const to = abroad ? a.door : a.spots[a.at = Math.floor(r * a.spots.length)];
       if (Math.hypot(to.x - a.x, to.y - a.y) > 6) { a.hx = to.x; a.hy = to.y; go(a, to.x, to.y, false); } else { a.state = a.at < 3 ? a.work : 'idle'; a.until = last + 6 + rnd() * 12; }
       return;
     }
@@ -197,7 +230,7 @@
     if (!built) { build(); last = now; }
     if (now < last - 1) { build(); last = now; }                 // a new battle
     const dt = Math.min(0.1, Math.max(0, now - last)); last = now; if (!dt) return;
-    const look = now >= lookAt; if (look) { lookAt = now + LOOK; farms(); }
+    const look = now >= lookAt; if (look) { lookAt = now + LOOK; farms(); town(); }
     const night = (root.__DAY_NIGHT_V1__?.state?.()?.night || 0) > 0.6;
     for (const g of groups) {
       if (look) {
