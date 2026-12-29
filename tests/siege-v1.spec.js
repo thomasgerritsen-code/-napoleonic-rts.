@@ -64,7 +64,7 @@ test('a garrison driven off the walkway by gunfire rallies and mans it again, un
   await open(page, { guns: 0, garrison: 24, fort: true });
   const r = await page.evaluate(() => {
     for (const reg of br) for (const u of regimentMembers(reg)) u.dead = true;
-    const P = __FORT_POSTS_V1__, w = [createUnit('france', 'worker', X, Y)], men = () => regimentMembers(fr).filter(u => !u.dead), up = () => men().filter(u => P.deckAt(u.x, u.y)).length, out = [];
+    const P = __FORT_POSTS_V1__, w = [createUnit('france', 'worker', X, Y)], men = () => regimentMembers(fr).filter(u => !u.dead), up = () => men().filter(u => u.x > X + 60 && P.deckAt(u.x, u.y)).length, out = [];   // up: on the east rampart, where they were sent
     P.buildWalk({ x: X + 115, y: Y }, { x: X + 115, y: Y }, w); finish(); w[0].dead = true;
     const post = () => { selectedUnits.clear(); men().forEach(u => selectedUnits.add(u)); issueMove(X + 126, Y); run(12); }, scare = () => { for (const u of men()) { applyDamage(u, 30, 0); u.morale = 60; } run(1); };
     post(); out.push(up() > 15); scare(); out.push(!fr.fortPost); const wall = F.works().find(s => s.type === 'fieldwall' && s.x > X + 140);
