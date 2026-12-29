@@ -436,6 +436,8 @@ eigen commandant (verzamelen → opmars → aanval → flank) en voegt toe:
   teruggelezen uit het geschilderde land met `scripts/export-field-sites.py`. Boeren werken
   middenin, langs het staande koren; het dorpseinde wordt het eerst gemaaid. Gemaaid is
   stoppel met schoven, daarna komt het groen weer op. Iedereen loopt door het koren heen.
+  Van een verre akker neemt een boer in één keer meer mee (tot 100), zodat die bijna
+  evenveel opbrengt.
   De Britten nemen de dichtstbijzijnde vrije akker. De pluimen komen uit Blender
   (`scripts/render-iso-field.py`); het graan wordt alleen opnieuw getekend als het verandert.
 

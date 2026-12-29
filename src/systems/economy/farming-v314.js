@@ -107,6 +107,12 @@
       u.task=null;u.farmId=null;
     }
   }
+  // The further the field, the more a man brings home at once: a field on the
+  // other side of the village feeds as many as one beside the door.
+  function loadOf(u,field){
+    const tc=root.__FIELD_SITES_V1__?.of(field)&&nearestTownCenter(u.side,field.x,field.y);
+    return tc?Math.max(25,Math.min(100,5*Math.round(Math.hypot(tc.x-field.x,tc.y-field.y)/60))):25;
+  }
   function harvest(u,dt){
     const field=getFarm(u.farmId);
     if(!field||field.side!==u.side){
@@ -115,7 +121,8 @@
       return;
     }
     ensureCrop(field);
-    if(u.carry>=25){u.task='farm-deliver';deliver(u,dt);return;}
+    const load=loadOf(u,field);
+    if(u.carry>=load){u.task='farm-deliver';deliver(u,dt);return;}
     const pos=workPosition(u,field);
     if(Math.hypot(pos.x-u.x,pos.y-u.y)>18){
       moveToward(u,pos.x,pos.y,dt);
@@ -124,12 +131,12 @@
     u.gatherClock=(u.gatherClock||0)+dt;
     if(u.gatherClock<HARVEST_INTERVAL)return;
     u.gatherClock=0;
-    const take=Math.min(HARVEST_PER_TICK,Math.floor(field.cropStock),25-u.carry);
+    const take=Math.min(HARVEST_PER_TICK,Math.floor(field.cropStock),load-u.carry);
     if(take<=0)return; // Rain/growth cycle: remain working, never kill the field.
     field.cropStock-=take;
     u.carry+=take;
     u.carryType='food';
-    if(u.carry>=25)u.task='farm-deliver';
+    if(u.carry>=load)u.task='farm-deliver';
   }
   const baseUpdateWorker=updateWorker;
   updateWorker=function updateFarmingWorker(u,dt){
