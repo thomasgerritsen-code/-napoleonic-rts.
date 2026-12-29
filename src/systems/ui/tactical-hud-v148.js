@@ -123,7 +123,7 @@
       const pressure = tactical.state === 'pressured' && tactical.pressureReasons.length
         ? ` · onder druk (${tactical.pressureReasons.join(', ')})`
         : '';
-      return `${snap.reg.name} · ${snap.infantry} musketiers · O:${snap.officerAlive ? '✓' : '✗'} D:${snap.drummerAlive ? '✓' : '✗'} · sterkte ${tactical.strength}% · morale ${tactical.morale}%${pressure} · ${regimentOrderLabelV148(snap.reg, snap.order)}`;
+      return `${snap.reg.name} · ${snap.infantry} musketiers · O:${snap.officerAlive ? '✓' : '✗'} D:${snap.drummerAlive ? '✓' : '✗'} · sterkte ${tactical.strength}% · morale ${tactical.morale}%${global.__ARMY_SUPPLY_V1__?.summary(regs)||''}${pressure} · ${regimentOrderLabelV148(snap.reg, snap.order)}`;
     }
 
     if (regs.length > 1) {
@@ -140,7 +140,7 @@
       const moveText = tactical.moving
         ? `${tactical.moving}/${regs.length} marcheert · gem. ${Math.max(1, tactical.averageDistance)} m te gaan`
         : 'positie ingenomen';
-      return `${regs.length} regimenten geselecteerd · ${formationText} · sterkte ${tactical.strength}% · morale ${tactical.morale}%${pressure}${commandLossSummary(tactical)}${reformText} · ${moveText}${arrivalText}${cohesionText}`;
+      return `${regs.length} regimenten geselecteerd · ${formationText} · sterkte ${tactical.strength}% · morale ${tactical.morale}%${global.__ARMY_SUPPLY_V1__?.summary(regs)||''}${pressure}${commandLossSummary(tactical)}${reformText} · ${moveText}${arrivalText}${cohesionText}`;
     }
 
     return null;

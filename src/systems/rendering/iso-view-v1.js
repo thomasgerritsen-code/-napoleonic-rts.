@@ -1411,6 +1411,14 @@
     }
     st().wounded = lying; st().stretcherTeams = teams;
   }
+  // ---- the ammunition carts (army-supply-v1, supply-art-v1) ----
+  function supplyDrawables(list, t, k) {
+    const driver = LIGHT ? null : c => {
+      const a = c.facing + 0.42, x = c.x + Math.cos(a) * 2.1 * PPM, y = c.y + Math.sin(a) * 2.1 * PPM, atlas = view.atlases[(c.nativeSide || c.side) === 'france' ? 'frw' : 'brw'];
+      list.push({ gpu: true, y, draw: () => drawSprite(atlas, (c.moving ? 'march_' : 'idle_') + DIRS[dirOf(c.facing)], c.moving ? Math.floor(t * 6 + c.id) % 6 : Math.floor(t / 0.7 + c.id) % 2, sx(x), gy(x, y), k) });
+    };
+    st().carts = global.__SUPPLY_ART_V1__?.draw(list, { sx, gy, z: z(), k, dir: dirOf, draw: drawImage, driver, load: loadImage, folder: ASSETS + 'iso/field/', seen: seenTeam, t }) || 0;
+  }
   // ---- wildlife (wildlife-v1): deer and rabbits, seen only where France can see ----
   const WILD_KEY = { stag: 'wds', hind: 'wdh', rabbit: 'wrb' };
   function wildlifeDrawables(list, t, k) {
@@ -2855,7 +2863,7 @@
       list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { if (!fly) bloodPool(X, Y, age, hash(c.x, c.y)); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); } });
     }
     st.corpses = view.corpses.length;
-    medicsDrawables(list, t, k);
+    medicsDrawables(list, t, k); supplyDrawables(list, t, k);
     if (!LIGHT) { wildlifeDrawables(list, t, k); looseHorseDrawables(list, t, k); }
     for (const f of fields) list.push(...global.__FIELD_ART_V1__.parts(f, artView(), drawScenery));
     view.stats.fields = fields.length; view.stats.props += fields.length;
@@ -3469,6 +3477,14 @@
         ctx.fillText(cohesionLabel, X, Y - 15);
         ctx.fillStyle = 'rgba(15,13,10,.75)';ctx.fillRect(X - w / 2, Y + h + 3, w, 3);
         ctx.fillStyle = '#d7ad64';ctx.fillRect(X - w / 2, Y + h + 3, w * Math.max(0,Math.min(1,(reg.cohesion ?? 100)/100)), 3);
+      }
+      // What is left in the pouches, once it runs low (army-supply-v1): a brass strip under the bar.
+      if (reg.side === 'france' && reg.supply < 0.6) {
+        const top = Y + h + (cohesionLabel ? 7 : 3), low = reg.supply < 0.25;
+        ctx.fillStyle = 'rgba(15,13,10,.75)'; ctx.fillRect(X - w / 2 - 1, top - 1, w + 2, 5);
+        ctx.fillStyle = low ? '#e2553d' : '#e0a93c'; ctx.fillRect(X - w / 2, top, w * Math.max(0.04, reg.supply), 3);
+        if (low) { ctx.font = '600 11px "Palatino Linotype",Palatino,Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.strokeStyle = 'rgba(15,13,10,.8)'; ctx.lineWidth = 3;
+          const text = reg.supply < 0.04 ? 'munitie op' : 'weinig munitie'; ctx.strokeText(text, X, top + 5); ctx.fillStyle = '#ffd9a0'; ctx.fillText(text, X, top + 5); }
       }
       ctx.font = '11px "NRTS Icons",Georgia,serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       ctx.fillText((info.officer ? '⚔' : '') + (info.drummer ? '🥁' : ''), X + w / 2 + 4, Y + h / 2);

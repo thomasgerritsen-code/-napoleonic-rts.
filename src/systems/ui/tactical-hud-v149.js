@@ -79,7 +79,7 @@
       ? `${tactical.moving}/${regs.length} marcheert · gem. ${Math.max(1, tactical.averageDistance)} m te gaan`
       : `${regs.length}/${regs.length} aangekomen · positie ingenomen`;
 
-    return `${regs.length} regimenten geselecteerd · ${formationText} · sterkte ${tactical.strength}% · morale ${tactical.morale}%${pressure}${commandLossSummary(tactical)}${reformText} · ${moveText}${arrivalText}${cohesionSummary(tactical)}`;
+    return `${regs.length} regimenten geselecteerd · ${formationText} · sterkte ${tactical.strength}% · morale ${tactical.morale}%${global.__ARMY_SUPPLY_V1__?.summary(regs)||''}${pressure}${commandLossSummary(tactical)}${reformText} · ${moveText}${arrivalText}${cohesionSummary(tactical)}`;
   }
 
   global.selectionTacticalState = selectionTacticalStateV149;
