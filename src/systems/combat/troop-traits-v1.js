@@ -102,7 +102,7 @@
     const reach = (TYPES[u.type].range || 0) * (root.__TROOPS_V1__.kinds[u.troop]?.range || 1);
     if (Math.hypot(enemy.x - u.x, enemy.y - u.y) < 60) return enemy;
     let best = null, bd = reach;
-    for (const e of around(opposite(u.side), u.x, u.y, reach, q => q.type === 'officer' || q.type === 'drummer' || q.type === 'artillery')) {
+    for (const e of around(opposite(u.side), u.x, u.y, reach, q => q.type === 'officer' || q.type === 'drummer' || q.type === 'artillery' || q.type === 'infantry' && regOf(q)?.kind === 'artillery')) {
       const d = Math.hypot(e.x - u.x, e.y - u.y) - (e.type === 'officer' ? 50 : 0); if (d < bd && !(typeof lineOfSight === 'function' && !lineOfSight(u, e))) { bd = d; best = e; }
     }
     if (best) stats.picked++;

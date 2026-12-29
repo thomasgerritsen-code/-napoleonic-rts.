@@ -28,6 +28,34 @@
    },
    "w": 725
   },
+  "fishery": {
+   "footprint": {
+    "d": 9.2,
+    "w": 10.85
+   },
+   "h": 274,
+   "heightM": 2.98,
+   "image": "fishery.webp",
+   "pivot": {
+    "x": 251,
+    "y": 143
+   },
+   "w": 545
+  },
+  "lodge": {
+   "footprint": {
+    "d": 8.85,
+    "w": 9.67
+   },
+   "h": 293,
+   "heightM": 3.62,
+   "image": "lodge.webp",
+   "pivot": {
+    "x": 226,
+    "y": 161
+   },
+   "w": 505
+  },
   "market": {
    "footprint": {
     "d": 3.18,
@@ -41,6 +69,20 @@
     "y": 128
    },
    "w": 281
+  },
+  "ranch": {
+   "footprint": {
+    "d": 13.45,
+    "w": 16.11
+   },
+   "h": 400,
+   "heightM": 4.51,
+   "image": "ranch.webp",
+   "pivot": {
+    "x": 359,
+    "y": 214
+   },
+   "w": 784
   },
   "smithy": {
    "footprint": {

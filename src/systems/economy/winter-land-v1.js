@@ -54,7 +54,8 @@
     if (!(u.winterAskAt > elapsed)) {
       u.winterAskAt = elapsed + 4;
       const farm = u.task === 'farm' ? u.farmId : null, bush = farm ? null : u.resourceTarget.id;
-      if (root.__HOUSEHOLD_V1__?.sendToWork(u, 'wood')) { u.winterFarm = farm; u.winterBush = bush; stats.toWood++; return; }
+      const larder = root.__LARDER_V1__?.placeFor(u);
+      if (larder && root.__LARDER_V1__.assign(u, larder) || root.__HOUSEHOLD_V1__?.sendToWork(u, 'wood')) { u.winterFarm = farm; u.winterBush = bush; stats.toWood++; return; }
       stats.waiting++;
     }
     rest(u, dt);

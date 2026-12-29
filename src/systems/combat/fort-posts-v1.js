@@ -309,14 +309,6 @@
   }
   if (typeof visionRadius === 'function') { const base = visionRadius; visionRadius = function visionRadiusWithFortTowers(e) { return e?.type === 'forttower' ? levelOf(e).vision : base(e); }; }
 
-  // ---- from up there one shoots further ----
-  const baseUnit = updateUnit;
-  updateUnit = function updateUnitOnFort(u, dt) {
-    if (!deckList.length || u.dead || (u.type !== 'infantry' && u.type !== 'artillery')) return baseUnit(u, dt);
-    const d = deckAt(u.x, u.y); if (!d || d.side !== u.side) return baseUnit(u, dt);
-    const t = TYPES[u.type], range = t.range; t.range = range * kind(d).range;
-    try { return baseUnit(u, dt); } finally { t.range = range; }
-  };
   if (typeof resetGame === 'function') { const base = resetGame; resetGame = function resetGameClearingPosts(...args) { const r = base(...args); refresh(); return r; }; }
 
   // ---- the buttons ----
@@ -329,7 +321,8 @@
   F.addTool('battery', { action: 'build-fieldbattery', html: html('Kanonplatform', cfg.battery.cost), cost: cfg.battery.cost, able: () => walls().length > 1, plan: planBattery, place: (a, b) => !!buildBattery(b),
     title: 'Schietgat met platform voor één kanon.', hint: 'Wijs de binnenkant van een recht stuk muur aan', intro: 'Wijs de binnenkant van een recht stuk muur aan voor het kanon.' });
 
-  const api = Object.freeze({ version: '1.0', planWalk, buildWalk, planBattery, buildBattery, planTower, buildTower, orderOnto, post, deckAt: (x, y) => { refresh(); return deckAt(x, y); }, heightAt,
+  // (That one shoots farther from up there is fort-reach-v1.)
+  const api = Object.freeze({ version: '1.0', standing: deckAt, kindOf: kind, planWalk, buildWalk, planBattery, buildBattery, planTower, buildTower, orderOnto, post, deckAt: (x, y) => { refresh(); return deckAt(x, y); }, heightAt,
     platforms: () => { refresh(); return platformList; }, decks: () => { refresh(); return deckList; }, outward, stats: () => ({ ...stats, decks: deckList.length, held: regiments.filter(r => r.fortPost && !r.destroyed).length }) });
   root.__FORT_POSTS_V1__ = api;
   root.NRTS?.subsystems?.register?.('fort-posts-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'walkways, gun platforms and wall towers of a fort, and the troops posted on them' });

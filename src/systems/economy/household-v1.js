@@ -23,13 +23,16 @@
   }
   // The nearest field with room for another pair of hands; failing that, bushes near home.
   function foodFor(u) {
-    if (root.__WINTER_LAND_V1__?.barren()) return null;
+    // Hunt, river and cattle (larder-v1) go on in winter; otherwise they come after an empty field.
+    const spare = root.__LARDER_V1__?.placeFor(u), larder = spare ? { larder: spare } : null;
+    if (root.__WINTER_LAND_V1__?.barren()) return larder;
     const at = new Map();
     for (const v of units) if (v !== u && !v.dead && v.farmId && (v.task === 'farm' || v.task === 'farm-deliver')) at.set(v.farmId, (at.get(v.farmId) || 0) + 1);
     const fields = buildings.filter(b => b.type === 'farm' && b.side === u.side && b.complete && !b.dead)
       .sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y));
     const field = fields.find(b => (at.get(b.id) || 0) < cfg.perFarm);
     if (field) return { field };
+    if (larder) return larder;
     const home = nearestTownCenter(u.side, u.x, u.y), bush = home && nearestResource('food', home.x, home.y);
     if (bush && Math.hypot(bush.x - home.x, bush.y - home.y) < cfg.bushes) return { bush };
     return fields.length ? { field: fields[0] } : null;
@@ -37,6 +40,7 @@
   const placeFor = (u, kind) => kind === 'food' ? foodFor(u) : kind === 'wood' ? wood.nearestTree(u.side, u.x, u.y) : mines.nearestMine(u.side, u.x, u.y);
   function sendToWork(u, kind) {
     const place = placeFor(u, kind); if (!place) return false;
+    if (place.larder) return root.__LARDER_V1__.assign(u, place.larder);
     if (place.field) return farms.assignWorker(u, place.field);
     if (place.bush) { u.farmId = null; assignWorkerToResource(u, place.bush); return true; }
     return !!assignWorkerToResource(u, place);
@@ -75,7 +79,7 @@
       // Sent elsewhere or halted by the player, he stays there.
       if (u.dead || u.task || !site.complete || site.dead || u.resourceExhaustedStop || Math.hypot((u.targetX ?? u.x) - u.x, (u.targetY ?? u.y) - u.y) > 60) continue;
       // At a fort far from home he waits for the next order rather than cross the map.
-      const near = KINDS.filter(k => { const p = placeFor(u, k), at = p && (p.field || p.bush || p); return at && Math.hypot(at.x - u.x, at.y - u.y) < cfg.bushes; });
+      const near = KINDS.filter(k => { const p = placeFor(u, k), at = p && (p.larder || p.field || p.bush || p); return at && Math.hypot(at.x - u.x, at.y - u.y) < cfg.bushes; });
       const kind = near.includes(u.preferredResourceType) ? u.preferredResourceType : near.length ? shortest(u, count(u.side), near) : null;
       if (kind && sendToWork(u, kind)) stats.returned++;
     }
@@ -84,7 +88,7 @@
   // A walking order ends his work: he goes there and stays, instead of turning back to the bushes.
   const baseLoose = commandLooseFormation;
   commandLooseFormation = function commandLooseOfHousehold(group, ...args) {
-    for (const u of group) if (u.type === 'worker' && human(u.side)) { u.preferredResourceType = u.resourceTarget = u.returnResource = u.farmId = u.lumberCampId = null; u.fieldworker = false; }
+    for (const u of group) if (u.type === 'worker' && human(u.side)) { u.preferredResourceType = u.resourceTarget = u.returnResource = u.farmId = u.lumberCampId = u.larderId = null; u.fieldworker = false; }
     return baseLoose(group, ...args);
   };
 
@@ -133,9 +137,9 @@
     const kept = [...selectedUnits], keptBuilding = selectedBuilding;
     selectedUnits.clear(); selectedBuilding = null; us.forEach(u => selectedUnits.add(u));
     try {
-      if (!place.field) return assignGather(place.bush || place) !== false;
+      if (!place.field && !place.larder) return assignGather(place.bush || place) !== false;
       actionSignature = ''; updateHud(true);
-      const button = actionsEl.querySelector('[data-action="farm-assign"]'); if (!button || button.disabled) return false;
+      const button = actionsEl.querySelector(`[data-action="${place.larder ? 'larder' : 'farm'}-assign"]`); if (!button || button.disabled) return false;
       button.click(); return true;
     } finally { selectedUnits.clear(); kept.forEach(u => { if (!u.dead) selectedUnits.add(u); }); selectedBuilding = keptBuilding; actionSignature = ''; updateHud(true); }
   }

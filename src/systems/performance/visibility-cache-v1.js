@@ -39,10 +39,10 @@
     const keep = entity.kind === 'unit' || entity.kind === 'building';
     if (keep) { const a = grid.answers.get(entity); if (a !== undefined) return a; }
     const cx = Math.floor(entity.x / grid.cell), cy = Math.floor(entity.y / grid.cell);
-    let seen = false;
+    let seen = false; const hides = entity.concealR2 || Infinity;      // a sharpshooter lying still (sharpshooter-v1)
     for (let dy = -1; dy <= 1 && !seen; dy++) for (let dx = -1; dx <= 1 && !seen; dx++) {
       const bucket = grid.cells.get(key(cx + dx, cy + dy)); if (!bucket) continue;
-      for (const w of bucket) { const ex = entity.x - w[0], ey = entity.y - w[1]; if (ex * ex + ey * ey <= w[2]) { seen = true; break; } }
+      for (const w of bucket) { const ex = entity.x - w[0], ey = entity.y - w[1], d2 = ex * ex + ey * ey; if (d2 <= w[2] && d2 <= hides) { seen = true; break; } }
     }
     stats.answered++;
     if (keep) grid.answers.set(entity, seen);

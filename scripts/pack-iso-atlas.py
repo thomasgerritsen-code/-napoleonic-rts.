@@ -73,12 +73,15 @@ def frame_names(prefix: str, states) -> list[tuple[str, str, int, int]]:
     return out
 
 
-ROLES = {"officer": "o", "drummer": "d", "ensign": "e", "worker": "w", "shepherd": "s", "woman": "f"}
-COUNTRY = ("shepherd", "woman")      # country folk: one sheet, no side
+ROLES = {"officer": "o", "drummer": "d", "ensign": "e", "worker": "w", "shepherd": "s", "woman": "f",
+         "smith": "vs", "baker": "vb", "innkeeper": "vi", "priest": "vp", "townswoman": "vt", "craftsman": "vw"}
+COUNTRY = ("shepherd", "woman", "smith", "baker", "innkeeper", "priest", "townswoman", "craftsman")      # country folk: one sheet, no side
 ROLE_STATES = [("idle", 2), ("march", 6), ("command", 2)]
 # The peasant (iso view of the game) walks and works instead of giving commands.
 ROLE_STATES_BY = {"worker": [("idle", 2), ("march", 6), ("work", 4), ("farm", 4), ("mine", 4), ("build", 4)],
-                  "shepherd": [("idle", 2), ("march", 6)], "woman": [("idle", 2), ("march", 6), ("farm", 4)]}
+                  "shepherd": [("idle", 2), ("march", 6)], "woman": [("idle", 2), ("march", 6), ("farm", 4)],
+                  "smith": [("idle", 2), ("march", 6), ("build", 4)], "craftsman": [("idle", 2), ("march", 6), ("work", 4), ("farm", 4)],
+                  **{role: [("idle", 2), ("march", 6)] for role in ("baker", "innkeeper", "priest", "townswoman")}}
 ROLE_CELL = (176, 160)
 ROLE_PIVOT = {"x": 88, "y": 140}
 CAV_CELL, CAV_PIVOT = (224, 192), {"x": 112, "y": 152}

@@ -70,7 +70,8 @@
 
   // The people of the villages at their trade (village-trades-v1): out of the door, to the work, to the well and back.
   const WORK = { farmer: 'farm', woodcutter: 'work', smith: 'build', baker: 'idle', innkeeper: 'idle', priest: 'idle' };
-  const LOOKS = { baker: 'woman', innkeeper: 'woman', priest: 'shepherd' };
+  // Each dressed after the trade (render-iso-roles.py); who farms from the village wears the blue blouse of the townsfolk.
+  const LOOKS = { farmer: 'craftsman', woodcutter: 'craftsman', smith: 'smith', baker: 'baker', innkeeper: 'innkeeper', priest: 'priest' };
   // The place to work: in the yard, beside the house and off the road.
   function beside(f, ux, uy) {
     const free = p => !(typeof roadNetworkAtV066 === 'function' && roadNetworkAtV066(p.x, p.y)) && !(typeof waterAtV067 === 'function' && waterAtV067(p.x, p.y));
@@ -101,8 +102,22 @@
       for (const f of v.folk) {
         const d = Math.hypot(v.x - f.x, v.y - f.y) || 1, ux = (v.x - f.x) / d, uy = (v.y - f.y) / d;
         const door = { x: f.x + ux * 20, y: f.y + uy * 20 + 12 }, yard = yards.get(f), bench = yard ? { x: yard.x + 8, y: yard.y + (f.trade === 'smith' ? 26 : 16) } : beside(f, ux, uy), well = { x: v.x + (rnd() - .5) * 60, y: v.y + 18 + rnd() * 26 };
-        add(g, LOOKS[f.trade] || 'reaper', bench, { trade: f.trade, work: WORK[f.trade], home: door, spots: [bench, bench, bench, well, door], at: 0, state: WORK[f.trade] });
+        add(g, LOOKS[f.trade] || 'craftsman', bench, { trade: f.trade, work: WORK[f.trade], home: door, spots: [bench, bench, bench, well, door], at: 0, state: WORK[f.trade] });
+        // From every other house a woman goes to market with her basket.
+        if (v.folk.indexOf(f) % 2 === 0) add(g, 'townswoman', door, { trade: 'market', work: 'idle', home: door, spots: [well, { x: v.x - 30 + rnd() * 60, y: v.y + 44 + rnd() * 16 }, { x: v.x + (f.x - v.x) * .5, y: v.y + (f.y - v.y) * .5 + 16 }, well, door], at: 0, state: 'idle' });
       }
+      groups.push(g);
+    }
+  }
+
+  // The cows of a cattle farm (larder-v1) graze round it.
+  function farms() {
+    if (typeof buildings === 'undefined') return;
+    for (let i = groups.length - 1; i >= 0; i--) if (groups[i].farm && (groups[i].farm.dead || !buildings.includes(groups[i].farm))) groups.splice(i, 1);
+    for (const b of buildings) {
+      if (b.type !== 'ranch' || b.dead || b.complete === false || groups.some(g => g.farm === b)) continue;
+      const g = { kind: 'herd', farm: b, x: b.x, y: b.y + b.h * .5 + 62, r: 74, animals: [], home: null, scared: -1e9, moveAt: Infinity };
+      for (let i = 0; i < 5; i++) add(g, i % 2 ? 'cow2' : 'cow', { x: g.x - 80 + i * 40, y: g.y + (i % 2) * 34 + rnd() * 14 });
       groups.push(g);
     }
   }
@@ -179,7 +194,7 @@
     if (!built) { build(); last = now; }
     if (now < last - 1) { build(); last = now; }                 // a new battle
     const dt = Math.min(0.1, Math.max(0, now - last)); last = now; if (!dt) return;
-    const look = now >= lookAt; if (look) lookAt = now + LOOK;
+    const look = now >= lookAt; if (look) { lookAt = now + LOOK; farms(); }
     const night = (root.__DAY_NIGHT_V1__?.state?.()?.night || 0) > 0.6;
     for (const g of groups) {
       if (look) {
@@ -206,7 +221,8 @@
     return [state, Math.floor(now / rate + a.id * 2.7) % n];
   }
   // [atlas, sheet kind] a kind is drawn from; the reaper is the hoeing peasant's, which the view always has.
-  const SHEET = { cow: ['wcw', 'cow'], cow2: ['wcd', 'cow2'], sheep: ['wsh', 'sheep'], sheep2: ['wsd', 'sheep2'], shepherd: ['frs', 'shepherd'], woman: ['frf', 'woman'], reaper: ['frw'] };
+  const SHEET = { cow: ['wcw', 'cow'], cow2: ['wcd', 'cow2'], sheep: ['wsh', 'sheep'], sheep2: ['wsd', 'sheep2'], shepherd: ['frs', 'shepherd'], woman: ['frf', 'woman'], reaper: ['frw'],
+    smith: ['frvs', 'smith'], baker: ['frvb', 'baker'], innkeeper: ['frvi', 'innkeeper'], priest: ['frvp', 'priest'], townswoman: ['frvt', 'townswoman'], craftsman: ['frvw', 'craftsman'] };
   const sheet = (kind, light) => SHEET[light ? kind.replace('2', '') : kind];
   root.__RURAL_LIFE_V1__ = Object.freeze({ version: '1.0', groups: () => groups, items: () => { if (!built) build(); return items; }, update, frame, taken, sheet,
     stats: () => ({ ...stats, groups: groups.length, animals: groups.reduce((n, g) => n + g.animals.length, 0), items: items.length }) });

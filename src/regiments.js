@@ -9,11 +9,11 @@
   }
 
   function freeUnits(side, type) {
-    return livingUnits(side).filter(u => u.type === type && !u.regimentId && !u.routing);
+    return livingUnits(side).filter(u => u.type === type && !u.regimentId && !u.loose && !u.routing);
   }
 
   function regimentEligibility(group) {
-    const free = group.filter(u => !u.dead && !u.routing && !u.regimentId);
+    const free = group.filter(u => !u.dead && !u.routing && !u.regimentId && !u.loose);
     const infantry = free.filter(u => u.type === 'infantry');
     const officers = free.filter(u => officerCanLead(u, 'infantry'));
     const drummers = free.filter(u => u.type === 'drummer');
@@ -49,7 +49,7 @@
   }
 
   function createRegiment(side, candidateUnits, name = null) {
-    const free = candidateUnits.filter(u => !u.dead && u.side === side && !u.routing && !u.regimentId);
+    const free = candidateUnits.filter(u => !u.dead && u.side === side && !u.routing && !u.regimentId && !u.loose);
     const infantry = free.filter(u => u.type === 'infantry').slice(0, 36);
     const officer = free.find(u => officerCanLead(u, 'infantry'));
     const drummer = free.find(u => u.type === 'drummer');
