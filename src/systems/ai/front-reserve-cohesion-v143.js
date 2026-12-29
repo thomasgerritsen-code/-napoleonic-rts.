@@ -48,6 +48,14 @@
     return -rx * d.y + ry * d.x;
   }
 
+  // Places beside each other by the width of each regiment (army-order-v1): lines set closer
+  // than they are wide stand in each other's ranks.
+  function laterals(regs, spacing) {
+    const O = window.__ARMY_ORDER_V1__;
+    if (O) return O.spread(regs.map(r => O.width(r, 'line')));
+    return regs.map((_, index) => (index - (regs.length - 1) / 2) * spacing);
+  }
+
   function stableFrontOrder(regs, origin, d) {
     const ordered = regs.slice().sort((a, b) => {
       const lateralDelta = lateralCoordinate(a, origin, d) - lateralCoordinate(b, origin, d);
@@ -100,8 +108,9 @@
     const lineRegs = stableFrontOrder(regs.filter(r => r !== reserve), target, d);
     AI_COMMANDER_V1.reserveRegimentId = reserve.id;
 
+    const beside = laterals(lineRegs, FRONT_SPACING);
     lineRegs.forEach((reg, index) => {
-      const lateral = (index - (lineRegs.length - 1) / 2) * FRONT_SPACING;
+      const lateral = beside[index];
       aiOrderReg(reg, aiOffset(target, d, -145, lateral), 'line', d.angle);
     });
 
@@ -144,8 +153,9 @@
     const main = reserve ? regs.filter(r => r !== reserve) : regs;
     const orderedMain = stableFrontOrder(main, target, d);
 
+    const beside = laterals(orderedMain, FLANK_SPACING);
     orderedMain.forEach((reg, index) => {
-      const lateral = (index - (orderedMain.length - 1) / 2) * FLANK_SPACING;
+      const lateral = beside[index];
       aiOrderReg(reg, aiOffset(target, d, -165, lateral), 'line', d.angle);
     });
     if (reserve) aiOrderReg(reserve, aiOffset(target, d, -250, AI_COMMANDER_V1.flankSide * 330), 'column', d.angle + AI_COMMANDER_V1.flankSide * .55);

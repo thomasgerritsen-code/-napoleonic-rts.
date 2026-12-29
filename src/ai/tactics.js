@@ -125,7 +125,8 @@ function aiDefend(regs,tc,target){
   const threat=aiNearestEnemyTo(tc),anchor=threat||target,d=aiDirection(tc,anchor);
   const threatDistance=threat?.distance??900;
   const depth=threatDistance<300?95:threatDistance<450?150:230;
-  regs.forEach((r,i)=>aiOrderReg(r,aiOffset(tc,d,-depth,(i-(regs.length-1)/2)*125),'line',d.angle));
+  const O=window.__ARMY_ORDER_V1__,beside=O?O.spread(regs.map(r=>O.width(r,'line'))):regs.map((r,i)=>(i-(regs.length-1)/2)*125);
+  regs.forEach((r,i)=>aiOrderReg(r,aiOffset(tc,d,-depth,beside[i]),'line',d.angle));
   const art=livingUnits('britain').filter(u=>u.type==='artillery'&&!u.routing);
   if(art.length)commandLooseFormation(art,tc.x-d.x*(depth+120),tc.y-d.y*(depth+120),'line');
   aiPlan=`Commandant: verdedigt basis · dreiging ${Math.round(threatDistance)}m`;

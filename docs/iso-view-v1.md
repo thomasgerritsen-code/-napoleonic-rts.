@@ -830,3 +830,13 @@ dooi kraakt het eerst, zodat iedereen van het ijs af kan.
   Op de wal zitten de mannen geknield en wat verspreid; ongeveer een op de zeven staat op de uitkijk.
 - **Torens** (`sniper-nest-v1`): `fieldlookout` (houten uitkijktoren, twee man), `fieldguerite` (stenen hoektorentje op een
   muurhoek, een man) en de vier hoektorentjes van een vesting. Tekenen: `render-iso-fieldworks.py --only sniper`.
+
+## Slagorde (`army-order-v1.js`)
+
+Eén bevel aan meerdere regimenten zet ze naast elkaar op hun eigen breedte (`width`: twee
+gelederen, 18 px per rot), in de volgorde waarin ze al staan. Meer dan vier regimenten voet
+krijgen een tweede linie, kanonnen staan in de tussenruimtes (bij een aanval verder naar
+achteren) en ruiters op de vleugels. Wie voorloopt houdt in. Ruiters vallen pas aan als de
+infanterie vier seconden in gevecht is. Een los bevel haalt een regiment uit het verband. De
+Britse commandant gebruikt dezelfde breedtes voor zijn aanval en verdediging. In een
+ruitergevecht breekt een regiment nu na echte verliezen (`nerve-v1`, `horse`).
