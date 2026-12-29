@@ -733,6 +733,8 @@ test('iso view: flank and rear blows hurt more, tirailleurs spread out, round sh
     const target = regimentMembers(b).find(u => O.trenchAt(u.x, u.y));
     for (let i = 0; i < 10; i++) { projectiles.push({ x: t.x, y: t.y + 260, target, side: 'britain', damage: 1, speed: 280, artillery: true, dead: false }); for (let k = 0; k < 80; k++) updateProjectiles(0.02); }
     const level = t.level, integrity = t.integrity;
+    // Whether men stay after ten shells in a row is a matter of nerve; here they do, to see the trench mended.
+    regimentMembers(b).forEach(u => u.morale = 100); b.morale = 100;
     for (let k = 0; k < 30; k++) window.__RTS_DEBUG__.tick(1);
     regimentMembers(a).forEach(u => u.morale = 35);
     camera.x = 1000; camera.y = 1320; camera.zoom = 1.3; selectedUnits.clear();
