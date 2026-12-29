@@ -9,6 +9,8 @@ Same camera, sun and 30-degree view as the soldiers (render-iso-infantry.py).
 - rabbit: a brown rabbit with long ears and a white scut, in 64x48 cells with
   the feet at (32,40):
     idle 2 (sitting up, ears turning), graze 2 (nose down), hop 4.
+- cow (red-brown, white blaze) / ox-like dun "cow2", 176x144 cells, feet at (88,92), and
+  sheep / a dark one "sheep2", 112x88 cells, feet at (56,56): idle 2, graze 2, walk 6.
 
   python scripts/render-iso-wildlife.py --kind stag --out art/frames/iso-proof
 """
@@ -33,8 +35,11 @@ infantry = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(infantry)
 
 DEER_STATES = [("idle", 2), ("graze", 2), ("walk", 6), ("run", 6)]
+STOCK_STATES = [("idle", 2), ("graze", 2), ("walk", 6)]
 RABBIT_STATES = [("idle", 2), ("graze", 2), ("hop", 4)]
 KINDS = {"stag": ("wds", DEER_STATES, (176, 176), (88, 140)), "hind": ("wdh", DEER_STATES, (176, 176), (88, 140)),
+         "cow": ("wcw", STOCK_STATES, (176, 144), (88, 92)), "cow2": ("wcd", STOCK_STATES, (176, 144), (88, 92)),
+         "sheep": ("wsh", STOCK_STATES, (112, 88), (56, 56)), "sheep2": ("wsd", STOCK_STATES, (112, 88), (56, 56)),
          "rabbit": ("wrb", RABBIT_STATES, (64, 48), (32, 40))}
 rad = math.radians
 
@@ -128,6 +133,85 @@ def pose_deer(rig, state, frame, frames):
         rig["tail"].rotation_euler = Euler((rad(110), 0, 0))
 
 
+# --- cattle and sheep -----------------------------------------------------------------
+def build_stock(kind: str) -> dict:
+    cow = kind.startswith("cow")
+    coat = material({"cow": "#7a3f22", "cow2": "#a27a4d", "sheep": "#cfc4ac", "sheep2": "#5b4a3c"}[kind], 0.95,
+                    pattern="skin" if cow else "cloth")
+    skin = material({"cow": "#7a3f22", "cow2": "#a87c4c", "sheep": "#c7b79c", "sheep2": "#33291f"}[kind], 0.8, pattern="skin")
+    white = material("#eee6d6", 0.9, pattern="skin")
+    dark = material("#2a1d14", 0.6, pattern="plain")
+    horn = material("#d8cba6", 0.5, pattern="plain")
+    h = 0.92 if cow else 0.5
+    root = empty("root")
+    body = empty("body", root, (0, 0, h))
+    if cow:
+        part("ball", (0.37, 0.86, 2.45, 0.94), (0, 0, 0.05), coat, body, name="barrel", segments=24)
+        part("ball", (0.31, 0.9, 1.1, 1.1), (0, 0.56, 0.08), coat, body, name="chest", segments=18)
+        part("ball", (0.29, 1.0, 1.15, 1.0), (0, -0.52, 0.1), coat, body, name="rump", segments=18)
+        part("ball", (0.24, 1.0, 1.9, 0.7), (0, 0.02, -0.13), white if kind == "cow" else coat, body, name="belly", segments=16)
+        part("ball", (0.11,), (0, -0.42, -0.24), white, body, name="udder", segments=10)
+    else:
+        # Fleece: a lump of overlapping tufts.
+        part("ball", (0.24, 0.9, 1.6, 0.9), (0, 0, 0.05), coat, body, name="barrel", segments=20)
+        for i, (x, y, z, r) in enumerate([(0.1, 0.2, 0.12, 0.16), (-0.1, 0.22, 0.12, 0.16), (0.11, -0.05, 0.14, 0.17), (-0.11, -0.06, 0.14, 0.17),
+                                          (0.09, -0.28, 0.1, 0.16), (-0.09, -0.28, 0.1, 0.16), (0.15, 0.08, 0.0, 0.14), (-0.15, 0.08, 0.0, 0.14)]):
+            part("ball", (r,), (x, y, z), coat, body, name=f"tuft{i}", segments=12)
+    ty = -0.86 if cow else -0.38
+    tail = empty("tail", body, (0, ty, 0.24 if cow else 0.12), (172, 0, 0))
+    part("cyl", (0.03, 0.62 if cow else 0.14, 0.015), (0, 0, 0.31 if cow else 0.07), skin, tail, name="tailmesh", segments=8)
+    if cow:
+        part("ball", (0.05, 1, 1, 1.8), (0, 0, 0.64), dark, tail, name="tuft", segments=8)
+    q = 1.0 if cow else 0.52
+    neck = empty("neck", body, (0, 0.74 if cow else 0.34, 0.16 if cow else 0.12), (-62 if cow else -40, 0, 0))
+    part("cyl", (0.19 * q, 0.5 * q, 0.14 * q), (0, 0, 0.22 * q), coat, neck, name="neckmesh", segments=14)
+    head = empty("head", neck, (0, 0, 0.48 * q), (-70 if cow else -90, 0, 0))
+    part("ball", (0.14 * q, 1.0, 1.0, 1.1), (0, 0, 0.03), skin, head, name="skull", segments=14)
+    part("ball", (0.105 * q, 0.95, 0.9, 1.9), (0, -0.02 * q, 0.2 * q), skin, head, name="face", segments=12)
+    part("ball", (0.075 * q, 1.1, 0.9, 0.8), (0, -0.02 * q, 0.37 * q), white if kind == "cow" else dark, head, name="muzzle", segments=10)
+    if kind == "cow":
+        part("ball", (0.05, 1.0, 0.5, 2.6), (0, -0.09, 0.16), white, head, name="blaze", segments=8)
+    for x in (1, -1):
+        part("cyl", (0.05 * q, 0.2 * q, 0.01), (x * 0.18 * q, 0.03, 0.0), skin, head, rot=(0, x * 100, 0), name="ear", segments=8)
+        if cow:
+            part("cyl", (0.03, 0.24, 0.008), (x * 0.17, 0.03, -0.1), horn, head, rot=(0, x * 140, 0), name="horn", segments=8)
+    legs = {}
+    lx, ly = (0.2, 0.56) if cow else (0.11, 0.24)
+    up, low = (0.4, 0.42) if cow else (0.2, 0.26)
+    for key, (x, y) in {"FR": (lx, ly), "FL": (-lx, ly), "HR": (lx, -ly), "HL": (-lx, -ly)}.items():
+        hip = empty("hip" + key, body, (x, y, -0.1 if cow else -0.04))
+        part("cyl", (0.12 * q if key[0] == "F" else 0.15 * q, up, 0.075 * q), (0, 0, -up / 2), coat, hip, name="upper", segments=10)
+        knee = empty("knee" + key, hip, (0, 0, -up))
+        part("cyl", (0.06 * q, low - 0.04, 0.05 * q), (0, 0, -(low - 0.04) / 2), skin, knee, name="lower", segments=8)
+        part("cyl", (0.065 * q, 0.06, 0.07 * q), (0, 0.01, -low + 0.03), dark, knee, name="hoof", segments=8)
+        legs[key] = (hip, knee)
+    return {"root": root, "body": body, "neck": neck, "head": head, "tail": tail, "legs": legs, "cow": cow, "h": h}
+
+
+def pose_stock(rig, state, frame, frames):
+    cow, t = rig["cow"], frame / max(1, frames)
+    n0, h0 = (-62, -70) if cow else (-40, -90)
+    n, h, tail, z = n0, h0, 172, rig["h"]
+    for key in rig["legs"]:
+        leg(rig, key, 0, 0)
+    turn = 0
+    if state == "idle":
+        n, turn, tail = (n0, n0 + 8)[frame], (0, 16)[frame], (172, 158)[frame]
+    elif state == "graze":
+        n, h, turn = ((-138, -143)[frame], (-12, -4)[frame], (0, 10)[frame]) if cow else ((-125, -131)[frame], (-30, -20)[frame], (0, 12)[frame])
+        leg(rig, "FR", 9, -6)
+        leg(rig, "FL", -6, 4)
+    elif state == "walk":
+        for key, ph in {"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}.items():
+            a = (t + ph) * math.tau
+            leg(rig, key, 17 * math.sin(a), (-24 if key[0] == "F" else 24) * max(0.0, math.cos(a)))
+        n, z, tail = n0 - 5 * math.sin(t * math.tau * 2), z - 0.012 * abs(math.sin(t * math.tau * 2)), 172 - 8 * math.sin(t * math.tau)
+    rig["neck"].rotation_euler = Euler((rad(n), 0, 0))
+    rig["head"].rotation_euler = Euler((rad(h), rad(turn), 0))
+    rig["tail"].rotation_euler = Euler((rad(tail), 0, 0))
+    rig["body"].location = (0, 0, z)
+
+
 # --- rabbit --------------------------------------------------------------------------
 def build_rabbit() -> dict:
     fur = material("#8a7258", 0.85, pattern="skin")
@@ -201,10 +285,11 @@ def main(argv: list[str]) -> int:
     setup_render(args.samples)
     ss = args.supersample
     camera(cw * ss, ch * ss, SPRITE_PX_PER_M * ss, (px * ss, py * ss))
-    r = 1.05 if args.kind != "rabbit" else 0.3
+    stock = args.kind.startswith(("cow", "sheep"))
+    r = 0.3 if args.kind == "rabbit" else 0.75 if args.kind.startswith("sheep") else 1.65 if stock else 1.05
     shadow_catcher("ground", [(r * math.cos(a / 24 * math.tau), r * math.sin(a / 24 * math.tau)) for a in range(24)])
-    deer = args.kind != "rabbit"
-    rig = build_deer(args.kind == "stag") if deer else build_rabbit()
+    deer = args.kind in ("stag", "hind")
+    rig = build_deer(args.kind == "stag") if deer else build_stock(args.kind) if stock else build_rabbit()
     out = Path(args.out).resolve() / "wildlife" / args.kind
     out.mkdir(parents=True, exist_ok=True)
     n = 0
@@ -217,7 +302,7 @@ def main(argv: list[str]) -> int:
             if args.states and state not in args.states:
                 continue
             for f in range(frames):
-                (pose_deer if deer else pose_rabbit)(rig, state, f, frames)
+                (pose_deer if deer else pose_stock if stock else pose_rabbit)(rig, state, f, frames)
                 bpy.context.view_layer.update()
                 bpy.context.scene.render.filepath = str(out / f"{prefix}_iso_{state}_{name}_{f + 1:02d}.png")
                 bpy.ops.render.render(write_still=True)

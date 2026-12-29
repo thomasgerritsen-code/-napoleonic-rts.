@@ -36,10 +36,12 @@ _spec.loader.exec_module(infantry)
 CELL_W, CELL_H = 176, 160
 PIVOT = (88, 140)
 STATES = [("idle", 2), ("march", 6), ("command", 2)]
-ROLES = {"officer": "o", "drummer": "d", "ensign": "e", "worker": "w"}
+ROLES = {"officer": "o", "drummer": "d", "ensign": "e", "worker": "w", "shepherd": "s", "woman": "f"}
 # The peasant (the game's worker) walks and works instead of giving commands.
 # work: felling with the axe; farm: hoeing the crop; mine: the pickaxe on ore; build: the hammer.
-ROLE_STATES = {"worker": [("idle", 2), ("march", 6), ("work", 4), ("farm", 4), ("mine", 4), ("build", 4)]}
+ROLE_STATES = {"worker": [("idle", 2), ("march", 6), ("work", 4), ("farm", 4), ("mine", 4), ("build", 4)],
+               # Country folk (rural-life-v1): nobody's to command, so they look unlike the peasants above.
+               "shepherd": [("idle", 2), ("march", 6)], "woman": [("idle", 2), ("march", 6), ("farm", 4)]}
 # Uniform pieces the peasant does not wear.
 UNIFORM = ("shako", "plate", "plume", "pompom", "cord", "chinscale", "visor", "band", "epaulette", "wing",
            "winglace", "fringe", "lace", "button", "scabbard", "turnback", "gaitertop", "tuft")
@@ -145,6 +147,46 @@ def build_role(side: str, role: str) -> dict:
         part("cyl", (0.012, 0.32), (0, 0, -0.08), wood, hammer, name="hammerhaft")
         part("box", (0.03, 0.11, 0.035), (0, 0.02, -0.23), steel, hammer, name="hammerhead")
         props["hammer"] = hammer
+    elif role in ("shepherd", "woman"):
+        woman = role == "woman"
+        top = material("#7d3b34" if woman else "#6b5138", 0.95, pattern="cloth")
+        legs = material("#3f4f63" if woman else "#4b4336", 0.95, pattern="cloth")
+        linen = material("#e4dcc6", 0.9, pattern="cloth")
+        wood = material("#7a5a36", 0.7, pattern="plain")
+        for obj in bpy.data.objects:
+            base = obj.name.split(".")[0]
+            if base in UNIFORM or base in ("lid", "strap", "shoulderstrap", "piping", "moustache", "beard", "sideburn") or (woman and base == "tails"):
+                obj.hide_render = True
+            elif base in ("coat", "chest", "tails", "upperarm", "lapel", "collar", "cuff") and obj.data:
+                obj.data.materials[0] = top
+            elif base == "forearm" and obj.data:
+                obj.data.materials[0] = linen if woman else top
+            elif base in ("thigh", "waist") and obj.data:
+                obj.data.materials[0] = legs
+        if woman:
+            # A blue-grey skirt to the ankle, a linen apron and a headscarf; a hay rake.
+            part("cyl", (0.33, 0.8, 0.15), (0, 0, -0.38), legs, torso, name="skirt", segments=24)
+            part("box", (0.26, 0.02, 0.58), (0, 0.235, -0.34), linen, torso, rot=(12, 0, 0), name="apron")
+            part("ball", (0.135, 1.0, 1.08, 1.0), (0, -0.03, 0.05), linen, head, name="scarf", segments=16)
+            part("cyl", (0.02, 0.16, 0.09), (0, -0.12, -0.02), linen, head, rot=(20, 0, 0), name="scarftail", segments=10)
+            rake = empty("rake", el_r, (0, 0.01, -0.29))
+            part("cyl", (0.014, 1.15), (0, 0, -0.32), wood, rake, name="rakehaft")
+            part("box", (0.42, 0.03, 0.03), (0, 0.0, -0.88), wood, rake, name="rakehead")
+            for i in range(6):
+                part("cyl", (0.008, 0.09, 0.004), (-0.18 + i * 0.072, 0.05, -0.89), wood, rake, rot=(-80, 0, 0), name="rakepeg", segments=5)
+            props["rake"] = rake
+        else:
+            # A long brown cloak, a broad dark felt hat and a crook.
+            felt = material("#39322a", 0.95, pattern="cloth")
+            part("cyl", (0.3, 0.95, 0.19), (0, -0.05, 0.08), top, torso, name="cloak", segments=20)
+            part("cyl", (0.21, 0.025), (0, 0, 0.17), felt, head, name="brim", segments=20)
+            part("cyl", (0.11, 0.1, 0.095), (0, 0, 0.22), felt, head, name="crown", segments=16)
+            crook = empty("crook", el_r, (0, 0.03, -0.29))
+            part("cyl", (0.016, 1.75), (0, 0, -0.02), wood, crook, name="staff")
+            for i in range(5):
+                a = math.radians(i * 45)
+                part("ball", (0.024,), (0, 0.075 - 0.075 * math.cos(a), 0.86 + 0.075 * math.sin(a)), wood, crook, name="hook", segments=8)
+            props["crook"] = crook
     elif role == "officer":
         for sh in (sh_r, sh_l):
             part("cyl", (0.075, 0.05, 0.09), (0, 0, 0.0), gold, sh, name="epaulette")
@@ -210,6 +252,28 @@ def pose_role(rig: dict, role: str, state: str, frame: int, frames: int) -> None
     sh_r, el_r, _, _ = rig["joints"]["R"]
     sh_l, el_l, _, _ = rig["joints"]["L"]
     t = frame / max(1, frames)
+    if role in ("shepherd", "woman"):
+        rig["torso"].rotation_euler = Euler((0, 0, 0))
+        if role == "shepherd":
+            # Leaning on his crook, or walking with it.
+            swing = 10 * math.sin(t * math.tau) if state == "march" else (0, 2)[frame % 2]
+            sh_r.rotation_euler = Euler((rad(38 + swing), rad(14), 0))
+            el_r.rotation_euler = Euler((rad(38), 0, 0))
+            rig["props"]["crook"].rotation_euler = Euler((rad(-76 - swing), 0, 0))
+        elif state == "farm":
+            # Raking the hay together: reaching out, drawing in.
+            reach = (62, 46, 30, 44)[frame % 4]
+            rig["torso"].rotation_euler = Euler((rad(-(24, 18, 12, 18)[frame % 4]), 0, 0))
+            sh_r.rotation_euler = Euler((rad(reach), rad(8), 0))
+            sh_l.rotation_euler = Euler((rad(reach + 14), rad(-24), 0))
+            el_r.rotation_euler = el_l.rotation_euler = Euler((rad(22), 0, 0))
+            rig["props"]["rake"].rotation_euler = Euler((rad((6, 4, 0, -14)[frame % 4]), 0, 0))
+        else:
+            # The rake over the shoulder.
+            sh_r.rotation_euler = Euler((rad(28), rad(6), 0))
+            el_r.rotation_euler = Euler((rad(100), 0, 0))
+            rig["props"]["rake"].rotation_euler = Euler((rad(55), 0, 0))
+        return
     if role == "worker":
         axe = rig["props"]["axe"]
         # Only the tool of the task in hand; on the march and at rest, the axe on the shoulder.

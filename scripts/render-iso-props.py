@@ -176,6 +176,101 @@ def build_haystack(root):
     part("cyl", (0.05, 0.6), (0, 0, 3.05), M("#5a3c25", "bark"), root, name="pole", segments=6)
 
 
+def build_wayside_cross(root):
+    """A roadside cross on a stepped stone foot, a little roof over it."""
+    stone, oak = weathered(None, stone="#9d968a", scale=1.0), M("#5a4330", "bark", 0.9)
+    part("box", (1.3, 1.3, 0.25), (0, 0, 0.12), stone, root, name="step")
+    part("box", (0.8, 0.8, 0.5), (0, 0, 0.5), stone, root, name="foot")
+    part("box", (0.17, 0.17, 2.9), (0, 0, 2.1), oak, root, name="post")
+    part("box", (1.3, 0.15, 0.17), (0, 0, 2.75), oak, root, name="arm")
+    for s in (-1, 1):
+        part("box", (0.62, 0.42, 0.05), (s * 0.24, 0, 3.62), M("#6f4a35", "planks", 0.9), root, rot=(0, s * 38, 0), name="roof")
+    for i, c in enumerate(("#b8433a", "#d9b84a", "#e8e2d2", "#b8433a")):
+        part("ball", (0.09,), (-0.24 + i * 0.16, -0.46, 0.33), M(c, "plain", 0.9), root, name="flower", segments=8)
+
+
+def build_stooks(root):
+    """Sheaves of reaped corn set up to dry, leaning together in threes and fours."""
+    rng = np.random.default_rng(11)
+    band = M("#8c7436", "straw", 0.95)
+    for x, y in ((-1.5, -0.5), (0.1, 0.45), (1.6, -0.35)):
+        tufts = []
+        for i in range(5):
+            a = i * math.tau / 5 + x
+            c, s = math.cos(a), math.sin(a)
+            for k in range(9):
+                z = 0.08 + k * 0.13
+                r = 0.42 - 0.3 * min(1, z / 0.8) + max(0, z - 0.8) * 0.35
+                tufts.append((np.array([x + c * r, y + s * r, z]), (0.13, 0.13, 0.15)))
+            part("cyl", (0.2, 1.0, 0.11), (x + c * 0.24, y + s * 0.24, 0.48), band, root, rot=(-s * -18, c * -18, 0), name="sheaf", segments=10)
+        leaves(root, rng, tufts, 60, 0.3, ("#8a6f32", "#c0a350", "#e2cb7c"), droop=0.4, narrow=0.08, core=False, spread=1)
+
+
+def build_haycart(root):
+    """A farm cart left standing by its field, half loaded with hay."""
+    rng = np.random.default_rng(12)
+    wood, dark, iron = M("#7d5d3c", "planks", 0.9), M("#54402b", "bark", 0.9), M("#3a3733", "plain", 0.6)
+    part("box", (2.7, 1.3, 0.1), (0, 0, 0.95), wood, root, name="bed")
+    for y in (-0.68, 0.68):
+        for z in (1.2, 1.45):
+            part("box", (2.8, 0.06, 0.09), (0, y, z), wood, root, name="rail")
+        for x in (-1.3, -0.45, 0.45, 1.3):
+            part("box", (0.07, 0.07, 0.62), (x, y, 1.24), dark, root, name="stake")
+        part("box", (2.2, 0.08, 0.08), (2.3, y * 0.6, 0.72), dark, root, rot=(0, 14, 0), name="shaft")
+        part("cyl", (0.66, 0.06), (-0.1, y * 1.28, 0.66), iron, root, rot=(90, 0, 0), name="tyre", segments=28)
+        part("cyl", (0.6, 0.08), (-0.1, y * 1.28, 0.66), M("#2f2a22", "plain", 1), root, rot=(90, 0, 0), name="gap", segments=28)
+        for i in range(5):
+            part("box", (1.16, 0.1, 0.05), (-0.1, y * 1.28, 0.66), wood, root, rot=(0, i * 36, 0), name="spoke")
+        part("cyl", (0.13, 0.16), (-0.1, y * 1.3, 0.66), dark, root, rot=(90, 0, 0), name="hub", segments=12)
+    part("ball", (0.75, 1.55, 0.8, 0.62), (-0.1, 0, 1.45), M("#94813f", "straw", 0.95), root, name="hay", segments=18)
+    clumps = [(np.array([rng.uniform(-1.2, 1.0), rng.uniform(-0.6, 0.6), 1.45 + rng.uniform(0.05, 0.45)]), (0.25, 0.2, 0.12)) for _ in range(110)]
+    leaves(root, rng, clumps, 170, 0.3, ("#7d6c34", "#b3a055", "#d6c67f"), droop=1.5, narrow=0.08, core=False, spread=1)
+
+
+def build_trough(root):
+    """A hollowed log for the cattle to drink from, by a pole with a bucket."""
+    bark, wet = M("#6a5138", "bark", 0.9), M("#37474a", "plain", 0.15)
+    part("cyl", (0.36, 2.3), (0, 0, 0.36), bark, root, rot=(0, 90, 0), name="log", segments=16)
+    part("box", (2.0, 0.44, 0.06), (0, 0, 0.7), wet, root, name="water")
+    for y in (-0.27, 0.27):
+        part("box", (2.2, 0.09, 0.12), (0, y, 0.72), bark, root, name="lip")
+    for x in (-0.8, 0.8):
+        part("box", (0.16, 0.8, 0.2), (x, 0, 0.1), M("#4c3a28", "bark", 0.9), root, name="chock")
+    part("cyl", (0.16, 0.26, 0.19), (1.55, -0.25, 0.13), M("#7a5a36", "planks", 0.9), root, name="bucket", segments=12)
+
+
+def build_sheepfold(root):
+    """Wicker hurdles set in a round, open on one side, with a thatched shelter on wheels for the shepherd."""
+    rng = np.random.default_rng(13)
+    withy, post = M("#7b6243", "straw", 0.95), M("#55402b", "bark", 0.9)
+    n = 11
+    for i in range(n):
+        a = math.radians(-60 + i * 300 / n) - math.pi / 2
+        x, y, deg = 3.3 * math.cos(a), 3.3 * math.sin(a), math.degrees(a) + 90
+        for z in np.arange(0.12, 1.0, 0.11):
+            part("cyl", (0.045, 1.72), (x, y, z), withy, root, rot=(0, 90, deg), name="withy", segments=5)
+        for off in (-0.8, -0.27, 0.27, 0.8):
+            part("cyl", (0.045, 1.2), (x - math.sin(a) * off, y + math.cos(a) * off, 0.6), post, root, name="stake", segments=6)
+    hut = empty("hut", root, (4.9, 1.2, 0), (0, 0, 12))
+    part("box", (2.0, 1.4, 1.35), (0, 0, 1.15), M("#7d6547", "planks", 0.9), hut, name="hut")
+    part("box", (0.62, 0.04, 1.0), (-0.2, -0.71, 1.0), M("#3d2f22", "planks", 0.9), hut, name="door")
+    gable_roof(hut, 2.4, 1.8, 1.85, 0.75, "#8d7a46", "thatch", seed=7)
+    for x in (-0.65, 0.65):
+        for y in (-0.8, 0.8):
+            part("cyl", (0.33, 0.08), (x, y, 0.33), M("#4a3826", "planks", 0.9), hut, rot=(90, 0, 0), name="wheel", segments=16)
+
+
+def build_scarecrow(root):
+    part("cyl", (0.04, 1.9), (0, 0, 0.95), M("#5a4330", "bark", 0.9), root, name="pole", segments=6)
+    part("cyl", (0.035, 1.5), (0, 0, 1.4), M("#5a4330", "bark", 0.9), root, rot=(0, 90, 0), name="arms", segments=6)
+    part("cyl", (0.3, 0.8, 0.17), (0, 0, 1.1), M("#5f6a78", "cloth", 0.95), root, name="coat", segments=12)
+    for s in (-1, 1):
+        part("cyl", (0.14, 0.55, 0.1), (s * 0.4, 0, 1.38), M("#5f6a78", "cloth", 0.95), root, rot=(0, 90, 0), name="sleeve", segments=10)
+    part("ball", (0.15,), (0, 0, 1.75), M("#c9b071", "straw", 0.95), root, name="head", segments=12)
+    part("cyl", (0.27, 0.03), (0, 0, 1.86), M("#443a2c", "cloth", 0.95), root, name="brim", segments=16)
+    part("cyl", (0.14, 0.17, 0.1), (0, 0, 1.95), M("#443a2c", "cloth", 0.95), root, name="hat", segments=12)
+
+
 def blob(root, r, loc, color, alt, strength=0.75):
     obj = part("ico", (r,), loc, M(color, "leaves", 0.9, alt=alt), root, name="leaves")
     tex = bpy.data.textures.get("leafnoise") or bpy.data.textures.new("leafnoise", "CLOUDS")
@@ -918,7 +1013,8 @@ BUILDERS = {
     "barracks_fr": lambda r: build_barracks(r, "fr"),
     "barracks_br": lambda r: build_barracks(r, "br"),
     "farmhouse": build_farmhouse, "barn": build_barn, "cottage": build_cottage, "well": build_well,
-    "haystack": build_haystack, "oak": build_oak, "poplar": build_poplar, "bush": build_bush, "fence": build_fence,
+    "haystack": build_haystack, "wayside_cross": build_wayside_cross, "stooks": build_stooks, "haycart": build_haycart,
+    "trough": build_trough, "sheepfold": build_sheepfold, "scarecrow": build_scarecrow, "oak": build_oak, "poplar": build_poplar, "bush": build_bush, "fence": build_fence,
     "beech": build_beech, "birch": build_birch, "pine": build_pine, "spruce": build_spruce, "willow": build_willow,
     "hawthorn": build_hawthorn, "hazel": build_hazel, "fern": build_fern,
     "bridge": build_bridge, "bridge_stone": build_bridge_stone, "bridge_wood": build_bridge_wood,

@@ -369,6 +369,20 @@
    },
    "w": 204
   },
+  "haycart": {
+   "footprint": {
+    "d": 1.93,
+    "w": 4.89
+   },
+   "h": 140,
+   "heightM": 2.16,
+   "image": "haycart.webp",
+   "pivot": {
+    "x": 89,
+    "y": 89
+   },
+   "w": 287
+  },
   "haystack": {
    "footprint": {
     "d": 3.54,
@@ -595,6 +609,34 @@
    },
    "w": 126
   },
+  "scarecrow": {
+   "footprint": {
+    "d": 0.6,
+    "w": 1.5
+   },
+   "h": 112,
+   "heightM": 2.04,
+   "image": "scarecrow.webp",
+   "pivot": {
+    "x": 58,
+    "y": 77
+   },
+   "w": 145
+  },
+  "sheepfold": {
+   "footprint": {
+    "d": 6.83,
+    "w": 9.63
+   },
+   "h": 240,
+   "heightM": 2.84,
+   "image": "sheepfold.webp",
+   "pivot": {
+    "x": 164,
+    "y": 134
+   },
+   "w": 492
+  },
   "spruce": {
    "footprint": {
     "d": 5.55,
@@ -608,6 +650,20 @@
     "y": 322
    },
    "w": 391
+  },
+  "stooks": {
+   "footprint": {
+    "d": 2.11,
+    "w": 4.24
+   },
+   "h": 111,
+   "heightM": 1.35,
+   "image": "stooks.webp",
+   "pivot": {
+    "x": 111,
+    "y": 64
+   },
+   "w": 248
   },
   "store_br": {
    "footprint": {
@@ -800,6 +856,34 @@
     ]
    },
    "w": 1341
+  },
+  "trough": {
+   "footprint": {
+    "d": 0.84,
+    "w": 2.89
+   },
+   "h": 66,
+   "heightM": 0.78,
+   "image": "trough.webp",
+   "pivot": {
+    "x": 74,
+    "y": 36
+   },
+   "w": 185
+  },
+  "wayside_cross": {
+   "footprint": {
+    "d": 1.3,
+    "w": 1.3
+   },
+   "h": 199,
+   "heightM": 3.83,
+   "image": "wayside_cross.webp",
+   "pivot": {
+    "x": 54,
+    "y": 143
+   },
+   "w": 163
   },
   "well": {
    "footprint": {
