@@ -41,8 +41,8 @@
     return !!assignWorkerToResource(u, place);
   }
   // Where hands are shortest, counting each supply by its weight.
-  function shortest(u, n = count(u.side)) {
-    return KINDS.filter(k => placeFor(u, k)).sort((a, b) => n[a] / cfg.share[a] - n[b] / cfg.share[b])[0] || null;
+  function shortest(u, n = count(u.side), kinds = KINDS.filter(k => placeFor(u, k))) {
+    return [...kinds].sort((a, b) => n[a] / cfg.share[a] - n[b] / cfg.share[b])[0] || null;
   }
 
   // ---- by themselves (authority) ----
@@ -56,16 +56,35 @@
       if (buildings.some(b => b.type === 'towncenter' && b.side === u.side && !b.dead && b.rallyChosen)) continue;
       const kind = shortest(u); if (kind && sendToWork(u, kind)) stats.sent++;
     }
+    if (builders.size) buildersBack();
     return r;
   };
+  // Builders and their site. A wall hands out its pieces one by one (fieldworks-v1), so a
+  // man goes back to his work only when no next piece waits for him.
+  const builders = new Map();
   const baseWorker = updateWorker;
   updateWorker = function updateWorkerOfHousehold(u, dt) {
-    const built = u.task === 'build' ? u.buildingTarget : null, r = baseWorker(u, dt);
-    if (built && !u.task && built.complete && !built.dead && human(u.side) && !u.resourceExhaustedStop) {
-      const n = count(u.side), kind = placeFor(u, u.preferredResourceType) ? u.preferredResourceType : shortest(u, n);
+    if (u.task === 'build' && u.buildingTarget && human(u.side)) builders.set(u, u.buildingTarget);
+    return baseWorker(u, dt);
+  };
+  function buildersBack() {
+    for (const [u, site] of builders) {
+      if (!u.dead && (u.task === 'build' || (!u.task && u.fieldworker))) continue;
+      builders.delete(u);
+      // Sent elsewhere or halted by the player, he stays there.
+      if (u.dead || u.task || !site.complete || site.dead || u.resourceExhaustedStop || Math.hypot((u.targetX ?? u.x) - u.x, (u.targetY ?? u.y) - u.y) > 60) continue;
+      // At a fort far from home he waits for the next order rather than cross the map.
+      const near = KINDS.filter(k => { const p = placeFor(u, k), at = p && (p.field || p.bush || p); return at && Math.hypot(at.x - u.x, at.y - u.y) < cfg.bushes; });
+      const kind = near.includes(u.preferredResourceType) ? u.preferredResourceType : near.length ? shortest(u, count(u.side), near) : null;
       if (kind && sendToWork(u, kind)) stats.returned++;
     }
-    return r;
+  }
+
+  // A walking order ends his work: he goes there and stays, instead of turning back to the bushes.
+  const baseLoose = commandLooseFormation;
+  commandLooseFormation = function commandLooseOfHousehold(group, ...args) {
+    for (const u of group) if (u.type === 'worker' && human(u.side)) { u.preferredResourceType = u.resourceTarget = u.returnResource = u.farmId = u.lumberCampId = null; u.fieldworker = false; }
+    return baseLoose(group, ...args);
   };
 
   // The British do not hoard iron: with enough in store a miner goes back to the fields

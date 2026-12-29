@@ -48,6 +48,24 @@ test('new peasants find work, a chosen rally point is obeyed, and a field feeds 
   expect(errors).toEqual([]);
 });
 
+test('builders finish the whole wall first and then go back to their work; one sent away stays there', async ({ page }) => {
+  const errors = await boot(page);
+  const r = await page.evaluate(() => {
+    const F = __FIELDWORKS_V1__, H = __HOUSEHOLD_V1__, men = hands().slice(0, 3); economies.france.wood = 3000;
+    men.forEach(u => H.sendToWork(u, 'food'));
+    let from; for (let r = 200; r < 700 && !from; r += 20) for (let a = 0; a < 24 && !from; a++) { const x = home.x + Math.cos(a * Math.PI / 12) * r, y = home.y + Math.sin(a * Math.PI / 12) * r, wood = economies.france.wood; if (F.buildWall({ x, y }, { x: x + 180, y }, men)) from = { x, y }; }
+    let early = 0; for (let i = 0; i < 2400 && !F.works().every(s => s.complete); i++) { RTS_SIM.step(.05); if (men.some(u => u.task === 'gather')) early++; }
+    const pieces = F.works().length, done = F.works().every(s => s.complete); run(2);
+    const back = men.map(u => H.jobOf(u));
+    const b = site('house'), one = men[0], house = createBuilding('france', 'house', b.x, b.y, false);
+    Object.assign(one, { task: 'build', buildingTarget: house, targetX: b.x, targetY: b.y }); run(1);
+    selectedUnits.clear(); selectedBuilding = null; selectedUnits.add(one); const tx = one.x + 120, ty = one.y + 160; issueMove(tx, ty); house.complete = true; run(12);
+    return { early, pieces, done, back, away: Math.hypot(one.x - tx, one.y - ty) };
+  });
+  expect(r.pieces).toBeGreaterThan(4); expect(r.done).toBe(true); expect(r.early).toBe(0); expect(r.back).toEqual(['food', 'food', 'food']); expect(r.away).toBeLessThan(60);
+  expect(errors).toEqual([]);
+});
+
 for (const [name, device] of [['computer', null], ['phone', devices['Pixel 7']]]) test(`the household panel shows income and moves peasants on a ${name}`, async ({ browser }) => {
   const context = await browser.newContext({ ...(device || { viewport: { width: 1280, height: 720 } }), baseURL: test.info().project.use.baseURL });
   try {
