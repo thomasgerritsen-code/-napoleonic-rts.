@@ -194,7 +194,7 @@
     const s = workAt(u.x, u.y);
     if (!s || (s.type === 'fieldgate' && s.side === u.side)) return r;
     const heavy = u.type === 'cavalry' || u.type === 'artillery' || u.troop === 'mounted';
-    const step = Math.hypot(u.x - px, u.y - py), pace = heavy ? cfg.pace.heavy : s.side === u.side ? cfg.pace.own : kindOf(s).climb || ext.ladder(u) || cfg.pace.enemy;
+    const step = Math.hypot(u.x - px, u.y - py), pace = heavy ? cfg.pace.heavy : s.side === u.side ? s.siege ? cfg.earth.step : cfg.pace.own : kindOf(s).climb || ext.ladder(u) || cfg.pace.enemy;
     u.x = px + (u.x - px) * pace; u.y = py + (u.y - py) * pace;
     if (ext.aside && !heavy && s.side !== u.side) ext.aside(u, step);
     stats.climbing++;

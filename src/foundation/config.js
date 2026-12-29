@@ -126,7 +126,11 @@
       // Open map: the siege of a walled enemy (src/systems/ai/siege-v1.js). Distances in game px from the
       // wall, seconds. Guns stand beyond the wall towers (250), the infantry beyond a gun on a platform (350).
       siege: OPEN_MAP ? Object.freeze({ begin:900, searchAlong:260, guns:275, gunDanger:150, wait:430, lane:230, muster:250, inside:110, standoff:100, sortie:300,
-        patience:45, maxBombard:150, maxSiege:300, stormSeconds:45 }) : null }),
+        patience:45, maxBombard:150, maxSiege:300, stormSeconds:45,
+        // What they dig meanwhile (siegeworks-v1): px between guns in a battery, seconds for a battery and a parallel, men
+        // needed, length of a parallel, how many and how much nearer each; muster before the battery; what one
+        // Frenchman throws down in a second; the most pieces, and seconds they remain after the siege.
+        works:Object.freeze({ guns:104, battery:16, parallel:22, hands:6, along:180, parallels:2, step:65, muster:200, slight:4, most:44, remain:90 }) }) : null }),
     // Open map: regiment orders (src/systems/combat/regiment-orders-v1.js) - a defensive
     // stance that braces a standing line or square, and regiments up to maxInfantry men.
     regimentOrders: OPEN_MAP ? Object.freeze({ maxInfantry:36, braceSeconds:4, defendDamage:0.7, defendShock:0.55, defendReload:0.85,
@@ -274,9 +278,9 @@
       barricade:Object.freeze({ label:'Versperring', cost:Object.freeze({ wood:8 }), hp:170, depth:20, foot:0.3, heavy:0.06, clearing:8, cover:Object.freeze({ damage:0.6, shock:0.6 }) }),
       hold:Object.freeze({ tap:30, call:700, offset:5, offsetDeep:22, stand:44, behind:85, spent:0.5, nerve:32, near:90, quiet:190, pause:2, work:0.0045, rough:0.6, wreck:25 }),
       // Of earth (fort-earth-v1): cheap and soon dug, it swallows round shot (soak: share that does harm) but is easily
-      // climbed (climb: pace of the enemy on it; dig: speed against building). Side of a redoubt with its way in at
+      // climbed (climb: pace of the enemy on it; step: of the besieger over his own; dig: speed against building). Side of a redoubt with its way in at
       // the back, and faces of a flèche with the angle between them.
-      earth:Object.freeze({ label:'Aarden wal', cost:Object.freeze({ wood:4 }), hp:260, soak:0.45, climb:0.3, dig:1.7, cover:Object.freeze({ damage:0.5, shock:0.45 }), redoubt:120, entry:44, face:120, angle:1.75 }),
+      earth:Object.freeze({ label:'Aarden wal', cost:Object.freeze({ wood:4 }), hp:260, soak:0.45, climb:0.3, step:0.75, dig:1.7, cover:Object.freeze({ damage:0.5, shock:0.45 }), redoubt:120, entry:44, face:120, angle:1.75 }),
       // The storm on a wall that stands (fort-storm-v1): brushwood into the ditch, ladders against the wall. How many of
       // each a regiment brings, from how far out they are thrown and set up (more before a rampart), bundles for 30 px of
       // ditch, seconds to raise a ladder, half its width in use and the pace on it; what one defender within `grip` of its

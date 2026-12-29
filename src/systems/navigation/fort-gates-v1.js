@@ -23,12 +23,12 @@
   function net(side, foe = false) {
     const slot = foe ? side + '!' : side; if (foe) side = side === 'france' ? 'britain' : 'france';
     let key = '';
-    for (const s of F.works()) if (s.side === side && F.barrier(s)) key += s.id + (s.ruin ? 'r' : F.stands(s) ? 's' : 'b');
+    for (const s of F.works()) if (s.side === side && F.barrier(s) && (foe || !s.siege)) key += s.id + (s.ruin ? 'r' : F.stands(s) ? 's' : 'b');
     // Before a ditch the points lie on its far side.
     const cuts = foe ? [] : root.__FORT_DITCH_V1__?.cuts(side) || [], ditched = cuts.length > 0, before = ditched ? G.ditchBefore : G.before, corner = ditched ? G.ditchCorner : G.corner;
     key += cuts.length;
     if (nets[slot]?.key === key) return nets[slot];
-    const mine = F.works().filter(s => s.side === side && F.barrier(s)), walls = mine.filter(s => (foe || s.type !== 'fieldgate') && F.stands(s));
+    const mine = F.works().filter(s => s.side === side && F.barrier(s) && (foe || !s.siege)), walls = mine.filter(s => (foe || s.type !== 'fieldgate') && F.stands(s));
     const n = nets[slot] = { key, walls, cuts, nodes: [], near: [], posts: [], box: null };
     stats.plans++;
     if (!walls.length) return n;
