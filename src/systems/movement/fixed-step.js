@@ -7,6 +7,16 @@ if (V071_ACTIVE) {
   const badge = document.querySelector('.version');
   if (badge) badge.textContent = `v${V071_VERSION}`;
 
+  // Singleplayer (30 steps a second): when a big battle makes the steps dear, 20 longer steps a
+  // second do instead, and 30 again when it has thinned out. The men are drawn between the steps
+  // as before. Below the frame rate at which even that keeps up the battle no longer slows down.
+  const EASY = window.NRTS_CONFIG?.simulation?.easedDt || 0, DEAR = 8, CHEAP = 4.5;
+  let stepCost = 0, eased = false;
+  window.__SIM_PACE_V1__ = Object.freeze({ step: () => eased ? EASY : V071_FIXED_DT, stats: () => ({ eased, stepCost }), weigh(ms) {
+    if (!EASY) return;
+    stepCost += (ms - stepCost) * 0.05;
+    if (!eased && stepCost > DEAR) eased = true; else if (eased && stepCost < CHEAP) eased = false;
+  } });
   const updateV070ForV071 = update;
   update = function updateV071(dt) {
     const manual = typeof TEST_MANUAL_SIMULATION !== 'undefined' && TEST_MANUAL_SIMULATION;
@@ -19,24 +29,27 @@ if (V071_ACTIVE) {
     const maxFrameDt = Number.isFinite(simulationCfg.maxFrameDt) ? simulationCfg.maxFrameDt : 0.05;
     const maxCatchUpSteps = Number.isFinite(simulationCfg.maxCatchUpSteps) ? simulationCfg.maxCatchUpSteps : 8;
     V071_ACCUMULATOR = Math.min(0.20, V071_ACCUMULATOR + Math.max(0, Math.min(maxFrameDt, dt)));
+    const stepDt = window.__SIM_PACE_V1__.step();
     let steps = 0;
-    while (V071_ACCUMULATOR >= V071_FIXED_DT && steps < maxCatchUpSteps) {
+    while (V071_ACCUMULATOR >= stepDt && steps < maxCatchUpSteps) {
       for (const u of units) {
         if (u.dead) continue;
         u.renderPrevXV071 = u.x;
         u.renderPrevYV071 = u.y;
         u.renderPrevFacingV071 = u.facing;
       }
-      updateV070ForV071(V071_FIXED_DT);
-      V071_ACCUMULATOR -= V071_FIXED_DT;
+      const begun = EASY ? performance.now() : 0;
+      updateV070ForV071(stepDt);
+      if (EASY) window.__SIM_PACE_V1__.weigh(performance.now() - begun);
+      V071_ACCUMULATOR -= stepDt;
       V071_STATS.fixedSteps++;
       steps++;
     }
-    if (steps >= maxCatchUpSteps && V071_ACCUMULATOR >= V071_FIXED_DT) {
+    if (steps >= maxCatchUpSteps && V071_ACCUMULATOR >= stepDt) {
       V071_STATS.droppedFixedTime += V071_ACCUMULATOR;
-      V071_ACCUMULATOR %= V071_FIXED_DT;
+      V071_ACCUMULATOR %= stepDt;
     }
-    V071_RENDER_ALPHA = clampV064(V071_ACCUMULATOR / V071_FIXED_DT, 0, 1);
+    V071_RENDER_ALPHA = clampV064(V071_ACCUMULATOR / stepDt, 0, 1);
   };
 
   const drawV070ForV071 = draw;

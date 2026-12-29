@@ -8,7 +8,8 @@
 // target falls, breaks or leaves the reach, or the man has moved a few paces.
 // Close contact (bayonet and sabre reach) is still asked every step.
 (function installTargetSearchCadence(root) {
-  const HOLD = 0.1, MOVED = 6, CONTACT = 40;
+  // Where the battle runs on 30 steps a second (singleplayer) it holds twice as long.
+  const HOLD = (root.NRTS_CONFIG?.simulation?.fixedHz || 60) <= 30 ? 0.2 : 0.1, MOVED = 6, CONTACT = 40;
   if (document.readyState !== 'complete') { addEventListener('load', () => setTimeout(() => installTargetSearchCadence(root)), { once: true }); return; }
   if (root.__TARGET_SEARCH_CADENCE_V1__ || typeof nearestEnemyEntity !== 'function') return;
   const stats = { asked: 0, held: 0 };

@@ -805,3 +805,9 @@ alpha-/stam-/schaduwbehoud, cachegrenzen en de desktop-GPU. De dag/nachttests
 zetten de afzonderlijke seizoensklok vast op lente om de exacte lichtcompositie
 onafhankelijk te blijven controleren; seizoensbeelden worden juist met vast
 daglicht vergeleken.
+
+In de winter ligt er sneeuw op daken, erven, hekken en hooi. `scripts/render-iso-snow.py`
+rendert per gebouw een aparte sneeuwlaag; `snow-cover-v1.js` haalt die pas op als het
+wintert en het gebouw in beeld is. De grond verliest eerst zijn kleur en wordt dan wit.
+De rivier vriest vanaf de oevers dicht (`river-ice-v1.js`): dik ijs draagt een leger. Bij
+dooi kraakt het eerst, zodat iedereen van het ijs af kan.

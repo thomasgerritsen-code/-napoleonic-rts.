@@ -4,7 +4,7 @@
   const queued=[];
   const statusFor=m=>m>75?'STEADY':m>50?'SHAKEN':m>25?'WAVERING':'ROUTING';
   function officerFor(reg){return regimentMembers(reg).find(u=>u.id===reg.officerId&&!u.dead&&!u.routing)||null;}
-  function commandBonus(reg){const c=centroid(regimentMembers(reg));let best=Infinity;for(const o of livingUnits(reg.side).filter(u=>u.type==='officer'&&!u.routing)){best=Math.min(best,Math.hypot(o.x-c.x,o.y-c.y));}return best<=260?1:best<=430?.5:0;}
+  function commandBonus(reg){const c=centroid(regimentMembers(reg));let best=Infinity;for(const o of units){if(o.type!=='officer'||o.dead||o.routing||o.side!==reg.side)continue;best=Math.min(best,Math.hypot(o.x-c.x,o.y-c.y));}return best<=260?1:best<=430?.5:0;}
   const oldRefresh=refreshRegiment;
   refreshRegiment=function(reg){oldRefresh(reg);if(!reg||reg.destroyed)return;reg.disciplineStatusV2=statusFor(reg.morale);reg.commandBonusV2=commandBonus(reg);const members=regimentMembers(reg);const c=centroid(members);const routed=livingUnits(reg.side).filter(u=>u.routing&&Math.hypot(u.x-c.x,u.y-c.y)<150).length;if(routed)members.forEach(u=>u.morale=Math.max(0,u.morale-routed*.025));};
   const oldIssue=issueMove;

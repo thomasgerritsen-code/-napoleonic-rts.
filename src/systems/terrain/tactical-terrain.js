@@ -18,15 +18,23 @@
   // Keep the final combat-query implementation (including its spatial index and metrics)
   // authoritative. LOS only rejects an occluded result. A full scan is used solely as a
   // fallback when that indexed nearest target is hidden by terrain.
-  const indexedNearestEnemyEntity=nearestEnemyEntity;
+  const indexedNearestEnemyEntity=nearestEnemyEntity,seen=[],order=[];
   nearestEnemyEntity=function nearestVisibleEnemyEntityV1(unit,maxRange){
     const nearest=indexedNearestEnemyEntity(unit,maxRange);
     if(!nearest||lineOfSight(unit,nearest))return nearest;
     const otherSide=opposite(unit.side);let best=null,bestD2=maxRange*maxRange;
-    for(const other of units){
-      if(other.dead||other.side!==otherSide||other.routing||other.type==='worker')continue;
-      const dx=other.x-unit.x,dy=other.y-unit.y,d2=dx*dx+dy*dy;
-      if(d2<bestD2&&lineOfSight(unit,other)){bestD2=d2;best=other;}
+    // The nearer ones first, so that the first in sight is the answer and few sight lines are drawn.
+    const near=global.__ENEMIES_NEAR_V1__?.(otherSide,unit.x,unit.y,maxRange,seen)||units;
+    let n=0;
+    for(let i=0;i<near.length;i++){
+      const other=near[i];if(other.dead||other.side!==otherSide||other.routing||other.type==='worker')continue;
+      const dx=other.x-unit.x,dy=other.y-unit.y,d2=dx*dx+dy*dy;if(d2>=bestD2)continue;
+      const c=order[n]||(order[n]={});c.d2=d2;c.e=other;c.id=other.id;n++;
+    }
+    for(let k=0;k<n;k++){
+      let m=k;for(let j=k+1;j<n;j++)if(order[j].d2<order[m].d2||(order[j].d2===order[m].d2&&order[j].id<order[m].id))m=j;
+      const c=order[m];order[m]=order[k];order[k]=c;
+      if(lineOfSight(unit,c.e)){bestD2=c.d2;best=c.e;break;}
     }
     for(const b of buildings){
       if(b.dead||b.side!==otherSide||!b.complete)continue;
