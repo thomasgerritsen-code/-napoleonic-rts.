@@ -168,19 +168,68 @@
     if (!F.works().length && !forts.length) return;
     if ((clock += dt) < 0.25) return; clock = 0; refresh(); if (forts.length) decks();
   };
+  // A march through the yard goes round its houses: no way point lies indoors, and no leg runs through a wall.
+  const ROUND = 38, NEAR = 14, within = ([hx, hy, hw, hh], x, y, m) => Math.abs(x - hx) < hw + m && Math.abs(y - hy) < hh + m;
+  function crosses([hx, hy, hw, hh], a, b) {
+    let from = 0, to = 1;
+    for (const [p, d, half] of [[a.x - hx, b.x - a.x, hw + NEAR], [a.y - hy, b.y - a.y, hh + NEAR]]) {
+      if (Math.abs(d) < 1e-6) { if (Math.abs(p) >= half) return false; continue; }
+      const t = (-half - p) / d, q = (half - p) / d; from = Math.max(from, Math.min(t, q)); to = Math.min(to, Math.max(t, q)); if (from >= to) return false;
+    }
+    return true;
+  }
+  function cornersRound(h, a, b) {
+    const [hx, hy, hw, hh] = h, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ x: hx + i * (hw + ROUND), y: hy + j * (hh + ROUND) })), ways = [];
+    for (let i = 0; i < 4; i++) { ways.push([c[i]]); ways.push([c[i], c[(i + 1) % 4]]); ways.push([c[i], c[(i + 3) % 4]]); }
+    let best = null, least = Infinity;
+    for (const way of ways) {
+      const line = [a, ...way, b]; let cost = 0;
+      for (let i = 1; i < line.length; i++) { cost += Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y); for (const o of HOUSES) if (crosses(o, line[i - 1], line[i]) && !within(o, a.x, a.y, NEAR) && !within(o, b.x, b.y, NEAR)) cost += o === h ? 1e4 : 600; }
+      if (cost < least) { least = cost; best = way; }
+    }
+    return least < 1e4 ? best : null;
+  }
+  function roundHouses(f, start, path) {
+    const last = path[path.length - 1], line = [{ x: start.x - f.x, y: start.y - f.y }]; let changed = false;
+    for (const p of path) {
+      const q = { ...p, x: p.x - f.x, y: p.y - f.y };
+      if (p !== last && HOUSES.some(h => within(h, q.x, q.y, NEAR))) { changed = true; continue; }
+      for (let n = 0; n < 4; n++) {
+        const a = line[line.length - 1], h = HOUSES.filter(o => !within(o, q.x, q.y, 0) && crosses(o, a, q)).sort((m, o) => Math.hypot(m[0] - a.x, m[1] - a.y) - Math.hypot(o[0] - a.x, o[1] - a.y))[0];
+        const way = h && cornersRound(h, a, q); if (!way) break; line.push(...way); changed = true;
+      }
+      line.push(q);
+    }
+    return changed ? line.slice(1).map(q => ({ ...q, x: q.x + f.x, y: q.y + f.y })) : path;
+  }
+  const basePath = orderGroupPathV06;
+  orderGroupPathV06 = function orderRoundHouses(reg, ...args) {
+    const r = basePath(reg, ...args); if (!forts.length || !Array.isArray(reg?.path) || !reg.path.length) return r;
+    const start = centroid(regimentMembers(reg));
+    for (const f of forts) if ([start, ...reg.path].some(p => Math.abs(p.x - f.x) < A && Math.abs(p.y - f.y) < B)) reg.path = roundHouses(f, start, reg.path);
+    return r;
+  };
+  // Along the wall to the corner that is the shorter way round, for a man or gun whose goal lies behind the house.
+  function roundCorner(u, dt, side, way, tx, ty, ox, oy, hw, hh) {
+    const [along, goal, half] = side ? [oy, ty, hh + 9] : [ox, tx, hw + 9], ahead = side ? tx - ox : ty - oy;
+    if (ahead * way >= -hw * 0.2 || Math.hypot(tx - ox, ty - oy) < 12) return;
+    const turn = Math.abs(half - along) + Math.abs(half - goal) <= Math.abs(half + along) + Math.abs(half + goal) ? 1 : -1, step = (u.speed || 40) * dt;
+    if (side) u.y += step * turn; else u.x += step * turn;
+  }
   // Nobody walks through a house of the yard.
   const baseUnit = updateUnit;
   updateUnit = function updateUnitInFortress(u, dt) {
     const r = baseUnit(u, dt);
-    if (!forts.length || u.dead) return r;
+    if (!forts.length || u.dead || u.housePost) return r;
     for (const f of forts) {
       const dx = u.x - f.x, dy = u.y - f.y; if (Math.abs(dx) > A - FOOT || Math.abs(dy) > B - DECK) continue;
       for (const [hx, hy, hw, hh] of HOUSES) {
         const ox = dx - hx, oy = dy - hy, ex = hw + 7 - Math.abs(ox), ey = hh + 7 - Math.abs(oy); if (ex <= 0 || ey <= 0) continue;
         const side = ex < ey, way = side ? (ox < 0 ? -1 : 1) : (oy < 0 ? -1 : 1);
-        if (side) u.x += Math.min(ex, 3) * way; else u.y += Math.min(ey, 3) * way;
+        const most = Math.max(3, (u.speed || 40) * dt * 1.6); if (side) u.x += Math.min(ex, most) * way; else u.y += Math.min(ey, most) * way;
         // Sent to a spot indoors: beside the wall will do.
         if (Math.abs(u.targetX - f.x - hx) < hw + 7 && Math.abs(u.targetY - f.y - hy) < hh + 7) { if (side) u.targetX = f.x + hx + (hw + 9) * way; else u.targetY = f.y + hy + (hh + 9) * way; }
+        else roundCorner(u, dt, side, way, u.targetX - f.x - hx, u.targetY - f.y - hy, ox, oy, hw, hh);
       }
     }
     return r;

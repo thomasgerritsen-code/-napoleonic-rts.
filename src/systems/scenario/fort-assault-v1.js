@@ -45,13 +45,16 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
   const breaches = () => F.works().filter(s => s.side === 'britain' && s.ruin && F.barrier(s) && s.type !== 'fieldearth');
   function command() {
     const foes = fighters('france'), inside = foes.filter(inYard);
-    for (const [reg, x, y] of posts) if (alive(reg) && !reg.fortPost && !reg.fortLost && !shaken(reg) && !(reg.fortTry > elapsed)) {
+    for (const [reg, x, y] of posts) if (alive(reg) && !reg.housePost && !reg.fortPost && !reg.fortLost && !shaken(reg) && !(reg.fortTry > elapsed)) {
       reg.fortTry = elapsed + 12; if (!P.post(reg, x, y) && !reserve.includes(reg) && (reg.kind || 'infantry') === 'infantry') reserve.push(reg);
     }
     const holes = breaches(), near = (p, list) => list.slice().sort((a, b) => dist(a, p) - dist(b, p))[0];
     reserve.filter(alive).forEach((reg, i) => {
       if (shaken(reg)) { reg.fortOrder = null; return; }
-      const c = middle(reg), foe = near(c, inside);
+      if (reg.housePost) return;
+      const c = middle(reg), foe = near(c, inside), S = globalThis.__STRONGPOINT_V1__;
+      // As soon as the wall is open, one regiment makes the houses of the yard its second line.
+      if (holes.length && !inside.length && S && !reserve.some(r => r.housePost && !r.destroyed) && S.fallBack(reg)) { reg.fortOrder = null; say('Een Brits regiment verschanst zich op de binnenplaats! Bestorm het gebouw, of schiet het met je kanonnen in brand.'); return; }
       if (foe) { const d = dist(foe, c) || 1, k = Math.min(90, d); order(reg, foe.x + (c.x - foe.x) / d * k, foe.y + (c.y - foe.y) / d * k, 'line', Math.atan2(foe.y - c.y, foe.x - c.x)); return; }
       const hole = near(foes.length ? near(c, foes) : c, holes); if (!hole) return;
       // Behind the breach, out of the line of the guns that made it.
