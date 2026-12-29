@@ -428,6 +428,13 @@ eigen commandant (verzamelen → opmars → aanval → flank) en voegt toe:
   500 ijzer op voorraad, verdeeld over voedsel en hout naar wat
   ontbreekt, boeren op de graanakkers als voedsel krap is, en musketiers, officieren
   en tamboers in opleiding terwijl hij voor een gebouw spaart.
+- **Britse posten in dorpshuizen** (`outposts-v1.js`, `NRTS_CONFIG.ai.outposts`): met meer dan
+  twee regimenten bezet de bevelhebber een stevig huis op de weg tussen beide basissen
+  (hooguit twee); dat regiment doet niet mee aan de golven. Breekt een golf af, dan gaat een
+  regiment met een huis dichtbij als achterhoede naar binnen tot het rustig is. Ze komen
+  eruit als het huis bijna kapot is of hun hoofdgebouw in gevaar komt. Niet bij forten en
+  niet in online partijen. Zo verdrijf je ze: tik op het huis met kanonnen (beschieten) of
+  infanterie (de deur forceren).
 - `window.__AI_PRESSURE_V1__.stats()`: golven, volgende golf, stand van de commandant
   en een logboek (`aanvalsgolf 2: 4 regiment(en), 61 man`, `golf 1 afgebroken: …`).
 - **Graanakkers horen bij het landschap** (`field-sites-v1.js`, `field-art-v1.js`): er wordt

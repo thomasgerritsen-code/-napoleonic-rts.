@@ -123,6 +123,11 @@
     ai: Object.freeze({ minWorkers:OPEN_MAP ? 8 : 10, desiredInfantryRegiments:4, desiredCavalry:8, desiredArtillery:3, attackStartSeconds:32, productionQueueLimit:2,
       // Open map: attack waves on a clock (src/systems/ai/campaign-pressure-v1.js); seconds.
       pressure: OPEN_MAP ? Object.freeze({ firstWave:150, interval:180, jitter:30, minWaveUnits:12, minRatio:0.8, maxDelay:120, maxAttack:150, breakRatio:0.5, breakAfter:12, minFight:25, maxMarch:300, contactRange:420, holdShift:180 }) : null,
+      // Open map: British regiments in village houses (outposts-v1). Seconds before the first; regiments kept for the attack
+      // besides; most outposts; muskets to begin with and to stay; distance from home, detour from the road and wall places
+      // of such a house; no Frenchman nearer than `clear`; rearguard: reach of a house, enemy between close and pursuit.
+      outposts: OPEN_MAP ? Object.freeze({ after:200, keep:2, most:2, men:12, least:5, near:900, far:4300, round:900, room:18, clear:600, enter:420, alarm:700,
+        cover:480, close:200, pursuit:1100, small:12, quiet:700, stay:25, late:260, again:240, sound:.7, leave:.3 }) : null,
       // Open map: the siege of a walled enemy (src/systems/ai/siege-v1.js). Distances in game px from the
       // wall, seconds. Guns stand beyond the wall towers (250), the infantry beyond a gun on a platform (350).
       siege: OPEN_MAP ? Object.freeze({ begin:900, searchAlong:260, guns:275, gunDanger:150, wait:430, lane:230, muster:250, inside:110, standoff:100, sortie:300,

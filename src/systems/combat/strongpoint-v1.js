@@ -249,7 +249,7 @@
   const clear = () => { held.clear(); yards.clear(); raids.clear(); for (const id of byId.keys()) if (!houses.some(h => h.id === id)) byId.delete(id); clock = 0; };
   if (typeof resetGame === 'function') { const base = resetGame; resetGame = function resetGameClearingHouses(...args) { clear(); return base(...args); }; }
 
-  const api = Object.freeze({ version: '1.0', config: cfg, houses, yard: yardOf, find: id => byId.get(id) || null, fallBack, burning, houseAt, take, orderInto, batter, door, slots, wants, inside, half, world,
+  const api = Object.freeze({ version: '1.0', config: cfg, houses, yard: yardOf, find: id => byId.get(id) || null, fallBack, burning, houseAt, nameOf, take, orderInto, batter, door, slots, wants, inside, half, world,
     state: h => held.get(h.id) || null, held: () => held, stats: () => ({ ...stats, inside: units.filter(u => u.housePost && !u.dead).length }) });
   root.__STRONGPOINT_V1__ = api;
   root.NRTS?.subsystems?.register?.('strongpoint-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'village houses held as strongpoints: garrison, loopholes, battering' });
