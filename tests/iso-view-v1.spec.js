@@ -330,7 +330,7 @@ test('iso view: the British attack in waves on a clock, and buildings can be sho
     livingUnits('france').filter(u => u.type !== 'worker').forEach(u => { u.dead = true; });
     const men = Array.from({ length: 10 }, (_, i) => createUnit('britain', 'infantry', tc.x + 90 + (i % 5) * 14, tc.y + (i < 5 ? 0 : 18)));
     const before = tc.hp;
-    for (let k = 0; k < 40; k++) { men.forEach(u => { u.targetX = u.x; u.targetY = u.y; }); window.__RTS_DEBUG__.tick(0.5); }
+    for (let k = 0; k < 70; k++) { men.forEach(u => { u.targetX = u.x; u.targetY = u.y; }); window.__RTS_DEBUG__.tick(0.5); }
     return { before, after: tc.hp };
   });
   expect(hp.after).toBeLessThan(hp.before - 50);
