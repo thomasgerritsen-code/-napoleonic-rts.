@@ -65,6 +65,24 @@ test('armies march through the passes, not over the tops', async ({ page }) => {
   expect(out.pace).toEqual([.62, .42, .3]);
 });
 
+test('the islands lie in the sea, alike for both sides', async ({ page }) => {
+  const errors = await open(page, '&kaart=eilanden');
+  const land = await page.evaluate(() => {
+    const S = window.__SEA_V1__, F = window.__SHIPS_V1__, homes = ['france', 'britain'].map(side => buildings.find(b => b.side === side && b.type === 'towncenter'));
+    return {
+      isles: S.islands.length, homes: homes.map(h => S.islandAt(h.x, h.y)), posts: window.__TERRITORIES__.state().points.map(p => S.islandAt(p.x, p.y)).sort(),
+      wet: [...buildings, ...resources, ...units].filter(o => S.wet(o.x, o.y)).length, onIslets: resources.filter(r => S.islandAt(r.x, r.y) > 2).length,
+      stock: homes.map(h => ['wood', 'food', 'iron'].map(type => resources.filter(r => r.type === type && Math.hypot(r.x - h.x, r.y - h.y) < 1500).length)),
+      fields: homes.map(h => window.__FIELD_SITES__.filter(f => Math.hypot(f[0] - h.x, f[1] - h.y) < 1500).length),
+      over: segmentCrossesBlockedWaterV067(2300, 1500, 4000, 2500), along: segmentCrossesBlockedWaterV067(700, 1000, 1200, 2300)
+    };
+  });
+  expect(land).toMatchObject({ isles: 5, homes: [1, 2], posts: [3, 4, 5], wet: 0, over: true, along: false });
+  for (const [wood, food, iron] of land.stock) { expect(wood).toBeGreaterThan(15); expect(food).toBeGreaterThan(5); expect(iron).toBeGreaterThan(0); }
+  for (const fields of land.fields) expect(fields).toBeGreaterThan(3);
+  expect(errors).toEqual([]);
+});
+
 test('the start menu offers the maps and remembers the choice', async ({ page }) => {
   await page.goto('/index.html');
   await expect(page.locator('input[value=rivierdal]')).toBeChecked();

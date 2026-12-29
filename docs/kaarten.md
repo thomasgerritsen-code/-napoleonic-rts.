@@ -12,6 +12,17 @@ op), bruggen (op een punt van de rivier), dorpen, bossen, heuvels, bessen en de 
 hellingen zwaar (`src/maps/mountain-pace-v1.js`: infanterie 62%, ruiters 42%, kanonnen 30% van het tempo)
 en de routeplanner rekent dat mee. De wegen lopen door de passen.
 
+**De Eilanden** (`eilanden`, `sea`, `islands`): twee thuiseilanden en drie eilandjes met de posten, in zee.
+De rivier van de oude bestanden ligt hier ver buiten de kaart. `src/maps/sea-v1.js` rondt de kusten af,
+legt een raster met de afstand tot de kust en beantwoordt daaruit elke vraag over water; het tekenen van de
+grond gebruikt dezelfde kusten uit `gamemap.json`. `seed` kiest de akkers (1805: beide kanten evenveel).
+
+De schepen staan in `src/systems/naval/ships-v1.js`: een eigen lijst, geen eenheden. Een order naar een ander
+eiland is genoeg: het regiment gaat naar het strand, een vrij transportschip haalt het op en zet het aan
+land, daarna marcheert het verder. Tik met een regiment op een schip om het alleen aan boord te nemen. Schepen
+komen uit de haven (aan de kust); fregatten vechten op zee en beschieten de kust. De Britten doen hetzelfde.
+Tekenwerk: `src/systems/rendering/ship-art-v1.js`, platen uit `scripts/render-iso-ships.py`.
+
 ## Een kaart toevoegen
 
 1. Schrijf hem in `battle-maps.js`.

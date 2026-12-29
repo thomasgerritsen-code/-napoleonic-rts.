@@ -1,0 +1,127 @@
+'use strict';
+// ---------- Ship art v1 (sea-v1.js, ships-v1.js) ----------
+// The sea and what sails on it in the iso view: light on the swell, breakers on the beaches, wakes, the ships in
+// sixteen headings under sail or with her sails furled, her boats plying to the shore, and the harbour's jetty.
+// The sheets (scripts/render-iso-ships.py) are fetched with the first ship or harbour. Drawing only.
+(function installShipArt(root) {
+  const S = root.__SEA_V1__; if (!S || root.__SHIP_ART_V1__) return;
+  const PPM = 128 / 3.1 * .75, REV = '?v=1', sheets = new Map(), LIFT = .866, SQ = .5, JETTY = .62;
+  let from = '', get = null;
+  const load = (folder, loadImage) => { from = folder; get = loadImage; };
+  // A sheet of sixteen pictures, cut apart once so that each is drawn like any other piece of scenery.
+  function sheet(name) {
+    let s = sheets.get(name); if (s) return s.frames ? s : null; if (!get) return null;
+    s = { frames: null }; sheets.set(name, s);
+    Promise.all([fetch(from + name + '.json' + REV).then(r => r.json()), get(from + name + '.webp' + REV)]).then(([m, image]) => {
+      s.frames = Array.from({ length: 16 }, (_, d) => { const c = document.createElement('canvas'); c.width = m.w; c.height = m.h; c.getContext('2d').drawImage(image, d % 4 * m.w, (d >> 2) * m.h, m.w, m.h, 0, 0, m.w, m.h); return c; });
+      s.x = m.x; s.y = m.y; s.w = m.w; s.h = m.h;
+    }).catch(error => console.warn('iso: schepen', error));
+    return null;
+  }
+  const headOf = a => ((Math.round(a / (Math.PI / 8)) % 16) + 16) % 16;
+  const F = () => root.__SHIPS_V1__, side = s => s.side === 'france' ? 'fr' : 'br';
+  // The picture that suits her heading as it looks on the ground, which the view squeezes: headings are worked out in the plane.
+  function picture(name, V, x, y, a, scale, draw, bob = 0, sink = 0) {
+    const s = sheet(name); if (!s) return null;
+    const [X, Y] = V.at(x, y, 0), k = V.scale(PPM) * scale, up = bob * k, cut = Math.max(1, Math.round(s.h - (s.h - s.y) * Math.min(1, sink * 4) - s.y * sink)), f = s.frames[headOf(a)];
+    return { x: X, y: Y, k, box: [X - s.x * k, Y - s.y * k, X + (s.w - s.x) * k, Y + (s.h - s.y) * k], draw: () => {
+      if (!sink) draw(f, X - s.x * k, Y - s.y * k - up, s.w * k, s.h * k);
+      else draw(f, 0, 0, s.w, cut, X - s.x * k, Y - cut * k + (sink < .25 ? (s.h - s.y) * (1 - sink * 4) * k : 0), s.w * k, cut * k);
+    } };
+  }
+  const near = (V, x, y, W, H, m) => { const [X, Y] = V.at(x, y, 0); return X > -m && X < W + m && Y > -m && Y < H + m; };
+  const shown = s => s.side === 'france' || isVisibleToFrance(s);
+
+  // ---- on the water, under everything else ----
+  const shore = S.islands.flatMap(({ shore: p }) => {
+    const out = []; let run = 0;
+    p.forEach((a, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 24)); for (let k = 0; k < n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n, d = S.shoreward(x, y); out.push([x, y, d.x, d.y, run++]); } });
+    out.push(null); return out;
+  });
+  function surf(g, V, t, W, H) {
+    const z = V.zoom; if (z < .3) return; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#f3f8f4';
+    // Two breakers after one another run in, rise and are spent on the sand; each stretch of beach at its own time.
+    for (const wave of [0, 1]) {
+      let on = false, group = -1;
+      const end = () => { if (on) g.stroke(); on = false; };
+      for (const q of shore) {
+        if (!q) { end(); continue; }
+        const at = Math.floor(q[4] / 9), h = V.hash(at, 31 + wave), phase = (t * .16 + h + wave * .5) % 1;
+        if (at !== group) { end(); group = at; }
+        const off = 46 - 52 * phase + Math.sin(q[4] * .9 + t) * 3, [X, Y] = V.at(q[0] - q[2] * off, q[1] - q[3] * off, 0);
+        if (X < -40 || X > W + 40 || Y < -40 || Y > H + 40) { end(); continue; }
+        if (!on) { on = true; g.globalAlpha = Math.sin(Math.PI * phase) * (.35 + .4 * phase); g.lineWidth = Math.max(1, (1.2 + 3.4 * phase) * z); g.beginPath(); g.moveTo(X, Y); } else g.lineTo(X, Y);
+      }
+      end();
+    }
+    g.globalAlpha = 1;
+  }
+  function swell(g, V, t, W, H, view) {
+    // Light on the crests: short pale strokes that drift with the wind, come up and go. About as many at every zoom.
+    const z = V.zoom, C = 88 / z, w = W / 2 / z + C, h = H / 2 / (z * SQ) + C, dx = t * 16, dy = t * 7;
+    g.strokeStyle = '#d8ebec'; g.lineCap = 'round'; g.lineWidth = Math.max(1, 1.5 * z);
+    for (let j = Math.floor((view.y - h - dy) / C); j < (view.y + h - dy) / C; j++) for (let i = Math.floor((view.x - w - dx) / C); i < (view.x + w - dx) / C; i++) {
+      const a = V.hash(i * 31 + j, 41), b = V.hash(j * 57 + i, 42), glow = Math.sin(t * (.7 + a * .8) + b * 9); if (glow < .1) continue;
+      const x = (i + a) * C + dx, y = (j + b) * C + dy; if (x < 0 || y < 0 || x > WORLD.width || y > WORLD.height || S.inland(x, y) > -50) continue;
+      const l = (9 + a * 16) / Math.sqrt(z), [X0, Y0] = V.at(x - l, y + l * .5, 0), [X1, Y1] = V.at(x + l, y - l * .5, 0);
+      g.globalAlpha = glow * .3; g.beginPath(); g.moveTo(X0, Y0); g.quadraticCurveTo((X0 + X1) / 2, (Y0 + Y1) / 2 - 5 * z, X1, Y1); g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  function wake(g, V, s, t) {
+    const pace = Math.min(1, s.pace / 70), c = Math.cos(s.facing), n = Math.sin(s.facing), half = F().kinds[s.type].half * .82, z = V.zoom, p = (a, b) => V.at(s.x + c * a - n * b, s.y + n * a + c * b, 0);
+    // A darker water round the hull, then the foam: a moustache at the bow, and the track astern.
+    g.fillStyle = 'rgba(16,40,52,.32)'; g.beginPath(); for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2, q = p(Math.cos(a) * half * 1.02, Math.sin(a) * half * .4 + 8); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); } g.fill();
+    if (pace < .08) return; g.strokeStyle = '#eef6f4'; g.lineCap = 'round';
+    for (const e of [-1, 1]) for (let i = 0; i < 9; i++) {
+      const u = i / 9, v = (i + .8) / 9, a = p(half * (.95 - u * 3.1), e * (6 + u * 92)), b = p(half * (.95 - v * 3.1), e * (6 + v * 92 + Math.sin(t * 3 + i) * 3)); g.globalAlpha = .6 * pace * (1 - u) ** 1.3; g.lineWidth = Math.max(1, (5 - 3 * u) * z); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    }
+    // Churned water astern: patches of foam that spread and fade, broken up rather than in a row.
+    g.fillStyle = '#e6f1ef';
+    for (let i = 0; i < 26; i++) {
+      const u = (i / 26 + t * .09) % 1, a = V.hash(i, 51) * 2 - 1, q = p(-half * (.92 + u * 2.4), a * (7 + u * 26)); g.globalAlpha = .34 * pace * (1 - u) ** 1.4; g.beginPath(); g.ellipse(q[0], q[1], (5 + u * 13 + V.hash(i, 52) * 5) * z, (2 + u * 5) * z, 0, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  function water(g, V, t, W, H, view) {
+    const calm = root.NRTS?.reduceMotion; surf(g, V, calm ? 3 : t, W, H); swell(g, V, calm ? 3 : t, W, H, view);
+    const f = F(); if (!f) return;
+    for (const s of f.ships()) {
+      if (!shown(s) || !near(V, s.x, s.y, W, H, 420 * V.zoom)) continue;
+      if (s.dead) {       // rings and bubbles where she went down
+        const age = elapsed - s.sunkAt; g.strokeStyle = '#e8f2f0'; for (let i = 0; i < 4; i++) { const u = (age * .3 + i / 4) % 1, [X, Y] = V.at(s.x, s.y, 0); g.globalAlpha = .5 * (1 - u) * Math.min(1, (9 - age) / 3); g.lineWidth = 2 * V.zoom; g.beginPath(); g.ellipse(X, Y, (30 + u * 130) * V.zoom, (30 + u * 130) * V.zoom * SQ, 0, 0, 7); g.stroke(); } g.globalAlpha = 1; continue;
+      }
+      wake(g, V, s, t);
+      const picked = f.chosen() === s, [X, Y] = V.at(s.x, s.y, 0), r = f.kinds[s.type].half * V.zoom;
+      if (picked) {
+        g.strokeStyle = 'rgba(245,226,160,.9)'; g.lineWidth = Math.max(1.5, 2.4 * V.zoom); g.beginPath(); g.ellipse(X, Y, r * 1.12, r * 1.12 * SQ, 0, 0, 7); g.stroke();
+        if (s.way.length) { g.setLineDash([9, 8]); g.lineWidth = 2; g.strokeStyle = 'rgba(245,226,160,.65)'; g.beginPath(); g.moveTo(X, Y); for (const q of s.way) { const [a, b] = V.at(q.x, q.y, 0); g.lineTo(a, b); } g.stroke(); g.setLineDash([]); }
+      }
+      if (picked || s.hp < s.maxHp) { const w = 74 * V.zoom + 16, y = Y + r * .5 + 8; g.fillStyle = 'rgba(20,16,10,.75)'; g.fillRect(X - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = s.side === 'france' ? '#5b8cf0' : '#e2604c'; g.fillRect(X - w / 2, y, w * Math.max(0, s.hp / s.maxHp), 4); }
+    }
+  }
+
+  // ---- what stands up from it, among the rest of the scenery ----
+  function parts(V, t, W, H, draw, plain) {
+    const f = F(), out = []; if (!f) return out;
+    for (const s of f.ships()) {
+      if (!shown(s) || !near(V, s.x, s.y, W, H, 520 * V.zoom)) continue;
+      const sail = s.pace > 9 || s.way.length > 0, sink = s.dead ? Math.min(.98, (elapsed - s.sunkAt) / 8) : 0, name = `${s.type}_${side(s)}_${sail || s.dead ? 'sail' : 'furled'}`;
+      const p = picture(name, V, s.x, s.y, s.facing, 1, s.dead ? plain : draw, Math.sin(t * 1.1 + s.x * .01) * 1.6, sink) || picture(`${s.type}_${side(s)}_${sail ? 'furled' : 'sail'}`, V, s.x, s.y, s.facing, 1, draw);
+      if (p) out.push({ gpu: true, y: s.y, cover: false, box: p.box, draw: p.draw });
+      if (!s.cargo || s.job !== 'load' && s.job !== 'unload' || !s.beach) continue;
+      // Her boats, there and back between the ship and the beach.
+      for (const n of [0, 1]) {
+        const u = (t / 7 + n / 2) % 1, go = u < .5 ? u * 2 : 2 - u * 2, e = s.beach.edge, a = s.beach.in, x0 = s.x + a.x * 34 - a.y * (n * 46 - 23), y0 = s.y + a.y * 34 + a.x * (n * 46 - 23), x1 = e.x - a.x * 22 - a.y * (n * 40 - 20), y1 = e.y - a.y * 22 + a.x * (n * 40 - 20), x = x0 + (x1 - x0) * go, y = y0 + (y1 - y0) * go;
+        const b = picture('boat_' + side(s), V, x, y, Math.atan2(y1 - y0, x1 - x0) + (u < .5 ? 0 : Math.PI), .8, draw, Math.sin(t * 2 + n) * 1.2); if (b) out.push({ gpu: true, y, cover: false, box: b.box, draw: b.draw });
+      }
+    }
+    for (const b of buildings) {
+      if (b.type !== f.HARBOUR || b.dead || !b.complete || b.side !== 'france' && !isVisibleToFrance(b) || !near(V, b.x, b.y, W, H, 420 * V.zoom)) continue;
+      const q = f.berth(b); if (!q) continue; const x = q.edge.x, y = q.edge.y, p = picture('jetty', V, x, y, Math.atan2(-q.in.y, -q.in.x), JETTY, draw);
+      if (p) out.push({ gpu: true, y: y - Math.max(0, q.in.y) * 90, cover: false, box: p.box, draw: p.draw });
+    }
+    return out;
+  }
+  root.__SHIP_ART_V1__ = Object.freeze({ version: '1.0', load, water, parts, ready: () => [...sheets].filter(([, s]) => s.frames).map(([n]) => n) });
+})(window);

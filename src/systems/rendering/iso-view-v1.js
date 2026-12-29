@@ -133,6 +133,8 @@
     if(!season?.groundTint)return;
     const W=frameWidth||innerWidth,H=frameHeight||innerHeight;
     g.save();
+    // Snow lies on the islands, not on the sea.
+    if(global.__SEA_V1__){g.beginPath();for(const {shore} of global.__SEA_V1__.islands){shore.forEach((p,i)=>i?g.lineTo(sx(p[0]),gy(p[0],p[1])):g.moveTo(sx(p[0]),gy(p[0],p[1])));g.closePath();}g.clip();}
     // Snow takes the green and the brown out of the land before it lies white on it.
     if(season.snow>0){g.globalAlpha=Math.min(1,season.snow)*.8;g.globalCompositeOperation='saturation';g.fillStyle='#888';g.fillRect(0,0,W,H);}
     g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle=season.groundTint;
@@ -1623,9 +1625,9 @@
   }
 
   // ---- props for buildings and resources ----
-  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', hunt: 'lodge', fishery: 'fishery', ranch: 'ranch', tower: 'tower', hospital: 'hospital' };
-  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, ranch: 1.8 };      // drawn width against the footprint: these stand in a yard of their own
-  const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'ranch']);      // in iso/trades, fetched with the first of them
+  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', hunt: 'lodge', fishery: 'fishery', harbour: 'harbour', ranch: 'ranch', tower: 'tower', hospital: 'hospital' };
+  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, harbour: 2.3, ranch: 1.8 };      // drawn width against the footprint: these stand in a yard of their own
+  const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'harbour', 'ranch']);      // in iso/trades, fetched with the first of them
   const HOUSE_PROP = { 2: 'farmhouse', 3: 'farmhouse' };
   const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store', 'camp']);
   // Two tiny cached overlays; upgraded towers still use the GPU sprite batch.
@@ -2829,6 +2831,8 @@
     if (ditchRuns.length) global.__FIELDWORKS_ART_V1__?.ditches(ctx, ditchRuns, ditch.config, artView(), innerWidth, innerHeight);
     drawCraters(); drawKit();
     drawRiverGlints(t);
+    const sea = global.__SHIP_ART_V1__;
+    if (sea) { sea.load(ASSETS + 'iso/ships/', loadImage); if (!view.overview) sea.water(ctx, artView(), t, innerWidth, innerHeight, camera); }
     drawRainRings(t);
     const k = spriteK(), seen = new Set(), list = [], trackWetness = Math.max(weather()?.wetness || 0,(seasonState()?.snow || 0)*.8);
     // The faint rings in the side's colour under every man, horse and gun lie on
@@ -2951,7 +2955,7 @@
     // Men who fell (or left the list) since the last frame.
     for (const [id, m] of view.info) {
       if (seen.has(id)) continue;
-      if (m.alive && visible(m.u) && (!global.__ONLINE_MATCH_V1__?.active || m.u.dead)) addCorpse(m, t);
+      if (m.alive && !m.u.embarked && visible(m.u) && (!global.__ONLINE_MATCH_V1__?.active || m.u.dead)) addCorpse(m, t);
       view.info.delete(id);
     }
     for (const c of view.corpses) {
@@ -2967,6 +2971,7 @@
     for (const f of fields) list.push(...global.__FIELD_ART_V1__.parts(f, artView(), drawScenery));
     view.stats.fields = fields.length; view.stats.props += fields.length;
     for (const b of buildings) { const d = b.type === 'farm' ? null : buildingDrawable(b); if (d) list.push(d); }
+    if (sea) list.push(...sea.parts(artView(), t, innerWidth, innerHeight, drawScenery, drawImage));
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {

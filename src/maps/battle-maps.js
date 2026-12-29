@@ -55,6 +55,52 @@
       // As far from the one headquarters as from the other: before the northern pass, by the great bridge, below the southern one.
       posts: { estate: [4697, 1147], lumber: [3859, 2795], mine: [3135, 4221] },
       berries: [[1200, 1500], [1500, 2350], [3250, 2300], [2850, 3400], [4250, 1500], [4750, 3050], [6500, 2500], [6250, 3700], [6900, 1700]]
+    },
+    // No river here but the sea. The river of the older files lies far off the map, with one bridge nobody
+    // reaches; src/maps/sea-v1.js lays the water round the islands. The west and the east island are each other's
+    // mirror image, and so are the three islets between them, with a post each: nobody walks there.
+    eilanden: {
+      id: 'eilanden', name: 'De Eilanden', sea: true, seed: 1805,      // of the fields: as much corn by the one headquarters as by the other
+      river: 'La Manche',
+      riverPoints: [[-6000, 0], [-6000, 2500], [-6000, 5000]],
+      crossings: [{ id: 'hors-carte', name: 'Hors carte', type: 'bridge', material: 'stone', x: -6000, y: 2500, angle: 0, length: 270, width: 112 }],
+      islands: (() => {
+        const west = [[170, 430], [540, 190], [1080, 150], [1620, 270], [2120, 210], [2540, 470], [2660, 900], [2490, 1350], [2590, 1800], [2800, 2250], [2640, 2760], [2230, 3060], [2060, 3520], [1650, 3870], [1070, 3920], [570, 3680], [330, 3200], [420, 2700], [220, 2200], [130, 1600], [200, 1000]];
+        const north = [[3500, 640], [3640, 380], [3940, 270], [4260, 330], [4470, 560], [4440, 860], [4210, 1080], [3870, 1110], [3590, 940]];
+        const middle = [[3520, 2430], [3700, 2150], [4020, 2070], [4330, 2190], [4480, 2570], [4300, 2850], [3980, 2930], [3670, 2810]];
+        const mirror = shore => shore.map(([x, y]) => [8000 - x, 5000 - y]);
+        return [{ id: 'west', shore: west }, { id: 'east', shore: mirror(west) }, { id: 'north', shore: north }, { id: 'south', shore: mirror(north) }, { id: 'middle', shore: middle }];
+      })(),
+      roads: [
+        road('grande-rue', 'Route Impériale', 'chaussee', 68, [[330, 1010], [740, 1000], [1200, 1040], [1750, 960], [2430, 900]]),
+        road('route-du-sud', 'Route du Sud', 'chaussee', 64, [[1200, 1040], [1150, 1700], [1250, 2350], [1180, 2950], [1300, 3600]]),
+        road('route-du-port', 'Route du Port', 'secondary', 46, [[1250, 2350], [1800, 2300], [2560, 2290]]),
+        road('chemin-des-falaises', 'Chemin des Falaises', 'secondary', 44, [[1750, 960], [1900, 1600], [1800, 2300], [1700, 2980], [1300, 3600]]),
+        road('camp-francais', 'Chemin du Camp', 'track', 26, [[740, 1000], [600, 1080], [560, 1500], [620, 2050], [1250, 2350]]),
+        road('kings-road', 'King’s Road', 'chaussee', 68, [[7670, 3990], [7260, 4000], [6800, 3960], [6250, 4040], [5570, 4100]]),
+        road('north-road', 'North Road', 'chaussee', 64, [[6800, 3960], [6850, 3300], [6750, 2650], [6820, 2050], [6700, 1400]]),
+        road('harbour-road', 'Harbour Road', 'secondary', 46, [[6750, 2650], [6200, 2700], [5440, 2710]]),
+        road('cliff-road', 'Cliff Road', 'secondary', 44, [[6250, 4040], [6100, 3400], [6200, 2700], [6300, 2020], [6700, 1400]]),
+        road('camp-britannique', 'Camp Lane', 'track', 26, [[7260, 4000], [7400, 3920], [7440, 3500], [7380, 2950], [6750, 2650]]),
+        road('sentier-nord', 'Sentier du Phare', 'track', 26, [[3680, 700], [3960, 640], [4280, 640]]),
+        road('sentier-milieu', 'Sentier des Pêcheurs', 'track', 26, [[3680, 2480], [4000, 2560], [4320, 2520]]),
+        road('sentier-sud', 'Sentier des Dunes', 'track', 26, [[4320, 4300], [4040, 4360], [3720, 4360]])
+      ],
+      villages: [
+        { name: 'Saint-Malo', x: 1200, y: 1040 }, { name: 'Port-Louis', x: 1800, y: 2300 }, { name: 'Sainte-Anne', x: 1300, y: 3600 },
+        { name: 'Portsea', x: 6800, y: 3960 }, { name: 'Ramsgate', x: 6200, y: 2700 }, { name: 'Kingsbay', x: 6700, y: 1400 },
+        { name: 'Île aux Pêcheurs', x: 4000, y: 2560 }
+      ],
+      woods: [
+        { x: 1450, y: 330, w: 560, h: 380 }, { x: 640, y: 2380, w: 460, h: 420 }, { x: 1930, y: 2500, w: 420, h: 330 }, { x: 1950, y: 1150, w: 420, h: 380 },
+        { x: 5990, y: 4290, w: 560, h: 380 }, { x: 6900, y: 2200, w: 460, h: 420 }, { x: 5650, y: 2170, w: 420, h: 330 }, { x: 5630, y: 3470, w: 420, h: 380 }
+      ],
+      hills: [
+        { x: 1500, y: 1500, rx: 240, ry: 170, height: 9 }, { x: 900, y: 3250, rx: 260, ry: 180, height: 10 }, { x: 2230, y: 1950, rx: 190, ry: 140, height: 8 },
+        { x: 6500, y: 3500, rx: 240, ry: 170, height: 9 }, { x: 7100, y: 1750, rx: 260, ry: 180, height: 10 }, { x: 5770, y: 3050, rx: 190, ry: 140, height: 8 }
+      ],
+      posts: { estate: [3990, 760], lumber: [4000, 2400], mine: [4010, 4240] },
+      berries: [[900, 1650], [1500, 2650], [2150, 700], [7100, 3350], [6500, 2350], [5850, 4300]]
     }
   };
   const q = new URLSearchParams(root.location?.search || ''), id = q.get('kaart');

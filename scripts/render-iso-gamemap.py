@@ -170,6 +170,11 @@ class Relief:
             d = np.minimum(d, np.hypot(X - (ax + t * dx), Y - (ay + t * dy)))
         t = np.clip((d - river_w / 2 - 2) / 30, 0, 1)
         H *= t * t * (3 - 2 * t)
+        if "sea" in data:       # down to the water at every shore
+            coast = iso_farmland.coast_distance(X.astype(np.float32), Y.astype(np.float32), data["sea"]["islands"])
+            t = np.clip((coast - 0.8) / 13, 0, 1)
+            H *= t * t * (3 - 2 * t)
+            self.dry = coast > 1.5
         # Terraces: each village house on level ground, blending out over 7 m.
         for hs in data["houses"]:
             cx, cy = hs["x"] / PPM_GAME, hs["y"] / PPM_GAME
@@ -736,6 +741,9 @@ def main(argv: list[str]) -> int:
         for a, b in zip(rp, rp[1:]):
             mask.capsule(a, b, width / 2 + verge[cls_of(road)] / 2 + 0.3)
 
+    if "sea" in data:
+        k = relief.MARGIN
+        mask.grid |= ~relief.dry[k:k + mask.h, k:k + mask.w]
     # River: one continuous ribbon, laid over the roads so it runs on under every
     # bridge (the bridges stand as 3D props in the view). Muddy banks, a lighter
     # shallow margin, deeper water in the middle, its width breathing a little;
@@ -764,7 +772,8 @@ def main(argv: list[str]) -> int:
     for a, b in zip(pts, pts[1:]):
         mask.capsule(a, b, rw / 2 + 1.4)
     crossings = [m((br["x"], br["y"])) for br in data["bridges"]]
-    reeds(pts, rw, breathe, crossings, top + 0.02, rnd, relief)
+    if "sea" not in data:
+        reeds(pts, rw, breathe, crossings, top + 0.02, rnd, relief)
 
     # Village yards: trampled earth round each house, a garden plot behind it.
     yard, garden = patch_material("yard"), patch_material("garden")

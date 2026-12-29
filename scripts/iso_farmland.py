@@ -82,11 +82,24 @@ def up(a, shape):
     return (a[i][:, j] * (1 - u) + a[i][:, j + 1] * u) * (1 - v) + (a[i + 1][:, j] * (1 - u) + a[i + 1][:, j + 1] * u) * v
 
 
+def coast_distance(X, Y, islands):
+    """Metres inland (above nought) or out at sea (below) for every point: the shores of battle-maps.js."""
+    d, inside = np.full(X.shape, 1e9, np.float32), np.zeros(X.shape, bool)
+    for isle in islands:
+        p = np.array(isle["shore"], np.float32) / PPM_GAME
+        d = np.minimum(d, line_distance(X, Y, [tuple(q) for q in np.vstack([p, p[:1]])]))
+        for (ax, ay), (bx, by) in zip(p, np.roll(p, -1, 0)):
+            if ay != by:
+                inside ^= ((ay > Y) != (by > Y)) & (X < ax + (Y - ay) * (bx - ax) / (by - ay))
+    return np.where(inside, d, -d)
+
+
 def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     """-> {color (h, w, 3) sRGB, height (h, w) m, edge, wood, crop masks, x0, y0, res}; rows run south."""
     w, h = int((wm + 2 * MARGIN) * res), int((hm + 2 * MARGIN) * res)
     xs, ys = np.arange(w, dtype=np.float32) / res - MARGIN, np.arange(h, dtype=np.float32) / res - MARGIN
     X, Y = np.meshgrid(xs, ys)
+    seed = data.get("seed", seed)
     noise, rnd = Noise(X, Y, seed), np.random.default_rng(seed + 1)
     broad, patch, small, fine = noise(46, 3), noise(9, 3), noise(1.6, 3), noise(0.28, 2)
 
@@ -98,6 +111,10 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     for r in data["roads"]:
         road = np.minimum(road, line_distance(cx, cy, metres(r["points"])) - r["width"] / PPM_GAME / 2)
     road = up(road, X.shape)
+    # A map in the sea: beside the shore the rules for the river's banks hold.
+    coast = up(coast_distance(cx, cy, data["sea"]["islands"]), X.shape) if "sea" in data else None
+    if coast is not None:
+        river = np.minimum(river, np.maximum(coast, 0) + 2)
     town = np.full(cx.shape, 1e9, np.float32)
     for hs in data["houses"]:
         town = np.minimum(town, np.hypot(cx - hs["x"] / PPM_GAME, cy - hs["y"] / PPM_GAME))
@@ -271,13 +288,39 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     col = mix(col, g("#4d6d30"), smooth(wood, -5.0, 0.0) * 0.75)
     col = mix(col, floor, inside)
     height = height * (1 - inside) + inside * 0.10 * small
+    if coast is not None:
+        # The shore: dune grass, sand and, on the headlands, rock; then the foam and the water, darker as it deepens.
+        c = coast + (patch - 0.5) * 2.2 + (small - 0.5) * 0.8
+        rocky = smooth(broad + (patch - 0.5) * 0.35, 0.56, 0.68)
+        dune = mix(g("#a8a866"), g("#8c9a52"), smooth(small, 0.35, 0.7))
+        col = mix(col, dune, smooth(c, 7.5, 4.0) * (0.45 + 0.4 * small))
+        sand = mix(g("#d9c795"), g("#c9b27c"), smooth(small, 0.3, 0.75))
+        sand = mix(sand, g("#a08a5c"), smooth(coast + (small - 0.5) * 0.5, 1.0, 0.2) * 0.75)
+        rock = mix(mix(g("#7d786c"), g("#a69e8b"), smooth(small, 0.35, 0.65)), g("#57534a"), smooth(fine, 0.55, 0.8) * 0.75)
+        col = mix(col, mix(sand, rock, rocky), smooth(c, 3.9, 2.9))
+        height = height + smooth(c, 3.9, 2.9) * rocky * (0.5 * small + 0.25 * fine)
+        deep = -(coast + (small - 0.5) * 0.7)
+        swell = 0.5 + 0.5 * np.sin((X * 0.5 + Y) * 1.15 + patch * 9 + broad * 6)
+        sea = mix(g("#86b3a4"), g("#4f8c92"), smooth(deep, 0.3, 3.2))
+        sea = mix(sea, g("#2f6377"), smooth(deep + (patch - 0.5) * 3, 2.5, 9))
+        sea = mix(sea, g("#234f66"), smooth(deep + (broad - 0.5) * 16, 9, 24))
+        sea = mix(sea, g("#5d97a3"), swell * smooth(small, 0.4, 0.8) * 0.16)
+        sea = mix(sea, g("#173a50"), (1 - swell) * smooth(patch, 0.4, 0.7) * 0.18)
+        sea = mix(sea, g("#e6efe9"), (np.exp(-((deep - 0.35) / 0.28) ** 2) * 0.85 + np.exp(-((deep - 1.7 - (patch - 0.5)) / 0.2) ** 2) * 0.4 * smooth(small, 0.4, 0.6)) * (0.5 + 0.5 * fine))
+        water = smooth(deep, -0.05, 0.15)
+        col = mix(col, sea, water)
+        height *= 1 - water
+        farmed, margin = farmed * (1 - water), margin * (1 - water)
+        for k in nature:
+            nature[k] = nature[k] * smooth(coast, 3.5, 5)
+        wood = np.minimum(wood, coast - 5)
     col *= (0.93 + 0.14 * fine)[..., None]
     # Light of a June afternoon: a little less green, a little more gold.
     grey = col @ np.array([0.3, 0.59, 0.11], np.float32)
     col = (grey[..., None] + (col - grey[..., None]) * 0.86) * np.array([1.03, 1.0, 0.95], np.float32)
     return {"color": np.clip(col, 0, 1), "height": height, "margin": margin * (1 - inside), "nature": nature, "wood": wood, "farmed": farmed,
             "crop": np.where(keep > 0.5, crop_id, 0), "names": names, "field": np.where(keep > 0.5, field_no, 0), "fields": fields, "x0": -MARGIN, "y0": -MARGIN, "res": res,
-            "road": road, "river": river, "town": town}
+            "road": road, "river": river, "town": town, "coast": coast}
 
 
 if __name__ == "__main__":
