@@ -122,7 +122,7 @@
     if (gatherers.length < 2) return;
     const on = type => gatherers.filter(u => u.preferredResourceType === type);
     // Aim for wood workers in proportion to how short wood is against food.
-    const want = e.wood < 150 && e.food > 400 ? 0.6 : e.food < 200 && e.wood > 400 ? 0.25 : 0.45;
+    const want = e.wood < 150 && e.food > 900 ? 0.75 : e.wood < 150 && e.food > 400 ? 0.6 : e.food < 200 && e.wood > 400 ? 0.25 : 0.45;
     const wood = on('wood').length, target = Math.round(gatherers.length * want);
     const from = wood < target ? on('food') : wood > target + 1 ? on('wood') : [];
     const to = wood < target ? 'wood' : 'food';

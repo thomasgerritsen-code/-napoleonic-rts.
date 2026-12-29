@@ -28,6 +28,11 @@ test('two connected players build logging camps through the UI and receive wood 
       await p.evaluate(()=>window.__ACTION_MENU_V1__.openTab('werk'));await p.locator('[data-action="lumber-assign"]').click();
     }
     for(const p of[a,b])await expect.poll(()=>p.evaluate(()=>economies.france.wood),{timeout:40000}).toBeGreaterThan(980);
+    // From the household panel each player sends one of his own men from the wood to the bushes.
+    for(const p of[a,b]){
+      const before=await p.evaluate(()=>__HOUSEHOLD_V1__.count('france').food);await p.evaluate(()=>__HOUSEHOLD_V1__.more('food'));
+      await expect.poll(()=>p.evaluate(()=>__HOUSEHOLD_V1__.count('france').food),{timeout:15000}).toBe(before+1);
+    }
     const authority=await simulation.evaluate(()=>['france','britain'].map(side=>({side,wood:economies[side].wood,camps:livingBuildings(side).filter(b=>b.type==='lumbercamp').map(b=>({id:b.id,complete:b.complete})),loggers:livingUnits(side).filter(u=>u.lumberCampId).length})));
     const clients=await Promise.all([a,b].map(p=>p.evaluate(()=>({native:__ONLINE_MATCH_V1__.side,wood:economies.france.wood,camp:buildings.find(b=>b.type==='lumbercamp'&&b.side==='france')?.id,raw:resources.filter(r=>r.type==='iron'&&!r.deposit).length}))));
     for(let i=0;i<2;i++){expect(authority[i].camps).toHaveLength(1);expect(authority[i].camps[0].complete).toBe(true);expect(authority[i].wood).toBeGreaterThan(980);expect(clients[i].camp).toBe(authority[i].camps[0].id);expect(clients[i].raw).toBe(0);}

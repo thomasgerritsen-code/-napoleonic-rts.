@@ -4,6 +4,7 @@
 (function installLogging(root){
   const cfg=root.NRTS_CONFIG?.logging;if(!cfg||root.__LUMBER_V1__)return;
   const {walk,approach,edgeDistance}=root.__WORK_SITE_NAV_V1__;
+  const pace=.45/(root.NRTS_CONFIG.economy?.chop||.45);
   const scale=root.__GAMEPLAY_BUILDING_SCALE_V1__?.scale||1.34;
   BUILDINGS.lumbercamp={w:76*scale,h:54*scale,hp:cfg.hp,label:'Houthakkerskamp',cost:{wood:cfg.wood}};
   const tree=r=>r?.type==='wood'&&!r.dead&&r.amount>0;
@@ -97,7 +98,10 @@
           if(!assign(u,nearestTree(u.side,u.x,u.y)))stopWorkerAtCurrentPosition(u);return;
         }
       }
+      const felling=u.task==='gather'&&u.resourceTarget?.type==='wood',clock=u.gatherClock;
       const result=baseWorker(u,dt);
+      // Felling takes longer than picking: the axe's clock runs slower.
+      if(felling&&pace<1&&u.gatherClock>clock)u.gatherClock=clock+(u.gatherClock-clock)*pace;
       if(u.task==='return'&&u.lumberCampId)u.task='lumber-deliver';return result;
     }finally{
       workerSide=prior;

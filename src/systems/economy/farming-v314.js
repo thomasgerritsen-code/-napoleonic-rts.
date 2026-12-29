@@ -3,9 +3,10 @@
 // have to sow, harvest and haul grain to their own town center.
 (function installRenewableFarmingV314(root){
   if(root.__FARMING_V314__)return;
-  const CAPACITY=240;
+  const CFG=root.NRTS_CONFIG?.economy;
+  const CAPACITY=CFG?.crop||240;
   const INITIAL_CROP=80;
-  const REGROW_PER_SECOND=3.5;  // 210 food/min per staffed, fully-used farm.
+  const REGROW_PER_SECOND=CFG?.grow||3.5;  // 210 food/min per staffed, fully-used farm.
   const HARVEST_INTERVAL=0.45;
   const HARVEST_PER_TICK=5;
   const ROADLESS_PADDING=12;
@@ -89,7 +90,7 @@
   function deliver(u,dt){
     const tc=nearestTownCenter(u.side,u.x,u.y);
     if(!tc){u.task=null;u.farmId=null;return;}
-    if(Math.hypot(tc.x-u.x,tc.y-u.y)>62){
+    if(!atDeliveryYard(u,tc)){
       moveToward(u,tc.x,tc.y,dt);return;
     }
     if(u.carry>0 && u.carryType){

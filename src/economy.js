@@ -21,6 +21,13 @@
     return best;
   }
 
+  // Supplies are handed over at the wall, on any side of the house: measured from its
+  // middle, a man at a corner never arrived and held up everyone behind him.
+  function atDeliveryYard(u, tc) {
+    const dx = Math.max(0, Math.abs(u.x - tc.x) - (tc.w || 0) / 2), dy = Math.max(0, Math.abs(u.y - tc.y) - (tc.h || 0) / 2);
+    return Math.hypot(dx, dy) <= 34 || Math.hypot(tc.x - u.x, tc.y - u.y) <= 62;
+  }
+
   function nearestResource(type, x, y, excluded = null) {
     let best = null, bestD = Infinity;
     for (const r of resources) {
@@ -130,7 +137,7 @@
     if (u.task === 'return') {
       const tc = nearestTownCenter(u.side, u.x, u.y);
       if (!tc) { u.task = null; return; }
-      if (Math.hypot(tc.x - u.x, tc.y - u.y) > 62) {
+      if (!atDeliveryYard(u, tc)) {
         moveToward(u, tc.x, tc.y, dt); return;
       }
       if (u.carryType) economies[u.side][u.carryType] += u.carry;
