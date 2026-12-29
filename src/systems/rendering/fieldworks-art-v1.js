@@ -57,7 +57,7 @@
     const n = set.headings, angle = Math.round(s.angle / Math.PI * n) / n * Math.PI, c = Math.cos(angle), q = Math.sin(angle), k = ppm / PPM;
     const L = s.length / 2 + 1, W = s.depth ? s.depth / 2 + 1 : sheet === set.sheets.obstacle ? 16 : s.type === 'fieldearth' ? 24 : s.type === 'fieldgate' ? 8.5 : 7.5, pad = Math.ceil(Math.max(Math.abs(a - mid), Math.abs(b - mid)) * k) + 4;
     const canvas = document.createElement('canvas'); canvas.width = sheet.w; canvas.height = sheet.h + pad * 2;
-    const g = canvas.getContext('2d'), top = TOP[frame] * 0.866 * ppm, cx = Math.abs(c) * L + Math.abs(q) * W;
+    const g = canvas.getContext('2d'), high = TOP[frame] * 0.866 * ppm, cx = Math.abs(c) * L + Math.abs(q) * W;
     // Ground offset (sprite pixels, up) below a point of the footprint.
     const shift = (x, y) => { const u = Math.max(-L, Math.min(L, x * c + y * q)); return (v.rise(s.x + c * u, s.y + q * u) - mid) * k; };
     for (let col = 0; col < sheet.w; col++) {
@@ -69,6 +69,8 @@
         const p = (-half - x * along) / across, r = (half - x * along) / across; y0 = Math.max(y0, Math.min(p, r)); y1 = Math.min(y1, Math.max(p, r));
       }
       if (y1 < y0) y0 = y1 = (y0 + y1) / 2;
+      // A bank of earth is not equally high all through: what this column shows of it.
+      let top = high; if (s.type === 'fieldearth') { const w = ((y0 + y1) / 2 * c - x * q) * s.outer; top *= w > 6 ? Math.max(0, (25 - w) / 19) : w > -4 ? 1 : w > -14 ? 0.33 : 0; }
       const far = shift(x, y0), near = shift(x, y1), r0 = Math.max(0, Math.floor(sheet.pivot.y + y0 * 0.5 * k - top) - 3), r1 = Math.min(sheet.h, Math.max(r0 + 1, Math.round(sheet.pivot.y + y1 * 0.5 * k - top)));
       if (r0) g.drawImage(sheet.image, fx + col, fy, 1, r0, col, pad - far, 1, r0);
       const from = r0 + pad - far, to = r1 + pad - near;

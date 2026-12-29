@@ -42,7 +42,7 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
     say('Neem het fort! Selecteer een kanon en tik op een muurstuk of de poort om een bres te schieten. Storm er dan met je infanterie doorheen.');
   }
   // Where the wall is open, or will be soon.
-  const breaches = () => F.works().filter(s => s.side === 'britain' && s.ruin && F.barrier(s));
+  const breaches = () => F.works().filter(s => s.side === 'britain' && s.ruin && F.barrier(s) && s.type !== 'fieldearth');
   function command() {
     const foes = fighters('france'), inside = foes.filter(inYard);
     for (const [reg, x, y] of posts) if (alive(reg) && !reg.fortPost && !reg.fortLost && !shaken(reg) && !(reg.fortTry > elapsed)) {

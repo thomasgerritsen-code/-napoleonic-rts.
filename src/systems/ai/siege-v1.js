@@ -130,7 +130,7 @@
   function begin(from, wall) {
     const p = plan(from, wall); if (!p) return false;
     const before = siege;
-    siege = { ...p, room: roomBefore(p), phase: 'guns', at: before?.at ?? elapsed, arrived: before?.arrived ?? null, turns: before?.turns || 0, parts: before?.parts || new Map() };
+    siege = { ...p, room: roomBefore(p), phase: 'guns', at: before?.at ?? elapsed, arrived: before?.arrived ?? null, turns: before?.turns || 0, parts: before?.parts || new Map(), sites: before && dist(before, p) < 60 ? before.sites : null };
     for (const part of siege.parts.values()) { part.order = null; if (part.stage !== 'inside') part.stage = 'wait'; }
     if (!before) { stats.sieges++; statusEl.textContent = 'De Britten slaan het beleg voor je muur!'; }
     return true;
@@ -139,7 +139,9 @@
   // An enemy in the open close by: this regiment fights as it would anywhere.
   const sortie = (p, enemies, walls) => enemies.some(e => dist(e, p) < cfg.sortie && !wallBetween(p, e, walls));
 
+  const dugIn = () => root.__SIEGEWORKS_V1__;
   function step() {
+    dugIn()?.tidy(siege, 1);
     const walls = barriers();
     if (gameOver || root.__NRTS_HUMAN_BRITAIN__ || F.online() || !PRESSING.has(C.state) || !C.target || (!walls.length && !siege)) return lift();
     const regs = footRegs(), guns = batteries(); if (!regs.length) return lift();
@@ -169,11 +171,12 @@
       const gun = gunOf(reg); now.add(reg.id);
       if (!siege.parts.has(reg.id)) siege.parts.set(reg.id, { gun: true, stage: 'wait', order: null });
       if (reg.crewApproachV1?.active) return;
-      send(reg, at(cfg.guns, (i - (ordnance.length - 1) / 2) * 75), 'line', siege.inward);
+      send(reg, at(cfg.guns, (i - (ordnance.length - 1) / 2) * (dugIn()?.config.guns || 75)), 'line', siege.inward);
     });
     const going = siege.phase !== 'guns';
     const part = r => siege.parts.get(r.id);
     let queue = 0, clear = true;
+    const held = p => at(dugIn()?.stand(p) ?? cfg.wait + (p.turn >> 1) * 120, p.turn % 2 ? cfg.lane : -cfg.lane);
     // Everyone keeps his place in the line and his turn at the breach.
     const turnOf = r => part(r)?.turn ?? 1e6 + depth(centroid(men(r)));
     here.sort((a, b) => turnOf(a) - turnOf(b));
@@ -201,11 +204,14 @@
         return;
       }
       // Either side of the lane the guns need.
-      if (!going) { p.stage = 'wait'; send(reg, at(cfg.wait + (p.turn >> 1) * 120, p.turn % 2 ? cfg.lane : -cfg.lane), 'line', siege.inward); return; }
-      p.stage = 'queue'; const place = at(cfg.muster + queue * 120); queue++;
+      if (!going) { p.stage = 'wait'; send(reg, held(p), 'line', siege.inward); return; }
+      // Dug in, only the first comes out to the front of the battery; the others keep their cover until it is their turn.
+      const cover = dugIn()?.dug(siege), place = cover && queue ? held(p) : at(cover ? dugIn().config.muster : cfg.muster + queue * 120);
+      p.stage = 'queue'; queue++;
       if (queue === 1 && clear && dist(c, place) < 60) { clear = false; go(reg, p); send(reg, at(-cfg.inside), 'column', siege.inward); }
-      else send(reg, place, 'column', siege.inward);
+      else send(reg, place, cover && queue > 1 ? 'line' : 'column', siege.inward);
     });
+    dugIn()?.dig(siege, at, ordnance, gunOf, here, part);
     for (const id of [...siege.parts.keys()]) if (!now.has(id)) { siege.parts.delete(id); const r = getRegiment(id); if (r) delete r.aiOrderDisciplineV1322; }
     aiPlan = siege.phase === 'guns' ? `Commandant: belegering · ${ordnance.length ? 'kanonnen beschieten de muur' : 'wacht op geschut'}` : siege.phase === 'climb' ? 'Commandant: bestormt de muur' : 'Commandant: stormt door de bres';
   }

@@ -100,7 +100,7 @@ De volgorde is die van de eigenaar (28 december).
 - [x] **Bres verdedigen:** boeren en soldaten versperren de bres; reserve sluit er vanzelf achter aan (nog open: het Britse garnizoen doet dit nog niet, en online versperren alleen boeren)
 - [x] **Bestorming:** ladders en takkenbossen voor de Britten, vrijwilligers voorop
 - [x] **Aarden veldwerk:** goedkope borstwering met vuurtrede en schanskorven; redoute en flèche als kant-en-klaar ontwerp
-- [ ] **Belegeringswerk:** Britse batterij achter schanskorven, loopgraaf die in stappen nadert
+- [x] **Belegeringswerk:** Britse batterij achter schanskorven, loopgraaf die in stappen nadert
 - [ ] **Versterkte hoeve** met schietgaten, tweede linie binnen het fort
 
 ## 5. Bronnen

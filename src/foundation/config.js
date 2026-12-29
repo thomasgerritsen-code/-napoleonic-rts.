@@ -126,7 +126,11 @@
       // Open map: the siege of a walled enemy (src/systems/ai/siege-v1.js). Distances in game px from the
       // wall, seconds. Guns stand beyond the wall towers (250), the infantry beyond a gun on a platform (350).
       siege: OPEN_MAP ? Object.freeze({ begin:900, searchAlong:260, guns:275, gunDanger:150, wait:430, lane:230, muster:250, inside:110, standoff:100, sortie:300,
-        patience:45, maxBombard:150, maxSiege:300, stormSeconds:45 }) : null }),
+        patience:45, maxBombard:150, maxSiege:300, stormSeconds:45,
+        // What they dig meanwhile (siegeworks-v1): px between guns in a battery, seconds for a battery and a parallel, men
+        // needed, length of a parallel, how many and how much nearer each; muster before the battery; what one
+        // Frenchman throws down in a second; the most pieces, and seconds they remain after the siege.
+        works:Object.freeze({ guns:104, battery:16, parallel:22, hands:6, along:180, parallels:2, step:65, muster:200, slight:4, most:44, remain:90 }) }) : null }),
     // Open map: regiment orders (src/systems/combat/regiment-orders-v1.js) - a defensive
     // stance that braces a standing line or square, and regiments up to maxInfantry men.
     regimentOrders: OPEN_MAP ? Object.freeze({ maxInfantry:36, braceSeconds:4, defendDamage:0.7, defendShock:0.55, defendReload:0.85,
