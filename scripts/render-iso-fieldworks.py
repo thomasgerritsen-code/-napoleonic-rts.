@@ -319,6 +319,93 @@ def bundles(root):
         fascine(root, y, z, PIECE / 2, 0.13, rnd, 8)
 
 
+def bank(root, line, half, mat, name="bank", seed=101):
+    """Earth heaped along the piece: `line` is its section, points (y, z) in order."""
+    rnd, n = random.Random(seed), 10
+    verts, faces = [], []
+    for i in range(n + 1):
+        x = -half + 2 * half * i / n
+        for y, z in line:
+            loose = 0.0 if i in (0, n) else 0.022
+            verts.append((x, y + rnd.uniform(-loose, loose), max(0.0, z + rnd.uniform(-loose, loose) * (z > 0))))
+    k = len(line)
+    for i in range(n):
+        for j in range(k - 1):
+            faces.append((i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(mat)
+    for q in mesh.polygons:
+        q.use_smooth = True
+    o = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(o)
+    o.parent = root
+    return o
+
+
+TURF, SOIL = ("#7d8445", "#5a652e"), ("#64523a", "#473824")
+
+
+def earthwork(root, way=1, high=1.05, basket=True, worn=False):
+    """A breastwork of earth: turf on the slope towards the enemy (way * y), gabions
+    holding up the inside and a step behind them to fire from."""
+    rnd, half = random.Random(103), PIECE / 2 + 0.07
+    turf, soil = M(TURF[0], "grass", 0.95, scale=2.4, alt=TURF[1]), M(SOIL[0], "dirt", 0.95, scale=2.6, alt=SOIL[1])
+    k = high / 1.05
+    out = [(1.12, 0.0), (0.98, 0.1 * k), (0.62, 0.62 * k), (0.4, 0.95 * k), (0.28, high)]
+    bank(root, [(y * way, z) for y, z in out], half, soil if worn or high < 0.6 else turf, "slope")
+    bank(root, [(y * way, z) for y, z in ((-0.06, high * 0.97), (-0.12, high * 0.92), (-0.14, 0.0))], half, soil, "crest", 104)
+    bank(root, [(y * way, z) for y, z in ((0.28, high), (0.08, high * 1.02), (-0.06, high * 0.97))], half, soil if worn or high < 0.6 else turf, "crown", 106)
+    if high > 0.6:
+        tufts(root, [(rnd.uniform(-half, half), y * way, z) for y, z in [out[0]] * 9 + ([] if worn else [out[1]] * 5 + [out[2]] * 4 + [out[3]] * 2 + [(0.14, high)] * 3)], rnd)
+    step = min(0.34, high * 0.5)
+    bank(root, [(y * way, z) for y, z in ((-0.12, step), (-0.62, step), (-0.72, step * 0.8), (-0.95, 0.0))], half, soil, "step", 105)
+    if basket:
+        for i in range(3):
+            if worn and i == 1:
+                continue
+            gabion(root, -PIECE / 3 + PIECE / 3 * i, -0.22 * way, 0.2, high - 0.02 + rnd.uniform(-0.03, 0.03), rnd, i * 0.4)
+        fascine(root, -0.6 * way, step - 0.03, half, 0.06, rnd, 6)
+    for _ in range(5 if worn else 0):
+        part("ball", (rnd.uniform(0.07, 0.13), 1.3, 1, 0.6), (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.2, 0.9) * way, 0.5 * k), soil, root, name="clod")
+
+
+def tufts(root, spots, rnd):
+    greens = [M(c, "leaves", 0.95) for c in ("#5c6a30", "#737a3e", "#4d5a29")]
+    for x, y, z in spots:
+        for _ in range(4):
+            a, lean = rnd.uniform(0, 6.283), rnd.uniform(0.02, 0.07)
+            part("cone", (0.02, 0.0, rnd.uniform(0.08, 0.2)), (x + math.cos(a) * lean, y + math.sin(a) * lean, z + 0.05), greens[rnd.randrange(3)], root, rot=(math.degrees(math.sin(a)) * -0.4, math.degrees(math.cos(a)) * 0.4, 0), segments=5, name="tuft")
+
+
+def heap(root):
+    """What the guns leave of it."""
+    rnd, soil = random.Random(107), M(SOIL[0], "dirt", 0.95, scale=2.6, alt=SOIL[1])
+    bank(root, [(1.0, 0.0), (0.6, 0.12), (0.1, 0.2), (-0.45, 0.13), (-0.85, 0.0)], PIECE / 2, soil, "heap", 108)
+    for _ in range(12):
+        part("ball", (rnd.uniform(0.06, 0.15), 1.3, 1, 0.6), (rnd.uniform(-0.6, 0.6), rnd.gauss(0, 0.35), 0.15), soil, root, name="clod")
+    splinters(root, 109, 0.5, 6)
+
+
+def mound(root):
+    """The rounded corner of it: the same slope all round."""
+    turf, soil = M(TURF[0], "grass", 0.95, scale=2.4, alt=TURF[1]), M(SOIL[0], "dirt", 0.95, scale=2.6, alt=SOIL[1])
+    rnd = random.Random(110)
+    tufts(root, [(r * math.cos(a), r * math.sin(a), z) for r, z, a in [(rr, zz, rnd.uniform(0, 6.283)) for rr, zz in ((1.13, 0.0),) * 26 + ((1.0, 0.1),) * 9 + ((0.85, 0.35), (0.7, 0.6)) * 4 + ((0.5, 0.95), (0.2, 1.08)) * 3]], rnd)
+    line, n = [(1.13, 0.0), (1.0, 0.1), (0.7, 0.6), (0.5, 0.95), (0.38, 1.06)], 40
+    for name, ring, mat in (("slope", line, turf), ("top", [(0.38, 1.06), (0.0, 1.1)], turf)):
+        verts = [(r * math.cos(6.28318 * i / n), r * math.sin(6.28318 * i / n), z) for i in range(n) for r, z in ring]
+        k = len(ring)
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(verts, [], [(i * k + j, ((i + 1) % n) * k + j, ((i + 1) % n) * k + j + 1, i * k + j + 1) for i in range(n) for j in range(k - 1)])
+        mesh.materials.append(mat)
+        for q in mesh.polygons:
+            q.use_smooth = True
+        o = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(o)
+        o.parent = root
+
+
 def embrasure(root, done=True):
     """Two pieces of wall with a gap in the crest for the muzzle, lined with timber."""
     rnd, half, gap, sill = random.Random(11), GATE / 2, 0.52, 0.5
@@ -552,7 +639,7 @@ def struck(root):
         stick(root, (x, y, 0.1), (x + math.cos(a) * 0.8, y + math.sin(a) * 0.8, rnd.uniform(0.15, 0.5)), 0.04, 0.035, wood)
 
 
-SINGLE = {"tower": 0, "tower_fr": 0, "tower_br": 0, "yard": 27}      # one heading is enough, turned so many degrees
+SINGLE = {"tower": 0, "tower_fr": 0, "tower_br": 0, "yard": 27, "mound": 0}      # one heading is enough, turned so many degrees
 SHEETS = {
     # name: (cell width, cell height, pivot, rows of (frame name, builder))
     "wall": (84, 100, (42, 74), [("a", lambda r: wall(r, 1)), ("b", lambda r: wall(r, 2)), ("worn", lambda r: wall(r, 3, missing=0.5)),
@@ -573,6 +660,10 @@ SHEETS = {
     "storm": (108, 130, (54, 92), [("ladder", lambda r: ladder(r, (0.78, 0.0), (0.24, 1.75), rungs=6)), ("ladderback", lambda r: ladder(r, (-0.78, 0.0), (-0.24, 1.75), rungs=6)),
               ("fascine", bundles), ("fascinelow", lambda r: fascine(r, 0, 0.13, 0.5, 0.13, random.Random(94))), ("carried", carried)]),
     "longladder": (150, 240, (75, 158), [("longladder", lambda r: ladder(r, (1.45, -1.25), (0.5, 3.35), 0.46, 15)), ("longladderback", lambda r: ladder(r, (-1.45, -1.25), (-0.5, 3.35), 0.46, 15))]),
+    # Field fortification of earth (fort-earth-v1), its slope to one side; and its rounded corner.
+    "earth": (108, 100, (54, 68), [("earth", lambda r: earthwork(r)), ("earthback", lambda r: earthwork(r, -1)), ("earthworn", lambda r: earthwork(r, 1, 0.9, True, True)), ("earthwornback", lambda r: earthwork(r, -1, 0.9, True, True)),
+              ("earthlow", lambda r: earthwork(r, 1, 0.45, False)), ("earthlowback", lambda r: earthwork(r, -1, 0.45, False)), ("earthruin", heap)]),
+    "mound": (108, 100, (54, 68), [("mound", mound)]),
     "bridge": (120, 120, (60, 74), [("bridge", bridge)]),
     # Round: one heading serves every wall.
     "tower": (168, 336, (84, 272), [("tower_fr", lambda r: tower(r, "fr")), ("tower_br", lambda r: tower(r, "br")), ("towerlow", lambda r: tower(r, None, 0.8)),
@@ -585,7 +676,7 @@ SHEETS = {
 }
 
 
-LATE = {"breach", "storm", "longladder"}      # fetched when first drawn, not with the first wall
+LATE = {"earth", "mound", "breach", "storm", "longladder"}      # fetched when first drawn, not with the first wall
 
 
 def render_sheet(name: str, out: Path, samples: int) -> dict:
