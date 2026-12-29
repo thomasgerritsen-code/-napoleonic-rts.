@@ -291,6 +291,34 @@ def barricade(root, way=1, done=True):
     rubble(root, 82)
 
 
+def ladder(root, foot, top, wide=0.42, rungs=8, seed=91):
+    """A scaling ladder between two points in the plane across the wall (y, z)."""
+    rnd, (barks, fresh) = random.Random(seed), pales()
+    for x in (-wide / 2, wide / 2):
+        stick(root, (x * 1.12, *foot), (x, *top), 0.05, 0.042, barks[1])
+    for i in range(rungs):
+        k = (i + 0.6) / rungs
+        y, z = (foot[j] + (top[j] - foot[j]) * k for j in (0, 1))
+        stick(root, (-wide / 2 - 0.05, y, z), (wide / 2 + 0.05, y, z + rnd.uniform(-0.015, 0.015)), 0.026, 0.026, fresh if i % 3 else barks[2], 6)
+
+
+def carried(root):
+    """The same ladder on the shoulders, along the march."""
+    _, (barks, fresh) = random.Random(92), pales()
+    for y in (-0.19, 0.19):
+        stick(root, (-1.15, y, 1.3), (1.15, y, 1.36), 0.045, 0.04, barks[1])
+    for i in range(8):
+        x = -1.0 + 2.0 * i / 7
+        stick(root, (x, -0.22, 1.33), (x, 0.22, 1.33), 0.024, 0.024, fresh, 6)
+
+
+def bundles(root):
+    """Brushwood thrown into a ditch."""
+    rnd = random.Random(93)
+    for y, z in ((-0.42, 0.13), (-0.14, 0.14), (0.14, 0.12), (0.42, 0.14), (-0.27, 0.36), (0.02, 0.37), (0.3, 0.35)):
+        fascine(root, y, z, PIECE / 2, 0.13, rnd, 8)
+
+
 def embrasure(root, done=True):
     """Two pieces of wall with a gap in the crest for the muzzle, lined with timber."""
     rnd, half, gap, sill = random.Random(11), GATE / 2, 0.52, 0.5
@@ -541,6 +569,10 @@ SHEETS = {
                  ("cheval", cheval), ("chevallow", lambda r: cheval(r, False)), ("wreck", lambda r: splinters(r, 56, 0.85, 14))]),
     # As long as a piece of wall, for the breach in it (fort-hold-v1).
     "breach": (92, 100, (46, 64), [("barricade", lambda r: barricade(r)), ("barricadeback", lambda r: barricade(r, -1)), ("barricadelow", lambda r: barricade(r, 1, False))]),
+    # The British storm (fort-storm-v1). The long ladder stands in the ditch of a fortress.
+    "storm": (108, 130, (54, 92), [("ladder", lambda r: ladder(r, (0.78, 0.0), (0.24, 1.75), rungs=6)), ("ladderback", lambda r: ladder(r, (-0.78, 0.0), (-0.24, 1.75), rungs=6)),
+              ("fascine", bundles), ("fascinelow", lambda r: fascine(r, 0, 0.13, 0.5, 0.13, random.Random(94))), ("carried", carried)]),
+    "longladder": (150, 240, (75, 158), [("longladder", lambda r: ladder(r, (1.45, -1.25), (0.5, 3.35), 0.46, 15)), ("longladderback", lambda r: ladder(r, (-1.45, -1.25), (-0.5, 3.35), 0.46, 15))]),
     "bridge": (120, 120, (60, 74), [("bridge", bridge)]),
     # Round: one heading serves every wall.
     "tower": (168, 336, (84, 272), [("tower_fr", lambda r: tower(r, "fr")), ("tower_br", lambda r: tower(r, "br")), ("towerlow", lambda r: tower(r, None, 0.8)),
@@ -551,6 +583,9 @@ SHEETS = {
     "yard": (240, 270, (120, 200), [("magazine", magazine), ("magazinelow", lambda r: magazine(r, 0.45)), ("magazineruin", scorched),
              ("post_fr", lambda r: command(r, "fr")), ("post_br", lambda r: command(r, "br")), ("postlow", command), ("postruin", struck)]),
 }
+
+
+LATE = {"breach", "storm", "longladder"}      # fetched when first drawn, not with the first wall
 
 
 def render_sheet(name: str, out: Path, samples: int) -> dict:
@@ -586,7 +621,7 @@ def render_sheet(name: str, out: Path, samples: int) -> dict:
     im.putalpha(im.getchannel("A").point(lambda v: 0 if v < 12 else v))
     im.save(out / f"{name}.webp", quality=82, method=6)
     png.unlink()
-    return {"image": f"{name}.webp", "w": cw, "h": ch, "pivot": {"x": pivot[0], "y": pivot[1]}, "frames": frames}
+    return {"image": f"{name}.webp", "w": cw, "h": ch, "pivot": {"x": pivot[0], "y": pivot[1]}, "frames": frames, **({"late": True} if name in LATE else {})}
 
 
 def main() -> int:

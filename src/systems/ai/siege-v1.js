@@ -158,10 +158,12 @@
     const ordnance = guns.filter(r => dist(gunOf(r), siege) < cfg.begin + 500);
     const open = siege.pieces.every(isOpen);
     if (open && siege.phase !== 'breach') { siege.phase = 'breach'; stats.breaches++; }
-    if (!open && siege.phase === 'breach') { siege.phase = 'guns'; siege.at = elapsed; for (const p of siege.parts.values()) if (p.stage === 'queue') p.stage = 'wait'; }
+    if (!open && siege.phase === 'breach') { siege.phase = 'guns'; siege.at = elapsed; for (const p of siege.parts.values()) if (p.stage === 'queue' || p.stage === 'flank') p.stage = 'wait'; }
     if (siege.arrived === null && here.some(r => depth(centroid(men(r))) < cfg.wait + 80)) siege.arrived = elapsed;
     if (siege.phase === 'guns' && siege.arrived !== null && elapsed - siege.arrived > (ordnance.length ? cfg.maxBombard : cfg.patience)) { siege.phase = 'climb'; stats.climbs++; }
 
+    // In with it: over a wall that stands they bring ladders and brushwood.
+    const go = (reg, p) => { p.stage = 'storm'; p.since = elapsed; for (const u of men(reg)) u.morale = Math.max(u.morale ?? 0, 100); if (p.w || !open) root.__FORT_STORM_V1__?.begin(reg, at(0, p.w || 0), siege); };
     const now = new Set();
     ordnance.forEach((reg, i) => {
       const gun = gunOf(reg); now.add(reg.id);
@@ -175,14 +177,22 @@
     // Everyone keeps his place in the line and his turn at the breach.
     const turnOf = r => part(r)?.turn ?? 1e6 + depth(centroid(men(r)));
     here.sort((a, b) => turnOf(a) - turnOf(b));
+    // While the others press through the breach, the last regiment tries the wall beside it.
+    if (siege.phase === 'breach' && siege.beside === undefined && root.__FORT_STORM_V1__) {
+      const last = here.filter(r => ['wait', 'queue'].includes(part(r)?.stage)); siege.beside = null;
+      if (last.length >= root.__FORT_STORM_V1__.config.regiments) { const w = root.__FORT_STORM_V1__.beside(siege); if (w) { siege.beside = w; Object.assign(part(last.at(-1)), { stage: 'flank', w, order: null }); } }
+    }
     here.forEach(reg => {
       const c = centroid(men(reg)), inside = part(reg)?.stage === 'inside';
       if (part(reg)?.stage !== 'storm' && !inside && sortie(c, enemies, walls)) return;      // not in `now`: handed back
       now.add(reg.id);
       if (!part(reg)) siege.parts.set(reg.id, { stage: 'wait', order: null, turn: siege.turns++ });
       const p = part(reg);
+      if (p.stage === 'flank') {
+        const place = at(cfg.muster, p.w); if (dist(c, place) < 60 && siege.parts.size) go(reg, p); else { send(reg, place, 'column', siege.inward); return; }
+      }
       if (p.stage === 'storm') {
-        if (depth(c) < -35 || elapsed - p.since > cfg.stormSeconds) { p.stage = 'inside'; stats.stormed++; } else { if (depth(c) > 20) clear = false; send(reg, at(-cfg.inside), 'column', siege.inward); return; }
+        if (depth(c) < -35 || elapsed - p.since > cfg.stormSeconds) { p.stage = 'inside'; stats.stormed++; } else { if (depth(c) > 20 && !p.w) clear = false; send(reg, at(-cfg.inside, p.w || 0), 'column', siege.inward); return; }
       }
       if (p.stage === 'inside') {
         // Deploy against whoever is nearest without climbing back over the wall.
@@ -193,7 +203,7 @@
       // Either side of the lane the guns need.
       if (!going) { p.stage = 'wait'; send(reg, at(cfg.wait + (p.turn >> 1) * 120, p.turn % 2 ? cfg.lane : -cfg.lane), 'line', siege.inward); return; }
       p.stage = 'queue'; const place = at(cfg.muster + queue * 120); queue++;
-      if (queue === 1 && clear && dist(c, place) < 60) { p.stage = 'storm'; p.since = elapsed; clear = false; for (const u of men(reg)) u.morale = Math.max(u.morale ?? 0, 100); send(reg, at(-cfg.inside), 'column', siege.inward); }
+      if (queue === 1 && clear && dist(c, place) < 60) { clear = false; go(reg, p); send(reg, at(-cfg.inside), 'column', siege.inward); }
       else send(reg, place, 'column', siege.inward);
     });
     for (const id of [...siege.parts.keys()]) if (!now.has(id)) { siege.parts.delete(id); const r = getRegiment(id); if (r) delete r.aiOrderDisciplineV1322; }

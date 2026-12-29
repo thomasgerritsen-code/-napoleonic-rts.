@@ -75,14 +75,14 @@
   const axis = d => at(d, 0, -d.outer * MID);      // the middle of the wall it was dug before
   function refresh() {
     const works = F.works(); let k = '';
-    for (const s of works) if (s.type === 'fieldditch' || lined(s)) k += s.id + s.side[0] + (s.ruin ? 'r' : s.complete ? 'c' : 'b');
+    for (const s of works) if (s.type === 'fieldditch' || lined(s)) k += s.id + s.side[0] + (s.ruin ? 'r' : s.complete ? 'c' : 'b') + (s.fascines ? 'f' : '');
     if (k === key) return; key = k; bends.clear();
     list = ditches(); cells.clear(); bridgeList = [];
     const byId = new Map(works.map(s => [s.id, s]));
     for (const d of list) {
       // A gate or embrasure took the place of the wall it was dug before.
       if (!byId.has(d.front)) { const m = axis(d), s = works.find(q => lined(q) && F.distanceTo(q, m.x, m.y) < 12); if (s) d.front = s.id; }
-      const wall = byId.get(d.front); d.filled = !!wall?.ruin;
+      const wall = byId.get(d.front); d.filled = !!wall?.ruin || !!d.fascines;
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = Math.floor(d.x / CELL + i) + ':' + Math.floor(d.y / CELL + j); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(d); }
     }
     for (const g of works) if (g.type === 'fieldgate') {
