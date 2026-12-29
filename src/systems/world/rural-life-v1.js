@@ -1,0 +1,167 @@
+'use strict';
+// Life on the land (open map, iso view): flocks and herds on the pastures with
+// their herdsmen, hay and harvest folk on the fields, and what goes with them:
+// a sheepfold, a trough, a hay cart, stooks, a scarecrow, crosses by the road.
+// Drawing only. It runs on the clock of the view, not in the simulation: nobody
+// can command, shoot at or bump into them, and a battle goes the same with or
+// without. They do look out for themselves: cattle drift away from troops, and
+// the people run home at the sight of them and come back when it is quiet.
+(function installRuralLife(root) {
+  const land = root.__PASTURES__;
+  if (root.__RURAL_LIFE_V1__ || !land || !root.NRTS_CONFIG?.wildlife) return;
+  const SHY = 110, FIRE = 260, CALM = 45, LOOK = 0.5;            // px at which troops and gunfire scare; s until they come back
+  const WALK = { cow: 9, sheep: 11, man: 24 }, HURRY = { cow: 34, sheep: 44, man: 62 };
+  const groups = [], items = [], stats = { frights: 0 };
+  let last = 0, lookAt = 0, built = false, seed = 1809;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const beast = a => a.kind.startsWith('cow') ? 'cow' : a.kind.startsWith('sheep') ? 'sheep' : 'man';
+
+  function place(g) {
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * g.r;
+    return { x: g.x + Math.cos(a) * d, y: g.y + Math.sin(a) * d };
+  }
+  function add(g, kind, p, extra) {
+    const a = { id: groups.length * 40 + g.animals.length, kind, x: p.x, y: p.y, hx: p.x, hy: p.y, tx: p.x, ty: p.y,
+      facing: rnd() * Math.PI * 2, state: 'graze', until: rnd() * 9, away: false, ...extra };
+    g.animals.push(a); return a;
+  }
+  // The nearest house door: where the people of a field or flock run to.
+  function home(x, y) {
+    const houses = (root.VILLAGE_SCENERY_V4 || root.__VILLAGE_SCENERY_V4_DATA__ || []).flatMap(v => v.houses || []);
+    let best = null, bd = Infinity;
+    for (const h of houses) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+    return best && { x: best.x, y: best.y + (best.h || 30) * 0.8 };
+  }
+  function build() {
+    built = true; groups.length = items.length = 0; seed = 1809;
+    land.pastures.forEach(([x, y, r], n) => {
+      const sheep = n % 2 === 0, g = { kind: sheep ? 'flock' : 'herd', x, y, r: Math.min(r * 0.72, sheep ? 105 : 130), animals: [], home: home(x, y), scared: -1e9 };
+      const count = sheep ? 9 + Math.floor(rnd() * 5) : 4 + Math.floor(rnd() * 3), c = place({ x, y, r: g.r * 0.35 });
+      for (let i = 0; i < count; i++) {
+        const spread = sheep ? 62 : 85;
+        add(g, sheep ? (rnd() < 0.12 ? 'sheep2' : 'sheep') : (rnd() < 0.38 ? 'cow2' : 'cow'), place({ ...c, r: spread }));
+      }
+      // The flock moves on round its middle; the herdsman stands a little off.
+      g.cx = c.x; g.cy = c.y; g.moveAt = 20 + rnd() * 30;
+      if (sheep || n % 4 === 1) add(g, 'shepherd', { x: c.x + 58, y: c.y + 26 }, { state: 'idle' });
+      if (r > 150) items.push(sheep ? { prop: 'sheepfold', x: x - r * 0.45, y: y - r * 0.55, scale: 1.25 } : { prop: 'trough', x: x + r * 0.35, y: y - r * 0.5, scale: 1.45 });
+      groups.push(g);
+    });
+    for (const [x, y] of land.crosses) items.push({ prop: 'wayside_cross', x, y, scale: 1.35 });
+    const F = root.__FIELD_SITES_V1__;
+    if (F) {
+      let gangs = 0;
+      F.sites.forEach((s, n) => {
+        const at = (u, share) => { const [a, b] = F.across(s, u); return F.point(s, u, a + (b - a) * share); };
+        // Reaped strips carry their stooks; the odd young field its scarecrow.
+        if (s.crop === 's' && n % 2 === 0) for (const u of [-0.55, 0, 0.55]) items.push({ prop: 'stooks', ...at(u * s.half, 0.3 + (n % 5) * 0.1), scale: 1.15, site: s });
+        if (s.crop === 'y' && n % 3 === 0) items.push({ prop: 'scarecrow', ...at(0, 0.5), scale: 1.5, site: s });
+        if (gangs >= 9 || n % 7 !== 3 || s.crop === 'y') return;
+        gangs++;
+        const g = { kind: 'gang', site: s, x: s.x, y: s.y, r: s.half * 0.8, animals: [], home: home(s.x, s.y), scared: -1e9, u: -0.7 * s.half, moveAt: 25 };
+        const size = 3 + (n % 2);
+        for (let i = 0; i < size; i++) add(g, i % 3 === 1 ? 'reaper' : 'woman', at(g.u, (i + 0.7) / (size + 0.4)), { row: (i + 0.7) / (size + 0.4), state: 'farm' });
+        g.at = at; items.push({ prop: 'haycart', ...at(0.3 * s.half, 0.82), scale: 1.5, site: s });
+        groups.push(g);
+      });
+    }
+  }
+
+  // ---- what frightens them ----
+  // Only by troops the player sees himself: a flock that runs must not give a hidden enemy away.
+  const known = u => u.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(u);
+  function danger(g) {
+    const reach = SHY + g.r * 0.6, fire = FIRE + g.r * 0.6;
+    if (typeof units !== 'undefined') for (const u of units) {
+      if (u.dead || u.type === 'worker') continue;
+      const dx = u.x - g.x; if (dx > reach || dx < -reach) continue;
+      if (Math.hypot(dx, u.y - g.y) < reach && known(u)) return u;
+    }
+    if (typeof projectiles !== 'undefined') for (const p of projectiles) if (Math.hypot(p.x - g.x, p.y - g.y) < fire && known({ side: 'wild', x: p.x, y: p.y })) return p;
+    return null;
+  }
+  const go = (a, x, y, hurry) => { a.tx = x; a.ty = y; a.state = 'walk'; a.hurry = hurry; };
+  function fright(g, from) {
+    const first = g.scared + CALM < last; g.scared = last;
+    if (!first) return;
+    stats.frights++;
+    const way = Math.atan2(g.y - from.y, g.x - from.x);
+    for (const a of g.animals) {
+      if (beast(a) === 'man') { a.away = false; if (g.home) go(a, g.home.x, g.home.y, true); continue; }
+      // To the far side of their own pasture: they do not leave it for the crops.
+      const to = place({ x: g.x + Math.cos(way) * g.r * 0.7, y: g.y + Math.sin(way) * g.r * 0.7, r: g.r * 0.35 });
+      go(a, to.x, to.y, true);
+    }
+  }
+  function settle(g) {
+    // Quiet again: the people come back to where they were.
+    for (const a of g.animals) if (beast(a) === 'man' && Math.hypot(a.x - a.hx, a.y - a.hy) > 4 && (a.away || a.state !== 'walk')) { a.away = false; go(a, a.hx, a.hy, false); }
+  }
+  function moveOn(g) {
+    if (g.kind === 'gang') {
+      // On along the field, and back again from the other end.
+      g.dir = g.u > 0.7 * g.site.half ? -1 : g.u < -0.7 * g.site.half ? 1 : g.dir || 1;
+      g.u += g.dir * 16; g.moveAt = last + 14 + rnd() * 10;
+      for (const a of g.animals) { const p = g.at(g.u, a.row); a.hx = p.x + (rnd() - 0.5) * 10; a.hy = p.y; go(a, a.hx, a.hy, false); }
+      return;
+    }
+    const c = place({ x: g.x, y: g.y, r: g.r * 0.45 }), dx = c.x - g.cx, dy = c.y - g.cy; g.cx = c.x; g.cy = c.y; g.moveAt = last + 45 + rnd() * 50;
+    for (const a of g.animals) {
+      a.hx = Math.max(g.x - g.r, Math.min(g.x + g.r, a.hx + dx)); a.hy = Math.max(g.y - g.r, Math.min(g.y + g.r, a.hy + dy));
+      a.until = last + rnd() * 6; a.follow = true;          // one after another, not in step
+    }
+  }
+  function rest(a) {
+    if (a.follow) { a.follow = false; go(a, a.hx, a.hy, false); return; }
+    const man = beast(a) === 'man', r = rnd();
+    if (man) { a.state = a.row === undefined || r < 0.15 ? 'idle' : 'farm'; a.until = last + 4 + rnd() * 9; return; }
+    if (r < 0.62) a.state = 'graze'; else if (r < 0.82) a.state = 'idle';
+    else { const d = beast(a) === 'cow' ? 26 : 15; go(a, a.hx + (rnd() - 0.5) * d * 2, a.hy + (rnd() - 0.5) * d * 2, false); return; }
+    a.until = last + 5 + rnd() * 10;
+  }
+  function step(a, dt) {
+    const kind = beast(a), dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), s = (a.hurry ? HURRY : WALK)[kind] * dt;
+    if (d > 0.5) a.facing = Math.atan2(dy, dx);
+    if (d > s) { a.x += dx / d * s; a.y += dy / d * s; return; }
+    a.x = a.tx; a.y = a.ty; a.state = kind === 'man' && a.row !== undefined ? 'farm' : kind === 'man' ? 'idle' : 'graze'; a.until = last + 3 + rnd() * 7;
+    if (kind === 'man' && a.hurry) a.away = true;               // indoors
+    else if (kind !== 'man') { a.hx = a.tx; a.hy = a.ty; }
+    a.hurry = false;
+  }
+  // Called by the view with the clock of the battle; standing still when that does.
+  function update(now) {
+    if (!built) { build(); last = now; }
+    if (now < last - 1) { build(); last = now; }                 // a new battle
+    const dt = Math.min(0.1, Math.max(0, now - last)); last = now; if (!dt) return;
+    const look = now >= lookAt; if (look) lookAt = now + LOOK;
+    const night = (root.__DAY_NIGHT_V1__?.state?.()?.night || 0) > 0.6;
+    for (const g of groups) {
+      if (look) {
+        const from = danger(g); if (from) fright(g, from);
+        const quiet = last - g.scared > CALM && !night;
+        if (quiet && !g.quiet) settle(g);
+        if (night && g.quiet && g.home) for (const a of g.animals) if (beast(a) === 'man') go(a, g.home.x, g.home.y, true);
+        g.quiet = quiet;
+      }
+      if (g.quiet && now >= g.moveAt) moveOn(g);
+      for (const a of g.animals) {
+        if (a.away) continue;
+        if (a.state === 'walk') step(a, dt); else if (now >= a.until) rest(a);
+      }
+    }
+  }
+  // A field somebody works or built on is no longer theirs; it shows what is there.
+  const taken = s => !!s && !root.__FIELD_SITES_V1__.free(s);
+  // [state, frame] of the sheet for one of them.
+  function frame(a, now) {
+    const man = beast(a) === 'man', state = a.state === 'walk' ? (man ? 'march' : 'walk') : a.state;
+    const n = state === 'march' || state === 'walk' ? 6 : state === 'farm' ? 4 : 2;
+    const rate = state === 'march' ? (a.hurry ? 0.08 : 0.15) : state === 'walk' ? (a.hurry ? 0.09 : 0.19) : state === 'farm' ? 0.34 : 1.3;
+    return [state, Math.floor(now / rate + a.id * 2.7) % n];
+  }
+  // [atlas, sheet kind] a kind is drawn from; the reaper is the hoeing peasant's, which the view always has.
+  const SHEET = { cow: ['wcw', 'cow'], cow2: ['wcd', 'cow2'], sheep: ['wsh', 'sheep'], sheep2: ['wsd', 'sheep2'], shepherd: ['frs', 'shepherd'], woman: ['frf', 'woman'], reaper: ['frw'] };
+  const sheet = (kind, light) => SHEET[light ? kind.replace('2', '') : kind];
+  root.__RURAL_LIFE_V1__ = Object.freeze({ version: '1.0', groups: () => groups, items: () => { if (!built) build(); return items; }, update, frame, taken, sheet,
+    stats: () => ({ ...stats, groups: groups.length, animals: groups.reduce((n, g) => n + g.animals.length, 0), items: items.length }) });
+})(window);

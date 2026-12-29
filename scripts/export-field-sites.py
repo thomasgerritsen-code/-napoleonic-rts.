@@ -63,8 +63,65 @@ def greenery(land, wm, hm):
     print(len(out), "trees and shrubs")
 
 
+def pastures(land, wm, hm, data):
+    """Open grass wide enough for a flock ([x, y, radius]) and spots for crosses by the road, for rural-life-v1.js."""
+    q = max(1, round(land["res"] / 2))                  # every half metre will do
+    cut = lambda a: a[::q, ::q]
+    res, wood, road, river, town = land["res"] / q, cut(land["wood"]), cut(land["road"]), cut(land["river"]), cut(land["town"])
+    farmed, thicket = cut(land["farmed"]) > 0.2, cut(land["nature"]["thicket"]) > 0.35
+    h, w = road.shape
+    X, Y = np.arange(w)[None, :] / res + land["x0"], np.arange(h)[:, None] / res + land["y0"]
+    border = np.minimum(np.minimum(X - 6, wm - 6 - X), np.minimum(Y - 6, hm - 6 - Y))
+    open_ = ~farmed & ~thicket & (wood < -3) & (road > 1.5) & (river > 6) & (town > 8) & (border > 0)
+    # How many metres of open grass lie round every spot: peel it off ring by ring.
+    room, left = np.zeros(road.shape, np.float32), open_.copy()
+    for n in range(1, 40):
+        room[left] = n / res
+        near = left[1:-1, 1:-1] & left[:-2, 1:-1] & left[2:, 1:-1] & left[1:-1, :-2] & left[1:-1, 2:]
+        if n % 2:                                       # every other ring the corners too: close to round
+            near &= left[:-2, :-2] & left[:-2, 2:] & left[2:, :-2] & left[2:, 2:]
+        left = np.zeros_like(left)
+        left[1:-1, 1:-1] = near
+        if not left.any():
+            break
+    # The best of every part of the map, so there is life wherever one looks.
+    found, score = [], room.copy()
+    for part in range(18):
+        x0, y0 = part % 6 * wm / 6, part // 6 * hm / 3
+        here = np.where((X >= x0) & (X < x0 + wm / 6) & (Y >= y0) & (Y < y0 + hm / 3), score, 0)
+        i, j = np.unravel_index(np.argmax(here), here.shape)
+        if here[i, j] < 3.5:
+            continue
+        x, y = X[0, j], Y[i, 0]
+        found.append([round(float(x) * PPM), round(float(y) * PPM), round(float(min(room[i, j], 9)) * PPM)])
+        score[np.hypot(X - x, Y - y) < 30] = 0
+    crosses = []
+    for r in sorted(data["roads"], key=lambda r: -len(r["points"])):
+        pts = np.array(r["points"], float) / PPM
+        for k in range(3, len(pts) - 3, 4):
+            (ax, ay), (bx, by) = pts[k - 1], pts[k + 1]
+            dx, dy = (bx - ax), (by - ay)
+            n = np.hypot(dx, dy) or 1
+            off = r["width"] / PPM / 2 + 0.9
+            for s in (-1, 1):
+                x, y = pts[k][0] - dy / n * off * s, pts[k][1] + dx / n * off * s
+                i, j = int((y - land["y0"]) * res), int((x - land["x0"]) * res)
+                if not (0 <= i < h and 0 <= j < w) or thicket[i, j] or road[i, j] < 0.5 or river[i, j] < 7 or town[i, j] < 5 or wood[i, j] > -2:
+                    continue
+                if border[i, j] < 2 or any(np.hypot(x - a, y - b) < 48 for a, b in crosses):
+                    continue
+                crosses.append((x, y))
+                break
+    crosses = [[round(x * PPM), round(y * PPM)] for x, y in crosses[:12]]
+    path = HERE.parent / "src/systems/world/pasture-data.js"
+    path.write_text("'use strict';\n// Made by scripts/export-field-sites.py: open grass for flocks and herds [x, y, radius], and places for crosses by the road.\n"
+                    f"window.__PASTURES__ = {json.dumps({'pastures': found, 'crosses': crosses}, separators=(',', ':'))};\n")
+    print(len(found), "pastures,", len(crosses), "crosses")
+
+
 def main() -> int:
     land, wm, hm = ground()
+    pastures(land, wm, hm, json.loads((HERE.parent / "graphics-lab/assets/iso/game/gamemap.json").read_text()))
     greenery(land, wm, hm)
     ids, res, out = land["field"], land["res"], []
     order = np.argsort(ids, axis=None, kind="stable")

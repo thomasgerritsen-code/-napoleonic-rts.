@@ -73,10 +73,12 @@ def frame_names(prefix: str, states) -> list[tuple[str, str, int, int]]:
     return out
 
 
-ROLES = {"officer": "o", "drummer": "d", "ensign": "e", "worker": "w"}
+ROLES = {"officer": "o", "drummer": "d", "ensign": "e", "worker": "w", "shepherd": "s", "woman": "f"}
+COUNTRY = ("shepherd", "woman")      # country folk: one sheet, no side
 ROLE_STATES = [("idle", 2), ("march", 6), ("command", 2)]
 # The peasant (iso view of the game) walks and works instead of giving commands.
-ROLE_STATES_BY = {"worker": [("idle", 2), ("march", 6), ("work", 4), ("farm", 4), ("mine", 4), ("build", 4)]}
+ROLE_STATES_BY = {"worker": [("idle", 2), ("march", 6), ("work", 4), ("farm", 4), ("mine", 4), ("build", 4)],
+                  "shepherd": [("idle", 2), ("march", 6)], "woman": [("idle", 2), ("march", 6), ("farm", 4)]}
 ROLE_CELL = (176, 160)
 ROLE_PIVOT = {"x": 88, "y": 140}
 CAV_CELL, CAV_PIVOT = (224, 192), {"x": 112, "y": 152}
@@ -109,6 +111,9 @@ ARTILLERY = {
 DEER_STATES = [("idle", 2), ("graze", 2), ("walk", 6), ("run", 6)]
 WILDLIFE = {"stag": ("stag", "wds", DEER_STATES, (176, 176), ROLE_PIVOT),
             "hind": ("hind", "wdh", DEER_STATES, (176, 176), ROLE_PIVOT),
+            **{kind: (kind, prefix, [("idle", 2), ("graze", 2), ("walk", 6)], cell, pivot) for kind, prefix, cell, pivot in (
+                ("cow", "wcw", (176, 144), {"x": 88, "y": 92}), ("cow2", "wcd", (176, 144), {"x": 88, "y": 92}),
+                ("sheep", "wsh", (112, 88), {"x": 56, "y": 56}), ("sheep2", "wsd", (112, 88), {"x": 56, "y": 56}))},
             "rabbit": ("rabbit", "wrb", [("idle", 2), ("graze", 2), ("hop", 4)], (64, 48), {"x": 32, "y": 40})}
 
 
@@ -240,7 +245,7 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
     try:
         jobs = [(side, kind) for side in SIDES for kind in SHEETS]
-        jobs += [(side, role) for side in ("france", "britain") for role in ROLES]
+        jobs += [(side, role) for side in ("france", "britain") for role in ROLES if side == "france" or role not in COUNTRY]
         jobs += [(side, kind) for side in ("france", "britain") for kind in ARTILLERY]
         jobs += [(side, kind) for side in CAV_SIDES for kind in CAVALRY 
                  if kind == ("loose" if side in LOOSE_SIDES else "thrown" if side in THROWN_SIDES else kind)

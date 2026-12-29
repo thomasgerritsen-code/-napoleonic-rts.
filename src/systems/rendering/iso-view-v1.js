@@ -27,7 +27,7 @@
   const HD = params.has('hd');
   const MOBILE_RENDER = global.__MOBILE_RENDER_BUDGET_V1__?.state?.()?.mobile ??
     (matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) <= 700);
-  // Lichte modus (foundation/light-mode.js): fewer sheets loaded, no wildlife,
+  // Lichte modus (foundation/light-mode.js): fewer sheets loaded, no wild animals,
   // chimney smoke, rain or snow particles or wet tracks drawn, less smoke and
   // fewer fallen kept. The simulation is the same.
   const LIGHT = !!global.__LIGHT_MODE__?.on;
@@ -1466,6 +1466,36 @@
     }
     st().wildlife = n;
   }
+  // Flocks, herds and the folk on the fields (rural-life-v1).
+  // A sheet is fetched when one of its kind first comes into view; in light mode one coat of cow and sheep does.
+  const ruralAsked = new Set();
+  function ruralSheet(L, a) {
+    const [key, kind] = L.sheet(a.kind, LIGHT), atlas = view.atlases[key];
+    if (!atlas && kind && assetState.ready && !ruralAsked.has(key)) {
+      ruralAsked.add(key); load(key, [kind]).catch(error => console.warn('iso: blad', key, error));
+    }
+    return atlas;
+  }
+  function ruralDrawables(list, t, k) {
+    const L = global.__RURAL_LIFE_V1__; if (!L) return;
+    L.update(elapsed); let n = 0;
+    for (const g of L.groups()) {
+      const X0 = sx(g.x), Y0 = gy(g.x, g.y), far = (g.r + 160) * z();
+      if (!g.home || !g.animals.some(a => a.hurry)) { if (X0 < -far || X0 > innerWidth + far || Y0 < -far || Y0 > innerHeight + far) continue; }
+      if (L.taken(g.site)) continue;
+      for (const a of g.animals) {
+        if (a.away) continue;
+        const X = sx(a.x), Y = gy(a.x, a.y);
+        if (X < -80 || X > innerWidth + 80 || Y < -40 || Y > innerHeight + 90) continue;
+        // Part of the land: shown wherever it has been explored.
+        if (typeof isExploredV06 === 'function' && !isExploredV06(a.x, a.y)) continue;
+        const atlas = ruralSheet(L, a); if (!atlas) continue;
+        const [state, f] = L.frame(a, elapsed);
+        list.push({ gpu: true, y: a.y, draw: () => drawSprite(atlas, state + '_' + DIRS[dirOf(a.facing)], f, X, Y, k) }); n++;
+      }
+    }
+    st().rural = n;
+  }
   // Horses without their riders (battle-remains-v1).
   function looseHorseDrawables(list, t, k) {
     const R = global.__BATTLE_REMAINS_V1__; if (!R) return;
@@ -2902,6 +2932,7 @@
     }
     st.corpses = view.corpses.length;
     medicsDrawables(list, t, k); supplyDrawables(list, t, k);
+    ruralDrawables(list, t, k);
     if (!LIGHT) { wildlifeDrawables(list, t, k); looseHorseDrawables(list, t, k); }
     for (const f of fields) list.push(...global.__FIELD_ART_V1__.parts(f, artView(), drawScenery));
     view.stats.fields = fields.length; view.stats.props += fields.length;
@@ -2916,10 +2947,10 @@
       for (const f of forts) list.push(...global.__FORTRESS_ART_V1__.parts(f, artView(), drawScenery, global.__FORTRESS_V1__.gate, innerWidth, innerHeight, yardHouse));
     }
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
-    if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing();
+    if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing().concat(global.__RURAL_LIFE_V1__?.items() || []);
     const own = global.__FORT_RING_V1__, ringed = own && global.__FIELDWORKS_V1__.works().length && own.lines().some(own.yard);
     const cleared = forts.length || ringed ? (x, y) => forts.length && global.__FORTRESS_V1__.covers(x, y) || ringed && own.covers(x, y) : null;
-    for (const it of view.dressing || []) { const d = cleared?.(it.x, it.y) ? null : dressingDrawable(it); if (d) list.push(d); }
+    for (const it of view.dressing || []) { const d = cleared?.(it.x, it.y) || it.site && global.__RURAL_LIFE_V1__.taken(it.site) ? null : dressingDrawable(it); if (d) list.push(d); }
     if (view.props.oak && !view.woodTrees) view.woodTrees = buildWoodTrees();
     linkWoodTrees();
     for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y) || tr.strip && builtOver(tr)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }

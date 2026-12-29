@@ -447,6 +447,12 @@ eigen commandant (verzamelen → opmars → aanval → flank) en voegt toe:
   evenveel opbrengt.
   De Britten nemen de dichtstbijzijnde vrije akker. De pluimen komen uit Blender
   (`scripts/render-iso-field.py`); het graan wordt alleen opnieuw getekend als het verandert.
+- **Leven op het land** (`rural-life-v1.js`, alleen beeld): kuddes schapen en koeien op open gras met een herder,
+  hooi- en oogstvolk op de akkers, en wat daarbij hoort: schaapskooi, drinkbak, hooiwagen, schoven, vogelverschrikker
+  en wegkruisen. De plekken staan in `pasture-data.js` (`scripts/export-field-sites.py`). Troepen en geweervuur jagen
+  het volk naar huis en het vee opzij; na 45 s rust en overdag komen ze terug. Een akker die je in gebruik neemt, is
+  niet meer van hen. Het loopt op de klok van het beeld en raakt de simulatie niet. Een plaat laadt pas als zo'n
+  dier of mens in beeld komt; de lichte modus gebruikt één kleur koe en schaap. Platen: `render-iso-wildlife.py --kind cow|cow2|sheep|sheep2` en `render-iso-roles.py --role shepherd|woman`.
 
 ## Rivier en bruggen
 

@@ -202,10 +202,20 @@
   }
   function sampleLoose(dt){for(const u of units){if(u.dead||u.routing||u.regimentId||u.task==='gather'||u.task==='return'||u.task==='build'){unitState.delete(u.id);continue;}if(global.__CHARGE_STUMBLE_V1__?.down(u)||global.__CAVALRY_CONTACT_V1__?.state(u)){unitState.delete(u.id);continue;}if(rescueLooseFromRiver(u))continue;const remaining=Math.hypot((u.targetX??u.x)-u.x,(u.targetY??u.y)-u.y);if(remaining<20){unitState.delete(u.id);continue;}let s=unitState.get(u.id);if(!s){s={x:u.x,y:u.y,clock:0,stillSeconds:0,lastRecovery:-Infinity};unitState.set(u.id,s);continue;}s.clock+=dt;if(s.clock<sampleSeconds)continue;const travel=Math.hypot(u.x-s.x,u.y-s.y),sampleDt=s.clock;s.clock=0;s.x=u.x;s.y=u.y;if(travel<Math.max(2,minTravel*.35))s.stillSeconds+=sampleDt;else s.stillSeconds=0;if(s.stillSeconds>=triggerSeconds&&elapsed-s.lastRecovery>=cooldown){nudgeLooseUnit(u);s.lastRecovery=elapsed;s.stillSeconds=0;s.x=u.x;s.y=u.y;}}}
   const previousMoveToward=moveToward;
+  // A loose man bound for the other bank goes by a bridge: what counts is the way to its next
+  // point. A house beyond the river in the straight line to his goal made him seek a way round
+  // it from the near bank, forget the bridge, turn back and start over, for good.
+  function crossingLeg(u,goal){
+    if(u.regimentId||typeof looseCrossingTargetV067!=='function')return null;
+    if(!u.navigationBridgeV2&&bankSideV067(u.x,u.y)*bankSideV067(goal.x,goal.y)>=0)return null;
+    const leg=looseCrossingTargetV067(u,goal.x,goal.y);return leg?.detour?leg:null;
+  }
   moveToward=function moveTowardWithLocalAvoidanceV2(u,tx,ty,dt,speed=TYPES[u.type].speed){
     if(!u||u.dead||!(dt>0))return previousMoveToward(u,tx,ty,dt,speed);
     const pad=Math.max(clearance,(TYPES[u.type]?.radius||0)+2),finalTarget=sanitizedTarget({x:tx,y:ty},pad);
     let state=u.localAvoidanceV2||null;
+    // On the way round a house on this bank the bridge is not asked for: that would start it afresh.
+    const way=(state?null:crossingLeg(u,finalTarget))||finalTarget;
     if(state){
       const changed=Math.hypot(finalTarget.x-state.finalX,finalTarget.y-state.finalY)>60;
       const directClear=!firstBlocker(u,finalTarget,null,pad+(avoidCfg.directResumeClearance??2));
@@ -219,7 +229,7 @@
       }
     }
     if(!state){
-      const route=localWaypoint(u,finalTarget,u);
+      const route=localWaypoint(u,way,u);
       if(route.waypoint){state={...route.waypoint,waypoints:route.waypoints,blockerId:route.blocker?.id||null,startedAt:elapsed,progressAt:elapsed,progressX:u.x,progressY:u.y,finalX:finalTarget.x,finalY:finalTarget.y};u.localAvoidanceV2=state;stats.localDetours++;}
     }
     const before={x:u.x,y:u.y};

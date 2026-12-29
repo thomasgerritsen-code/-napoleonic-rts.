@@ -4,7 +4,7 @@
 // The source is private simulation data; clients receive only visual projectiles.
 let combatDamageSource = null;
 function combatSourceFor(unit) {
-  return {side:unit.side, x:unit.x, y:unit.y, regimentId:unit.regimentId || null,
+  return {side:unit.side, type:unit.type, x:unit.x, y:unit.y, regimentId:unit.regimentId || null,
     damageFactor:window.__REGIMENT_EXPERIENCE__?.attackMultiplier(unit.regimentId) || 1};
 }
 function dealCombatDamage(source, victim, damage, shock = 8) {
