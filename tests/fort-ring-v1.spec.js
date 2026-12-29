@@ -39,6 +39,16 @@ test('a gate keeps the ring closed; a breach takes its earth along and mending b
   expect(r).toEqual({ gate: [1, 2], hit: [1, false], back: true }); expect(errors).toEqual([]);
 });
 
+test('a regiment sent to one wall of a closed fort stands on that wall, not round the corner', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    for (let i = 0; i < 4; i++) lay(i); finish(); const m = []; for (let i = 0; i < 24; i++) m.push(createUnit('france', 'infantry', X - 40 + i % 12 * 12, Y + (i / 12 | 0) * 14)); m.push(createUnit('france', 'officer', X, Y + 40), createUnit('france', 'drummer', X + 14, Y + 40));
+    const reg = createRegiment('france', m); selectedUnits.clear(); m.forEach(u => selectedUnits.add(u)); issueMove(X + 126, Y); tick(18);
+    return { post: reg.fortPost?.kind, east: m.slice(0, 24).filter(u => u.x > X + 100 && __FORT_POSTS_V1__.deckAt(u.x, u.y)).length };
+  });
+  expect(r).toEqual({ post: 'walk', east: 24 }); expect(errors).toEqual([]);
+});
+
 test('stakes close a ring without earth; stone brings it', async ({ page }) => {
   const errors = await open(page);
   const r = await page.evaluate(() => {
