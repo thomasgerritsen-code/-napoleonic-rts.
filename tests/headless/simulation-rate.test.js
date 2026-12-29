@@ -11,6 +11,7 @@ test('singleplayer runs at 30 steps a second, multiplayer and the server at 60',
  for(const [search,hz] of [['?view=iso&mode=singleplayer',30],['?view=iso&mode=singleplayer&lab=1',30],
   ['?view=iso&mode=multiplayer',60],['?view=iso&test=net&gpu=off',60],['?view=iso&mode=singleplayer&simhz=60',60],['',60]]){
   const sim=rate(search);assert.equal(sim.fixedHz,hz,search);assert.equal(sim.fixedDt,1/hz,search);
-  assert.equal(sim.maxFrameDt,.05);
+  // Singleplayer catches up after a slow frame, and takes 20 longer steps when a battle is too dear for 30.
+  assert.equal(sim.maxFrameDt,hz===30?.08:.05,search);assert.equal(sim.easedDt,hz===30?1/20:0,search);
  }
 });

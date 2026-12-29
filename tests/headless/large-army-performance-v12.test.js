@@ -21,7 +21,7 @@ test('large-army combat targeting uses spatial cells instead of a full unit scan
   const source = read('src/systems/performance/large-army-v1.js');
   assert.match(source, /const CELL = 160/);
   assert.match(source, /nearestEnemyEntitySpatial/);
-  assert.match(source, /grid\?\.get/);
+  assert.match(source, /grid\.get\(cx \* 4096 \+ cy\)/);
   assert.match(source, /prepareFrameIndexes/);
   assert.doesNotMatch(source, /for \(const other of units\)/);
 });
