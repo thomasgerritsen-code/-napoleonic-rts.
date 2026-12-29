@@ -92,8 +92,8 @@
   // so what you need is in view instead of somewhere along one long row.
   const media = q => root.matchMedia ? root.matchMedia(q) : { matches: false };
   const desk = media('(pointer:fine) and (min-width:861px) and (min-height:481px)'), phone = media('(pointer:coarse),(max-width:860px)');
-  const TABS = [['leger', 'Bevelen'], ['bouwen', 'Gebouwen'], ['forten', 'Forten'], ['vesting', 'Muren'], ['werk', 'Werk'], ['opleiden', 'Opleiden'], ['aanvullen', 'Regiment']];
-  const SETS = { boer: ['bouwen', 'forten', 'vesting', 'werk'], gemengd: ['leger', 'bouwen', 'forten', 'vesting', 'werk'], gebouw: ['opleiden', 'aanvullen'] };
+  const TABS = [['leger', 'Bevelen'], ['bouwen', 'Gebouwen'], ['forten', 'Forten'], ['vesting', 'Muren'], ['werk', 'Werk'], ['aanvullen', 'Regiment'], ['opleiden', 'Losse mannen']];
+  const SETS = { boer: ['bouwen', 'forten', 'vesting', 'werk'], gemengd: ['leger', 'bouwen', 'forten', 'vesting', 'werk'], gebouw: ['aanvullen', 'opleiden'] };
   const FORT = /^(build-(field\w+|palisade|forttower|tower|bastion)|fort-strengthen|fieldwork-repair)$/;
   const WHOLE = /^build-(fort|starfort|fortress|redoubt|fleche)$/;                 // laid out in one go
   const FILL = /^(train-regiment.*|quick-regiment-barracks|quick-cavalry-stable|train-missing|train-cavalry-missing|auto-regiment|set-rally)$/;
@@ -104,7 +104,7 @@
     if (g === 'productie') return FILL.test(a) ? 'aanvullen' : 'opleiden';
     return g === 'bouwen' || g === 'werk' ? g : g === 'overig' ? '' : 'leger';
   }
-  const picked = { boer: 'bouwen', gemengd: 'leger', gebouw: 'opleiden' };
+  const picked = { boer: 'bouwen', gemengd: 'leger', gebouw: 'aanvullen' };
   let set = 'boer';
   const tabs = document.createElement('div'); tabs.className = 'menu-tabs'; tabs.setAttribute('role', 'tablist'); tabs.style.order = '-2';
   for (const [id, label] of TABS) {
