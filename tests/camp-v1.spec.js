@@ -35,6 +35,7 @@ test('the enemy takes an unguarded cart; the camp is dug in with one button', as
   const errors = await open(page);
   const r = await page.evaluate(() => {
     economies.france.food = 1000; economies.france.wood = 1000;
+    units.forEach(u => { if (u.side === 'britain' && u.type === 'worker') u.dead = true; });      // what they bring home is not counted here
     const camp = createBuilding('france', 'camp', spot.x, spot.y, true); run(1.2);
     const cart = __CAMP_V1__.carts()[0]; for (let i = 0; i < 600 && !cart.load; i++) run(.2); run(3);
     const had = economies.britain.food, thief = createUnit('britain', 'cavalry', cart.x + 15, cart.y); run(1.1); thief.dead = true;
