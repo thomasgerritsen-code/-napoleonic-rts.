@@ -31,7 +31,7 @@
   // chimney smoke, rain or snow particles or wet tracks drawn, less smoke and
   // fewer fallen kept. The simulation is the same.
   const LIGHT = !!global.__LIGHT_MODE__?.on;
-  const MARCH_STRIDE = 1.5, DIE_FRAME = 0.17, CORPSE_MAX = LIGHT ? 160 : 320, SMOKE_MAX = LIGHT ? 120 : 260, BLOOD_SPREAD = 6;
+  const MARCH_STRIDE = 1.5, DIE_FRAME = 0.17, CORPSE_MAX = LIGHT ? 160 : 320, SMOKE_MAX = LIGHT ? 130 : 300, BLOOD_SPREAD = 6;
   // Village houses in the game are about a third of real size next to its
   // soldiers; drawn at their footprint they would be shorter than a man. They are
   // drawn this much larger than the footprint (the footprint still decides where
@@ -1143,8 +1143,10 @@
     const reach = gun ? 2.4 : 1.1, height = gun ? 0.9 : 1.45, n = gun ? 6 : 1;
     for (let i = 0; i < n; i++) {
       const s = hash(u.id + i * 7, Math.floor(now * 10));
+      // One musket in three feeds the bank of smoke that hangs before a firing line; the rest is gone quickly.
+      const bank = !gun && u.regimentId && (u.id + Math.floor(now / 3)) % 3 === 0;
       view.smoke.push({ wx: u.x + Math.cos(a) * (reach + i * 0.6) * PPM, wy: u.y + Math.sin(a) * (reach + i * 0.6) * PPM,
-        h: height, born: now, facing:a, life: (gun ? 5 : 3) + s * 1.5, size: (gun ? 1.35 : 0.35) + s * (gun ? 1 : 0.25), seed: s, musket: !gun, flame: gun && !i });
+        h: height, born: now, facing:a, life: gun ? 5 + s * 1.5 : bank ? 8 + s * 5 : 2.2 + s * 1.3, size: gun ? 1.35 + s : bank ? .85 + s * .4 : .35 + s * .25, seed: s, musket: !gun, flame: gun && !i });
     }
     if (gun) view.gunFire.set(u.regimentId || u.id, now);
     if (view.smoke.length > SMOKE_MAX) view.smoke.splice(0, view.smoke.length - SMOKE_MAX);
@@ -1286,6 +1288,7 @@
       if (since < 0.42) return [dk, 'rfire_' + d2, Math.min(2, Math.floor(since / 0.14))];
       return [dk, 'rest_' + d2, Math.floor(now / 1.4 + hash(u.id, 2) * 2) % 2];
     }
+    if (u.routing && u.injuryLevel === 2 && hurtAtlas(p)) return [p + ':hurt', (hash(u.id, 31) < .6 ? 'limp_' : 'hop_') + d, step(1.1, 6)];
     if (u.routing) return [key, 'rout_' + d, step(1.6, 6)];
     if (m.moving) return [key, (u.chargeTimer > 0 ? 'charge_' : 'march_') + d, step(MARCH_STRIDE, 6)];
     if (u.attackMode === 'bayonet') return [key, 'aim_' + d, 1];
@@ -1375,6 +1378,13 @@
   // A wounded man lies as he fell, bleeding, with a small white mark so he is told
   // from the dead; the bearers carry him off between them on a canvas stretcher.
   // Drawn once and copied: a hand drawing for every wounded man would be a copy to the chip each.
+  // Wounded men on their way to the rear (wounded-ways-v1) have a sheet of their own; it comes with the first of them.
+  function hurtAtlas(p) {
+    const k = p + ':hurt'; if (view.atlases[k]) return view.atlases[k];
+    if (!wanted.has(k)) { wanted.add(k); loadSheet(p, 'hurt').then(part => { view.atlases[k] = indexAtlas([part]); }).catch(error => console.warn('iso: gewonden', p, error)); }
+    return null;
+  }
+  const HURT_STEP = { limp: 4.6, hop: 4, knees: 2.8, drag: 2 };   // px travelled per frame
   let woundStamp = null;
   function woundMark() {
     if (woundStamp) return woundStamp;
@@ -1395,10 +1405,12 @@
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
       lying++;
       list.push({ gpu: true, y: w.y - 0.5, area: [X - 60 * k0, Y - 60 * k0, X + 60 * k0, Y + 30 * k0], draw: () => {
-        bloodPool(X, Y, t - w.iso.t0, hash(w.id, 7));
-        drawSprite(view.atlases[w.iso.key], w.iso.anim, Math.min(3, Math.floor((t - w.iso.t0) / DIE_FRAME)), X, Y, k);
+        const hurt = w.up && hurtAtlas((w.u?.nativeSide || w.side) === 'france' ? 'fr' : 'br'), crept = w.crept || 0;
+        if (!hurt || crept < 14) bloodPool(X, Y, t - w.iso.t0, hash(w.id, 7));
+        if (hurt) drawSprite(hurt, w.way + '_' + DIRS[dirOf(w.facing || 0)], w.going ? Math.floor(crept / HURT_STEP[w.way] + hash(w.id, 9) * 6) % 6 : 0, X, Y, k);
+        else drawSprite(view.atlases[w.iso.key], w.iso.anim, Math.min(3, Math.floor((t - w.iso.t0) / DIE_FRAME)), X, Y, k);
         // Alive: a small white mark over him, slowly fading in and out.
-        const a = 0.55 + 0.35 * Math.sin(t * 2.4 + w.id), mr = Math.max(2.2, 3 * z()), my = Y - 0.7 * LIFT * PPM * z();
+        const a = 0.55 + 0.35 * Math.sin(t * 2.4 + w.id), mr = Math.max(2.2, 3 * z()), my = Y - (hurt && (w.way === 'limp' || w.way === 'hop') ? 2.05 : 0.7) * LIFT * PPM * z();
         const old = ctx.globalAlpha; ctx.globalAlpha = old * a; drawImage(woundMark(), X - mr, my - mr, mr * 2, mr * 2); ctx.globalAlpha = old;
       } });
     }

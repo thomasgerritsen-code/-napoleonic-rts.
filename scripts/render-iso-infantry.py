@@ -34,7 +34,8 @@ STATES = [("idle", 2), ("march", 6), ("aim", 2), ("fire", 3), ("reload", 4),
           ("kaim", 2), ("kfire", 3), ("misfire", 3), ("charge", 6), ("thrust", 3),
           ("rout", 6), ("crawl", 4), ("cheer", 2),
           ("look", 4), ("adjust", 4), ("lean", 2),
-          ("dig", 6), ("rest", 2), ("rfire", 3)]
+          ("dig", 6), ("rest", 2), ("rfire", 3),
+          ("limp", 6), ("hop", 6), ("knees", 6), ("drag", 6)]
 
 PALETTES = {
     "france": {
@@ -458,6 +459,49 @@ def pose_extra(rig: dict, state: str, frame: int, frames: int, direction: int = 
         # mid-stroke frames (reach 0) differ.
         head.rotation_euler = Euler((rad(-30), 0, rad(10 * math.cos(t * math.tau))))
         torso.rotation_euler.y += rad(6 * math.cos(t * math.tau))
+        return True
+    if state == "limp":
+        # Bent over the wound, one hand on it: a short dragging step with the bad leg.
+        s, c = math.sin(t * math.tau), math.cos(t * math.tau)
+        set_legs(rig, (9 * s - 6, -4), (-24 * s, -30 * max(0, c)), 0.93 - 0.05 * max(0, s))
+        hide_render_tree(musket, True)
+        set_arms(rig, (30 + 6 * s, 10, 22), (26, -30, 84))
+        torso.rotation_euler = Euler((rad(-26 - 7 * max(0, s)), rad(9 * max(0, s)), 0))
+        head.rotation_euler = Euler((rad(6 - 5 * s), rad(8), 0))
+        return True
+    if state == "hop":
+        # One leg off the ground, the musket planted ahead as a crutch, then a hop up to it.
+        up = max(0, math.sin(t * math.tau))
+        plant = math.cos(t * math.tau)
+        set_legs(rig, (22 + 8 * up, -88), (-10 * plant, -8 - 26 * (1 - up) * 0.5), 0.94 - 0.03 * (1 - up))
+        rig["fall"].location = (0, 0, 0.1 * up)
+        loc, rot = RAM
+        place(musket, ((loc[0], loc[1] + 0.08 + 0.06 * plant, loc[2] - 0.1 * up), (rot[0] + 19 - 3 * plant, rot[1], rot[2])))
+        set_arms(rig, (52 + 8 * plant, 14, 58), (70 + 8 * plant, -20, 30))
+        torso.rotation_euler = Euler((rad(-17 - 6 * plant), 0, 0))
+        head.rotation_euler = Euler((rad(8 + 6 * up), 0, 0))
+        return True
+    if state in ("knees", "drag"):
+        hide_render_tree(musket, True)
+        s, c = math.sin(t * math.tau), math.cos(t * math.tau)
+        h = rad(-45 * direction - 90)
+        # Centred on the feet pivot like the older crawl, clear of the bottom of the cell.
+        if state == "knees":
+            # On hands and knees, opposite hand and knee together, the head hanging.
+            rig["fall"].rotation_euler = Euler((rad(-80), 0, rad(3 * s)))
+            rig["fall"].location = (0.4 * math.sin(h), -0.95 + 0.4 * math.cos(h), 0.42)
+            set_legs(rig, (74 + 18 * s, -84), (74 - 18 * s, -84), 0.95)
+            set_arms(rig, (82 - 20 * s, 8, 6), (82 + 20 * s, -8, 6))
+            head.rotation_euler = Euler((rad(-16 + 5 * c), 0, rad(6 * s)))
+            return True
+        # Flat on his belly, both arms reach out and haul; the legs trail behind, useless.
+        pull = 0.5 - 0.5 * c  # 0 = arms stretched out, 1 = hauled up to the elbows
+        rig["fall"].rotation_euler = Euler((rad(-84), 0, rad(3 * s)))
+        rig["fall"].location = (0.6 * math.sin(h), -0.95 + 0.6 * math.cos(h), 0.14)
+        set_legs(rig, (2, -6 - 4 * pull), (-3, -3), 0.95)
+        set_arms(rig, (166 - 60 * pull, 14, 10 + 82 * pull), (160 - 60 * pull, -14, 14 + 82 * pull))
+        torso.rotation_euler = Euler((rad(-12 * pull), 0, 0))
+        head.rotation_euler = Euler((rad(-34 + 26 * (1 - pull)), 0, rad(8 * s)))
         return True
     if state == "cheer":
         place(musket, RAM)
