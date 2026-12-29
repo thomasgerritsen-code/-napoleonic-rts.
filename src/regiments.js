@@ -101,6 +101,26 @@
     if (combatMembers.length < 5) reg.destroyed = true;
   }
 
+  // Open map: a square two full ranks deep, officer and drummer inside; nobody shares a
+  // place, and there is a front rank to kneel. Null where the old square still holds.
+  function squareOffsets(infantry, officer, drummer) {
+    if (!window.NRTS_CONFIG?.troopPhysics || infantry.length < 24) return null;
+    const result = new Map(), wide = Math.ceil((infantry.length + 16) / 8), gap = 18;
+    const ring = (n, count, from) => {
+      const h = (n - 1) * gap / 2, all = 4 * (n - 1);
+      for (let i = 0; i < count; i++) {
+        const k = i * all / count, face = Math.floor(k / (n - 1)), t = -h + (k - face * (n - 1)) * gap;
+        const [ox, oy] = face === 0 ? [h, t] : face === 1 ? [-t, h] : face === 2 ? [-h, -t] : [t, -h];
+        result.set(infantry[from + i].id, { ox, oy });
+      }
+    };
+    const outer = Math.min(infantry.length, 4 * (wide - 1));
+    ring(wide, outer, 0); ring(wide - 2, infantry.length - outer, outer);
+    if (officer) result.set(officer.id, { ox: 0, oy: 0 });
+    if (drummer) result.set(drummer.id, { ox: -18, oy: 0 });
+    return result;
+  }
+
   function regimentRoleOffsets(reg, mode) {
     const members = regimentMembers(reg);
     if (reg.kind === 'cavalry') {
@@ -115,6 +135,7 @@
     const infantry = members.filter(u => u.type === 'infantry');
     const officer = members.find(u => u.id === reg.officerId);
     const drummer = members.find(u => u.id === reg.drummerId);
+    const two = mode === 'square' && squareOffsets(infantry, officer, drummer); if (two) return two;
     const result = new Map();
 
     let cols, sx = 18, sy = 19;

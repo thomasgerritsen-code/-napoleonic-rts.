@@ -239,6 +239,7 @@ function finalFormationOffsetsV063(reg, mode = reg.formation || 'line') {
   const drummer = members.find(u => u.id === reg.drummerId);
   const sx = 19, sy = 18;
 
+  const two = mode === 'square' && squareOffsets(infantry, officer, drummer); if (two) return two;
   if (mode === 'square' && infantry.length >= 12) {
     const side = Math.max(4, Math.ceil(Math.sqrt(infantry.length)));
     const perimeter = Math.max(4, side * 4 - 4);

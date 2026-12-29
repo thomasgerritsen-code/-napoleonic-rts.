@@ -593,9 +593,20 @@
       const q = r / 0.13, kind = q < 0.3 ? 'bush' : q < 0.5 ? 'hazel' : q < 0.65 ? 'hawthorn' : q < 0.8 ? 'fern' : q < 0.9 ? 'birch' : 'beech';
       trees.push({ x: px, y: py, kind: tree(kind), scale: q >= 0.8 ? 0.45 + q * 0.1 : 0.6 + q * 0.3 }); field++;
     }
-    view.stats.willows = willows; view.stats.fieldPlants = field;
+    // The green strips between the fields and the scrub, as painted on the ground (greenery-data.js).
+    const G = global.__GREENERY__; let strips = 0;
+    for (const [x, y, k, s] of G?.rows || []) {
+      if (blocked(x, y) || inWood(x, y) || bases.some(b => Math.hypot(x - b.x, y - b.y) < 330)) continue;
+      trees.push({ x, y, kind: tree(G.kinds[k]), scale: s / 100, strip: true }); strips++;
+    }
+    view.stats.willows = willows; view.stats.fieldPlants = field; view.stats.greenery = strips;
     return trees;
   }
+  // A tree of the green strips makes way for what is built on its place.
+  const builtOver = tr => {
+    if (tr.seen !== buildings.length) { tr.seen = buildings.length; tr.gone = buildings.some(b => !b.dead && b.type !== 'farm' && Math.abs(b.x - tr.x) < b.w / 2 + 26 && Math.abs(b.y - tr.y) < b.h / 2 + 26); }
+    return tr.gone;
+  };
   // ---- felling ----
   // Most of a wood is scenery; the trees peasants fell (wood resources) stand
   // among it. Each scenery tree of a wood belongs to the nearest such tree and
@@ -1189,7 +1200,7 @@
   }
   // Animation for one live unit: [atlas key, animation, frame].
   function frameFor(u, m, now) {
-    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br', d = DIRS[m.dir];
+    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br'; let d = DIRS[m.dir];
     if (global.__CHARGE_STUMBLE_V1__?.down(u)) {
       const age = elapsed - u.chargeFallAt, duration = u.chargeFallUntil - u.chargeFallAt;
       const f = fallOf(u, DIRS[dirOf(u.chargeFallFacing || 0)]);
@@ -1278,7 +1289,9 @@
     if (u.routing) return [key, 'rout_' + d, step(1.6, 6)];
     if (m.moving) return [key, (u.chargeTimer > 0 ? 'charge_' : 'march_') + d, step(MARCH_STRIDE, 6)];
     if (u.attackMode === 'bayonet') return [key, 'aim_' + d, 1];
-    const kneel = u.volleyRank === 0 && u.volleyRanks > 1;
+    // In square he looks out over his own face of it; the front rank is down on one knee.
+    const ranks = global.__RANK_POSES_V1__?.pose(u, now), kneel = (u.volleyRank === 0 && u.volleyRanks > 1) || (!!ranks?.kneel && !!view.atlases[key]?.byAnim.has('kaim_' + d));
+    if (Number.isFinite(ranks?.facing) && !(since < 0.42)) d = DIRS[dirOf(ranks.facing)];
     if (Number.isFinite(u.misfiredAt) && elapsed-u.misfiredAt>=0 && elapsed-u.misfiredAt<.42) return [key,'misfire_'+d,Math.min(2,Math.floor((elapsed-u.misfiredAt)/.14))];
     if (Number.isFinite(u.musketShotAt)) {
       const age=elapsed-u.musketShotAt;
@@ -1287,10 +1300,11 @@
     }
     if(Number.isFinite(u.musketReload)&&u.reload>0){const p=Math.max(0,Math.min(1,1-u.reload/u.musketReload));return[key,'reload_'+d,Math.min(3,Math.floor(p*4))];}
     if(u.volleyFireAt>=elapsed&&u.volleyFireAt-elapsed<.45)return[key,(kneel?'kaim_':'aim_')+d,1];
-    if (since < 0.42) return [key, 'fire_' + d, Math.min(2, Math.floor(since / 0.14))];
+    if (since < 0.42) return [key, (kneel ? 'kfire_' : 'fire_') + d, Math.min(2, Math.floor(since / 0.14))];
     if (since < 2.1) return [key, 'reload_' + d, Math.min(3, Math.floor((since - 0.42) / 0.42))];
     const quiet = now - (view.regFire.get(u.regimentId) ?? -99);
-    if (quiet < 6) return [key, 'aim_' + d, 1];
+    if (kneel) { view.stats.kneeling = (view.stats.kneeling || 0) + 1; return [key, 'kaim_' + d, 0]; }
+    if (quiet < 6 || Number.isFinite(ranks?.facing)) return [key, 'aim_' + d, 1];
     // At rest each man keeps his own time: now and then he grounds his musket
     // beside his foot (order arms) for a few seconds, then shoulders it again,
     // and his small shifts of weight come at his own pace, not the line's.
@@ -2904,7 +2918,13 @@
     for (const it of view.dressing || []) { const d = cleared?.(it.x, it.y) ? null : dressingDrawable(it); if (d) list.push(d); }
     if (view.props.oak && !view.woodTrees) view.woodTrees = buildWoodTrees();
     linkWoodTrees();
-    for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }
+    for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y) || tr.strip && builtOver(tr)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }
+    const M = global.__RALLY_MAST_V1__; M?.begin();
+    if (M) for (const b of buildings) {
+      if (!M.stands(b) || !visible({ side: b.side, x: b.rallyX, y: b.rallyY })) continue;
+      const X = sx(b.rallyX), Y = gy(b.rallyX, b.rallyY); if (X < -160 || X > innerWidth + 160 || Y < -30 || Y > innerHeight + 260) continue;
+      list.push(M.drawable(b, X, Y, PPM * z(), t, drawScenery));
+    }
     for (const r of resources) {
       const X = sx(r.x), Y = gy(r.x, r.y);
       if (X < -120 || X > innerWidth + 120 || Y < -30 || Y > innerHeight + 260) continue;

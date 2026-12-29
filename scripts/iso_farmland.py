@@ -25,6 +25,8 @@ CROPS = {
     "plough": (("#80623f", "#735637"), "#5b432b", 0.62, 0.75, 0.10),
     "cabbage": (("#7d6243", "#745a3d"), "#6f9152", 0.80, 0.85, 0.15),
 }
+BUFFER, HEDGE = 0.9, 2.1      # metres of green left on each side of a strip, and round a whole furlong
+WILD = ["meadow"] * 5 + ["heath"] * 3 + ["thicket"] * 4      # what grows on land given back to nature
 PICK = ["rye"] * 5 + ["wheat"] * 5 + ["young"] * 3 + ["clover"] * 3 + ["flax"] + ["stubble"] * 3 + ["plough"] * 4 + ["cabbage"]
 
 
@@ -132,6 +134,11 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     if near.shape != X.shape:
         near = np.pad(near, ((0, h - near.shape[0]), (0, w - near.shape[1])), mode="edge")
 
+    wild = broad + (patch - 0.5) * 0.10 < 0.35
+    # Nature: whole strips let go, and copses on the wide commons. Drawn from its own seed, so the crops stay where they were.
+    let, brush = np.random.default_rng(seed + 2), Noise(X, Y, seed + 3)
+    copse = brush(15, 3)
+    nature = {k: np.zeros(X.shape, np.float32) for k in ("meadow", "heath", "thicket")}
     farmed = np.zeros(X.shape, np.float32)
     margin = np.zeros(X.shape, np.float32)
     rows_h = np.zeros(X.shape, np.float32)
@@ -154,7 +161,10 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
         k = np.clip(np.searchsorted(cuts, v), 1, 23)
         side = np.minimum(v - cuts[k - 1], cuts[k] - v)
         ends = np.sort(rnd.uniform(-70, 70, 3))
-        half = np.searchsorted(ends, u + (k % 3) * 9.0)
+        along = u + (k % 3) * 9.0
+        half = np.searchsorted(ends, along)
+        # A strip has a headland too: its ends count as edges, just like its sides.
+        side = np.minimum(side, np.abs(along[..., None] - ends).min(-1))
         for q in range(24):
             for e in range(4):
                 strip = here[sl] & (k == q) & (half == e)
@@ -164,8 +174,16 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
                     continue
                 name = PICK[rnd.integers(len(PICK))]
                 (c0, c1), rc, gap, force, tall = CROPS[name]
+                tint = 1 + rnd.uniform(-0.05, 0.05)
+                # The wide commons: a strip is sown whole or not at all, it never fades out halfway.
+                if wild[sl][strip].mean() > 0.5:
+                    continue
+                if let.random() < 0.26:
+                    kind = nature[WILD[let.integers(len(WILD))]]
+                    kind[sl] = np.maximum(kind[sl], smooth(np.minimum(side, border[sl] * 0.5) + (small[sl] - 0.5) * 3, -0.4, 1.6) * strip)
+                    continue
                 tone = np.clip(patch[sl] * 0.7 + small[sl] * 0.5 - 0.1, 0, 1)
-                c = mix(g(c0), g(c1), tone) * (1 + rnd.uniform(-0.05, 0.05))
+                c = mix(g(c0), g(c1), tone) * tint
                 if gap:
                     wave = 0.5 + 0.5 * np.cos(v / gap * 2 * np.pi + small[sl] * 1.4)
                     c = mix(c, g(rc), np.clip(wave ** 1.6 * force + (fine[sl] - 0.5) * 0.4, 0, 1))
@@ -177,31 +195,47 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
                 if name in ("rye", "wheat"):            # laid flat by wind and rain, poppies
                     c = mix(c, g("#dcc070") if name == "rye" else g("#a9b45c"), smooth(patch[sl], 0.5, 0.8) * 0.5)
                     c = mix(c, g("#b5402c"), (smooth(fine[sl], 0.80, 0.86) * smooth(patch[sl], 0.55, 0.7)) * 0.85)
-                inside = smooth(np.minimum(side, border[sl] * 0.5) + (small[sl] - 0.5) * 0.8, 0.35, 0.75) * strip
+                inside = smooth(np.minimum(side - BUFFER, border[sl] * 0.5 - HEDGE) + (small[sl] - 0.5) * 0.9, 0.0, 0.4) * strip
                 col[sl] = mix(col[sl], c, inside)
                 farmed[sl] = np.maximum(farmed[sl], inside)
                 rows_h[sl] += inside * tall * 0.6
                 crop_id[sl] = np.where(inside > 0.5, names.index(name) + 1, crop_id[sl])
                 fields.append({"crop": name, "angle": float(a), "x": float(sx), "y": float(sy)})
                 field_no[sl] = np.where(inside > 0.5, len(fields), field_no[sl])
-        edge = np.exp(-(np.minimum(side, border[sl] * 0.5) / 0.55) ** 2) * here[sl]
+        # The green strip between two fields: tall grass and flowers, a hedge down its middle.
+        edge = np.maximum(np.exp(-(side / (BUFFER * 0.75)) ** 2), np.exp(-(border[sl] * 0.5 / (HEDGE * 0.8)) ** 2)) * here[sl]
         margin[sl] = np.maximum(margin[sl], edge)
 
-    # Where nothing is sown: by the water, the roads, the houses, the woods, on some wide commons.
-    keep = smooth(river, 6.5, 8.5) * smooth(road, 1.6, 2.6) * smooth(town, 7.0, 9.0) * smooth(-wood, 1.5, 3.5) * smooth(broad + (patch - 0.5) * 0.10, 0.33, 0.37)
+    # Where nothing is sown: by the water, the roads, the houses, the woods.
+    keep = smooth(river, 6.5, 8.5) * smooth(road, 1.6, 2.6) * smooth(town, 7.0, 9.0) * smooth(-wood, 1.5, 3.5)
     grass = mix(g("#6f8f40"), g("#8a9f4a"), smooth(broad, 0.35, 0.7))
     grass = mix(grass, g("#a9a95a"), np.clip(smooth(lift + (patch - 0.5) * 0.5, 0.35, 1.0), 0, 1) * 0.75)
     grass = mix(grass, g("#567a37"), smooth(patch, 0.52, 0.78) * 0.55)
     grass = mix(grass, g("#b5b069"), smooth(small, 0.60, 0.85) * 0.35)
     col = mix(grass, col, keep)
     farmed *= keep
-    margin *= keep
+    # A margin runs along sown land only, not across the commons.
+    c6 = farmed[::6, ::6]
+    beside = np.max([np.roll(c6, (i, j), (0, 1)) for i in (-6, -3, 0, 3, 6) for j in (-6, -3, 0, 3, 6)], axis=0)
+    margin *= keep * smooth(up(beside, X.shape), 0.1, 0.6)
     height += rows_h * keep
     col = mix(col, g("#5b7a34"), margin * 0.8)
     col = mix(col, g("#93a653"), margin * smooth(small, 0.55, 0.8) * 0.5)
     # Water meadow, wetter and greener towards the river; trodden verges.
     col = mix(col, g("#4f7a3a"), smooth(river, 11, 3) * 0.7 * (0.5 + small))
     col = mix(col, g("#a2935f"), smooth(road, 2.2, 0.2) * 0.35 * smooth(small, 0.35, 0.7))
+    # Land given back to nature: heath in flower, scrub, hay meadow; the copses on the commons fade into the grass.
+    commons = smooth(0.35 - broad - (patch - 0.5) * 0.10, 0.0, 0.05) * keep * (1 - farmed)
+    nature["thicket"] = np.maximum(nature["thicket"] * keep, commons * smooth(copse, 0.58, 0.65))
+    nature["heath"] = np.maximum(nature["heath"] * keep, commons * smooth(copse, 0.40, 0.32))
+    nature["meadow"] = np.maximum(nature["meadow"] * keep, commons * smooth(copse, 0.47, 0.52) * smooth(copse, 0.60, 0.56) * 0.8)
+    heather = mix(g("#84884e"), g("#8a6e78"), smooth(small * 0.7 + fine * 0.4, 0.42, 0.66))
+    col = mix(col, heather, nature["heath"] * 0.7)
+    col = mix(col, mix(g("#5c7f35"), g("#45692e"), smooth(small, 0.35, 0.65)), nature["thicket"] * 0.85)
+    col = mix(col, mix(g("#84a848"), g("#a9b45a"), smooth(small, 0.4, 0.7)), nature["meadow"] * 0.7)
+    for tint, lo in (("#e9d75f", 0.70), ("#d77fa6", 0.76), ("#f4f1e2", 0.80)):
+        col = mix(col, g(tint), nature["meadow"] * smooth(np.roll(fine, int(lo * 900), 1), lo - 0.02, lo + 0.04) * smooth(small, 0.3, 0.6) * 0.75)
+    height += nature["thicket"] * 0.25 * small + nature["heath"] * 0.12 * fine
     # Meadow flowers in drifts.
     meadow = (1 - farmed) * (1 - margin) * smooth(-wood, 1, 3)
     drift = smooth(patch, 0.56, 0.72) * meadow
@@ -219,7 +253,7 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     # Light of a June afternoon: a little less green, a little more gold.
     grey = col @ np.array([0.3, 0.59, 0.11], np.float32)
     col = (grey[..., None] + (col - grey[..., None]) * 0.86) * np.array([1.03, 1.0, 0.95], np.float32)
-    return {"color": np.clip(col, 0, 1), "height": height, "margin": margin * (1 - inside), "wood": wood, "farmed": farmed,
+    return {"color": np.clip(col, 0, 1), "height": height, "margin": margin * (1 - inside), "nature": nature, "wood": wood, "farmed": farmed,
             "crop": np.where(keep > 0.5, crop_id, 0), "names": names, "field": np.where(keep > 0.5, field_no, 0), "fields": fields, "x0": -MARGIN, "y0": -MARGIN, "res": res,
             "road": road, "river": river, "town": town}
 
