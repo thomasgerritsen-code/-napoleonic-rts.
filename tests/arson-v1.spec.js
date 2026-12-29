@@ -1,0 +1,78 @@
+const { test, expect } = require('@playwright/test');
+
+// Setting the enemy's land on fire: houses, corn and woods, and putting a fire out.
+async function open(page) {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => { window.__NRTS_HUMAN_BRITAIN__ = true; let s = 1815; Math.random = () => { s = s * 16807 % 2147483647; return (s - 1) / 2147483646; }; });
+  await page.goto('/play.html?view=iso&test=arson&gpu=off&licht=1');
+  await page.waitForFunction(() => window.__RTS_DEBUG__ && window.__ARSON_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    for (const u of units) u.dead = true; TERRAIN_WOODS.length = 0; isVisibleToFrance = () => true;
+    window.mk = (side, x, y, n = 18) => {
+      const us = []; for (let i = 0; i < n; i++) us.push(createUnit(side, 'infantry', x + i % 9 * 14, y + (i / 9 | 0) * 14));
+      return createRegiment(side, [...us, createUnit(side, 'officer', x, y + 40), createUnit(side, 'drummer', x + 14, y + 40)]);
+    };
+    window.run = t => { for (let i = 0; i < t * 30; i++) update(1 / 30); };
+    window.pick = r => { selectedUnits.clear(); regimentMembers(r).forEach(u => selectedUnits.add(u)); };
+  });
+  return errors;
+}
+
+test('a tap on an enemy house sends the men to burn it down; walls hardly mind muskets', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const h = createBuilding('britain', 'house', 3900, 2300), t = createBuilding('britain', 'tower', 3500, 2300), a = mk('france', 3850, 2480);
+    run(.5); pick(a); issueMove(3900, 2300); const told = statusEl.textContent, parties = __ARSON_V1__.parties().length;
+    let lit = -1; for (let s = 0; s < 60 && lit < 0; s++) { run(1); if (h.burning > 0) lit = s; }
+    const hp = h.hp; let down = -1; for (let s = 0; s < 150 && down < 0; s++) { run(1); if (h.dead) down = s; }
+    const m = createBuilding('britain', 'barracks', 5000, 2300), w = m.hp; dealCombatDamage(regimentMembers(a)[0], m, 100, 0);
+    return { told, parties, lit, hp, down, stone: __ARSON_V1__.canBurn(t), musket: w - m.hp };
+  });
+  expect(errors).toEqual([]);
+  expect(r.told).toContain('woning'); expect(r.parties).toBe(1);
+  expect(r.lit).toBeGreaterThan(2); expect(r.lit).toBeLessThan(45);
+  expect(r.hp).toBeGreaterThan(200); expect(r.down).toBeGreaterThan(15); expect(r.stone).toBe(false);
+  expect(r.musket).toBeGreaterThan(0); expect(r.musket).toBeLessThan(60);
+});
+
+test('peasants put a fire out, but not under the eyes of the enemy', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const men = (side, x) => [0, 1, 2, 3, 4].map(i => createUnit(side, 'worker', x + i * 20, 2420));
+    const safe = createBuilding('france', 'house', 3300, 2300), held = createBuilding('france', 'house', 4500, 2300), us = men('france', 3260); men('france', 4460); const guard = regimentMembers(mk('britain', 4480, 2480)).map(u => [u, u.x, u.y]);
+    __ARSON_V1__.ignite(safe); __ARSON_V1__.ignite(held); let buckets = 0;
+    for (let i = 0; i < 38; i++) { run(1); if (i === 2) buckets = us.filter(u => u.bucket).length; for (const [u, x, y] of guard) { u.x = x; u.y = y; } }
+    const out = { buckets, safe: [safe.burning, safe.dead, safe.hp / safe.maxHp], held: held.burning, after: us.filter(u => u.bucket).length };
+    return out;
+  });
+  expect(errors).toEqual([]); 
+  expect(r.buckets).toBeGreaterThan(3); expect(r.safe[0]).toBe(0); expect(r.safe[1]).toBeFalsy(); expect(r.safe[2]).toBeGreaterThan(.6);
+  expect(r.held).toBeGreaterThan(.4); expect(r.after).toBe(0);
+});
+
+test('a cornfield burns off and is lost, and a wood carries the fire on', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const s = __FIELD_SITES_V1__.sites.find(q => q.half > 100 && q.x > 3200 && q.x < 5500 && q.y > 1200 && q.y < 3800), f = createBuilding('britain', 'farm', s.x, s.y); run(.5); f.cropStock = f.cropCapacity;
+    const full = f.cropStock; __ARSON_V1__.ignite(f); run(10); const some = f.cropStock / full; run(70); const field = { some, dead: f.dead, black: __ARSON_V1__.black().length };
+    const trees = resources.filter(q => q.type === 'wood' && !q.dead); let best = trees[0], bn = 0;
+    for (const q of trees) { const n = trees.filter(p => Math.hypot(p.x - q.x, p.y - q.y) < 130).length; if (n > bn) { bn = n; best = q; } }
+    const reg = mk('france', best.x - 60, best.y + 40, 14); run(.5); pick(reg); actionSignature = ''; updateHud(true);
+    const button = !!document.querySelector('[data-action="burn-wood"]'); const lit = __ARSON_V1__.burnWood(), first = __ARSON_V1__.trees().length;
+    pick(reg); issueMove(best.x + 900, best.y + 700); run(60); return { field, button, lit, first, all: __ARSON_V1__.stats().trees, gone: trees.filter(q => q.dead).length };
+  });
+  expect(errors).toEqual([]);
+  expect(r.field.some).toBeLessThan(.95); expect(r.field.some).toBeGreaterThan(.4); expect(r.field.dead).toBe(true); expect(r.field.black).toBe(1);
+  expect(r.button).toBe(true); expect(r.lit).toBe(true); expect(r.first).toBe(3);
+  expect(r.all).toBeGreaterThan(3); expect(r.gone).toBeGreaterThan(2); expect(r.all).toBeLessThan(41);
+});
+
+test('the fire is drawn, and costs nothing when nothing burns', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(async () => {
+    const frame = () => new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q))), h = createBuilding('france', 'house', 3900, 2300);
+    camera.zoom = 1.4; camera.x = 3900; camera.y = 2300; clampCamera(); await frame(); const cold = __FIRE_ART_V1__.stats().flames;
+    __ARSON_V1__.ignite(h, .8); for (let i = 0; i < 200 && !__FIRE_ART_V1__.ready(); i++) await new Promise(q => setTimeout(q, 50)); await frame(); return { cold, hot: __FIRE_ART_V1__.stats() };
+  });
+  expect(errors).toEqual([]); expect(r.cold).toBe(0); expect(r.hot.flames).toBeGreaterThan(3); expect(r.hot.smoke).toBeGreaterThan(3);
+});

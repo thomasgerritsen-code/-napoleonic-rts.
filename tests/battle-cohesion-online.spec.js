@@ -14,7 +14,7 @@ test('both online players see the formation break while the owner keeps control 
    const men=Array.from({length:12},()=>createUnit('france','infantry',3900,1800));
    const reg=createRegiment('france',[...men,createUnit('france','officer',3900,1800),createUnit('france','drummer',3900,1800)]);
    arrangeFacingRegimentV146(reg,3900,1800,'line',0);
-   regimentMembers(reg).forEach(u=>{u.x=u.targetX;u.y=u.targetY;u.morale=54;u.hp=u.maxHp=100;u.reload=100;});
+   regimentMembers(reg).forEach(u=>{u.x=u.targetX;u.y=u.targetY;u.morale=43;u.hp=u.maxHp=100;u.reload=100;});// as in battle-cohesion.spec.js: twelve men keep their nerve (nerve-v1)
    const enemy=createUnit('britain','infantry',4050,1800);enemy.hp=enemy.maxHp=10000;enemy.reload=100;
    for(const u of men)dealCombatDamage(combatSourceFor(enemy),u,12,7);
    window.__retreatRegId=reg.id;

@@ -840,3 +840,17 @@ achteren) en ruiters op de vleugels. Wie voorloopt houdt in. Ruiters vallen pas 
 infanterie vier seconden in gevecht is. Een los bevel haalt een regiment uit het verband. De
 Britse commandant gebruikt dezelfde breedtes voor zijn aanval en verdediging. In een
 ruitergevecht breekt een regiment nu na echte verliezen (`nerve-v1`, `horse`).
+
+## Brandstichten (`arson-v1.js`, `fire-art-v1.js`)
+
+- **Opdracht:** tik met infanterie of cavalerie op een gebouw of graanakker van de vijand; zij gaan erheen
+  en steken het aan. Meer mannen erbij gaat sneller. Een regiment dat ongestoord naast zo'n doel staat doet
+  het uit zichzelf, ook bij de computer.
+- **Gebouw:** het vuur groeit en vreet het gebouw op. Boeren in de buurt komen met emmers blussen, maar niet
+  zolang er vijandelijke soldaten bij staan. Vonken kunnen overslaan op een dak vlakbij. Torens branden niet.
+  Musketten en sabels doen muren bijna niets: daar is vuur of geschut voor. (Torens en gebouwen in aanbouw zijn als vanouds.)
+- **Graanakker:** brandt af vanaf de open kant; is alles weg, dan is de akker verloren en ligt hij een tijd zwart.
+- **Bos:** knop "Bos in brand" als er bomen vlakbij staan. Het vuur loopt met de wind mee van boom tot boom
+  (hooguit 40 per brand) en wie ertussen staat verbrandt. Het hout is daarna weg.
+- **Weer:** regen dooft, natte grond en sneeuw remmen. Alle getallen staan in `NRTS_CONFIG.arson`.
+- Online rekent de server; de tekening leest `burning` en `scorched` uit de momentopname.
