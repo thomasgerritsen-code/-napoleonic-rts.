@@ -1,0 +1,1 @@
+{"pxPerM": 41.2903, "source": "scripts/render-iso-field.py (Blender, original procedural models)", "image": "corn.webp", "w": 56, "h": 60, "pivot": {"x": 28, "y": 46}, "kinds": {"stubble": [0, 3], "stook": [1, 3], "young": [2, 3], "green": [3, 3], "turning": [4, 4], "ripe": [5, 5]}}

@@ -1558,7 +1558,6 @@
     if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) return null;
     const margin=Math.max(180,b.w*z()*2,b.h*z()*3),cx=sx(b.x),cy=gy(b.x,b.y);
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
-    if (b.type === 'farm') return { y: b.y, area: [cx - margin, cy - margin, cx + margin, cy + margin], draw: () => drawFarm(b) };
     const siteArt=b.type==='mine'?global.__MINING_ART_V1__:b.type==='lumbercamp'?global.__LUMBER_ART_V1__:null;
     if (siteArt) {
       const image=siteArt.sprite(b.type,b.nativeSide||b.side),base={image,w:256,h:224,pivot:{x:128,y:144}},prop=z()>=.85&&!view.overview?buildingPresentation?.decorate(b.type,b.nativeSide||b.side,base)||base:base,k=b.w*z()*1.5/256;
@@ -1661,13 +1660,6 @@
         h, born: now, life: 3 + s * 1.5, size: 0.35 + s * 0.25, seed: s });
     }
     view.stats.towerVolleys = (view.stats.towerVolleys || 0) + 1;
-  }
-  function drawFarm(b) {
-    const x = sx(b.x - b.w / 2), y = sy(b.y - b.h / 2) - liftAt(b.x, b.y), w = b.w * z(), h = b.h * z() * SQ;
-    ctx.fillStyle = b.complete === false ? 'rgba(150,130,80,.55)' : '#b59b52'; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = 'rgba(90,70,30,.45)'; ctx.lineWidth = 1;
-    for (let i = 1; i < 8; i++) { ctx.beginPath(); ctx.moveTo(x, y + h * i / 8); ctx.lineTo(x + w, y + h * i / 8); ctx.stroke(); }
-    view.stats.props++;
   }
   function resourceDrawable(r) {
     if(r.deposit&&!r.dead&&global.__MINING_ART_V1__){
@@ -2731,6 +2723,11 @@
     view.stats.trenches = 0;
     if (!LIGHT) drawWetGround(t);
     drawTrenchBeds(t);
+    // Cornfields in use (field-art-v1): the earth now, the corn among the men below.
+    const choosing = typeof buildMode !== 'undefined' && buildMode === 'farm', fields = global.__FIELD_ART_V1__ && global.__FIELD_SITES_V1__ ? buildings.filter(b => b.type === 'farm' && !b.dead && (b.side !== 'britain' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b))) : [];
+    if (choosing || fields.length) global.__FIELD_ART_V1__?.load(ASSETS + 'iso/field/', loadImage);
+    for (const f of fields) global.__FIELD_ART_V1__.ground(ctx, f, artView());
+    if (choosing) global.__FIELD_ART_V1__?.choose(ctx, artView(), t);
     const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts() || [];
     if (forts.length) global.__FORTRESS_ART_V1__.load(ASSETS + 'iso/fortress/', loadImage);
     for (const f of forts) global.__FORTRESS_ART_V1__.ground(ctx, f, artView(), innerWidth, innerHeight);
@@ -2860,7 +2857,9 @@
     st.corpses = view.corpses.length;
     medicsDrawables(list, t, k);
     if (!LIGHT) { wildlifeDrawables(list, t, k); looseHorseDrawables(list, t, k); }
-    for (const b of buildings) { const d = buildingDrawable(b); if (d) list.push(d); }
+    for (const f of fields) list.push(...global.__FIELD_ART_V1__.parts(f, artView(), drawScenery));
+    view.stats.fields = fields.length; view.stats.props += fields.length;
+    for (const b of buildings) { const d = b.type === 'farm' ? null : buildingDrawable(b); if (d) list.push(d); }
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {

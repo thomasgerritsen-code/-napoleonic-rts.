@@ -137,6 +137,8 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     rows_h = np.zeros(X.shape, np.float32)
     crop_id = np.zeros(X.shape, np.uint8)
     names = list(CROPS)
+    # Which sown strip a pixel belongs to, and of each strip its crop, furlong, bearing and bend (export-field-sites.py).
+    field_no, fields = np.zeros(X.shape, np.int32), []
     for f, (sx, sy) in enumerate(seeds):
         here = near == f
         if not here.any() or rnd.random() < 0.22:       # common pasture
@@ -180,6 +182,8 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
                 farmed[sl] = np.maximum(farmed[sl], inside)
                 rows_h[sl] += inside * tall * 0.6
                 crop_id[sl] = np.where(inside > 0.5, names.index(name) + 1, crop_id[sl])
+                fields.append({"crop": name, "angle": float(a), "x": float(sx), "y": float(sy)})
+                field_no[sl] = np.where(inside > 0.5, len(fields), field_no[sl])
         edge = np.exp(-(np.minimum(side, border[sl] * 0.5) / 0.55) ** 2) * here[sl]
         margin[sl] = np.maximum(margin[sl], edge)
 
@@ -216,7 +220,7 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     grey = col @ np.array([0.3, 0.59, 0.11], np.float32)
     col = (grey[..., None] + (col - grey[..., None]) * 0.86) * np.array([1.03, 1.0, 0.95], np.float32)
     return {"color": np.clip(col, 0, 1), "height": height, "margin": margin * (1 - inside), "wood": wood, "farmed": farmed,
-            "crop": np.where(keep > 0.5, crop_id, 0), "names": names, "x0": -MARGIN, "y0": -MARGIN, "res": res,
+            "crop": np.where(keep > 0.5, crop_id, 0), "names": names, "field": np.where(keep > 0.5, field_no, 0), "fields": fields, "x0": -MARGIN, "y0": -MARGIN, "res": res,
             "road": road, "river": river, "town": town}
 
 
