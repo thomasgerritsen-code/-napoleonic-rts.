@@ -20,14 +20,15 @@
   const works = [];
   const stats = { placed: 0, gates: 0, covered: 0, climbing: 0, chargesBroken: 0, shellHits: 0, ruined: 0, repairs: 0 };
   // The builders' own code reads a site's label here.
-  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch, fieldabatis: cfg.obstacles.abatis, fieldcheval: cfg.obstacles.cheval, fieldmagazine: cfg.yard.magazine, fieldpost: cfg.yard.post, fieldbarricade: cfg.barricade };
+  const KINDS = { fieldwall: cfg.wall, fieldgate: cfg.gate, fieldwalk: cfg.walk, fieldbattery: cfg.battery, forttower: cfg.tower, fieldditch: cfg.ditch, fieldabatis: cfg.obstacles.abatis, fieldcheval: cfg.obstacles.cheval, fieldmagazine: cfg.yard.magazine, fieldpost: cfg.yard.post, fieldbarricade: cfg.barricade, fieldladder: cfg.storm.ladder, fieldfascine: cfg.storm.fascine };
   for (const [type, k] of Object.entries(KINDS)) BUILDINGS[type] = { w: 32, h: 32, hp: k.hp, label: k.label, cost: { ...k.cost } };
   const kindOf = s => s.palisade ? cfg.palisade : KINDS[s.type];
   // A walkway or the buildings of the yard lie behind the wall, a ditch and obstacles before it: none is part of its line.
-  const LOOSE = new Set(['fieldwalk', 'fieldditch', 'fieldabatis', 'fieldcheval', 'fieldmagazine', 'fieldpost', 'fieldbarricade']);
+  const LOOSE = new Set(['fieldwalk', 'fieldditch', 'fieldabatis', 'fieldcheval', 'fieldmagazine', 'fieldpost', 'fieldbarricade', 'fieldladder', 'fieldfascine']);
   const barrier = s => !LOOSE.has(s.type), round = s => s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost';
   // Filled in by fort-posts-v1: is this man up on a walkway or platform of his own?
-  const ext = { raised: () => false };
+  // By fort-storm-v1: the pace of an enemy who has a ladder here, or 0.
+  const ext = { raised: () => false, ladder: () => 0, aside: null };
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
   const stands = s => !s.ruin && s.construction >= 0.5;
   const say = text => { statusEl.textContent = text; };
@@ -193,8 +194,9 @@
     const s = workAt(u.x, u.y);
     if (!s || (s.type === 'fieldgate' && s.side === u.side)) return r;
     const heavy = u.type === 'cavalry' || u.type === 'artillery' || u.troop === 'mounted';
-    const pace = heavy ? cfg.pace.heavy : s.side === u.side ? cfg.pace.own : cfg.pace.enemy;
+    const step = Math.hypot(u.x - px, u.y - py), pace = heavy ? cfg.pace.heavy : s.side === u.side ? cfg.pace.own : ext.ladder(u) || cfg.pace.enemy;
     u.x = px + (u.x - px) * pace; u.y = py + (u.y - py) * pace;
+    if (ext.aside && !heavy && s.side !== u.side) ext.aside(u, step);
     stats.climbing++;
     if (u.chargeTimer > 0 || u.chargeMomentumV1) { stats.chargesBroken++; u.chargeTimer = 0; u.chargeMomentumV1 = 0; }
     return r;

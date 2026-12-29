@@ -273,6 +273,13 @@
       // work a second while no enemy is within `quiet`; what soldiers throw up has `rough` of the strength.
       barricade:Object.freeze({ label:'Versperring', cost:Object.freeze({ wood:8 }), hp:170, depth:20, foot:0.3, heavy:0.06, clearing:8, cover:Object.freeze({ damage:0.6, shock:0.6 }) }),
       hold:Object.freeze({ tap:30, call:700, offset:5, offsetDeep:22, stand:44, behind:85, spent:0.5, nerve:32, near:90, quiet:190, pause:2, work:0.0045, rough:0.6, wreck:25 }),
+      // The storm on a wall that stands (fort-storm-v1): brushwood into the ditch, ladders against the wall. How many of
+      // each a regiment brings, from how far out they are thrown and set up (more before a rampart), bundles for 30 px of
+      // ditch, seconds to raise a ladder, half its width in use and the pace on it; what one defender within `grip` of its
+      // top takes from it in a second, what a fall costs so many climbers; how far aside the second attack goes in.
+      storm:Object.freeze({ ladders:3, bundles:6, apart:28, throwAt:62, throwDeep:88, setAt:24, setDeep:34, fill:2, raise:2.5, half:15, pace:0.4, grip:54, push:5, fall:34, falls:3, steady:70,
+        aside:Object.freeze([120, 300]), regiments:3, stay:70,
+        ladder:Object.freeze({ label:'Stormladder', cost:Object.freeze({ wood:8 }), hp:60 }), fascine:Object.freeze({ label:'Takkenbossen', cost:Object.freeze({ wood:4 }), hp:90 }) }),
       // Inside the fort (fort-yard-v1). The magazine gives every gun in reach a round each so many seconds, and
       // blows up when shot to pieces; the post restores so much morale a second. shell: how near a ball must fall.
       yard:Object.freeze({
@@ -298,7 +305,7 @@
       // Behind his own wall a man takes this share of a shot that must cross it; an enemy on top takes more.
       coverDepth:56, cover:Object.freeze({ damage:0.45, shock:0.45 }), exposed:1.3,
       // Pace while climbing over: own men, the enemy, horses and guns.
-      pace:Object.freeze({ own:0.35, enemy:0.2, heavy:0.12 }),
+      pace:Object.freeze({ own:0.35, enemy:0.04, heavy:0.03 }),
       // Own troops go through an opening (fort-gates-v1): points before it and round corners, the longest way
       // round worth it, clearance from the wall, and seconds between looks.
       gates:Object.freeze({ before:46, corner:58, ditchBefore:74, ditchCorner:98, clear:20, detour:1400, look:0.4 }),
