@@ -25,7 +25,8 @@
       roadMultipliers: Object.freeze(OPEN_MAP ? { chaussee: 1.65, secondary: 1.5, track: 1.35 } : { chaussee: 1.24, secondary: 1.13, track: 1.05 }),
       gunsOnRoad: OPEN_MAP ? Object.freeze({ chaussee: 51, secondary: 46, track: 42 }) : null,
       intermediateTravelFloor: Object.freeze({ road: 0.95, field: 0.92 }),
-      followerHardCaps: Object.freeze(OPEN_MAP ? { infantry: 150, cavalry: 225 } : { infantry: 124, cavalry: 178 }),
+      followerHardCaps: Object.freeze({ infantry: 124, cavalry: 178 }),
+      followerRoadCaps: OPEN_MAP ? Object.freeze({ infantry: 150, cavalry: 225 }) : null,
       slotArrivalDistance: 1.35,
       stuckRecovery: Object.freeze({
         sampleSeconds: 0.8,

@@ -142,7 +142,7 @@ function dampedSlotMoveV071(u, reg, tx, ty, dt) {
   const catchupRatio = Number.isFinite(cfg.catchupAllowanceRatio) ? cfg.catchupAllowanceRatio : 0.72;
   const catchupGain = Number.isFinite(cfg.catchupErrorGain) ? cfg.catchupErrorGain : 1.45;
   const catchupAllowance = Math.min(base * catchupRatio, Math.max(0, error - 5) * catchupGain);
-  const hardCaps = movementCfg.followerHardCaps || { infantry:124, cavalry:178 };
+  const hardCaps = road && movementCfg.followerRoadCaps || movementCfg.followerHardCaps || { infantry:124, cavalry:178 };
   const followerHardCap = kind === 'cavalry' ? hardCaps.cavalry : hardCaps.infantry;
   const roadFactor = Number.isFinite(cfg.roadFollowerFactor) ? cfg.roadFollowerFactor : 1.30;
   const fieldFactor = Number.isFinite(cfg.fieldFollowerFactor) ? cfg.fieldFollowerFactor : 1.16;
