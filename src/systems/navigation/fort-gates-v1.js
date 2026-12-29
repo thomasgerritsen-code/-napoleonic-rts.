@@ -57,7 +57,7 @@
   const row = (n, i) => n.near[i] ||= n.nodes.map((b, j) => i === j ? 0 : n.near[j] ? n.near[j][i] : clear(n, n.nodes[i], b) ? dist(n.nodes[i], b) : 0);
   const atDitch = (n, p) => {
     if (!n.cuts.length) return false; if (root.__FORT_DITCH_V1__.ditchAt(p.x, p.y)) return true;
-    return n.cuts.some(s => { const dx = p.x - s.x, dy = p.y - s.y, c = Math.cos(s.angle), q = Math.sin(s.angle), w = (dy * c - dx * q) * s.outer; return w < -16 && w > -30 && Math.abs(dx * c + dy * q) < s.length / 2; });
+    return n.cuts.some(s => { const dx = p.x - s.x, dy = p.y - s.y, c = s.cos, q = s.sin, w = (dy * c - dx * q) * s.outer; return w < -16 && w > -30 && Math.abs(dx * c + dy * q) < s.length / 2; });
   };
   const clear = (n, a, b, over = false) => {
     const [x0, y0, x1, y1] = n.box;

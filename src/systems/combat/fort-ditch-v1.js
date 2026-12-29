@@ -70,7 +70,7 @@
   }
 
   // ---- the state of it, looked at a few times a second ----
-  const cells = new Map(), CELL = 64;
+  const cells = new Map(), CELL = 64, NONE = [];
   let list = [], bridgeList = [], runs = [], key = '', clock = 0;
   const axis = d => at(d, 0, -d.outer * MID);      // the middle of the wall it was dug before
   function refresh() {
@@ -83,7 +83,7 @@
       // A gate or embrasure took the place of the wall it was dug before.
       if (!byId.has(d.front)) { const m = axis(d), s = works.find(q => lined(q) && F.distanceTo(q, m.x, m.y) < 12); if (s) d.front = s.id; }
       const wall = byId.get(d.front); d.filled = !!wall?.ruin || !!d.fascines;
-      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = Math.floor(d.x / CELL + i) + ':' + Math.floor(d.y / CELL + j); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(d); }
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = Math.floor(d.x / CELL + i) * 4096 + Math.floor(d.y / CELL + j); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(d); }
     }
     for (const g of works) if (g.type === 'fieldgate') {
       const d = list.find(q => q.front === g.id); if (!d) continue;
@@ -115,7 +115,7 @@
   // The ditch a man stands in; at an outer corner it runs on round it.
   function ditchAt(x, y) {
     if (!list.length) return null;
-    for (const d of cells.get(Math.floor(x / CELL) + ':' + Math.floor(y / CELL)) || []) {
+    for (const d of cells.get(Math.floor(x / CELL) * 4096 + Math.floor(y / CELL)) || NONE) {
       if (d.filled || d.construction < 0.5) continue;
       const p = { x, y }, w = Math.abs(across(d, p)), u = Math.abs(along(d, p)) - d.length / 2;
       if (w > (cfg.to - cfg.from) / 2 || u > cfg.to) continue;
@@ -139,11 +139,19 @@
   // For the routes of the side it belongs to (fort-gates-v1): the middle of the
   // ditch as lines not to cross, but for the bridges and where it is filled,
   // and a place in it moved to the edge on the side one comes from.
+  // Every question about a way asks for them, so they are kept until a piece is dug, filled or gets its gate.
+  const known = {};
   function cuts(side) {
-    refresh(); const gates = new Set(F.works().filter(s => s.type === 'fieldgate').map(s => s.id));
+    refresh(); let now = key + '|'; const gates = new Set();
+    for (const s of F.works()) if (s.type === 'fieldgate') { gates.add(s.id); now += s.id + ','; }
+    for (const d of list) now += d.filled ? 'f' : d.construction >= 0.5 ? 'd' : '-';
+    if (known[side]?.now === now) return known[side].cuts;
+    known[side] = { now, cuts: lines(side, gates) }; return known[side].cuts;
+  }
+  function lines(side, gates) {
     return list.filter(d => d.side === side && !d.filled && d.construction >= 0.5 && !gates.has(d.front)).map(d => {
       const a = turnsAway(d, false) ? MID : 0, b = turnsAway(d, true) ? MID : 0;
-      return { type: 'cut', outer: d.outer, turns: [a, b].flatMap((k, i) => { const u = (i ? 1 : -1) * (d.length / 2 + k), w = (cfg.to - cfg.from) / 2; return k ? [{ ...at(d, u, 0), r: 25 }] : [{ ...at(d, u, w), r: 7 }, { ...at(d, u, -w), r: 7 }]; }), ...at(d, (b - a) / 2, 0), angle: d.angle, length: d.length + a + b };
+      return { type: 'cut', cos: Math.cos(d.angle), sin: Math.sin(d.angle), outer: d.outer, turns: [a, b].flatMap((k, i) => { const u = (i ? 1 : -1) * (d.length / 2 + k), w = (cfg.to - cfg.from) / 2; return k ? [{ ...at(d, u, 0), r: 25 }] : [{ ...at(d, u, w), r: 7 }, { ...at(d, u, -w), r: 7 }]; }), ...at(d, (b - a) / 2, 0), angle: d.angle, length: d.length + a + b };
     });
   }
   function aside(p, from) {
@@ -178,7 +186,7 @@
     if (u.chargeTimer > 0 || u.chargeMomentumV1) { stats.chargesBroken++; u.chargeTimer = 0; u.chargeMomentumV1 = 0; }
     return r;
   };
-  root.NRTS?.events?.on?.('game:reset', () => { key = ''; list = []; bridgeList = []; runs = []; cells.clear(); });
+  root.NRTS?.events?.on?.('game:reset', () => { key = ''; known.france = known.britain = null; list = []; bridgeList = []; runs = []; cells.clear(); });
 
   F.addTool('ditch', { action: 'build-fieldditch', html: `Gracht<br><small>${F.costText(cfg.cost)} per stuk</small>`, cost: cfg.cost, able: () => F.works().some(s => s.side === 'france' && s.type === 'fieldwall' && !s.ruin),
     plan, place: (a, b) => { build(a, b); return false; }, title: 'Droge gracht voor de muur: vijanden komen er langzaam doorheen, ruiters bijna niet. Bij een poort komt vanzelf een brug.',
