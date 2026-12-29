@@ -42,8 +42,8 @@
     const F = root.__FIELD_SITES_V1__, b = f.b, done = grown(b); let key = '';
     for (const t of strip.tufts) {
       const m = b.complete === false ? 0.5 : F.ripeness(b, f.s, t.u); let q = stageOf(m > 0 && m < 1 ? m + t.noise : m);
-      if (!q && t.stook) q = 5;
-      key += t.pick > done ? '-' : q;
+      if (!q && t.stook && !b.scorched) q = 5;
+      key += t.pick > done || b.scorched > .5 && q < 3 ? '-' : q;  // where fire went over it nothing stands
     }
     if (key === strip.key) return;
     strip.key = key; stats.baked++;
@@ -59,7 +59,7 @@
   }
   // The earth under it, in slices along the field, over the painted ground.
   function floor(f, v) {
-    const F = root.__FIELD_SITES_V1__, { s, b } = f, key = b.complete === false ? 'b' + Math.round(grown(b) * 6) : 'g' + Math.round(F.fill(b) * 24); if (key === f.groundKey) return;
+    const F = root.__FIELD_SITES_V1__, { s, b } = f, key = b.complete === false ? 'b' + Math.round(grown(b) * 6) : 'g' + Math.round(F.fill(b) * 24) + (b.scorched > 0 ? 'z' + Math.round(b.scorched * 6) : ''); if (key === f.groundKey) return;
     f.groundKey = key;
     const all = f.strips, x0 = Math.min(...all.map(t => t.x0)), y0 = Math.min(...all.map(t => t.y0)), w = Math.max(...all.map(t => t.x0 + t.w)) - x0, h = Math.max(...all.map(t => t.y0 + t.h)) - y0;
     const c = document.createElement('canvas'), n = 48; c.width = w; c.height = h; const g = c.getContext('2d'); g.translate(-x0, -y0);
@@ -67,8 +67,8 @@
     const strength = 0.62 * grown(b);
     for (let i = 0; i < n; i++) {
       const u0 = -s.half + 3 + (2 * s.half - 6) * i / n, u1 = u0 + (2 * s.half - 6) / n, m = b.complete === false ? 0.5 : F.ripeness(b, s, (u0 + u1) / 2), t = m * 4, j = Math.min(3, Math.floor(t)), e = t - j;
-      const [r, q, l] = SOIL[j].map((a, z) => Math.round(a + (SOIL[j + 1][z] - a) * e)), P = [edge(u0, 0), edge(u1 + 0.3, 0), edge(u1 + 0.3, 1), edge(u0, 1)];
-      g.fillStyle = `rgba(${r},${q},${l},${strength * (i && i < n - 1 ? 1 : 0.5)})`; g.beginPath(); P.forEach((p, z) => z ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill();
+      const soot = (b.scorched || 0) * (1 - m) * .95, [r, q, l] = SOIL[j].map((a, z) => Math.round((a + (SOIL[j + 1][z] - a) * e) * (1 - soot) + [26, 22, 19][z] * soot)), P = [edge(u0, 0), edge(u1 + 0.3, 0), edge(u1 + 0.3, 1), edge(u0, 1)];
+      g.fillStyle = `rgba(${r},${q},${l},${Math.min(.9, strength + soot * .3) * (i && i < n - 1 ? 1 : 0.5)})`; g.beginPath(); P.forEach((p, z) => z ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill();
     }
     // The drills it was sown in.
     g.strokeStyle = `rgba(92,70,34,${0.3 * grown(b)})`; g.lineWidth = 1.4; g.beginPath();

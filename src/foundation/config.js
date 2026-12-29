@@ -209,6 +209,13 @@
     // One-button regiments: fill up from the nearest free men; auto-regiment at the barracks (open map only).
     // What a soldier eats from the store of his side; hungry men lose courage down to the floor (rations-v1).
     rations: OPEN_MAP ? Object.freeze({ foodPerMinute:2, grace:20, moralePerSecond:.5, floor:60 }) : null,
+    // Setting fire (arson-v1): men needed and how near (px), man-seconds of work and the most hands that count; strength at the
+    // start and growth a second, what rain and each bucket take off it; share of the building a second at full fire, of the corn;
+    // buckets, from how far (px), and how near enemy soldiers keep them away; roofs within `leap`; trees: reach of the torch,
+    // of the flames, chance a second, seconds a tree burns, most in one fire, harm a second. `proof`: stone that does not burn.
+    // `beside`: how near a regiment does it unasked; what musketry does to walls; seconds a burnt field lies black.
+    arson: OPEN_MAP ? Object.freeze({ least:4, reach:62, work:70, hands:14, start:.16, grow:.03, rain:.06, bucket:.014, eat:.016, corn:.02,
+      crew:5, call:520, guard:230, leap:46, sparks:.012, wood:150, jump:66, catch:.05, treeSeconds:26, most:40, heat:3, beside:95, musket:.06, black:100, proof:Object.freeze(['tower']) }) : null,
     quickRegiment: OPEN_MAP ? Object.freeze({ men:18, reach:700, barracksReach:520 }) : null,
     // Gun crews (open map only): crew a cannon from loose men or a regiment, by button or by clicking the gun.
     // Drag-to-face arrow (open map only): screen px before a drag shows; world px per file and front bar limits.

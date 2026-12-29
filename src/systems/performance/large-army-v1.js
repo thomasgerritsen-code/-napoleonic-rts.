@@ -175,7 +175,7 @@
     }
 
     for (const b of buildings) {
-      if (b.dead || b.side !== enemySide || !b.complete) continue;
+      if (b.dead || b.side !== enemySide || !b.complete || b.type === 'farm') continue;
       const dx = b.x - unit.x;
       const dy = b.y - unit.y;
       const d2 = dx * dx + dy * dy;

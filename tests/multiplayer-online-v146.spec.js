@@ -241,7 +241,8 @@ test('the real authoritative simulation forms both armies, applies combat once, 
         trenches:__REGIMENT_ORDERS_V1__.trenches().filter(t=>t.side==='britain').map(t=>({level:t.level,upgrade:!!t.upgrade}))};
       b.x=home.x+120;b.y=home.y+70;
       for(const u of units)if(u.side==='britain'&&u.type!=='worker')u.dead=true;
-      for(const t of buildings)if(t.side==='britain'&&t.type==='towncenter')t.dead=true;
+      // Won only when every building and every soldier of the other side is gone.
+      for(const t of buildings)if(t.side==='britain')t.dead=true;
       const victory=api.advance();
       return {formed:formed.receipts.every(r=>r.ok),groupSides,damage,enemy,own,humanControl,hiddenVisible:av.units.some(u=>u.id===hidden.id),
         economyKeys:Object.keys(av).filter(k=>/econom/.test(k)),victory:[victory.views.france.state.winner,victory.views.britain.state.winner],

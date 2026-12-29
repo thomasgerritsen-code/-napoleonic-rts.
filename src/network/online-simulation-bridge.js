@@ -103,7 +103,7 @@
         return viewSide(v);
       });
       const buildingViews=buildings.filter(b=>!b.dead&&canSee(b)).map(b=>{
-        const own=b.side===side, v=own?copyScalars(b):pick(b,['id','kind','side','type','x','y','w','h','hp','maxHp','complete','construction','dead','towerLevel']);
+        const own=b.side===side, v=own?copyScalars(b):pick(b,['id','kind','side','type','x','y','w','h','hp','maxHp','complete','construction','dead','towerLevel','burning','scorched']);
         v.queue=own?b.queue.map(copyScalars):[]; v.production=own?b.production:0;
         return viewSide(v);
       });
@@ -115,7 +115,7 @@
         return viewSide(v);
       });
       // Resource geography is public. Depletion is only revealed in vision.
-      const resourceViews=resources.map(r=>({...copyScalars(r),amount:canSee(r)?r.amount:r.maxAmount,dead:canSee(r)?r.dead:false}));
+      const resourceViews=resources.map(r=>({...copyScalars(r),amount:canSee(r)?r.amount:r.maxAmount,burning:canSee(r)&&r.burning||0,dead:canSee(r)?r.dead:false}));
       const shots=projectiles.filter(p=>canSee(p)).map(p=>({...copyScalars(p),side:side==='britain'?flip(p.side):p.side,target:canSee(p.target||p)?point(p.target):null}));
       const trenches=(root.__REGIMENT_ORDERS_V1__?.trenches()||[]).filter(canSee).map(t=>({...viewSide(copyScalars(t)),...(t.upgrade?{upgrade:pick(t.upgrade,['to','progress'])}:{})}));
       const works=FORT().filter(canSee).map(s=>viewSide(s.side===side?copyScalars(s):pick(s,workKeys)));

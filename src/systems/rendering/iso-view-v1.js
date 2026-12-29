@@ -2144,29 +2144,23 @@
         ctx.globalAlpha = Math.min(1, .55 + bad * .4) * Math.sin(Math.min(1, age * 5) * Math.PI / 2) * (1 - age * .85) * thin;
         ctx.drawImage(soot, sx(px) - r, Y - r * .8, r * 2, r * 1.6); view.stats.damageSmoke++;
       }
-      if (health < .3 && !view.overview) {
-        // Tongues of flame: a glow, then pointed licks that flicker.
-        ctx.globalCompositeOperation = 'lighter';
+      const fire = global.__FIRE_ART_V1__;
+      if (health < .3 && !view.overview && fire && !(b.burning > 0)) {
+        // Fire breaks out of the roof: a few low flames, taller the nearer its end.
+        fire.load(); const r = 2.6 * PPM * z(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .3; ctx.drawImage(flame, X - r, G - roof * .7 - r * .7, r * 2, r * 1.4); ctx.globalCompositeOperation = 'source-over';
         for (let i = 0; i < 4; i++) {
-          const f = .6 + .4 * Math.sin(now * (8 + i * 2.7) + seed * 20 + i * 2), ox = (hash(i, 79 + (b.id || 0)) - .5) * (b.w || 40) * .5 * z();
-          const fx = X + ox, fy = G - roof * (.55 + hash(i, 80) * .25), hgt = (.7 + f * .7 + hash(i, 81) * .6) * PPM * z(), wid = (.16 + hash(i, 82) * .1) * PPM * z();
-          ctx.globalAlpha = .3 * f; ctx.drawImage(flame, fx - wid * 3, fy - hgt * .7, wid * 6, hgt * 1.2);
-          const lean = Math.sin(now * 3.3 + i) * wid * .9 + wx * wid * 1.5;
-          const tongue = (w, h, c0, c1) => {
-            const grad = ctx.createLinearGradient(fx, fy, fx, fy - h);
-            grad.addColorStop(0, c0); grad.addColorStop(.5, c1); grad.addColorStop(1, 'rgba(200,50,10,0)');
-            ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(fx - w, fy + w * .4);
-            ctx.bezierCurveTo(fx - w * 1.2, fy - h * .35, fx + lean * .4 - w * .5, fy - h * .7, fx + lean, fy - h);
-            ctx.bezierCurveTo(fx + lean * .4 + w * .5, fy - h * .7, fx + w * 1.2, fy - h * .35, fx + w, fy + w * .4); ctx.closePath(); ctx.fill();
-          };
-          ctx.globalAlpha = .85; tongue(wid, hgt, 'rgba(255,150,40,.9)', 'rgba(235,80,20,.65)');
-          ctx.globalAlpha = .9; tongue(wid * .5, hgt * .6, 'rgba(255,245,200,.95)', 'rgba(255,200,80,.7)');
+          fire.flame(ctx, X + (hash(i, 79 + (b.id || 0)) - .5) * (b.w || 40) * .55 * z(), G - roof * (.55 + hash(i, 80) * .25), (1.4 + hash(i, 81) * 1.1 + (.3 - health) * 4) * PPM * z(), now, hash(i, (b.id || 0) + 31), .95, i % 2 === 0);
           view.stats.damageFlames++;
         }
-        ctx.globalCompositeOperation = 'source-over';
       }
     }
     ctx.globalAlpha = 1;
+  }
+  // ---- what soldiers have set on fire (arson-v1, painted by fire-art-v1) ----
+  function drawFires(now) {
+    const art = global.__FIRE_ART_V1__; if (!art) return; const w = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .7, y: -.28 }, k = Math.hypot(w.x, w.y) || 1;
+    art.draw(ctx, { at: (x, y, up) => [sx(x), gy(x, y) - up * LIFT * PPM * z()], zoom: z(), ppm: PPM, m: PPM * z(), wind: { x: w.x / k, y: w.y / k }, soot: puff('soot'), light: LIGHT, thin: view.overview ? .5 : 1,
+      night: global.__DAY_NIGHT_V1__?.state?.().night || 0, seen: b => b.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b) }, now);
   }
   // ---- dust behind riders: a horse going fast over dry ground kicks up a trail ----
   // Drawing only. Each rider's pace is read from where it was a moment ago (a
@@ -2824,6 +2818,7 @@
     drawTrenchBeds(t);
     // Cornfields in use (field-art-v1): the earth now, the corn among the men below.
     const choosing = typeof buildMode !== 'undefined' && buildMode === 'farm', fields = global.__FIELD_ART_V1__ && global.__FIELD_SITES_V1__ ? buildings.filter(b => b.type === 'farm' && !b.dead && (b.side !== 'britain' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b))) : [];
+    if (global.__ARSON_V1__ && global.__FIELD_ART_V1__) for (const f of global.__ARSON_V1__.black()) global.__FIELD_ART_V1__.ground(ctx, f, artView());
     if (choosing || fields.length) global.__FIELD_ART_V1__?.load(ASSETS + 'iso/field/', loadImage);
     for (const f of fields) global.__FIELD_ART_V1__.ground(ctx, f, artView());
     const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts() || [];
@@ -3059,6 +3054,7 @@
     drawHitDust(t);
     drawFallingLeaves(t);
     drawBuildingDamage(t);
+    drawFires(t);
     drawHoofDust(t);
     drawBirds(t);
     // Back to the game canvas for what lies over the scene.

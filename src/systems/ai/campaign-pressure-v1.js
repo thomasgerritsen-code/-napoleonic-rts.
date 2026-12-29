@@ -217,7 +217,7 @@
       // further from its middle than a musket carries.
       let best = null, bd = maxRange * maxRange;
       for (const b of buildings) {
-        if (b.dead || !b.complete || b.side === unit.side) continue;
+        if (b.dead || !b.complete || b.side === unit.side || b.type === 'farm') continue;
         const dx = Math.max(0, Math.abs(b.x - unit.x) - (b.w || 0) / 2), dy = Math.max(0, Math.abs(b.y - unit.y) - (b.h || 0) / 2), d2 = dx * dx + dy * dy;
         if (d2 < bd && (typeof lineOfSight !== 'function' || lineOfSight(unit, b))) { bd = d2; best = b; }
       }
