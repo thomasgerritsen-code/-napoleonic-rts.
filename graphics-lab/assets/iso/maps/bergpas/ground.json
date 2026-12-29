@@ -1,9 +1,9 @@
 {
  "image": "ground.jpg",
- "w": 1422,
- "h": 553,
- "padTop": 109,
- "pxPerM": 4.0,
+ "w": 4978,
+ "h": 1917,
+ "padTop": 361,
+ "pxPerM": 14.0,
  "gamePxPerM": 22.5,
  "relief": {
   "x0": -24,
