@@ -55,5 +55,6 @@ test('a siege: through the breach, and over the wall beside it with ladders', as
     run(240, () => { AI_COMMANDER_V1.state = 'ATTACK'; AI_COMMANDER_V1.target ||= { x: X, y: Y, kind: 'fort', id: 'fort' }; if (S.state()?.parts.some(p => p.stage === 'flank')) flank = 1; ladders = Math.max(ladders, L.ladders().length); return ladders && regs.filter(inside).length === 4; });
     return { state: S.state()?.phase, breaches: S.stats().breaches, flank, ladders, parties: L.stats().parties, inside: regs.filter(inside).length };
   });
-  expect(r).toMatchObject({ breaches: 1, flank: 1, parties: 1 }); expect(r.ladders).toBeGreaterThan(0); expect(r.inside).toBe(4);
+  expect(r).toMatchObject({ breaches: 1, flank: 1 }); expect(r.parties).toBeGreaterThanOrEqual(1); expect(r.parties).toBeLessThanOrEqual(2);      // latecomers may bring their own ladders
+  expect(r.ladders).toBeGreaterThan(0); expect(r.inside).toBe(4);
 });

@@ -288,7 +288,7 @@
       wall:Object.freeze({ label:'Muur', cost:Object.freeze({ wood:12 }), hp:300 }),
       gate:Object.freeze({ label:'Poort', cost:Object.freeze({ wood:60, iron:10 }), hp:420 }),
       // Behind the wall (fort-posts-v1): a raised walkway, a platform for one gun, a wall tower.
-      walk:Object.freeze({ label:'Weergang', cost:Object.freeze({ wood:8 }), hp:220, depth:36, offset:24, height:0.65, range:1.2 }),
+      walk:Object.freeze({ label:'Weergang', cost:Object.freeze({ wood:8 }), hp:220, depth:36, offset:24, height:0.65, range:1.35 }),
       battery:Object.freeze({ label:'Kanonplatform', cost:Object.freeze({ wood:70, iron:10 }), hp:400, depth:58, offset:35, height:0.5, range:1.15 }),
       tower:Object.freeze({ label:'Muurtoren', cost:Object.freeze({ wood:110, iron:30 }), hp:950, size:52, spacing:90, range:250, reload:2.6, shots:3, damage:18, vision:380 }),
       // Dry ditch before the wall (fort-ditch-v1): from and to (px out from the wall), depth in metres, digging
@@ -314,7 +314,8 @@
       // each a regiment brings, from how far out they are thrown and set up (more before a rampart), bundles for 30 px of
       // ditch, seconds to raise a ladder, half its width in use and the pace on it; what one defender within `grip` of its
       // top takes from it in a second, what a fall costs so many climbers; how far aside the second attack goes in.
-      storm:Object.freeze({ ladders:3, bundles:6, apart:28, throwAt:62, throwDeep:88, setAt:24, setDeep:34, fill:2, raise:2.5, half:15, pace:0.4, grip:54, push:5, fall:34, falls:3, steady:70,
+      // How far along the wall a man goes to a ladder, how many held up at it send for them, seconds until the next party.
+      storm:Object.freeze({ along:200, call:4, again:14, ladders:3, bundles:6, apart:28, throwAt:62, throwDeep:88, setAt:24, setDeep:34, fill:2, raise:2.5, half:15, pace:0.4, grip:54, push:5, fall:34, falls:3, steady:70,
         aside:Object.freeze([120, 300]), regiments:3, stay:70,
         ladder:Object.freeze({ label:'Stormladder', cost:Object.freeze({ wood:8 }), hp:60 }), fascine:Object.freeze({ label:'Takkenbossen', cost:Object.freeze({ wood:4 }), hp:90 }) }),
       // Inside the fort (fort-yard-v1). The magazine gives every gun in reach a round each so many seconds, and
@@ -346,6 +347,9 @@
       // Manning a fort in one order (fort-garrison-v1): how far the button works and enemies are looked for, room per man
       // along the parapet, the widest gap in one stretch of it, and from how many regiments of foot one stays behind as a reserve.
       garrison:Object.freeze({ call:900, watch:1100, slot:15, gap:76, reserveFrom:4 }),
+      // The garrison mans the walls by itself (fort-watch-v1): how near the enemy comes to the walls, seconds without him
+      // before they stand down, and how much harder a shot from the rampart strikes a man below.
+      watch:Object.freeze({ reach:620, calm:15, down:1.25 }),
       // The player's guns on a chosen piece of enemy wall (fort-breach-v1): how near a tap must fall, where the gun
       // stands (share of its range), and how near an enemy draws its fire instead.
       breach:Object.freeze({ tap:26, stand:0.9, danger:130 }),
