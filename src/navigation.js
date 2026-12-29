@@ -141,7 +141,7 @@ function crowdedOut(u, tx, ty, d, taken) {
 // Replaces the v0.4 straight-line mover with local steering.
 moveToward = function moveTowardV05(u, tx, ty, dt, speed = TYPES[u.type].speed) {
   const nav = navigationVector(u, tx, ty);
-  if (nav.distance <= (NAV_CLOSE_IN && u.type === 'infantry' ? 4 : 2) || (u.type !== 'artillery' && nav.taken && u.type === 'worker') || (nav.distance < NAV_CLOSE_IN && u.type !== 'worker' && u.type !== 'artillery' && crowdedOut(u, tx, ty, nav.distance, nav.taken))) return true;
+  if (nav.distance <= (NAV_CLOSE_IN && u.type === 'infantry' ? 2.9 : 2) || (u.type !== 'artillery' && nav.taken && u.type === 'worker') || (nav.distance < NAV_CLOSE_IN && u.type !== 'worker' && u.type !== 'artillery' && crowdedOut(u, tx, ty, nav.distance, nav.taken))) return true;
   const step = Math.min(nav.distance, speed * dt);
   u.x += nav.x * step;
   u.y += nav.y * step;

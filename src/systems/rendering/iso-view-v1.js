@@ -1553,8 +1553,9 @@
   }
 
   // ---- props for buildings and resources ----
-  const BUILDING_PROP = { towncenter: 'barracks', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'barn', tower: 'tower', hospital: 'hospital' };
-  const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital']);
+  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', tower: 'tower', hospital: 'hospital' };
+  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5 };      // drawn width against the footprint: these stand in a yard of their own
+  const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store']);
   // Two tiny cached overlays; upgraded towers still use the GPU sprite batch.
   const towerWorks = new Map();
   function towerWorksSprite(level) {
@@ -1581,15 +1582,6 @@
     if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) return null;
     const margin=Math.max(180,b.w*z()*2,b.h*z()*3),cx=sx(b.x),cy=gy(b.x,b.y);
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
-    const siteArt=b.type==='mine'?global.__MINING_ART_V1__:b.type==='lumbercamp'?global.__LUMBER_ART_V1__:null;
-    if (siteArt) {
-      const image=siteArt.sprite(b.type,b.nativeSide||b.side),base={image,w:256,h:224,pivot:{x:128,y:144}},prop=z()>=.85&&!view.overview?buildingPresentation?.decorate(b.type,b.nativeSide||b.side,base)||base:base,k=b.w*z()*1.5/256;
-      return {gpu:b.complete!==false,y:b.y+b.h*.3,cover:b.complete!==false||(b.construction||0)>=.6,box:box(sx(b.x),gy(b.x,b.y),128,144,256,224,k),draw:()=>{
-        if(b.complete===false)drawConstruction(b,prop,k);
-        else drawScenery(prop.image,sx(b.x)-128*k,gy(b.x,b.y)-144*k,256*k,224*k);
-        view.stats.props++;
-      }};
-    }
     const base = BUILDING_PROP[b.type] || 'cottage', kind = SIDED_PROPS.has(base) ? base + '_' + ((b.nativeSide || b.side) === 'france' ? 'fr' : 'br') : base;
     let prop = view.props[kind]; if (!prop) return null;
     if(z()>=.85&&!view.overview)prop=buildingPresentation?.decorate(b.type,b.nativeSide||b.side,prop)||prop;
@@ -1597,7 +1589,7 @@
     // props carry their eaves and yard beyond the walls).
     // A tower stands tall over the men (a bit over half true size, like a
     // house's miniature footprint would make it a stump next to them).
-    const k = b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * 1.45 / prop.w;
+    const k = b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * (WIDE[b.type] || 1.45) / prop.w;
     if (b.type === 'tower') towerSmoke(b, prop, k);
     // A site whose walls are still low hides no one behind it: no see-through yet.
     return { gpu: b.complete !== false, y: b.y + b.h * 0.3, cover: b.complete !== false || (b.construction || 0) >= 0.6, box: box(sx(b.x), gy(b.x, b.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
@@ -1686,9 +1678,9 @@
   }
   function resourceDrawable(r) {
     if(r.deposit&&!r.dead&&global.__MINING_ART_V1__){
-      const image=global.__MINING_ART_V1__.sprite(r.amount>0?'deposit':'empty'),k=r.radius*2*z()/256;
+      const rich=r.amount>0,rocks=view.props[rich?'deposit_fr':'deposit_br'],image=global.__MINING_ART_V1__.sprite(rich?'deposit':'empty','neutral',rocks),q=image.width/256,k=r.radius*2*z()/256;
       const h=buildings.some(b=>!b.dead&&b.type==='mine'&&Math.hypot(b.x-r.x,b.y-r.y)<2)?188:224;
-      return {gpu:true,y:r.y-.01,box:box(sx(r.x),gy(r.x,r.y),128,144,256,h,k),draw:()=>{drawScenery(image,0,0,256,h,sx(r.x)-128*k,gy(r.x,r.y)-144*k,256*k,h*k);view.stats.props++;}};
+      return {gpu:true,y:r.y-.01,box:box(sx(r.x),gy(r.x,r.y),128,144,256,h,k),draw:()=>{drawScenery(image,0,0,256*q,h*q,sx(r.x)-128*k,gy(r.x,r.y)-144*k,256*k,h*k);view.stats.props++;}};
     }
     if (r.type === 'wood') {
       const kind=tree(['oak', 'beech', 'birch', 'pine', 'spruce', 'oak', 'poplar'][Math.floor(hash(r.id, 3) * 7)]),prop=view.props[kind]; if (!prop) return null;
@@ -3613,6 +3605,7 @@
     presentationOf: id => { const p = view.info.get(id)?.motion; return p ? { ...p } : null; },
     plantKinds: () => (view.woodTrees || []).reduce((n, tr) => (n[tr.kind] = (n[tr.kind] || 0) + 1, n), {}),
     mapSources: () => ({ data: view.mapData, ground: view.ground }),
+    hasProp: name => !!view.props[name],
     stats: () => ({ ...view.stats, assets: { ...assetState }, sceneryCache: global.__STATIC_SPRITE_CACHE_V1__?.stats(), gpu: global.__ISO_GPU_V1__?.stats(), on: view.on, atlases: Object.keys(view.atlases).length, props: Object.keys(view.props).length,
       tiles: view.tiles.size, info: view.info.size, woodTrees: view.woodTrees ? view.woodTrees.length : 0,
       wetTracks: wetTracks.stats(), groundDetail:groundDetail.stats(), seasonalProps: global.__SEASONAL_PROPS_V1__?.stats(), buildingPresentation:buildingPresentation?.stats(),

@@ -25,7 +25,8 @@ CROPS = {
     "plough": (("#80623f", "#735637"), "#5b432b", 0.62, 0.75, 0.10),
     "cabbage": (("#7d6243", "#745a3d"), "#6f9152", 0.80, 0.85, 0.15),
 }
-BUFFER, HEDGE = 0.9, 2.1      # metres of green left on each side of a strip, and round a whole furlong
+BUFFER, HEDGE = 0.8, 1.8      # metres of green left on each side of a strip, and round a whole furlong
+BASES = ((31.5, 40.0), (328.0, 193.8))      # the headquarters, in metres
 WILD = ["meadow"] * 5 + ["heath"] * 3 + ["thicket"] * 4      # what grows on land given back to nature
 PICK = ["rye"] * 5 + ["wheat"] * 5 + ["young"] * 3 + ["clover"] * 3 + ["flax"] + ["stubble"] * 3 + ["plough"] * 4 + ["cabbage"]
 
@@ -129,7 +130,10 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
     d = np.stack([np.hypot(wx - sx, wy - sy) for sx, sy in seeds])
     near = np.argmin(d, axis=0)
     two = np.partition(d, 1, axis=0)
-    border = up(two[1] - two[0], X.shape)          # metres-ish from the furlong's edge
+    # Twice the metres to the furlong's edge. The bare difference rises slowly where two seeds lie the same way: there a field faded out.
+    lead, cell = two[1] - two[0], float(cy[1, 0] - cy[0, 0])
+    border = up(2 * lead / np.clip(np.hypot(*np.gradient(lead, cell)), 0.5, 2), X.shape)
+    near_c = near
     near = near.repeat(6, 0).repeat(6, 1)[:h, :w]
     if near.shape != X.shape:
         near = np.pad(near, ((0, h - near.shape[0]), (0, w - near.shape[1])), mode="edge")
@@ -176,9 +180,11 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
                 (c0, c1), rc, gap, force, tall = CROPS[name]
                 tint = 1 + rnd.uniform(-0.05, 0.05)
                 # The wide commons: a strip is sown whole or not at all, it never fades out halfway.
-                if wild[sl][strip].mean() > 0.5:
+                home = min(np.hypot(X[sl][strip].mean() - x, Y[sl][strip].mean() - y) for x, y in BASES)
+                if wild[sl][strip].mean() > (0.5 if home > 60 else 0.92):
                     continue
-                if let.random() < 0.26:
+                # Round the two headquarters the land stays under the plough: the armies live off it.
+                if let.random() < 0.26 and home > 78:
                     kind = nature[WILD[let.integers(len(WILD))]]
                     kind[sl] = np.maximum(kind[sl], smooth(np.minimum(side, border[sl] * 0.5) + (small[sl] - 0.5) * 3, -0.4, 1.6) * strip)
                     continue
@@ -203,11 +209,14 @@ def paint(data, wm, hm, relief_h=None, seed=1815, res=RES):
                 fields.append({"crop": name, "angle": float(a), "x": float(sx), "y": float(sy)})
                 field_no[sl] = np.where(inside > 0.5, len(fields), field_no[sl])
         # The green strip between two fields: tall grass and flowers, a hedge down its middle.
-        edge = np.maximum(np.exp(-(side / (BUFFER * 0.75)) ** 2), np.exp(-(border[sl] * 0.5 / (HEDGE * 0.8)) ** 2)) * here[sl]
+        soft = smooth(up((near_c == f).astype(np.float32), X.shape)[sl], 0.2, 0.8)
+        edge = np.maximum(np.exp(-(side / (BUFFER * 0.75)) ** 2), np.exp(-(border[sl] * 0.5 / (HEDGE * 0.8)) ** 2)) * soft
         margin[sl] = np.maximum(margin[sl], edge)
 
     # Where nothing is sown: by the water, the roads, the houses, the woods.
-    keep = smooth(river, 6.5, 8.5) * smooth(road, 1.6, 2.6) * smooth(town, 7.0, 9.0) * smooth(-wood, 1.5, 3.5)
+    # The plough turns at a line, so this too is an edge and no fading.
+    jog = (small - 0.5) * 0.8
+    keep = smooth(river + jog, 7.3, 7.7) * smooth(road + jog * 0.5, 1.9, 2.3) * smooth(town + jog, 7.8, 8.2) * smooth(-wood + jog, 2.3, 2.7)
     grass = mix(g("#6f8f40"), g("#8a9f4a"), smooth(broad, 0.35, 0.7))
     grass = mix(grass, g("#a9a95a"), np.clip(smooth(lift + (patch - 0.5) * 0.5, 0.35, 1.0), 0, 1) * 0.75)
     grass = mix(grass, g("#567a37"), smooth(patch, 0.52, 0.78) * 0.55)

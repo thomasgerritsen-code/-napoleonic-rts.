@@ -258,7 +258,8 @@
       for (const [key, t] of Object.entries(T)) {
         if (buildingFor(key) !== b.type || !fields(key, root.__NRTS_COMMAND_SIDE__ || root.__ONLINE_MATCH_V1__?.side || 'france') || actionsEl.querySelector(`[data-action="train-${key}"]`)) continue;
         const c = costOf(key), btn = makeDynamicButton(`train-${key}`, `${t.label}<br><small>${costText(c)}</small>`, !canAfford('france', c));
-        btn.title = `${t.label}: ${t.pro} — maar ${t.con}.`;
+        const vs = root.NRTS_CONFIG.troopTraits?.kinds[key];
+        btn.title = `${t.label}: ${t.pro} — maar ${t.con}.` + (vs?.good ? `\nOp zijn best: ${vs.good.join(', ')}.\nPas op voor: ${vs.bad.join(', ')}.` : '');
         actionsEl.appendChild(btn);
       }
     };

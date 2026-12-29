@@ -38,7 +38,7 @@
     if (typeof placeBuilding !== 'function') return;
     const base = placeBuilding;
     const placed = function placeBuildingNearby(type, x, y, ...rest) {
-      if (BUILDINGS[type] && !SPECIAL.has(type) && !validBuildingSpot(type, x, y)) {
+      if (BUILDINGS[type] && !SPECIAL.has(type) && x > 90 && y > 90 && x < WORLD.width - 90 && y < WORLD.height - 90 && !validBuildingSpot(type, x, y)) {
         const p = near('building:' + type, x, y, ASIDE, (a, b) => !validBuildingSpot(type, a, b), root.__FIELDWORKS_V1__?.works().length);
         if (p) { x = p.x; y = p.y; }
       }

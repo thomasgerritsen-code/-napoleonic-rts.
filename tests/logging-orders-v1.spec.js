@@ -40,12 +40,12 @@ test('peasants sent to a wood without a camp build one there, then fell trees',a
  expect(r.status).toContain('houthakkerskamp');expect(r.complete).toBe(true);expect(r.felling).toBe(2);
  expect(r.wood).toBeGreaterThan(wood0-120);expect(errors).toEqual([]);
 });
-test('without the wood for a camp the click says what is missing',async({page})=>{
+test('without the wood for a first camp the click has one put up from branches',async({page})=>{
  const errors=await open(page);
  await page.evaluate(()=>{economies.france.wood=50;});
  await rightClickNearestTree(page,1);
- const r=await page.evaluate(()=>({status:statusEl.textContent,camps:buildings.filter(b=>b.type==='lumbercamp'&&b.side==='france').length}));
- expect(r.camps).toBe(0);expect(r.status).toContain('120 hout');expect(errors).toEqual([]);
+ const r=await page.evaluate(()=>({status:statusEl.textContent,camps:buildings.filter(b=>b.type==='lumbercamp'&&b.side==='france').map(b=>!!b.fromBranches),wood:economies.france.wood}));
+ expect(r.camps).toEqual([true]);expect(r.wood).toBe(50);expect(errors).toEqual([]);
 });
 test('the gather command itself still needs a finished camp',async({page})=>{
  const errors=await open(page);

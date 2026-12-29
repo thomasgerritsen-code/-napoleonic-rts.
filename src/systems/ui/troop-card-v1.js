@@ -7,8 +7,8 @@
   if (!traits) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => installTroopCardV1(root), { once: true }); return; }
   if (root.__TROOP_CARD_V1__ || typeof updateHud !== 'function') return;
-  const HOLD = 7000, card = document.createElement('div'), title = document.createElement('strong'), pro = document.createElement('p'), con = document.createElement('p');
-  card.id = 'troopCard'; card.hidden = true; pro.className = 'pro'; con.className = 'con'; card.append(title, pro, con);
+  const HOLD = 7000, card = document.createElement('div'), title = document.createElement('strong'), pro = document.createElement('p'), con = document.createElement('p'), good = document.createElement('p'), bad = document.createElement('p');
+  card.id = 'troopCard'; card.hidden = true; pro.className = 'pro'; con.className = 'con'; good.className = 'versus good'; bad.className = 'versus bad'; card.append(title, good, bad, pro, con);
   const bar = document.querySelector('.hud.bottombar'); document.body.append(card);
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const textOf = (key, side) => { const k = cfg.troops?.kinds?.[key]; return k?.pro ? { label: root.__TROOPS_V1__?.nameOf(key, side)[0] || k.label, pro: k.pro, con: k.con } : traits[key]?.pro ? traits[key] : null; };
@@ -24,6 +24,9 @@
     shown = id; clearTimeout(timer); card.classList.remove('gone');
     const t = k && textOf(k.key, k.side); card.hidden = !t; if (!t) return;
     title.textContent = cap(t.label); pro.textContent = cap(t.pro) + '.'; con.textContent = cap(t.con) + '.';
+    for (const [p, word, list] of [[good, 'Op zijn best', traits[k.key]?.good], [bad, 'Pas op voor', traits[k.key]?.bad]]) {
+      p.hidden = !list; const b = document.createElement('b'); b.textContent = word; p.replaceChildren(b, ' ' + (list || []).join(' · '));
+    }
     card.style.bottom = Math.round(innerHeight - (bar?.getBoundingClientRect().top ?? innerHeight) + 10) + 'px';
     if (matchMedia('(pointer: coarse)').matches) timer = setTimeout(() => card.classList.add('gone'), HOLD);
   }

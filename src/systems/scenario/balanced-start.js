@@ -10,6 +10,7 @@
       const home = buildings.find(b => !b.dead && b.side === side && b.type === 'towncenter');
       if (!home) continue;
       Object.assign(economies[side], {food:cfg.food, wood:cfg.wood, iron:cfg.iron});
+      root.__STOREHOUSE_V1__?.found(side);
       const dir = side === 'france' ? 1 : -1;
       const layout=[];
       const add=(type,dx,dy,mounted=false)=>layout.push({type,dx:dir*dx,dy:dir*dy,mounted});
