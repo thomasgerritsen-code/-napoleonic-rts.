@@ -125,6 +125,8 @@
     if (on && tabs.parentNode !== actionsEl) actionsEl.appendChild(tabs); else if (!on) tabs.remove();
     for (const t of tabs.children) { t.setAttribute('aria-selected', String(t.dataset.tab === tab)); t.hidden = !ids.includes(t.dataset.tab); }
     for (const el of buttons) { const q = on && tabOf(el); el.classList.toggle('menu-off-tab', !!q && q !== tab); }
+    // More than two rows of four: narrower tiles, so nothing hides below the edge.
+    actionsEl.classList.toggle('many', small && !!c.workers && shown.filter(el => !el.classList.contains('menu-off-tab')).length > 8);
   }
   // How high the bar reaches, for what stands on top of it on a phone.
   const bar = actionsEl.closest('.bottombar');
