@@ -3342,7 +3342,7 @@
     // The smoke of a wall tower's volley, from its parapet.
     if (s.type === 'forttower' && s.firedAt) towerSmoke({ ...s, w: s.length, h: s.length }, null, 3.4 / 6.3 * PPM * z() / SPRITE_PPM);
     // A deck lies under everyone who stands on it.
-    const key = s.depth ? s.y - (Math.abs(Math.cos(s.angle)) * s.depth + Math.abs(Math.sin(s.angle)) * s.length) / 2 + 1 : s.y;
+    const key = s.depth ? s.y - (Math.abs(Math.cos(s.angle)) * s.depth + Math.abs(Math.sin(s.angle)) * s.length) / 2 + 1 : s.over ?? s.y;
     return { gpu: true, y: key, draw: () => { if (art.draw(drawScenery, s, artView()) && s.type !== 'pier' && s.type !== 'platform' && s.type !== 'ditchbridge') view.stats.fieldworks++; } };
   }
   // Gabions (wicker baskets of earth) in a row along the inside of the

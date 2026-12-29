@@ -6,7 +6,7 @@
 // the scale, scale(pxPerM) the size of a sprite.
 (function installFieldworksArt(root) {
   const HALF = 6, SUN = 0.345 * 22.5;   // px of shadow per metre of height, to the lower right
-  const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15, fieldmagazine: 1.7, fieldpost: 1.7 };
+  const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15, fieldmagazine: 1.7, fieldpost: 1.7, fieldbarricade: 0.7 };
   let set = null, loading = null;
   function poly(g, pts, fill) { g.fillStyle = fill; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
   function load(dir, loadImage) {
@@ -24,6 +24,7 @@
     if (s.type === 'ditchbridge') return ['bridge', 'bridge'];
     if (s.type === 'fieldabatis') return ['obstacle', s.ruin ? 'wreck' : !s.complete && s.construction < 0.6 ? 'abatislow' : away(s) ? 'abatis' : 'abatisback'];
     if (s.type === 'fieldcheval') return ['obstacle', s.ruin ? 'wreck' : !s.complete && s.construction < 0.6 ? 'chevallow' : 'cheval'];
+    if (s.type === 'fieldbarricade') return s.ruin ? ['obstacle', 'wreck'] : ['breach', !s.complete && s.construction < 0.6 ? 'barricadelow' : away(s) ? 'barricade' : 'barricadeback'];
     if (s.palisade) return ['palisade', s.ruin ? 'pal_rubble' : !s.complete ? s.construction < 0.5 ? 'pal_low' : 'pal_a' : s.hp < s.maxHp * 0.6 ? 'pal_worn' : s.id & 1 ? 'pal_a' : 'pal_b'];
     if (s.ruin) return ['wall', 'rubble'];
     if (s.type === 'fieldwalk') return ['walk', s.complete ? 'walk' : 'walklow'];
@@ -38,7 +39,7 @@
   // without a step: every column of the sprite is shifted by the ground under
   // it. The top is stretched from its far to its near edge; the face below
   // keeps its height. Ground does not move, so each piece is bent once.
-  const TOP = { a: 1.27, b: 1.27, heavy: 1.45, heavyworn: 1.45, worn: 1.27, mid: 0.71, low: 0.32, closed: 2.14, open: 2.14, posts: 1.14, rubble: 0.1, battery: 1.35, batterylow: 0.42, walk: 0.65, walklow: 0.6, platform: 0.5, platformlow: 0.45, bridge: 0.1, pal_a: 1.55, pal_b: 1.55, pal_worn: 1.55, pal_low: 0.8, pal_rubble: 0.1, abatis: 0.7, abatisback: 0.7, abatislow: 0.3, cheval: 0.6, chevallow: 0.6, wreck: 0.1 }, PPM = 22.5;
+  const TOP = { a: 1.27, b: 1.27, heavy: 1.45, heavyworn: 1.45, worn: 1.27, mid: 0.71, low: 0.32, closed: 2.14, open: 2.14, posts: 1.14, rubble: 0.1, battery: 1.35, batterylow: 0.42, walk: 0.65, walklow: 0.6, platform: 0.5, platformlow: 0.45, bridge: 0.1, pal_a: 1.55, pal_b: 1.55, pal_worn: 1.55, pal_low: 0.8, pal_rubble: 0.1, abatis: 0.7, abatisback: 0.7, abatislow: 0.3, cheval: 0.6, chevallow: 0.6, wreck: 0.1, barricade: 0.9, barricadeback: 0.9, barricadelow: 0.4 }, PPM = 22.5;
   const bent = new WeakMap(), stats = { bent: 0, ditchSheets: 0 };
   function bend(s, sheet, frame, fx, fy, v, ppm) {
     const [a, b] = [-0.5, 0.5].map(e => v.rise(s.x + Math.cos(s.angle) * s.length * e, s.y + Math.sin(s.angle) * s.length * e)), mid = v.rise(s.x, s.y);
