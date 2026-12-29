@@ -2730,6 +2730,7 @@
     const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts() || [];
     if (forts.length) global.__FORTRESS_ART_V1__.load(ASSETS + 'iso/fortress/', loadImage);
     for (const f of forts) global.__FORTRESS_ART_V1__.ground(ctx, f, artView(), innerWidth, innerHeight);
+    if (global.__FIELDWORKS_V1__?.works().length) { global.__FORT_RING_ART_V1__?.load(ASSETS + 'iso/fieldworks/', loadImage); global.__FORT_RING_ART_V1__?.ground(ctx, artView(), innerWidth, innerHeight); }
     const ditch = global.__FORT_DITCH_V1__, ditchRuns = ditch?.stats().pieces ? ditch.runs().filter(r => !r.pieces[0].fortress) : [];
     if (ditchRuns.length) global.__FIELDWORKS_ART_V1__?.ditches(ctx, ditchRuns, ditch.config, artView(), innerWidth, innerHeight);
     drawCraters(); drawKit();
@@ -2870,10 +2871,11 @@
     }
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing();
-    for (const it of view.dressing || []) { const d = forts.length && global.__FORTRESS_V1__.covers(it.x, it.y) ? null : dressingDrawable(it); if (d) list.push(d); }
+    const own = global.__FORT_RING_V1__, ringed = own && global.__FIELDWORKS_V1__.works().length && own.lines().some(own.yard);
+    const cleared = forts.length || ringed ? (x, y) => forts.length && global.__FORTRESS_V1__.covers(x, y) || ringed && own.covers(x, y) : null;
+    for (const it of view.dressing || []) { const d = cleared?.(it.x, it.y) ? null : dressingDrawable(it); if (d) list.push(d); }
     if (view.props.oak && !view.woodTrees) view.woodTrees = buildWoodTrees();
     linkWoodTrees();
-    const cleared = forts.length ? global.__FORTRESS_V1__.covers : null;
     for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }
     for (const r of resources) {
       const X = sx(r.x), Y = gy(r.x, r.y);

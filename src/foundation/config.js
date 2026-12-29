@@ -318,6 +318,9 @@
       // An arrowhead before a corner (fort-bastion-v1): how far it takes up the walls, how long its flanks are and
       // how far its point lies out (px); the corners it fits (radians between the walls).
       bastion:Object.freeze({ label:'Bastion', cost:Object.freeze({ wood:380, iron:40 }), reach:60, gorge:112, flank:60, point:150, sharpest:1.05, bluntest:2.45 }),
+      // Walls that close into a ring are one fort (fort-ring-v1): how near ends must lie to join, and how small and large
+      // a ring may be (px squared) to have a yard and a rampart.
+      ring:Object.freeze({ join:14, least:6000, most:600000 }),
       // A complete fort in one go (fortress-v1): strength of 60 px of its rampart and of its gate, and how many a side may have.
       fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:1200, iron:260 }), hp:640, gateHp:640, sight:430, max:1 }),
       // The player's guns on a chosen piece of enemy wall (fort-breach-v1): how near a tap must fall, where the gun

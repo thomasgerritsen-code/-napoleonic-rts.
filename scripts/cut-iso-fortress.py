@@ -10,6 +10,7 @@ from the middle of the yard (px), and behind whom it is drawn (key, game px)."""
 import argparse
 import importlib.util
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +21,7 @@ spec = importlib.util.spec_from_file_location("fortress", HERE / "render-iso-for
 fort = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fort)
 GROW = 4          # px a crop reaches over its neighbours
+GAP = 10          # px between two crops on a sheet
 GROUND = .62      # the ground needs less detail
 LAYERS = {"body": ["body"], "front": ["front", "shut", "open", "flag_fr", "flag_br"], "worn": ["worn"], "ruin": ["ruin"], "bank": ["bank"], "cut": ["cut0", "cut1"], "yard": ["yard"]}
 
@@ -67,6 +69,88 @@ def keys():
     return [float(y[(who == i) & (z > .5)].min(initial=p["y"])) for i, p in enumerate(fort.PIECES)]
 
 
+def bled(crop, n=4):
+    """The colour of the edge carried on into what is clear beside it, so that a
+    scaled-down picture does not take in black there and show a dark seam."""
+    out, known = crop.astype(float), crop[..., 3] > 0
+    for _ in range(n):
+        total, count = np.zeros(out.shape[:2] + (3,)), np.zeros(known.shape)
+        for axis, way in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            k = np.roll(known, way, axis)
+            edge = [slice(None)] * 2
+            edge[axis] = 0 if way == 1 else -1
+            k[tuple(edge)] = False
+            total += np.roll(out[..., :3], way, axis) * k[..., None]
+            count += k
+        new = ~known & (count > 0)
+        out[new, :3] = total[new] / count[new][:, None]
+        known |= new
+    return out.astype(np.uint8)
+
+
+def seamless(name, crop, dx):
+    """The stones of a front are laid piece by piece, so a joint runs from top to
+    bottom where two pieces meet. Let the stones run on over it."""
+    kind, i = name.split(":")
+    p = fort.PIECES[int(i)]
+    c, s = math.cos(p["angle"]), math.sin(p["angle"])
+    if kind not in ("front", "worn") or abs(c) < .5 or p["kind"] == "gate":
+        return crop
+    k, v, solid = fort.SCALE / fort.PPM, crop[..., :3].astype(float).mean(-1), crop[..., 3] > 200
+    for way in (-1, 1):
+        at = (p["x"] + way * c * p["length"] / 2 + s * fort.OUT) * k - dx
+        # In bands, as the joint leans with the wall.
+        for top in range(0, crop.shape[0], 14):
+            band, best, col = slice(top, top + 14), 0, None
+            for x in range(max(3, round(at) - 8), min(crop.shape[1] - 3, round(at) + 9)):
+                rows = solid[band, x - 3:x + 4].all(1)
+                if rows.sum() < 6:
+                    continue
+                dip = float(((v[band, x - 3] + v[band, x + 3]) / 2 - v[band, x])[rows].mean())
+                if dip > best:
+                    best, col = dip, x
+            if col is None or best < 6:
+                continue
+            rows, a, b = solid[band, col - 3:col + 4].all(1), crop[band, col - 3, :3].astype(float), crop[band, col + 3, :3].astype(float)
+            for j in range(-2, 3):
+                f = (j + 3) / 6
+                crop[band, col + j, :3] = np.where(rows[:, None], a * (1 - f) + b * f, crop[band, col + j, :3])
+    return crop
+
+
+def lay(layer, crops, meta, out):
+    """All crops of a layer on one sheet in shelves, the highest first, well apart."""
+    crops = sorted(((c[0], seamless(c[0], c[1], c[2]), *c[2:]) for c in crops), key=lambda c: -c[1].shape[0])
+    width = max(1024, max(c[1].shape[1] for c in crops) + 2 * GAP, int(sum((c[1].shape[0] + GAP) * (c[1].shape[1] + GAP) for c in crops) ** .5 * 1.12))
+    x = y = GAP
+    shelf, places = 0, []
+    for _, c, *_ in crops:
+        h, w = c.shape[:2]
+        if x + w + GAP > width:
+            x, y, shelf = GAP, y + shelf + GAP, 0
+        places.append((x, y))
+        x, shelf = x + w + GAP, max(shelf, h)
+    sheet = np.zeros((y + shelf + GAP, width, 4), np.uint8)
+    for (name, c, dx, dy, at), (sx, sy) in zip(crops, places):
+        r, h, w = GAP // 2, *c.shape[:2]
+        sheet[sy - r:sy + h + r, sx - r:sx + w + r] = bled(np.pad(c, ((r, r), (r, r), (0, 0))))
+        meta["parts"][name] = [layer, sx, sy, w, h, round(dx, 1), round(dy, 1), round(at, 1)]
+    Image.fromarray(sheet).save(out / f"{layer}.webp", quality=86, method=6, alpha_quality=92, exact=True)
+    print(layer, sheet.shape, (out / f"{layer}.webp").stat().st_size // 1024, "KB")
+
+
+def repack(out):
+    """Lay the sheets that are there anew, without a render."""
+    meta = json.loads((out / "fortress.json").read_text())
+    for layer, image in list(meta["sheets"].items()):
+        img, crops = np.array(Image.open(out / image).convert("RGBA")), []
+        for name, (sheet, x, y, w, h, dx, dy, at) in meta["parts"].items():
+            if sheet == layer:
+                crops.append((name, img[y:y + h, x:x + w].copy(), dx, dy, at))
+        lay(layer, crops, meta, out)
+    (out / "fortress.json").write_text(json.dumps(meta, separators=(",", ":")) + "\n")
+
+
 def unlit(img, back=False):
     """What faces the inside of the earth: black, and on the back of a front a dead grey."""
     v = img[..., :3].astype(int)
@@ -104,9 +188,13 @@ def near_end(mask, piece, k):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("renders", type=Path)
+    ap.add_argument("renders", type=Path, nargs="?")
+    ap.add_argument("--repack", action="store_true", help="only lay the present sheets anew")
     ap.add_argument("--out", type=Path, default=HERE.parent / "graphics-lab/assets/iso/fortress")
     args = ap.parse_args()
+    if args.repack:
+        repack(args.out)
+        return
     args.out.mkdir(parents=True, exist_ok=True)
     full = Image.open(args.renders / "body.png")
     scale = full.width / fort.W
@@ -157,24 +245,8 @@ def main():
                 else:
                     at = far[i] + (.2 if kind == "cut" else 0)
                 crops.append((f"{kind}:{i}", crop, float(x0 - px), float(y0 - py), at))
-        # Shelves, the highest crops first.
-        crops.sort(key=lambda c: -c[1].shape[0])
-        width = max(1024, max(c[1].shape[1] for c in crops) + 2, int(sum(c[1].shape[0] * c[1].shape[1] for c in crops) ** .5 * 1.12))
-        x = y = shelf = 0
-        places = []
-        for _, c, *_ in crops:
-            h, w = c.shape[:2]
-            if x + w > width:
-                x, y, shelf = 0, y + shelf + 1, 0
-            places.append((x, y))
-            x, shelf = x + w + 1, max(shelf, h)
-        sheet = np.zeros((y + shelf, width, 4), np.uint8)
-        for (name, c, dx, dy, at), (sx, sy) in zip(crops, places):
-            sheet[sy:sy + c.shape[0], sx:sx + c.shape[1]] = c
-            meta["parts"][name] = [layer, sx, sy, c.shape[1], c.shape[0], round(dx, 1), round(dy, 1), round(at, 1)]
-        Image.fromarray(sheet).save(args.out / f"{layer}.webp", quality=84, method=6, alpha_quality=90)
+        lay(layer, crops, meta, args.out)
         meta["sheets"][layer] = f"{layer}.webp"
-        print(layer, sheet.shape, (args.out / f"{layer}.webp").stat().st_size // 1024, "KB")
     # The ground fades into the grass round it.
     g = np.array(Image.open(args.renders / "ground.png").convert("RGBA")).astype(float)
     g[..., :3] = filled(g[..., :3], grown(g[..., :3].max(-1) < 14, 2))

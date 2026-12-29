@@ -121,24 +121,25 @@ test('guns batter a piece to rubble, which covers no one until peasants rebuild 
   expect(r.mended).toBeGreaterThan(0); expect(r.whole).toBe(true); expect(r.paid).toBeGreaterThanOrEqual(12);
 });
 
-test('on a hillside every wall piece bends with the ground, on the flat none does', async ({ page }) => {
+test('on a hillside walls and stakes follow the ground without a step at the joint', async ({ page }) => {
   const errors = await open(page);
   // Two joined pieces on a made-up slope: the crest runs on across the joint.
   const r = await page.evaluate(async () => {
     const A = __FIELDWORKS_ART_V1__, img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-    await A.load('graphics-lab/assets/iso/fieldworks/', img);
+    await A.load('graphics-lab/assets/iso/fieldworks/', img); await __FORT_RING_ART_V1__.load('graphics-lab/assets/iso/fieldworks/', img);
     const crest = (slope, pieces) => { const c = document.createElement('canvas'); c.width = 400; c.height = 400; const g = c.getContext('2d', { willReadFrequently: true }), k = 2, rise = x => slope * (x - 100);
       const v = { rise, scale: ppm => 22.5 * k / ppm, at: (x, y) => [x * k, y * k - rise(x) * k], zoom: k };
       for (const s of pieces) A.draw((...a) => g.drawImage(...a), s, v);
       const px = g.getImageData(0, 0, 400, 400).data, top = [];
       for (let x = 145; x < 255; x += 2) { let y = 0; while (y < 400 && px[(y * 400 + x) * 4 + 3] < 128) y++; top.push(y); }
       return Math.max(...top.slice(1).map((y, i) => Math.abs(y - top[i]))); };
-    const pieces = () => [85, 115].map((x, i) => ({ id: 9 + i, type: 'fieldwall', x, y: 120, angle: 0, length: 31, hp: 9, maxHp: 9, construction: 1, complete: true }));
+    const pieces = () => [85, 115].map((x, i) => ({ id: 9 + i, type: 'fieldwall', x, y: 120, angle: 0, length: 31, hp: 9, maxHp: 9, construction: 1, complete: true, side: 'france', palisade: true }));
     const before = A.stats().bent, flat = crest(0, pieces()), none = A.stats().bent - before, hill = crest(0.5, pieces());
-    return { none, bent: A.stats().bent - before, flat, hill };
+    const bent = A.stats().bent - before, stone = slope => { const w = __FIELDWORKS_V1__.works(), two = pieces().map(s => ({ ...s, id: s.id + 9000 + slope * 100, palisade: false })); w.push(...two); const c = crest(slope, two); w.splice(-2); return c; };
+    return { none, bent, flat, hill, stone: [stone(0), stone(0.5)] };
   });
   expect(r.none).toBe(0); expect(r.bent).toBe(2);
-  // Unbent the joint is a step of 30 px; bent, only the stones' own unevenness is left.
-  expect(r.flat).toBeLessThan(6); expect(r.hill).toBeLessThan(8);
+  // Unbent the joint is a step of 30 px; bent, only the points of the stakes and the grass on the wall are left.
+  expect(r.hill).toBeLessThan(r.flat + 5); expect(r.stone[0]).toBeLessThan(6); expect(r.stone[1]).toBeLessThan(8);
   expect(errors).toEqual([]);
 });
