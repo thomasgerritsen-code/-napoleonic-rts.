@@ -57,16 +57,17 @@
   // ('dirty'), and that is laid into the WebGL layer before the next sprite.
   // Each time that is a copy to the graphics chip, so hand drawings that follow
   // each other go together ('area': the part of the screen they cover).
-  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null };
+  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null, wear: 0 };
   function glSprite(image, args) {
     if (glFrame.dirty) glNote(glFrame.current);
-    if (glFrame.scene.draw(image, args, ctx.globalAlpha, glBefore)) return true;
+    if (glFrame.scene.draw(image, args, ctx.globalAlpha, glBefore, glFrame.wear)) return true;
     // Not in the chip's memory (yet): by hand, and only the part it covers is copied.
     const m = ctx.getTransform(); if (m.b || m.c || m.e || m.f) return false;
     const [x, y, w, h] = args.slice(-4); glCover([x - 2, y - 2, x + w + 2, y + h + 2]);
     ctx.drawImage(image, ...args); glFrame.dirty = false;
     return true;
   }
+  const shape = { scaleX: 1, scaleY: 1 };                   // reused for every man drawn (army-character-v1)
   const glBefore = () => { if (glFrame.area) glInsert(); };
   function glCover(r) {
     const a = glFrame.area;
@@ -2539,7 +2540,8 @@
     for (const u of selectedUnits) {
       if (u.dead || u.housePost) continue;
       const r = (u.type === 'cavalry' ? 1.2 : u.type === 'artillery' ? 1.4 : 0.5) * PPM * z();
-      ctx.moveTo(sx(u.x) + r, gy(u.x, u.y)); ctx.ellipse(sx(u.x), gy(u.x, u.y), r, r * SQ, 0, 0, 7);
+      const m = view.info.get(u.id), x = u.x + (m?.ox || 0), y = u.y + (m?.oy || 0);
+      ctx.moveTo(sx(x) + r, gy(x, y)); ctx.ellipse(sx(x), gy(x, y), r, r * SQ, 0, 0, 7);
     }
     for (const id of new Set([...selectedUnits].map(u => !u.dead && u.housePost?.id).filter(Boolean))) {
       const S = global.__STRONGPOINT_V1__, h = S?.find(id); if (!h) continue; const k = S.half(h);
@@ -2758,6 +2760,8 @@
       if (v > (frontV.get(tr.id) ?? -Infinity)) frontV.set(tr.id, v);
     }
     inHouses.clear();
+    // Character of each man, and the regiments' colours (army-character-v1).
+    const C = global.__ARMY_CHARACTER_V1__, companies = new Map(), bearers = new Set(); C?.begin();
     for (const u of units) {
       if (u.dead) continue;
       seen.add(u.id);
@@ -2765,6 +2769,7 @@
       if (onScreen) { const ux = sx(u.x); onScreen = ux >= -80 && ux <= innerWidth + 80; }
       if (onScreen) { const uy = gy(u.x, u.y); onScreen = uy >= -40 && uy <= innerHeight + 140; }
       const m = infoOf(u); track(u, m, t, dt, onScreen);
+      if (C && u.type === 'infantry' && u.regimentId) { const c = companies.get(u.regimentId); if (c) c.push(u); else companies.set(u.regimentId, [u]); }
       // Inside a house (strongpoint-v1) only his musket shows: houseDrawable draws those.
       if (u.housePost && global.__STRONGPOINT_V1__) { (inHouses.get(u.housePost.id) || inHouses.set(u.housePost.id, []).get(u.housePost.id)).push([u, m]); continue; }
       if (!onScreen) {
@@ -2781,6 +2786,7 @@
       if (!LIGHT) wetTracks.sample(u, m, trackWetness, elapsed, !deck && !sunk);
       // The front rank of a finished trench steps up to the parapet and leans on it.
       let wx = u.x, wy = u.y;
+      if (C) { C.drift(u, m, t, dt, !!deck || !!sunk || m.stand > 1 || crewIds.has(u.id)); wx += m.ox; wy += m.oy; }
       m.parapet = null;
       // An officer on foot, while his men are quiet, walks a few paces along
       // his line, stops, and walks back (drawing only: his place is unchanged).
@@ -2822,7 +2828,7 @@
       // order (a tiny share of their own y). The near wall hides their legs.
       const ridge = sunk && sunk.y + Math.sin(sunk.facing) * (sunk.width / 2 + 7);
       const key = deck ? Math.max(u.y, deck.b.y + deck.b.width / 2 + 1)
-        : sunk ? ridge + (Math.sin(sunk.facing) > 0 && !m.parapet ? -0.5 : 0.5) + (u.y - sunk.y) * 0.002 + (m.parapet ? 0.001 : 0) : u.y;
+        : sunk ? ridge + (Math.sin(sunk.facing) > 0 && !m.parapet ? -0.5 : 0.5) + (u.y - sunk.y) * 0.002 + (m.parapet ? 0.001 : 0) : u.y + (m.oy || 0);
       if (sunk) st.inTrench = (st.inTrench || 0) + 1;
       // Leaning over a bank on the near side: drawn after the bank, but cut off
       // along its crest, so chest, arms and musket hang over it.
@@ -2840,7 +2846,12 @@
         const buildPose=u.type==='worker'&&!m.moving?buildingPresentation?.worker(u,t):null;
         const pose = buildPose||(!anim.startsWith('die') && !m.digging && !m.parapet && u.type !== 'artillery' ? m.motion : null);
         const dx = (pose?.dx || 0) * z(), dy = (pose?.dy || 0) * z();
-        if (drawSprite(view.atlases[key], anim, f, X + dx, Y + dy, k, pose)) st.sprites++;
+        // His own build and the wear of his coat; none on the canvas path: there only his build shows.
+        const own = C?.traits(u);
+        if (own) { shape.scaleX = own.scaleX * (pose?.scaleX || 1); shape.scaleY = own.scaleY * (pose?.scaleY || 1); glFrame.wear = own.wear; }
+        const drawn = drawSprite(view.atlases[key], anim, f, X + dx, Y + dy, k, own ? shape : pose); glFrame.wear = 0;
+        if (drawn) st.sprites++;
+        if (bearers.has(u.id)) C.flag(drawImage, u, X + dx, Y + dy, PPM * z() * LIFT, t);
         if(buildPose?.contact){gpu?.end();buildingPresentation.drawWork(ctx,u,buildPose,X,Y,z());}
         if(u.injuryLevel||(Number.isFinite(u.bandagedAt)&&elapsed-u.bandagedAt<45)){
           const by=Y+dy-(u.type==='cavalry'?1.9:1.1)*LIFT*PPM*z()*(pose?.scaleY || 1);
@@ -2850,6 +2861,7 @@
       } });
       st.drawn++;
     }
+    if (C) for (const [id, men] of companies) { const reg = getRegiment(id), man = reg && !reg.destroyed && C.bearerOf(reg, men); if (man) bearers.add(man.id); }
     // Men who fell (or left the list) since the last frame.
     for (const [id, m] of view.info) {
       if (seen.has(id)) continue;
