@@ -44,6 +44,8 @@ test('walking wounds slow real motion, and a safe hospital treats the most injur
   motion.healthyReload=healthy.reload;motion.hurtReload=hurt.reload;
   const hospital=createBuilding('france','hospital',3900,2100,true);
   const patients=[25,40,55].map((hp,i)=>{const u=createUnit('france','infantry',3984,2070+i*30);u.hp=u.maxHp=100;applyDamage(u,100-hp,0);u.targetX=u.x;u.targetY=u.y;return u;});
+  // Every other bed is taken by men worse off than the third patient.
+  for(let i=0;i<__MEDICS_V1__.config.care.beds-2;i++){const u=createUnit('france','infantry',3816,2040+i*14);u.hp=u.maxHp=100;applyDamage(u,65,0);u.targetX=u.x;u.targetY=u.y;}
   RTS_SIM.step(6);const first=patients.map(u=>u.hp);
   const enemy=createUnit('britain','infantry',4050,2100);enemy.hp=enemy.maxHp=10000;enemy.reload=100;
   const before=patients.map(u=>u.hp);RTS_SIM.step(3);const underFire=patients.map(u=>u.hp);
@@ -115,4 +117,44 @@ test('wet powder can misfire without a ball, while a bayonet still works in rain
   const prior=__WEATHER_V1__.stats().misfires,hp=e.hp;u.attackMode='bayonet';u.reload=0;fire(u,e);
   return{rain:__WEATHER_V1__.state().rain,failed,balls,bayonetDamage:hp-e.hp,extraMisfires:__WEATHER_V1__.stats().misfires-prior};
  });expect(r.rain).toBeGreaterThan(.3);expect(r.failed).toBe(true);expect(r.balls).toBe(0);expect(r.bayonetDamage).toBeGreaterThan(0);expect(r.extraMisfires).toBe(0);expect(errors).toEqual([]);
+});
+
+test('with nobody left lying, a team dresses the wounds of a resting regiment, not of one in danger',async({page})=>{
+ const errors=await open(page);
+ const r=await page.evaluate(()=>{
+  createBuilding('france','hospital',3700,1800,true);const men=[0,1,2,3].map(i=>{const u=createUnit('france','infantry',4200+i*18,1800);u.targetX=u.x;u.targetY=u.y;return u;});
+  for(const u of men)applyDamage(u,u.maxHp*.6,0);const share=()=>men.map(u=>+(u.hp/u.maxHp).toFixed(2));
+  const foe=createUnit('britain','infantry',4350,1800);foe.hp=foe.maxHp=1e5;foe.reload=1e5;for(const u of men)u.reload=1e5;
+  RTS_SIM.step(25);const danger=share();foe.dead=true;RTS_SIM.step(30);return{danger,after:share(),level:men.map(u=>u.injuryLevel||0),rounds:__MEDICS_V1__.stats().rounds,hurt:__MEDICS_V1__.teams().length};
+ });
+ expect(r.danger).toEqual([.4,.4,.4,.4]);expect(r.after).toEqual([.7,.7,.7,.7]);expect(r.level).toEqual([0,0,0,0]);expect(r.rounds).toBeGreaterThan(0);expect(r.hurt).toBe(4);expect(errors).toEqual([]);
+});
+test('a battered regiment is sent to the hospital by a click or the button, and is told whole again',async({page})=>{
+ const errors=await open(page);
+ const r=await page.evaluate(()=>{
+  const h=createBuilding('france','hospital',3900,1800,true);
+  const us=Array.from({length:24},(_,i)=>createUnit('france','infantry',4300+i%6*18,1780+(i/6|0)*18));us.push(createUnit('france','officer',4300,1760),createUnit('france','drummer',4320,1760));
+  const reg=createRegiment('france',us),men=()=>regimentMembers(reg);men().forEach(u=>{u.targetX=u.x;u.targetY=u.y;});
+  selectedUnits.clear();men().forEach(u=>selectedUnits.add(u));actionSignature='';updateHud(true);const button=()=>document.querySelector('[data-action="to-hospital"]');const before=!!button();
+  men().slice(0,12).forEach(u=>applyDamage(u,u.maxHp*.6,0));actionSignature='';updateHud(true);const label=button()?.textContent;button().click();
+  const care=reg.careAt===h.id,told=statusEl.textContent,chosen=selectedUnits.size;
+  let t=0;const seen=[];while(reg.careAt&&t<140){RTS_SIM.step(1);t++;seen.push(statusEl.textContent);}
+  const c=centroid(men()),whole=men().every(u=>u.hp>=u.maxHp*.99),done=seen.at(-1);
+  selectedUnits.clear();selectedBuilding=h;updateHud(true);const panel=document.querySelector('#hospitalCard').innerText;
+  selectedBuilding=null;men().forEach(u=>selectedUnits.add(u));issueMove(h.x+5,h.y+5);const clicked=reg.careAt===h.id;issueMove(4500,1800);
+  return{before,label,care,told,chosen,t,whole,near:Math.hypot(c.x-h.x,c.y-h.y)<210,done,panel,clicked,away:reg.careAt};
+ });console.log('TO_HOSPITAL',JSON.stringify(r));
+ expect(r).toMatchObject({before:false,care:true,chosen:26,whole:true,near:true,clicked:true,away:null});expect(r.label).toContain('12 gewond');expect(r.told).toContain('veldhospitaal');expect(r.done).toContain('weer inzetbaar');expect(r.panel).toContain('In de tenten');expect(r.t).toBeLessThan(90);expect(errors).toEqual([]);
+});
+test('a mended man returns although the army is full, to another regiment when his own is gone',async({page})=>{
+ const errors=await open(page);
+ const r=await page.evaluate(()=>{
+  const make=(x,y)=>{const us=Array.from({length:12},(_,i)=>createUnit('france','infantry',x+i%6*18,y+(i/6|0)*18));us.push(createUnit('france','officer',x,y-20),createUnit('france','drummer',x+18,y-20));return createRegiment('france',us);};
+  const own=make(4200,1700),other=make(4200,1950);createBuilding('france','hospital',3950,1800,true);
+  const man=regimentMembers(own).find(u=>u.type==='infantry');applyDamage(man,man.hp+1,0);const w=__MEDICS_V1__.byId(man.id)||__MEDICS_V1__.wound(man);
+  RTS_SIM.step(.1);for(const u of regimentMembers(own))u.dead=true;own.destroyed=true;economies.france.popCap=0;
+  for(let i=0;i<90&&w.state!=='healed';i++)RTS_SIM.step(1);const u=units.find(q=>q.id===w.healedAs);
+  return{state:w.state,joined:u?.regimentId===other.id,elsewhere:__MEDICS_V1__.stats().elsewhere};
+ });
+ expect(r).toEqual({state:'healed',joined:true,elsewhere:1});expect(errors).toEqual([]);
 });

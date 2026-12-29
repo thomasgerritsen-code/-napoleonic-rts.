@@ -17,6 +17,10 @@ test('both online players observe real rank shots and walking-wound treatment fr
    createBuilding('france','hospital',3900,2200,true);
    const u=createUnit('france','infantry',3984,2200);u.hp=u.maxHp=100;u.reload=100;applyDamage(u,75,0);u.targetX=u.x;u.targetY=u.y;
    const observer=createUnit('britain','worker',4050,2280);observer.targetX=observer.x;observer.targetY=observer.y;
+   // The British player's own hospital, and a battered regiment some way from it.
+   const tents=createBuilding('britain','hospital',4900,3300,true),red=Array.from({length:12},(_,i)=>createUnit('britain','infantry',5250+i%6*18,3290+(i/6|0)*18));
+   const line=createRegiment('britain',[...red,createUnit('britain','officer',5250,3270),createUnit('britain','drummer',5270,3270)]);
+   regimentMembers(line).forEach(u=>{u.targetX=u.x;u.targetY=u.y;});red.forEach(u=>applyDamage(u,u.maxHp*.6,0));window.__sent={reg:line.id,x:tents.x,y:tents.y};
    window.__careIds={men:men.map(u=>u.id),patient:u.id};
   });
   return{close:()=>context.close(),advance:(commands,running,snapshot,seconds,epochs)=>simulation.evaluate(v=>JSON.parse(JSON.stringify(__ONLINE_SIM_V1__.advanceTransport(v.commands,v.running,v.snapshot,v.seconds,v.epochs))),{commands,running,snapshot,seconds,epochs})};
@@ -40,6 +44,9 @@ test('both online players observe real rank shots and walking-wound treatment fr
   const records=await Promise.all([a,b].map(p=>p.evaluate(()=>__rankObserved)));const same=records[0].find(x=>records[1].some(y=>x.id===y.id&&x.at===y.at));expect(same).toBeTruthy();
   for(const rows of records){const front=rows.filter(r=>r.rank===0),rear=rows.filter(r=>r.rank===1);expect(front.length).toBeGreaterThan(0);expect(rear.length).toBeGreaterThan(0);expect(Math.min(...rear.map(r=>r.at))-Math.min(...front.map(r=>r.at))).toBeGreaterThan(.35);}
   expect(await b.evaluate(id=>{const u=__ONLINE_MATCH_V1__.view.state.units.find(u=>u.id===id);return u&&u.targetX===u.x&&u.targetY===u.y;},ids.patient)).toBe(true);
+  // By the button the second player sends his regiment to his own tents; the authority marches it there and it is treated.
+  await b.evaluate(id=>{selectedBuilding=null;selectedUnits.clear();regimentMembers(getRegiment(id)).forEach(u=>selectedUnits.add(u));actionSignature='';updateHud(true);document.querySelector('[data-action="to-hospital"]').click();},await simulation.evaluate(()=>__sent.reg));
+  await expect.poll(()=>simulation.evaluate(()=>{const m=regimentMembers(getRegiment(__sent.reg)),c=centroid(m);return Math.hypot(c.x-__sent.x,c.y-__sent.y)<210&&m.some(u=>u.bandagedAt&&u.hp>u.maxHp*.45);}),{timeout:40000}).toBe(true);
   await a.evaluate(id=>{const u=units.find(u=>u.id===id);camera.x=u.x;camera.y=u.y;camera.zoom=1.7;},ids.patient);
   await a.screenshot({path:test.info().outputPath('online-walking-wound-mobile.png')});expect(errors).toEqual([]);
  }finally{await app?.close();await Promise.all(contexts.map(c=>c.close().catch(()=>{})));}

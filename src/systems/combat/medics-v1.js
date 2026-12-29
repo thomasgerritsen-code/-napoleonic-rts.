@@ -5,7 +5,9 @@
 // Larrey) sends out its stretcher teams - two bearers and a stretcher - to bring
 // in the wounded of its own side, nearest first. At the hospital they mend, and
 // once well they march back to the regiment they came from (when it still
-// stands and has room), or wait free near the hospital. Wounded nobody fetches
+// stands and has room), else to the nearest of their own kind that has room, or
+// wait free near the hospital. With nobody left lying a team visits the wounded
+// of resting regiments (field-care-v1). Wounded nobody fetches
 // bleed to death after a while. The bearers do not fight and are not shot at.
 (function installMedicsV1(root) {
   const cfg = root.NRTS_CONFIG?.medics;
@@ -13,7 +15,7 @@
   if (document.readyState !== 'complete') { addEventListener('load', () => installMedicsV1(root), { once: true }); return; }
   if (root.__MEDICS_V1__ || typeof BUILDINGS === 'undefined' || typeof applyDamage !== 'function') return;
   BUILDINGS.hospital = { w: cfg.hospital.w, h: cfg.hospital.h, hp: cfg.hospital.hp, label: 'Veldhospitaal', cost: { ...cfg.hospital.cost } };
-  const stats = { wounded: 0, fetched: 0, healed: 0, rejoined: 0, bledOut: 0, aiBuilt: 0 };
+  const stats = { wounded: 0, fetched: 0, healed: 0, rejoined: 0, bledOut: 0, aiBuilt: 0, rounds: 0, elsewhere: 0 };
   // Each wounded man: { id, u (the fallen unit), x, y, side, type, troop, regId, at, state:
   //   'lying' | 'carried' | 'healing' | 'healed' | 'dead', team, until, healedAs }
   const wounded = [], byId = new Map();
@@ -64,7 +66,7 @@
       if(!path){t.moving=false;return false;}t.route={tx,ty,path,index:0};
     }
     const p=t.route.path[t.route.index]||{x:tx,y:ty};
-    const dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy), s = cfg.teamSpeed * dt;
+    const dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy), s = (t.state === 'carry' ? cfg.carrySpeed : cfg.teamSpeed) * dt;
     t.moving = d > 1; if (d > 0.01) t.facing = Math.atan2(dy, dx);
     const scale=Math.min(1,s/(d||1)),next={x:t.x+dx*scale,y:t.y+dy*scale};
     if(waterAtV067(next.x,next.y)||segmentCrossesBlockedWaterV067(t.x,t.y,next.x,next.y)||root.__STUCK_RECOVERY_V2__.segmentBlocked(t,next)){t.route=null;t.moving=false;return false;}
@@ -90,15 +92,32 @@
     }
     return best;
   }
+  // ---- rounds: dressing the wounds of men who can still stand ----
+  function startRound(t, h) {
+    t.nextRoundAt = elapsed + 1.5;
+    const u = root.__FIELD_CARE_V1__?.needy(h, t); if (!u) return false;
+    t.visit = u; t.state = 'round'; t.tending = false; t.route = null; t.retryAt = 0; stats.rounds++;
+    return true;
+  }
+  function round(t, h, dt) {
+    const done = () => { t.state = 'idle'; t.visit = null; t.tending = false; t.route = null; };
+    if (elapsed >= (t.nextPickAt || 0)) { t.nextPickAt = elapsed + .75; const w = pick(h); if (w) { done(); w.team = t.id; t.target = w; t.state = 'out'; t.retryAt = 0; return; } }
+    if (!root.__FIELD_CARE_V1__.restful(t.visit)) return done();
+    if (!t.tending) { if (step(t, t.visit.x, t.visit.y + 16, dt)) t.tending = true; else if (!t.route) done(); return; }
+    t.moving = false;
+    if (!root.__FIELD_CARE_V1__.dress(t, h.side, dt)) done();
+  }
   function updateTeams(h, dt) {
     const home = { x: h.x, y: h.y + h.h / 2 + 18 };
     for (const t of teamsOf(h)) {
       if (t.state === 'idle') {
         const w = elapsed >= (t.nextPickAt||0) ? pick(h) : null;
         if(elapsed >= (t.nextPickAt||0))t.nextPickAt=elapsed+.75;
-        if (w) { w.team = t.id; t.target = w; t.state = 'out'; }
-        else { step(t, home.x, home.y, dt); continue; }
+        if (w) { w.team = t.id; t.target = w; t.state = 'out'; t.retryAt = 0; }
+        else if (elapsed >= (t.nextRoundAt || 0) && startRound(t, h)) continue;
+        else { const i = t.id % 10, wait = { x: home.x + (i % 2 ? 26 : -26), y: home.y + (i >> 1) * 20 }; step(t, wait.x, wait.y, dt); continue; }  // side by side before the tents
       }
+      if (t.state === 'round') { round(t, h, dt); continue; }
       const w = t.target;
       if (t.state === 'out') {
         if (!w || w.state !== 'lying') { t.state = 'idle'; t.target = null; continue; }
@@ -113,19 +132,40 @@
   }
   // ---- mending and going back ----
   function regimentKind(reg) { const m = regimentMembers(reg).find(u => u.type === 'infantry'); return (m && m.troop) || ''; }
+  // Men come back one by one; the player is told once for all of them, not for each.
+  const back = { n: 0, names: new Set(), at: 0 };
+  function tellBack() {
+    if (!back.n || elapsed < back.at) return;
+    const names = [...back.names].filter(Boolean), where = names.length === 1 ? ` naar ${names[0]}` : names.length ? ` naar ${names.length} regimenten` : '; zij wachten bij de tenten';
+    if (typeof statusEl !== 'undefined') statusEl.textContent = `${back.n} man hersteld uit het veldhospitaal${names.length ? ', terug' : ''}${where}.`;
+    back.n = 0; back.names.clear(); back.at = elapsed + 6;
+  }
   function discharge(w, h) {
-    if (typeof populationUsed === 'function' && populationUsed(w.side) + (TYPES[w.type]?.pop || 1) > economies[w.side].popCap) return false;
+    // Back to his own regiment, if it still stands, is of his kind and has room.
+    const max = root.NRTS_CONFIG?.regimentOrders?.maxInfantry || 36;
+    const takes = reg => {
+      if (!reg || reg.destroyed || reg.side !== w.side) return false; const m = regimentMembers(reg);
+      if (w.type === 'officer') return officerCanLead(w.u, groupKindV06(reg)) && !m.some(q => q.type === 'officer');
+      if (groupKindV06(reg) !== 'infantry') return false;
+      return w.type === 'drummer' ? !m.some(q => q.type === 'drummer') : regimentKind(reg) === (w.troop || '') && m.filter(q => q.type === 'infantry').length < max;
+    };
+    const own = w.regId != null && typeof getRegiment === 'function' ? getRegiment(w.regId) : null;
+    let reg = takes(own) ? own : null; const elsewhere = !reg;
+    if (!reg) {
+      // His own regiment is gone or full: the nearest of his kind with room takes him.
+      let near = Infinity;
+      for (const r of regiments) { if (!takes(r)) continue; const c = centroid(regimentMembers(r)), d = Math.hypot(c.x - h.x, c.y - h.y); if (d < near) { near = d; reg = r; } }
+    }
+    // The army is full: a man whose regiment has kept his place comes back all the same, a man without one waits.
+    w.waiting = !reg && typeof populationUsed === 'function' && populationUsed(w.side) + (TYPES[w.type]?.pop || 1) > economies[w.side].popCap;
+    if (w.waiting) { w.until = elapsed + 1; return false; }
     const exit=root.__UNIT_PLACEMENT__?.nearest({x:h.x,y:h.y+h.h/2+28},w.type,{reserved:true});
     if(!exit)return false;
     const u = createUnit(w.side, w.type, exit.x, exit.y);u.bandagedAt=elapsed;
     if (w.troop) root.__TROOPS_V1__?.applyTroop?.(u, w.troop);
-    w.state = 'healed'; w.healedAs = u.id; stats.healed++;
-    // Back to his own regiment, if it still stands, is of his kind and has room.
-    const reg = w.regId != null && typeof getRegiment === 'function' ? getRegiment(w.regId) : null;
-    const max = root.NRTS_CONFIG?.regimentOrders?.maxInfantry || 36;
-    const room = reg && !reg.destroyed && (w.type !== 'infantry' || (regimentKind(reg) === (w.troop || '') && regimentMembers(reg).filter(m => m.type === 'infantry').length < max));
-    const roleFree = reg && (w.type === 'officer' ? officerCanLead(u,groupKindV06(reg))&&!regimentMembers(reg).some(m => m.type === 'officer') : w.type === 'drummer' ? !regimentMembers(reg).some(m => m.type === 'drummer') : true);
-    if (room && roleFree) {
+    w.state = 'healed'; w.healedAs = u.id; stats.healed++; if (elsewhere && reg) stats.elsewhere++;
+    h.healedMen = (h.healedMen || 0) + 1;
+    if (reg) {
       const existing=regimentMembers(reg),c=centroid(existing);
       reg.memberIds.push(u.id); u.regimentId = reg.id; u.morale = Math.max(u.morale || 0, reg.morale || 70);
       if (w.type === 'infantry') reg.formedInfantryCount = existing.filter(m=>m.type==='infantry').length+1;
@@ -134,8 +174,8 @@
       // Joining one recovered man must not replace the whole regiment's order.
       u.targetX=c.x;u.targetY=c.y;
       stats.rejoined++;
-      if (w.side === 'france' && typeof statusEl !== 'undefined') statusEl.textContent = `Hersteld uit het veldhospitaal: terug naar ${reg.name}.`;
     }
+    if (w.side === 'france') { back.n++; back.names.add(reg?.name || ''); }
     return true;
   }
 
@@ -157,6 +197,7 @@
     }
     // Forget the long settled (the healed are units again; the dead are corpses).
     for (let i = wounded.length - 1; i >= 0; i--) if ((wounded[i].state === 'healed' || wounded[i].state === 'dead') && elapsed - wounded[i].at > cfg.bleedOutSeconds * 3) { byId.delete(wounded[i].id); wounded.splice(i, 1); }
+    tellBack();
     aiHospital();
     return r;
   };
@@ -168,7 +209,7 @@
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.action = 'build-hospital';
     b.innerHTML = `Veldhospitaal<br><small>${costText(cfg.hospital.cost)}</small>`;
-    b.title = 'Brancardiers halen slachtoffers op. Zet lopende gewonden stil naast het hospitaal; verzorging begint zodra het daar veilig is.';
+    b.title = 'Vier brancardteams halen gevallen mannen op en verbinden gewonden in rustende regimenten. Stuur een gehavend regiment hierheen om het volledig op te lappen.';
     const tower = actionsEl.querySelector('[data-action="build-tower"]') || actionsEl.querySelector('[data-action="build-farm"]');
     tower.after(b);
   }
@@ -208,7 +249,7 @@
   }
   if (typeof resetGame === 'function') {
     const base = resetGame;
-    resetGame = function resetGameWithMedics(...args) { wounded.length = 0; byId.clear(); return base(...args); };
+    resetGame = function resetGameWithMedics(...args) { wounded.length = 0; byId.clear(); back.n = back.at = 0; back.names.clear(); return base(...args); };
   }
 
   root.__MEDICS_V1__ = Object.freeze({ version: '1.0', config: cfg, wounded: () => wounded, isWounded: id => byId.has(id), byId: id => byId.get(id) || null,

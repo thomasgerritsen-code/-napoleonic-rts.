@@ -184,8 +184,14 @@
     grenades: OPEN_MAP ? Object.freeze({ kinds:Object.freeze(['grenadier', 'guard']), minRange:45, maxRange:135, spread:16, flightMin:0.7, flightMax:1.2,
       cooldown:16, radius:46, damage:34, shock:24, maxScorches:60 }) : null,
     // Wounded, stretcher teams and the field hospital (open map only).
-    medics: OPEN_MAP ? Object.freeze({ types:Object.freeze(['infantry', 'officer', 'drummer']), woundedShare:0.45, bleedOutSeconds:90, healSeconds:45,
-      teams:2, teamSpeed:44, reach:1600, aiAfter:240,
+    medics: OPEN_MAP ? Object.freeze({ types:Object.freeze(['infantry', 'officer', 'drummer']), woundedShare:0.45, bleedOutSeconds:90, healSeconds:30,
+      // Four teams; empty they hurry, laden they go steadily (px/s).
+      teams:4, teamSpeed:58, carrySpeed:48, reach:1600, aiAfter:240,
+      // Walking wounded at rest by the tents: how near, how many at once, share of full strength mended a second.
+      care:Object.freeze({ reach:210, beds:8, rate:0.03 }),
+      // With nobody left lying, a team visits resting regiments: how far from the tents, seconds since the last hit,
+      // how near and how many it dresses at once, the pace, and the strength at which a dressing has done what it can.
+      rounds:Object.freeze({ reach:900, calm:8, near:70, hands:3, rate:0.035, below:0.65, upTo:0.7 }),
       hospital:Object.freeze({ w:64, h:52, hp:520, cost:Object.freeze({ wood:180, food:60 }) }) }) : null,
     // Wildlife roaming the open map (visual only): red deer herds by the woods, rabbits in the meadows.
     wildlife: OPEN_MAP ? Object.freeze({ herds:6, herdMin:3, herdMax:6, stagShare:0.25, rabbits:22, homeRange:260, rabbitRange:120,
