@@ -1152,7 +1152,7 @@
     const since = now - m.firedAt, step = (_stride, n) => Math.floor(m.motion.phase * n) % n;
     if (u.type === 'cavalry' || mountedKey(u, p)) {
       // Period regiments have their own riders (troops-v1); huzaren ride the bays.
-      const key = cavalryKey(u, p); if (!looseDone.has(key)) wantLoose(key, p === 'fr' ? 'france' : 'britain');
+      const key = cavalryKey(u, p); if (!looseDone.has(key)) wantLoose(key);
       if (action === 'recoil' || action === 'brace') return [key, 'rear_' + actionDir, Math.min(1, Math.floor(actionAge / .2))];
       if (action === 'parry') return [key, 'slash_' + actionDir, actionAge < .12 ? 0 : 2];
       if (action === 'strike') {
@@ -1278,23 +1278,24 @@
   }
   // The sheets of a rider thrown and of a horse alone; they come when horse first ride on the field.
   const thrownKey = key => key.replace(/[2o]$/, '') + 'f';
-  const looseKey = side => (side === 'france' ? 'fr' : 'br') + 'ch';
-  const PARTS = /^(fr|br)co?$/;   // riders with sheets for both
+  // His horse keeps its colour: a black for the French second coat and the cuirassiers,
+  // a grey for the British one and the Scots Greys, a bay for everyone else.
+  const looseKey = key => key.slice(0, 2) + 'ch' + (/[2kg]$/.test(key) ? '2' : '');
+  const PARTS = /^(frc[2klo]?|brc[2go]?)$/;   // riders with sheets for both
   const looseWanted = new Set(), looseDone = new Set();
-  function wantLoose(key, side) {
+  function wantLoose(key) {
     if (LIGHT || !assetState.ready || assetState.background) return;
     looseDone.add(key); if (!PARTS.test(key)) return;
-    for (const [k, kind] of [[thrownKey(key), 'thrown'], [looseKey(side), 'loose']]) if (!looseWanted.has(k)) { looseWanted.add(k); load(k, [kind]).catch(error => console.warn('iso: los paard', k, error)); }
+    for (const [k, kind] of [[thrownKey(key), 'thrown'], [looseKey(key), 'loose']]) if (!looseWanted.has(k)) { looseWanted.add(k); load(k, [kind]).catch(error => console.warn('iso: los paard', k, error)); }
   }
   function addCorpse(m, now) {
     const blow = m.u.fellV1, R = global.__BATTLE_REMAINS_V1__;
     // Thrown by a shell, he falls facing the burst.
     const f = fallOf(m.u, DIRS[blow?.shell && Number.isFinite(blow.dir) ? dirOf(blow.dir + Math.PI) : m.dir]); if (!f) return;
     // A rider shot from the saddle: the man falls, the horse bolts.
-    // (Only bays so far: a black or a grey would change colour, so those go down together.)
     if (R && !LIGHT && PARTS.test(f.key) && !blow?.shell && R.parts(m.u)) {
-      const side = m.u.nativeSide || m.u.side, k = thrownKey(f.key);
-      if (view.atlases[k] && view.atlases[looseKey(side)]) { R.bolt(m.u, m.x, m.y, m.u.facing || 0, elapsed); f.key = k; f.anim = 'thrown_' + DIRS[m.dir]; }
+      const k = thrownKey(f.key), horse = looseKey(f.key);
+      if (view.atlases[k] && view.atlases[horse]) { R.bolt(m.u, m.x, m.y, m.u.facing || 0, elapsed, horse); f.key = k; f.anim = 'thrown_' + DIRS[m.dir]; }
     }
     // A wounded man (medics-v1) lies there alive: he is drawn with the wounded, not as a corpse.
     const w = global.__MEDICS_V1__?.byId?.(m.u.id);
@@ -1387,7 +1388,7 @@
     const R = global.__BATTLE_REMAINS_V1__; if (!R) return;
     R.update(elapsed); let n = 0;
     for (const h of R.horses()) {
-      const X = sx(h.x), Y = gy(h.x, h.y), atlas = view.atlases[looseKey(h.side)];
+      const X = sx(h.x), Y = gy(h.x, h.y), atlas = view.atlases[h.sheet || (h.side === 'france' ? 'frch' : 'brch')];
       if (!atlas || X < -80 || X > innerWidth + 80 || Y < -40 || Y > innerHeight + 90) continue;
       if (typeof isVisibleToFrance === 'function' && !isVisibleToFrance({ side: 'wild', x: h.x, y: h.y })) continue;
       const [anim, f] = R.frame(h, elapsed);

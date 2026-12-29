@@ -7,6 +7,8 @@ async function openGame(page){
   await page.goto('/?test=resume-build-v315',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__RTS_DEBUG__?.tick &&
     window.__RESUME_CONSTRUCTION_V315__?.resumePrevious);
+  // The game is hidden until it has loaded; a click before that lands on nothing.
+  await page.waitForFunction(()=>getComputedStyle(document.getElementById('app')).visibility==='visible');
   return errors;
 }
 async function newIncompleteBuilding(page,type='barracks'){

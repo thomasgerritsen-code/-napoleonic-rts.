@@ -14,10 +14,10 @@
   // Whether this rider parts from his horse (else they go down together).
   const parts = u => hash(u.id, 41) < .6;
 
-  function bolt(u, x, y, facing, now) {
+  function bolt(u, x, y, facing, now, sheet = '') {
     // Away from where the blow came from, else on the way it was going.
     const away = Number.isFinite(u.fellV1?.dir) ? u.fellV1.dir : facing;
-    horses.push({ id: u.id, side: u.nativeSide || u.side, x, y, facing, way: away + (hash(u.id, 42) - .5) * 1.4, state: 'run', until: now + 3.5 + hash(u.id, 43) * 4, born: now, n: 0, stride: 0 });
+    horses.push({ id: u.id, side: u.nativeSide || u.side, sheet, x, y, facing, way: away + (hash(u.id, 42) - .5) * 1.4, state: 'run', until: now + 3.5 + hash(u.id, 43) * 4, born: now, n: 0, stride: 0 });
     if (horses.length > HORSES) horses.shift();
     stats.bolted++;
   }
