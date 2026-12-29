@@ -74,7 +74,8 @@
     const men = regimentMembers(p.reg).filter(u => !u.dead && !u.routing && u.type === 'infantry');
     if (p.reg.destroyed || !men.length || elapsed - p.since > cfg.stay) return false;
     const c = centroid(men); if ((c.x - p.x) * p.nx + (c.y - p.y) * p.ny < -40) return false;
-    if (!p.loads.length) return true;
+    // All ladders thrown down: a new party comes for the next attempt.
+    if (!p.loads.length) return elapsed < p.since + 4 || ladders.some(l => l.side === p.side && !l.ruin && dist(l, p) < 140);
     hand(p, men);
     const wet = ditches(p).length > 0;
     p.loads = p.loads.filter(l => {
@@ -93,13 +94,35 @@
     return 0;
   }
   F.ext.ladder = u => ladders.length ? rungs(u) : 0;
-  // One at the wall without a ladder goes along it to the nearest.
+  // Which walls hold a regiment: stone ones, their gates and embrasures, as long as they stand.
+  F.ext.holds = (u, s) => !!u.regimentId && !u.routing && !s.palisade && !s.siege && (s.type === 'fieldwall' || s.type === 'fieldgate' || s.type === 'fieldbattery' || s.type === 'forttower') && F.stands(s);
+  // One at the wall without a ladder goes along it to the nearest, or to a breach close by.
   F.ext.aside = (u, step) => {
-    let best = null, bd = 75; for (const l of ladders) if (l.side === u.side && ready(l)) { const d = dist(u, l); if (d < bd) { bd = d; best = l; } }
+    let best = null, bd = cfg.along; for (const l of ladders) if (l.side === u.side && ready(l)) { const d = dist(u, l); if (d < bd) { bd = d; best = l; } }
+    if (!best) for (const s of F.works()) if (s.ruin && s.side !== u.side && F.barrier(s) && s.type !== 'forttower') { const d = dist(u, s); if (d < bd) { bd = d; best = s; } }
     if (!best) return;
     const c = Math.cos(best.angle), q = Math.sin(best.angle), w = (best.x - u.x) * c + (best.y - u.y) * q; if (Math.abs(w) < cfg.half * 0.7) return;
     const go = Math.sign(w) * Math.min(Math.abs(w), step * 0.7); u.x += c * go; u.y += q * go;
   };
+  // A regiment of either side that stands before a wall it has to pass sends for ladders by itself.
+  let ask = 0;
+  function call() {
+    const held = new Map();
+    for (const u of units) if (u.wallHeld > elapsed - 1.2 && !u.dead && !u.routing && u.type === 'infantry' && u.regimentId) { if (!held.has(u.regimentId)) held.set(u.regimentId, []); held.get(u.regimentId).push(u); }
+    for (const [id, men] of held) {
+      const reg = getRegiment(id); if (men.length < cfg.call || !reg || reg.destroyed || reg.stormAgain > elapsed || parties.some(p => p.reg === reg)) continue;
+      // A few latecomers of a regiment that is through first try the ladders that stand.
+      if (!(reg.wallSeen > elapsed - 2)) reg.wallSince = elapsed; reg.wallSeen = elapsed;
+      if (men.length < regimentMembers(reg).length * 0.35 && elapsed - reg.wallSince < 10) continue;
+      const c = centroid(men); let wall = null, bd = 60;
+      // Beside a breach they go through that instead.
+      if (F.works().some(s => s.ruin && s.side !== reg.side && F.barrier(s) && s.type !== 'forttower' && dist(s, c) < cfg.along)) continue;
+      for (const s of walls(reg.side)) { const d = F.distanceTo(s, c.x, c.y); if (d < bd) { bd = d; wall = s; } }
+      if (!wall) continue;
+      const a = Math.cos(wall.angle), q = Math.sin(wall.angle), along = Math.max(-wall.length / 2, Math.min(wall.length / 2, (c.x - wall.x) * a + (c.y - wall.y) * q)), out = (c.y - wall.y) * a - (c.x - wall.x) * q < 0 ? -1 : 1;
+      if (begin(reg, { x: wall.x + a * along, y: wall.y + q * along }, { nx: -q * out, ny: a * out })) { reg.stormAgain = elapsed + cfg.again; if (reg.side === 'france') say('Je regiment zet stormladders tegen de muur.'); }
+    }
+  }
   function fight(dt) {
     const up = ladders.filter(l => !l.ruin); if (!up.length) return;
     const x0 = Math.min(...up.map(l => l.x)) - 60, x1 = Math.max(...up.map(l => l.x)) + 60, y0 = Math.min(...up.map(l => l.y)) - 60, y1 = Math.max(...up.map(l => l.y)) + 60, close = [];
@@ -130,6 +153,7 @@
   const baseBuildings = updateBuildings;
   updateBuildings = function updateBuildingsInStorm(dt) {
     baseBuildings(dt);
+    if ((ask += dt) > 0.5) { ask = 0; if (F.works().length) call(); }
     if (!parties.length && !ladders.length && !(clock > 0) || (clock += dt) < 0.2) return;
     const past = clock; clock = 0;
     for (let i = parties.length - 1; i >= 0; i--) if (!run(parties[i], past)) { for (const [u, mode] of parties[i].modes) if (u.attackMode === 'bayonet') u.attackMode = mode; parties.splice(i, 1); }

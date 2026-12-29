@@ -48,10 +48,13 @@
       n.posts.push({ x: e.x, y: e.y, r: cfg.thickness + 4 });
       for (let i = 0; i < 4; i++) { const a = s.angle + Math.PI / 4 + i * Math.PI / 2; add({ x: e.x + Math.cos(a) * corner, y: e.y + Math.sin(a) * corner }); }
     }
-    n.near = n.nodes.map((a, i) => n.nodes.map((b, j) => i === j || !clear(n, a, b) ? 0 : dist(a, b)));
+    // Whom one can walk to from a point is looked up when a way first passes there: all of them at once
+    // held up the whole battle whenever a shell brought down a piece of wall.
+    n.near = [];
     return n;
   }
   // Whoever stands in or behind the ditch already may cross it.
+  const row = (n, i) => n.near[i] ||= n.nodes.map((b, j) => i === j ? 0 : n.near[j] ? n.near[j][i] : clear(n, n.nodes[i], b) ? dist(n.nodes[i], b) : 0);
   const atDitch = (n, p) => {
     if (!n.cuts.length) return false; if (root.__FORT_DITCH_V1__.ditchAt(p.x, p.y)) return true;
     return n.cuts.some(s => { const dx = p.x - s.x, dy = p.y - s.y, c = Math.cos(s.angle), q = Math.sin(s.angle), w = (dy * c - dx * q) * s.outer; return w < -16 && w > -30 && Math.abs(dx * c + dy * q) < s.length / 2; });
@@ -59,7 +62,12 @@
   const clear = (n, a, b, over = false) => {
     const [x0, y0, x1, y1] = n.box;
     if (Math.max(a.x, b.x) < x0 || Math.min(a.x, b.x) > x1 || Math.max(a.y, b.y) < y0 || Math.min(a.y, b.y) > y1) return true;
-    for (const s of n.walls) if (s.type !== 'forttower' && F.crosses(s, a.x, a.y, b.x, b.y)) return false;
+    const lx = Math.min(a.x, b.x), hx = Math.max(a.x, b.x), ly = Math.min(a.y, b.y), hy = Math.max(a.y, b.y);
+    for (const s of n.walls) {
+      if (s.type === 'forttower') continue;
+      const r = s.length / 2 + cfg.thickness * 2; if (s.x + r < lx || s.x - r > hx || s.y + r < ly || s.y - r > hy) continue;
+      if (F.crosses(s, a.x, a.y, b.x, b.y)) return false;
+    }
     // Corners, ends and towers have a girth: not past them by a hair's breadth,
     // but whoever stands against one may walk away from it.
     const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
@@ -79,7 +87,7 @@
       if (i < 0 || best[i] >= total) break;
       done[i] = true;
       if (clear(n, n.nodes[i], b, overB)) { const d = best[i] + dist(n.nodes[i], b); if (d < total) { total = d; end = i; } }
-      for (let j = 0; j < N; j++) if (n.near[i][j] && best[i] + n.near[i][j] < best[j]) { best[j] = best[i] + n.near[i][j]; from[j] = i; }
+      const steps = row(n, i); for (let j = 0; j < N; j++) if (steps[j] && best[i] + steps[j] < best[j]) { best[j] = best[i] + steps[j]; from[j] = i; }
     }
     // A standing wall of his own is no way for anybody, however far it is round; an enemy wall may be worth storming.
     if (end < 0 || foe && total > dist(a, b) + G.detour) return null;

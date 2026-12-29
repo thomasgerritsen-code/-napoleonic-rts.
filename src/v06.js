@@ -198,25 +198,38 @@ function pathKeyV06(c) { return `${c.x},${c.y}`; }
 function pathCenterV06(c) { return { x: c.x * PATH_CELL + PATH_CELL / 2, y: c.y * PATH_CELL + PATH_CELL / 2 }; }
 function pathBlockedV06(c) { const p = pathCenterV06(c); return buildings.some(b => !b.dead && b.type !== 'farm' && Math.abs(p.x - b.x) < b.w / 2 + 80 && Math.abs(p.y - b.y) < b.h / 2 + 80); }
 function heuristicV06(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+// What the ground of a cell costs is asked again and again by the orders of one moment (the
+// commander's, or the player's to several regiments): it is remembered for a second of the battle.
+const pathGroundV06 = { cost: new Map(), blocked: new Map(), at: -1 };
 function buildRegimentPathV06(start, goal) {
-  const startCell = pathCellV06(start.x, start.y), goalCell = pathCellV06(goal.x, goal.y), open = new Map([[pathKeyV06(startCell), { cell: startCell, g: 0, f: heuristicV06(startCell, goalCell) }]]), came = new Map(), gScore = new Map([[pathKeyV06(startCell), 0]]), closed = new Set();
-  const dirs = [-1,0,1].flatMap(dx => [-1,0,1].map(dy => [dx,dy])).filter(([dx,dy]) => dx || dy); let iterations = 0, found = null;
+  const cols = Math.ceil(WORLD.width / PATH_CELL), rows = Math.ceil(WORLD.height / PATH_CELL), id = c => c.x * 4096 + c.y;
+  const known = pathGroundV06; if (!(elapsed >= known.at && elapsed - known.at < 1) || known.of !== buildings.length) { known.cost.clear(); known.at = elapsed; known.of = buildings.length; }
+  known.blocked.clear();
+  const startCell = pathCellV06(start.x, start.y), goalCell = pathCellV06(goal.x, goal.y), startId = id(startCell), goalId = id(goalCell);
+  const open = new Map([[startId, { cell: startCell, g: 0, f: heuristicV06(startCell, goalCell) }]]), came = new Map(), gScore = new Map([[startId, 0]]), closed = new Set();
+  let iterations = 0, found = null;
   while (open.size && iterations++ < 2400) {
-    let currentKey = null, currentNode = null;
-    for (const [k,n] of open) if (!currentNode || n.f < currentNode.f) { currentKey = k; currentNode = n; }
-    open.delete(currentKey); if (currentNode.cell.x === goalCell.x && currentNode.cell.y === goalCell.y) { found = currentNode.cell; break; } closed.add(currentKey);
-    for (const [dx,dy] of dirs) {
-      const n = { x: currentNode.cell.x + dx, y: currentNode.cell.y + dy };
-      if (n.x < 0 || n.y < 0 || n.x >= Math.ceil(WORLD.width / PATH_CELL) || n.y >= Math.ceil(WORLD.height / PATH_CELL)) continue;
-      const nk = pathKeyV06(n); if (closed.has(nk) || (pathBlockedV06(n) && nk !== pathKeyV06(goalCell))) continue;
-      const terrain = terrainAtV06(pathCenterV06(n).x, pathCenterV06(n).y), terrainCost = terrain === 'woods' ? 1.28 : terrain === 'hill' ? 1.12 : terrain === 'road' ? .83 : 1, tentative = currentNode.g + (dx && dy ? 1.414 : 1) * terrainCost;
+    let currentId = -1, currentNode = null;
+    for (const [k,n] of open) if (!currentNode || n.f < currentNode.f) { currentId = k; currentNode = n; }
+    open.delete(currentId); if (currentId === goalId) { found = currentNode.cell; break; } closed.add(currentId);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      if (!dx && !dy) continue;
+      const nx = currentNode.cell.x + dx, ny = currentNode.cell.y + dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      const nk = nx * 4096 + ny; if (closed.has(nk)) continue;
+      const n = { x: nx, y: ny };
+      let blocked = known.blocked.get(nk); if (blocked === undefined) known.blocked.set(nk, blocked = pathBlockedV06(n));
+      if (blocked && nk !== goalId) continue;
+      let terrainCost = known.cost.get(nk);
+      if (terrainCost === undefined) { const p = pathCenterV06(n), terrain = terrainAtV06(p.x, p.y); known.cost.set(nk, terrainCost = terrain === 'woods' ? 1.28 : terrain === 'hill' ? 1.12 : terrain === 'road' ? .83 : 1); }
+      const tentative = currentNode.g + (dx && dy ? 1.414 : 1) * terrainCost;
       if (tentative >= (gScore.get(nk) ?? Infinity)) continue;
-      came.set(nk, currentKey); gScore.set(nk, tentative); open.set(nk, { cell: n, g: tentative, f: tentative + heuristicV06(n, goalCell) });
+      came.set(nk, currentId); gScore.set(nk, tentative); open.set(nk, { cell: n, g: tentative, f: tentative + heuristicV06(n, goalCell) });
     }
   }
   if (!found) return [goal];
-  const cells = []; let k = pathKeyV06(found);
-  while (k && k !== pathKeyV06(startCell)) { const [cx,cy] = k.split(',').map(Number); cells.push({ x: cx, y: cy }); k = came.get(k); }
+  const cells = []; let k = id(found);
+  while (k !== undefined && k !== startId) { cells.push({ x: Math.floor(k / 4096), y: k % 4096 }); k = came.get(k); }
   cells.reverse(); const points = cells.map(pathCenterV06); if (!points.length || Math.hypot(points[points.length - 1].x - goal.x, points[points.length - 1].y - goal.y) > 8) points.push({ x: goal.x, y: goal.y }); return points;
 }
 function setGroupWaypointV06(reg) {

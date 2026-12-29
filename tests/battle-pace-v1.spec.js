@@ -28,3 +28,16 @@ test('when the steps grow dear the battle takes fewer, longer ones, and goes bac
   await page.goto('/play.html?view=iso&test=pace'); await page.waitForFunction(() => window.__SIM_PACE_V1__);
   expect(await page.evaluate(() => { for (let i = 0; i < 200; i++) __SIM_PACE_V1__.weigh(20); return __SIM_PACE_V1__.step(); })).toBeCloseTo(1 / 60, 5);
 });
+test('the commander sends his regiments one a step instead of all in one', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/play.html?view=iso&licht=1&mode=singleplayer&play=1'); await page.waitForFunction(() => window.__ORDER_PACING_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+  const r = await page.evaluate(() => {
+    const P = __ORDER_PACING_V1__, regs = [];
+    for (let g = 0; g < 5; g++) { const us = [], y = 1500 + g * 220; for (let i = 0; i < 14; i++) us.push(createUnit('britain', 'infantry', 5200 + i * 14, y)); regs.push(createRegiment('britain', [...us, createUnit('britain', 'officer', 5180, y), createUnit('britain', 'drummer', 5180, y + 18)])); }
+    // As the commander does, whatever he has in mind at this moment.
+    const inner = regs.map(q => () => orderGroupPathV06(q, 4200, 2400, 'line'));
+    aiMilitaryOrder(); const first = P.waiting(), steps = []; for (let i = 0; i < first + 2; i++) { update(1 / 30); steps.push(P.waiting()); }
+    inner[0](); return { first, steps, moved: regs.some(q => q.path?.length), direct: regs[0].path?.length > 0 };
+  });
+  expect(r.first).toBeGreaterThan(1); expect(r.steps.at(-1)).toBe(0); r.steps.forEach((n, i) => expect(n).toBeGreaterThanOrEqual(r.first - 1 - i)); expect(r.moved).toBe(true); expect(r.direct).toBe(true); expect(errors).toEqual([]);
+});

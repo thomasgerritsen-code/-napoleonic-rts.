@@ -28,7 +28,7 @@
   const barrier = s => !LOOSE.has(s.type), round = s => s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost';
   // Filled in by fort-posts-v1: is this man up on a walkway or platform of his own?
   // By fort-storm-v1: the pace of an enemy who has a ladder here, or 0.
-  const ext = { raised: () => false, ladder: () => 0, aside: null };
+  const ext = { raised: () => false, holds: () => false, ladder: () => 0, aside: null };
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
   const stands = s => !s.ruin && s.construction >= 0.5;
   const say = text => { statusEl.textContent = text; };
@@ -194,6 +194,13 @@
     const s = workAt(u.x, u.y);
     if (!s || (s.type === 'fieldgate' && s.side === u.side)) return r;
     const heavy = u.type === 'cavalry' || u.type === 'artillery' || u.troop === 'mounted';
+    // A regiment does not get over a stone wall of the enemy by itself: it needs ladders or an opening (fort-storm-v1).
+    if (s.side !== u.side && ext.holds(u, s) && !ext.ladder(u)) {
+      const step = Math.hypot(u.x - px, u.y - py), c = Math.cos(s.angle), q = Math.sin(s.angle), w = (py - s.y) * c - (px - s.x) * q;
+      if (workAt(px, py) === s) { u.x = px - q * Math.sign(w || 1) * step; u.y = py + c * Math.sign(w || 1) * step; } else { u.x = px; u.y = py; }
+      if (!heavy) ext.aside?.(u, step); u.wallHeld = elapsed; u.chargeTimer = 0; u.chargeMomentumV1 = 0; stats.held = (stats.held || 0) + 1;
+      return r;
+    }
     const step = Math.hypot(u.x - px, u.y - py), pace = heavy ? cfg.pace.heavy : s.side === u.side ? s.siege ? cfg.earth.step : cfg.pace.own : kindOf(s).climb || ext.ladder(u) || cfg.pace.enemy;
     u.x = px + (u.x - px) * pace; u.y = py + (u.y - py) * pace;
     if (ext.aside && !heavy && s.side !== u.side) ext.aside(u, step);

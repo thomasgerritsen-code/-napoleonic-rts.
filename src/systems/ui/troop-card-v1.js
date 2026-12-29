@@ -7,8 +7,8 @@
   if (!traits) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => installTroopCardV1(root), { once: true }); return; }
   if (root.__TROOP_CARD_V1__ || typeof updateHud !== 'function') return;
-  const HOLD = 7000, card = document.createElement('div'), title = document.createElement('strong'), pro = document.createElement('p'), con = document.createElement('p'), good = document.createElement('p'), bad = document.createElement('p');
-  card.id = 'troopCard'; card.hidden = true; pro.className = 'pro'; con.className = 'con'; good.className = 'versus good'; bad.className = 'versus bad'; card.append(title, good, bad, pro, con);
+  const HOLD = 7000, card = document.createElement('div'), title = document.createElement('strong'), pro = document.createElement('p'), con = document.createElement('p'), good = document.createElement('p'), bad = document.createElement('p'), post = document.createElement('p');
+  card.id = 'troopCard'; card.hidden = true; pro.className = 'pro'; con.className = 'con'; good.className = 'versus good'; bad.className = 'versus bad'; post.className = 'versus good'; card.append(title, post, good, bad, pro, con);
   const bar = document.querySelector('.hud.bottombar'); document.body.append(card);
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const textOf = (key, side) => { const k = cfg.troops?.kinds?.[key]; return k?.pro ? { label: root.__TROOPS_V1__?.nameOf(key, side)[0] || k.label, pro: k.pro, con: k.con } : traits[key]?.pro ? traits[key] : null; };
@@ -19,11 +19,17 @@
     for (const u of selectedUnits) { if (u.dead || !(u.type in { infantry: 1, cavalry: 1, artillery: 1 }) && !u.troop) continue; const k = u.troop || u.type, n = (counts.get(k) || 0) + (u.type === 'artillery' ? 20 : 1); counts.set(k, n); if (!best || n > counts.get(best)) { best = k; side = u.side; } }
     return best && { key: best, side };
   }
+  // Most of them up on the rampart of a fort?
+  function onWall() {
+    const up = root.__FIELDWORKS_V1__?.ext?.raised; if (!up || !root.__FIELDWORKS_V1__.works().length) return false;
+    let n = 0, all = 0; for (const u of selectedUnits) if (!u.dead && (u.type === 'infantry' || u.type === 'artillery')) { all++; if (up(u)) n++; } return n > all / 2;
+  }
   function show() {
-    const k = kindOf(), id = k && k.key + k.side; if (id === shown) return;
+    const k = kindOf(), high = !!k && onWall(), id = k && k.key + k.side + (high ? '^' : ''); if (id === shown) return;
     shown = id; clearTimeout(timer); card.classList.remove('gone');
     const t = k && textOf(k.key, k.side); card.hidden = !t; if (!t) return;
     title.textContent = cap(t.label); pro.textContent = cap(t.pro) + '.'; con.textContent = cap(t.con) + '.';
+    post.hidden = !high; if (high) { const w = cfg.fieldworks, b = document.createElement('b'), more = n => Math.round((n - 1) * 100) + '%'; b.textContent = 'Op de wal'; post.replaceChildren(b, ` schiet ${more((k.key === 'artillery' ? w.battery : w.walk).range)} verder · treft ${more(w.watch.down)} harder · vangt ${Math.round((1 - w.coverRaised.damage) * 100)}% van de schade op`); }
     for (const [p, word, list] of [[good, 'Op zijn best', traits[k.key]?.good], [bad, 'Pas op voor', traits[k.key]?.bad]]) {
       p.hidden = !list; const b = document.createElement('b'); b.textContent = word; p.replaceChildren(b, ' ' + (list || []).join(' · '));
     }
