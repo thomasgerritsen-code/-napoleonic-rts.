@@ -44,12 +44,12 @@
   "vendor/yuka/Vector3.mjs",
   "vendor/yuka/MathUtils.mjs",
   "graphics-lab/assets/sprites/iso/frc_iso_cavalry_atlas.json",
-  "graphics-lab/assets/sprites/iso/frc_iso_cavalry_atlas_half.webp",
   "graphics-lab/assets/sprites/iso/frg_iso_gun_atlas.json",
-  "graphics-lab/assets/sprites/iso/frg_iso_gun_atlas_half.webp",
   "graphics-lab/assets/sprites/iso/fra_iso_gunner_atlas.json",
-  "graphics-lab/assets/sprites/iso/fra_iso_gunner_atlas_half.webp",
   "graphics-lab/assets/sprites/iso/bro_iso_officer_atlas.json",
+  "graphics-lab/assets/sprites/iso/frc_iso_cavalry_atlas_half.webp",
+  "graphics-lab/assets/sprites/iso/frg_iso_gun_atlas_half.webp",
+  "graphics-lab/assets/sprites/iso/fra_iso_gunner_atlas_half.webp",
   "graphics-lab/assets/sprites/iso/bro_iso_officer_atlas_half.webp",
   "graphics-lab/assets/sprites/iso/brd_iso_drummer_atlas.json",
   "graphics-lab/assets/sprites/iso/brd_iso_drummer_atlas_half.webp",
@@ -58,8 +58,8 @@
   "graphics-lab/assets/sprites/iso/brg_iso_gun_atlas.json",
   "graphics-lab/assets/sprites/iso/brg_iso_gun_atlas_half.webp",
   "graphics-lab/assets/sprites/iso/bra_iso_gunner_atlas.json",
-  "graphics-lab/assets/iso/props/props.json",
   "graphics-lab/assets/sprites/iso/bra_iso_gunner_atlas_half.webp",
+  "graphics-lab/assets/iso/props/props.json",
   "graphics-lab/assets/iso/props/barn.webp",
   "graphics-lab/assets/iso/props/barracks_br.webp",
   "graphics-lab/assets/iso/props/barracks_fr.webp",
@@ -134,6 +134,7 @@
   "graphics-lab/assets/iso/trades/smithy.webp",
   "graphics-lab/assets/iso/trades/windmill0.webp",
   "graphics-lab/assets/iso/trades/woodpile.webp",
-  "graphics-lab/assets/iso/field/supply.json"
+  "graphics-lab/assets/iso/field/supply.json",
+  "graphics-lab/assets/iso/field/supply_fr.webp"
  ]
 }
