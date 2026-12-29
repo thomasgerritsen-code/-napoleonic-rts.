@@ -2,8 +2,8 @@
 // Wildlife (open map only, NRTS_CONFIG.wildlife): red deer in small herds by the
 // woods - a stag with his hinds - and rabbits in the meadows. They graze, wander
 // about their home ground and bolt from men coming near and from gunfire, then
-// settle again further off. They are scenery: nobody shoots at them and they
-// block nothing. The iso view draws them (render-iso-wildlife.py sprites).
+// settle again further off. Hunters (larder-v1) shoot them; in peace the herds
+// grow again, and a place that was emptied gets new deer. They block nothing. The iso view draws them (render-iso-wildlife.py sprites).
 (function installWildlifeV1(root) {
   const cfg = root.NRTS_CONFIG?.wildlife;
   if (!cfg) return;
@@ -12,7 +12,8 @@
   const stats = { spawned: 0, bolts: 0 };
   // Each animal: { id, kind: 'stag'|'hind'|'rabbit', x, y, hx, hy (home), state: 'graze'|'idle'|'walk'|'run',
   //   tx, ty, until, facing, scaredUntil, herd }
-  const animals = [];
+  const animals = [], homes = [];
+  let breedAt = 0;
   let seed = 1, nextId = 1, lookAt = 0;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const W = () => (typeof WORLD !== 'undefined' ? WORLD : { width: 3800, height: 1850 });
@@ -37,12 +38,13 @@
   }
   // Deer at the edges of the woods (they come out to graze), rabbits in the open.
   function populate() {
-    animals.length = 0; seed = 7919; nextId = 1;
+    animals.length = homes.length = 0; seed = 7919; nextId = 1; breedAt = elapsed + cfg.breed;
     const woods = typeof TERRAIN_WOODS !== 'undefined' ? TERRAIN_WOODS : [];
     for (let h = 0; h < cfg.herds && woods.length; h++) {
       const w = woods[h % woods.length], a = rnd() * Math.PI * 2;
       const home = spot(w.x + w.w / 2 + Math.cos(a) * w.w * 0.55, w.y + w.h / 2 + Math.sin(a) * w.h * 0.55, 120);
       if (!home) continue;
+      homes.push({ ...home, herd: h });
       const n = cfg.herdMin + Math.floor(rnd() * (cfg.herdMax - cfg.herdMin + 1));
       for (let i = 0; i < n; i++) {
         const p = spot(home.x, home.y, 50) || home;
@@ -53,6 +55,15 @@
       const p = spot(W().width / 2, W().height / 2, Math.min(W().width, W().height) * 0.7);
       if (p) add('rabbit', p.x, p.y, p.x, p.y, -1);
     }
+  }
+
+  // Shot by a hunter; and what is born since.
+  function take(a) { const i = animals.indexOf(a); if (i >= 0) animals.splice(i, 1); return i >= 0; }
+  function breed() {
+    breedAt = elapsed + cfg.breed;
+    const low = homes.map(h => ({ h, mates: animals.filter(a => a.herd === h.herd) })).filter(q => q.mates.length < cfg.herdMin + 1).sort((a, b) => b.mates.length - a.mates.length)[0];
+    if (low) { const by = low.mates[0] ? { x: low.mates[0].hx, y: low.mates[0].hy } : low.h, p = spot(by.x, by.y, 60) || by; add(low.mates.some(a => a.kind === 'stag') ? 'hind' : 'stag', p.x, p.y, by.x, by.y, low.h.herd); }
+    if (animals.filter(a => !deer(a)).length < cfg.rabbits) { const p = spot(W().width / 2, W().height / 2, Math.min(W().width, W().height) * 0.7); if (p) add('rabbit', p.x, p.y, p.x, p.y, -1); }
   }
 
   // ---- fright: men near, or shots and bursts near ----
@@ -107,6 +118,7 @@
 
   function update(dt) {
     if (!animals.length && units.length) populate();
+    if (elapsed >= breedAt && homes.length) breed();
     const look = elapsed >= lookAt;
     if (look) lookAt = elapsed + 0.25;
     for (const a of animals) {
@@ -126,7 +138,7 @@
     resetGame = function resetGameWithWildlife(...args) { animals.length = 0; return base(...args); };
   }
 
-  root.__WILDLIFE_V1__ = Object.freeze({ version: '1.0', config: cfg, animals: () => animals, populate, bolt,
+  root.__WILDLIFE_V1__ = Object.freeze({ version: '1.0', config: cfg, animals: () => animals, populate, bolt, take,
     stats: () => ({ ...stats, deer: animals.filter(deer).length, rabbits: animals.filter(a => !deer(a)).length,
       running: animals.filter(a => a.state === 'run').length }) });
 })(window);

@@ -811,3 +811,14 @@ rendert per gebouw een aparte sneeuwlaag; `snow-cover-v1.js` haalt die pas op al
 wintert en het gebouw in beeld is. De grond verliest eerst zijn kleur en wordt dan wit.
 De rivier vriest vanaf de oevers dicht (`river-ice-v1.js`): dik ijs draagt een leger. Bij
 dooi kraakt het eerst, zodat iedereen van het ijs af kan.
+
+## Dorpelingen, scherpschutters en bereik op de wal
+
+- **Dorpelingen** (`rural-life-v1`) dragen kleding van hun vak: smid, bakker, herbergier, pastoor, dorpsvrouw en
+  ambachtsman. Tekenen: `render-iso-roles.py --role <vak>`, `pack-iso-atlas.py --only roles --kinds <vak>`,
+  `make-iso-halfres.py`. De bladen `frv?` worden pas opgehaald als er een dorpeling in beeld komt.
+- **Scherpschutter** (`sharpshooter-v1`, soort `sharpshooter` met `loose:true`): hoort nooit bij een regiment of
+  kanon. Zijn Franse bladen `fr8` komen uit `recolour-iso-sharpshooter.py`; de Britse zijn die van de 95th Rifles.
+  `u.concealR2` is het kwadraat van de afstand waarop men hem ziet liggen (0 of leeg: gewoon zichtbaar).
+- **Bereik op de wal** (`fort-reach-v1`): musketten 1,5x en kanonnen 1,3x, ook voor salvo's per rij.
+- **Jachthut, vissershut en veeboerderij** (`larder-v1`): voedsel buiten het graan om, ook in de winter.

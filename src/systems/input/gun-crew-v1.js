@@ -39,11 +39,11 @@
   // Who serves this gun: the given men first, then loose men near it, then men a nearby regiment can spare.
   function pickCrew(gun, chosen, n) {
     const picked = [], take = list => { for (const u of list) { if (picked.length >= n) break; if (!picked.includes(u) && spare(u, picked)) picked.push(u); } };
-    take(byDistance(chosen.filter(u => !u.regimentId), gun));
+    take(byDistance(chosen.filter(u => !u.regimentId && !u.loose), gun));
     take(byDistance(chosen.filter(u => u.regimentId), gun));
     if (!chosen.length) {
       const near = units.filter(u => ok(u) && u.type === 'infantry' && Math.hypot(u.x - gun.x, u.y - gun.y) <= cfg.reach);
-      take(byDistance(near.filter(u => !u.regimentId), gun));
+      take(byDistance(near.filter(u => !u.regimentId && !u.loose), gun));
       take(byDistance(near.filter(u => u.regimentId), gun));
     }
     return picked;
@@ -68,7 +68,7 @@
   function crewSelected() {
     const sel = selected(), guns = sel.filter(needs), men = sel.filter(u => u.type === 'infantry');
     let done = 0, last = null;
-    for (const gun of guns) { if (crewGun(gun, men.filter(u => !u.regimentId || regOf(u)?.kind !== 'artillery'))) { done++; last = regOf(gun); } }
+    for (const gun of guns) { if (crewGun(gun, men.filter(u => !u.regimentId && !u.loose || regOf(u)?.kind !== 'artillery'))) { done++; last = regOf(gun); } }
     if (!done) { statusEl.textContent = guns.length ? `Geen ${CREW} musketiers in de buurt die het kanon kunnen bemannen.` : 'Selecteer een kanon zonder (volledige) bemanning.'; return 0; }
     if (last) selectWholeRegiment(last);
     statusEl.textContent = done === 1 ? `${last.name}: ${CREW} musketiers bedienen het kanon.` : `${done} kanonnen bemand.`;

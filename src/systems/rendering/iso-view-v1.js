@@ -846,7 +846,7 @@
     const baseIssueMove = issueMove;
     const hooked = function issueMoveIsoAttackV1(x, y) {
       // Guns told to batter a wall are not drawn off by the men on it; a held house is stormed as a house.
-      if (view.on && !global.__FORT_BREACH_V1__?.wants(x, y) && !global.__STRONGPOINT_V1__?.wants(x, y)) { const e = enemyAt(x, y); if (e && attackOrder(e)) return; }
+      if (view.on && !global.__FORT_BREACH_V1__?.wants(x, y) && !global.__STRONGPOINT_V1__?.wants(x, y) && !global.__SHARPSHOOTER_V1__?.wants()) { const e = enemyAt(x, y); if (e && attackOrder(e)) return; }
       return baseIssueMove(x, y);
     };
     // Carry the marks of the hooks below, so no hook wraps the chain twice.
@@ -1182,10 +1182,10 @@
   const lookOf = u => {
     const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br', h = hash(u.id, 7), kinds = !!global.__TROOPS_V1__;
     const key = u.troop === 'grenadier' ? p + '4' : u.troop === 'voltigeur' ? p + '5'
-      : u.troop === 'guard' || u.troop === 'rifle' ? p + '6' : u.troop === 'sapper' ? p + '7'
+      : u.troop === 'sharpshooter' ? (p === 'fr' ? 'fr8' : 'br6') : u.troop === 'guard' || u.troop === 'rifle' ? p + '6' : u.troop === 'sapper' ? p + '7'
       : !kinds && h < 0.1 ? p + '4' : !kinds && h < 0.2 ? p + '5' : p + ['', '2', '3'][Math.floor(hash(u.id, 13) * 3)];
     // A troop type's uniform comes when first needed (lichte modus); the line's variations do not.
-    if (LIGHT && u.troop && key !== p && !view.atlases[key]) want(key, INFANTRY);
+    if ((LIGHT || key === 'fr8') && u.troop && key !== p && !view.atlases[key]) want(key, INFANTRY);
     return view.atlases[key] ? key : p;
   };
   const crewIds = new Set();
@@ -1204,7 +1204,7 @@
   // then (as while the full mode streams them) it wears the base sheets.
   const wanted = new Set();
   function want(key, kinds) {
-    if (!LIGHT || view.atlases[key] || wanted.has(key) || !assetState.ready) return;
+    if (!LIGHT && key !== 'fr8' || view.atlases[key] || wanted.has(key) || !assetState.ready) return;
     wanted.add(key); view.stats.lazySheets = wanted.size;
     load(key, kinds).catch(error => { assetState.failed++; console.warn('iso: troepensoort', key, error); });
   }
@@ -1317,7 +1317,7 @@
     if (m.moving) return [key, (u.chargeTimer > 0 ? 'charge_' : 'march_') + d, step(MARCH_STRIDE, 6)];
     if (u.attackMode === 'bayonet') return [key, 'aim_' + d, 1];
     // In square he looks out over his own face of it; the front rank is down on one knee.
-    const ranks = global.__RANK_POSES_V1__?.pose(u, now), kneel = (u.volleyRank === 0 && u.volleyRanks > 1) || (!!ranks?.kneel && !!view.atlases[key]?.byAnim.has('kaim_' + d));
+    const ranks = global.__RANK_POSES_V1__?.pose(u, now), kneel = (u.volleyRank === 0 && u.volleyRanks > 1) || (u.loose && !!global.__SHARPSHOOTER_V1__?.kneels(u) && !!view.atlases[key]?.byAnim.has('kaim_' + d)) || (!!ranks?.kneel && !!view.atlases[key]?.byAnim.has('kaim_' + d));
     if (Number.isFinite(ranks?.facing) && !(since < 0.42)) d = DIRS[dirOf(ranks.facing)];
     if (Number.isFinite(u.misfiredAt) && elapsed-u.misfiredAt>=0 && elapsed-u.misfiredAt<.42) return [key,'misfire_'+d,Math.min(2,Math.floor((elapsed-u.misfiredAt)/.14))];
     if (Number.isFinite(u.musketShotAt)) {
@@ -1494,8 +1494,9 @@
   // A sheet is fetched when one of its kind first comes into view; in light mode one coat of cow and sheep does.
   const ruralAsked = new Set();
   function ruralSheet(L, a) {
-    const [key, kind] = L.sheet(LIGHT && a.trade ? 'reaper' : a.kind, LIGHT), atlas = view.atlases[key];
-    if (!atlas && kind && assetState.ready && !ruralAsked.has(key)) {
+    const [key, kind] = L.sheet(a.kind, LIGHT), atlas = view.atlases[key];
+    // The light mode has the battle on screen first; the villagers come out a moment later.
+    if (!atlas && kind && assetState.ready && !ruralAsked.has(key) && !(LIGHT && a.trade && performance.now() < 12000)) {
       ruralAsked.add(key); load(key, [kind]).catch(error => console.warn('iso: blad', key, error));
     }
     return atlas;
@@ -1619,8 +1620,9 @@
   }
 
   // ---- props for buildings and resources ----
-  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', tower: 'tower', hospital: 'hospital' };
-  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7 };      // drawn width against the footprint: these stand in a yard of their own
+  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', hunt: 'lodge', fishery: 'fishery', ranch: 'ranch', tower: 'tower', hospital: 'hospital' };
+  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, ranch: 1.8 };      // drawn width against the footprint: these stand in a yard of their own
+  const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'ranch']);      // in iso/trades, fetched with the first of them
   const HOUSE_PROP = { 2: 'farmhouse', 3: 'farmhouse' };
   const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store', 'camp']);
   // Two tiny cached overlays; upgraded towers still use the GPU sprite batch.
@@ -1650,7 +1652,7 @@
     const margin=Math.max(180,b.w*z()*2,b.h*z()*3),cx=sx(b.x),cy=gy(b.x,b.y);
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
     const base = b.type === 'house' && b.houseLevel > 1 ? HOUSE_PROP[b.houseLevel] : BUILDING_PROP[b.type] || 'cottage', kind = SIDED_PROPS.has(base) ? base + '_' + ((b.nativeSide || b.side) === 'france' ? 'fr' : 'br') : base;
-    let prop = view.props[kind]; if (!prop) { if (b.type === 'camp') loadTrades(); return null; }
+    let prop = view.props[kind]; if (!prop) { if (TRADE_BUILDINGS.has(b.type)) loadTrades(); return null; }
     if(z()>=.85&&!view.overview){const plain=prop;prop=buildingPresentation?.decorate(b.houseLevel>1?'house-large':b.type,b.nativeSide||b.side,prop)||prop;global.__SNOW_COVER_V1__?.link(prop.image,plain.image);}
     // Fit the rendered building to the game's footprint (a little larger: the
     // props carry their eaves and yard beyond the walls).
@@ -2566,8 +2568,9 @@
   // the reach of a selected schiettoren. Enemies inside it get shot at.
   function rangeOf(u) {
     if (u.dead || u.routing) return 0;
-    if (u.type === 'artillery') return u.artilleryMode === 'grape' ? 145 : TYPES.artillery?.range || 0;
-    return u.type === 'infantry' ? TYPES.infantry?.range || 0 : 0;
+    const up = global.__FORT_REACH_V1__?.factor(u) || 1;      // farther from the rampart, or with a rifled barrel
+    if (u.type === 'artillery') return u.artilleryMode === 'grape' ? 145 : (TYPES.artillery?.range || 0) * up;
+    return u.type === 'infantry' ? (TYPES.infantry?.range || 0) * up * (global.__TROOPS_V1__?.kinds[u.troop]?.range || 1) : 0;
   }
   function drawTerritories(g = ctx) {
     view.stats.territories = 0;

@@ -133,8 +133,8 @@
       outposts: OPEN_MAP ? Object.freeze({ after:200, keep:2, most:2, men:12, least:5, near:900, far:4300, round:900, room:18, clear:600, enter:420, alarm:700,
         cover:480, close:200, pursuit:1100, small:12, quiet:700, stay:25, late:260, again:240, sound:.7, leave:.3 }) : null,
       // Open map: the siege of a walled enemy (src/systems/ai/siege-v1.js). Distances in game px from the
-      // wall, seconds. Guns stand beyond the wall towers (250), the infantry beyond a gun on a platform (350).
-      siege: OPEN_MAP ? Object.freeze({ begin:900, searchAlong:260, guns:275, gunDanger:150, wait:430, lane:230, muster:250, inside:110, standoff:100, sortie:300,
+      // wall, seconds. Guns stand beyond the wall towers (250), the infantry beyond the muskets on the rampart (300).
+      siege: OPEN_MAP ? Object.freeze({ begin:900, searchAlong:260, guns:275, gunDanger:150, wait:430, lane:230, muster:320, inside:110, standoff:100, sortie:300,
         patience:45, maxBombard:150, maxSiege:300, stormSeconds:45,
         // What they dig meanwhile (siegeworks-v1): px between guns in a battery, seconds for a battery and a parallel, men
         // needed, length of a parallel, how many and how much nearer each; muster before the battery; what one
@@ -167,6 +167,14 @@
         innkeeper:Object.freeze({}), priest:Object.freeze({}) }),
       levels:Object.freeze([ { label:'gehucht', yield:1, after:0 }, { label:'dorp', yield:1.3, after:240 }, { label:'marktstadje', yield:1.7, after:720 } ].map(Object.freeze)) }) : null,
     storehouse: OPEN_MAP ? Object.freeze({ w:112, h:74, hp:700, from:200, cost:Object.freeze({ wood:140 }) }) : null,
+    // Food from hunt, river and cattle (larder-v1). A man brings `load` in `seconds` of work, at `winter` of the pace while snow lies.
+    // hunt: how far from the lodge, how far he shoots, seconds to aim and to load, the share of shots that hit, meat of each.
+    larder: OPEN_MAP ? Object.freeze({ reach:1100, shore:150, aiFrom:420,
+      hunt:Object.freeze({ range:1100, shot:190, aim:1.6, load:7, hits:.7, small:500, meat:Object.freeze({ stag:70, hind:55, rabbit:15 }) }),
+      kinds:Object.freeze({
+        hunt:Object.freeze({ label:'Jachthut', folk:'jagers', w:62, h:46, hp:260, hands:3, cost:Object.freeze({ wood:70 }), title:'Drie jagers schieten herten en konijnen in de omtrek, ook in de winter.', hint:'Plaats de jachthut bij een bos: daar staan de herten.' }),
+        fishery:Object.freeze({ label:'Vissershut', folk:'vissers', w:62, h:46, hp:260, hands:4, load:20, seconds:9, winter:.5, cold:'ze vissen door een gat in het ijs, half zo snel', cost:Object.freeze({ wood:90 }), title:'Vier vissers aan de rivier, het hele jaar door.', hint:'Plaats de vissershut vlak bij de rivier.' }),
+        ranch:Object.freeze({ label:'Veeboerderij', folk:'veehouders', w:96, h:66, hp:420, hands:3, load:30, seconds:11, winter:.65, cold:'het vee staat op stal en geeft minder', cost:Object.freeze({ wood:150, food:60 }), title:'Koeien voor melk, kaas en vlees, het hele jaar door.', hint:'Plaats de veeboerderij op vrije grond, liefst dicht bij je opslagplaats.' }) }) }) : null,
     // Tent camps (camp-v1): bread in stock and by the cart, how far men count as in camp and how near the enemy keeps them from
     // resting, courage and health a second (up to a share), the side of the redoubt round it and who digs it.
     camp: OPEN_MAP ? Object.freeze({ w:110, h:78, hp:260, pop:10, cost:Object.freeze({ wood:80 }), keep:120, load:40, speed:46, reach:75, radius:210, alarm:330, capture:46, guard:110, replaceSeconds:60,
@@ -230,7 +238,7 @@
       homeReach:300, magazineReach:170, capture:46, guard:95, replaceSeconds:75 }) : null,
     // Wildlife roaming the open map (visual only): red deer herds by the woods, rabbits in the meadows.
     wildlife: OPEN_MAP ? Object.freeze({ herds:6, herdMin:3, herdMax:6, stagShare:0.25, rabbits:22, homeRange:260, rabbitRange:120,
-      deerWalk:16, deerRun:95, rabbitHop:34, rabbitRun:80, deerShy:170, rabbitShy:80, gunfireShy:320, calmAfter:6 }) : null,
+      breed:70, deerWalk:16, deerRun:95, rabbitHop:34, rabbitRun:80, deerShy:170, rabbitShy:80, gunfireShy:320, calmAfter:6 }) : null,
     gunCrew: OPEN_MAP ? Object.freeze({ reach:600, keepInRegiment:6, clickRadius:26 }) : null,
     // Troop kinds, each with a strength and a weakness (open map only). Multipliers on the base type.
     // Period troops (open map only): each with a strength and a weakness.
@@ -248,6 +256,8 @@
         hp:1.1, melee:1.25, ranged:0.8, work:2, pro:'hakt met de bijl een vijandelijke muur of poort open; graaft, versterkt en herstelt 3x zo snel', con:'20% zwakker vuur en kwetsbaar voor ruiters' }),
       rifle: Object.freeze({ base:'infantry', label:'95th Rifleman', plural:'95th Rifles', sides:['britain'], extra:Object.freeze({ food:60, wood:30 }), time:1.3,
         hp:0.9, range:1.6, ranged:1.25, reload:1.6, vision:1.25, pro:'scherpschutter: kiest officieren, tamboers en kanonniers als doel; 60% verder en 25% treffender', con:'laadt 60% trager; verloren in een handgemeen en tegen ruiters' }),
+      sharpshooter: Object.freeze({ base:'infantry', label:'Scherpschutter', plural:'Scherpschutters', sides:['france', 'britain'], loose:true, max:12, extra:Object.freeze({ food:70, wood:30, iron:10 }), time:1.6,
+        hp:0.8, melee:0.5, range:1.75, ranged:2.6, reload:2.1, vision:1.45, speed:1.1, pro:'werkt los van de regimenten: getrokken geweer, 75% verder en veel zuiverder; kiest officieren, tamboers en kanonniers; in dekking onzichtbaar tot hij schiet', con:'laadt twee keer zo traag en schiet niet onder het lopen; van dichtbij verloren, hooguit 12 man' }),
       cuirassier: Object.freeze({ base:'cavalry', label:'Kurassier', plural:'Kurassiers', sides:['france'], extra:Object.freeze({ food:100, wood:50, iron:40 }), time:1.4,
         hp:1.5, armour:0.3, charge:1.3, speed:0.85, pro:'kuras houdt 30% van de kogels en 25% van de sabelslagen tegen; wint van andere ruiters; zware charge', con:'15% trager en na een charge buiten adem; kost ijzer' }),
       lancer: Object.freeze({ base:'cavalry', label:'Poolse Lansier', plural:'Poolse Lansiers', sides:['france'], extra:Object.freeze({ food:60, wood:40 }), time:1.2,
@@ -268,6 +278,10 @@
       mounted: Object.freeze({ base:'officer', building:'stable', label:'Officier te paard', plural:'Officieren te paard', sides:['france', 'britain'], extra:Object.freeze({ food:80, wood:40 }), time:1.2,
         hp:1.3, speed:1.7, vision:1.3, steady:0.85, pro:'70% sneller, ziet 30% verder, zijn regiment verliest 15% minder moraal', con:'te paard een duidelijk doel voor scherpschutters' })
     }) }) : null,
+    // Sharpshooters (sharpshooter-v1), distances in px, seconds: how far he looks for the edge of a wood, how near one must
+    // come to see him lying still in the open or in a wood, how long a shot betrays him, and the British commander's own.
+    sharpshooter: OPEN_MAP ? Object.freeze({ kind:'sharpshooter', seek:70, seen:130, seenInWood:85, betray:4, settle:2,
+      ai:Object.freeze({ after:300, every:150, most:6, reach:1500, flee:150 }) }) : null,
     // What only this kind of soldier can do, and its undoing (troop-traits-v1). Factors on damage unless
     // noted; 'vs' by what it strikes, 'takes' by what strikes it.
     troopTraits: OPEN_MAP ? Object.freeze({ kinds:Object.freeze({
@@ -277,6 +291,7 @@
       guard: Object.freeze({ good:['voetvolk van dichtbij', 'ruiters'], bad:['artillerie', 'scherpschutters', 'eigen verliezen'], vs:{ cavalry:1.25 }, aura:{ reach:420, shock:0.7, breaks:0.5, dismay:28 } }),
       sapper: Object.freeze({ good:['muren en poorten', 'bouwen en graven'], bad:['ruiters', 'een vuurgevecht'], hews:{ wall:2.2, gate:3 }, takes:{ horse:1.25 } }),
       rifle: Object.freeze({ good:['officieren en tamboers', 'kanonniers', 'langzame troepen'], bad:['alle ruiters', 'de bajonet'], picks:true, takes:{ horse:1.6, melee:1.5 }, square:0.4 }),
+      sharpshooter: Object.freeze({ good:['officieren en tamboers', 'kanonniers', 'op de loer liggen'], bad:['alle ruiters', 'wie dichtbij komt'], picks:true, takes:{ ball:0.55, horse:1.7, melee:1.6 }, square:0.4 }),
       cavalry: Object.freeze({ good:['vluchtenden', 'losse schutters'], bad:['carrés', 'zware ruiters'], vs:{ routing:1.2 }, label:'Lichte cavalerie', pro:'snel ter plaatse; 20% harder tegen vluchtenden', con:'loopt stuk op een carré en verliest van zware ruiters' }),
       cuirassier: Object.freeze({ good:['andere ruiters', 'musketvuur'], bad:['carrés', 'een tegenaanval na de charge'], vs:{ cavalry:1.35 }, takes:{ melee:0.75 }, spent:{ seconds:6, takes:1, stamina:45 } }),
       lancer: Object.freeze({ good:['carrés', 'vluchtenden', 'voetvolk'], bad:['andere ruiters'], vs:{ routing:1.25 }, reach:0.5, takes:{ horse:1.35 } }),
@@ -301,8 +316,8 @@
       wall:Object.freeze({ label:'Muur', cost:Object.freeze({ wood:12 }), hp:300 }),
       gate:Object.freeze({ label:'Poort', cost:Object.freeze({ wood:60, iron:10 }), hp:420 }),
       // Behind the wall (fort-posts-v1): a raised walkway, a platform for one gun, a wall tower.
-      walk:Object.freeze({ label:'Weergang', cost:Object.freeze({ wood:8 }), hp:220, depth:36, offset:24, height:0.65, range:1.35 }),
-      battery:Object.freeze({ label:'Kanonplatform', cost:Object.freeze({ wood:70, iron:10 }), hp:400, depth:58, offset:35, height:0.5, range:1.15 }),
+      walk:Object.freeze({ label:'Weergang', cost:Object.freeze({ wood:8 }), hp:220, depth:36, offset:24, height:0.65, range:1.5 }),
+      battery:Object.freeze({ label:'Kanonplatform', cost:Object.freeze({ wood:70, iron:10 }), hp:400, depth:58, offset:35, height:0.5, range:1.3 }),
       tower:Object.freeze({ label:'Muurtoren', cost:Object.freeze({ wood:110, iron:30 }), hp:950, size:52, spacing:90, range:250, reload:2.6, shots:3, damage:18, vision:380 }),
       // Dry ditch before the wall (fort-ditch-v1): from and to (px out from the wall), depth in metres, digging
       // speed against building, bridge width, and the pace of foot soldiers and of horses and guns in it.

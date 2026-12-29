@@ -13,7 +13,7 @@
   if (root.__QUICK_REGIMENT_V1__ || typeof createRegiment !== 'function') return;
   const MAX = root.NRTS_CONFIG?.regimentOrders?.maxInfantry || 36;
   const stats = { formed: 0, auto: 0, trained: 0 };
-  const free = (side, type) => units.filter(u => !u.dead && !u.routing && !u.regimentId && u.side === side && u.type === type);
+  const free = (side, type) => units.filter(u => !u.dead && !u.routing && !u.regimentId && !u.loose && u.side === side && u.type === type);
   const byDistance = (list, p) => list.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
   const barracksSelected = () => (typeof selectedBuilding !== 'undefined' && selectedBuilding && !selectedBuilding.dead &&
     selectedBuilding.side === 'france' && selectedBuilding.type === 'barracks' && selectedBuilding.complete) ? selectedBuilding : null;
@@ -24,14 +24,14 @@
   // Who would make up the regiment now, around a point (and with the given men first).
   function plan(side, anchor, chosen = [], reach = cfg.reach) {
     const near = list => byDistance(list, anchor).filter(u => Math.hypot(u.x - anchor.x, u.y - anchor.y) <= reach);
-    const chosenInf = chosen.filter(u => u.type === 'infantry' && !u.regimentId && !u.dead && !u.routing);
+    const chosenInf = chosen.filter(u => u.type === 'infantry' && !u.regimentId && !u.loose && !u.dead && !u.routing);
     const around = near(free(side, 'infantry'));
     const kind = root.__TROOPS_V1__ ? root.__TROOPS_V1__.mainKind(chosenInf.length ? chosenInf : around) : '';
     const pickInf = chosenInf.filter(u => kindOf(u) === kind);
     const want = Math.max(12, Math.min(MAX, pickInf.length));
     const inf = [...pickInf, ...around.filter(u => kindOf(u) === kind && !pickInf.includes(u))].slice(0, want);
-    const officer = chosen.find(u => officerCanLead(u, 'infantry') && u.side === side && !u.dead && !u.routing && !u.regimentId) || near(free(side, 'officer').filter(u => officerCanLead(u, 'infantry')))[0] || null;
-    const drummer = chosen.find(u => u.type === 'drummer' && !u.regimentId) || near(free(side, 'drummer'))[0] || null;
+    const officer = chosen.find(u => officerCanLead(u, 'infantry') && u.side === side && !u.dead && !u.routing && !u.regimentId && !u.loose) || near(free(side, 'officer').filter(u => officerCanLead(u, 'infantry')))[0] || null;
+    const drummer = chosen.find(u => u.type === 'drummer' && !u.regimentId && !u.loose) || near(free(side, 'drummer'))[0] || null;
     const missing = { infantry: Math.max(0, 12 - inf.length), officer: officer ? 0 : 1, drummer: drummer ? 0 : 1 };
     return { inf, officer, drummer, missing, kind, ok: !missing.infantry && !missing.officer && !missing.drummer };
   }
@@ -53,7 +53,7 @@
   function context() {
     const b = barracksSelected();
     if (b) return { anchor: { x: b.rallyX ?? b.x, y: b.rallyY ?? (b.y + b.h) }, chosen: [], barracks: b, reach: cfg.barracksReach };
-    const sel = [...selectedUnits].filter(u => !u.dead && u.side === 'france' && !u.regimentId && ['infantry', 'officer', 'drummer'].includes(u.type) && (u.type !== 'officer' || officerCanLead(u, 'infantry')));
+    const sel = [...selectedUnits].filter(u => !u.dead && u.side === 'france' && !u.regimentId && !u.loose && ['infantry', 'officer', 'drummer'].includes(u.type) && (u.type !== 'officer' || officerCanLead(u, 'infantry')));
     if (!sel.length) return null;
     return { anchor: centroid(sel), chosen: sel, barracks: null, reach: cfg.reach };
   }

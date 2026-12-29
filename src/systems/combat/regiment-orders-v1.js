@@ -343,7 +343,7 @@
   // Loose men selected that may join this regiment: of its own kind only (troops-v1).
   const kindOf = u => (u && u.troop) || '';
   const regKind = reg => kindOf(regimentMembers(reg).find(u => u.type === 'infantry'));
-  const looseInfantry = reg => [...selectedUnits].filter(u => !u.dead && !u.routing && !u.regimentId && u.side === 'france' && u.type === 'infantry' && (!reg || kindOf(u) === regKind(reg)));
+  const looseInfantry = reg => [...selectedUnits].filter(u => !u.dead && !u.routing && !u.regimentId && !u.loose && u.side === 'france' && u.type === 'infantry' && (!reg || kindOf(u) === regKind(reg)));
   function reinforce() {
     const regs = selectedRegs(); if (regs.length !== 1) return 0;
     const reg = regs[0], members = regimentMembers(reg);

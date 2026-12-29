@@ -27,7 +27,7 @@
 
   const previousCreateBattery=createArtilleryBatteryV06;
   createArtilleryBatteryV06=function createArtilleryBatteryCrewApproachV1(side,cannon,crewCandidates,name=null){
-    const eligible=(crewCandidates||[]).filter(u=>!u.dead&&u.side===side&&u.type==='infantry'&&!u.routing&&!u.regimentId).slice(0,2);
+    const eligible=(crewCandidates||[]).filter(u=>!u.dead&&u.side===side&&u.type==='infantry'&&!u.routing&&!u.regimentId && !u.loose).slice(0,2);
     const starts=eligible.map(u=>({id:u.id,x:u.x,y:u.y,targetX:u.targetX,targetY:u.targetY,facing:u.facing}));
     const reg=previousCreateBattery(side,cannon,crewCandidates,name);
     if(!reg)return reg;

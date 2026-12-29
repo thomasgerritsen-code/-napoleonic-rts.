@@ -169,6 +169,7 @@
         const other = bucket[i];
         if (other.dead || other.routing || other.type === 'worker') continue;
         const dx = other.x - unit.x, dy = other.y - unit.y, d2 = dx * dx + dy * dy;
+        if (other.concealR2 && d2 > other.concealR2) continue;      // a hidden sharpshooter
         if (d2 < bestD2 || (best && d2 === bestD2 && c.rank < bestRank)) { bestD2 = d2; best = other; bestRank = c.rank; }
       }
     }

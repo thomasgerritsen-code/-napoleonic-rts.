@@ -32,8 +32,8 @@ test('walls and loopholes cover the men inside, who fire while the enemy is in t
   const r = await page.evaluate(() => {
     run(12); const u = P.inside(H).find(q => q.type === 'infantry'), free = createUnit('france', 'infantry', 3700, 2300), hurt = q => { q.hp = 100; q.morale = 100; applyDamage(q, 40, 0); return 100 - q.hp; };
     const open = hurt(free), early = hurt(u); run(40, () => P.state(H).cut >= 1); const late = hurt(u); men(fr).forEach(q => { q.hp = 100; q.morale = 100; });
-    const br = make('britain', 24, H.x + 190, H.y + 60); orderGroupPathV06(br, H.x + 110, H.y + 30, 'line', Math.PI); run(60);
-    return { open, early, late, holding: P.inside(H).length, before: men(br).filter(u => !u.routing && Math.hypot(u.x - H.x, u.y - H.y) < 170).length, fallen: 26 - units.filter(u => u.side === 'britain' && !u.dead && u.type !== 'worker').length };
+    const br = make('britain', 24, H.x + 190, H.y + 60), ids = new Set(men(br).map(u => u.id)), sent = ids.size; orderGroupPathV06(br, H.x + 110, H.y + 30, 'line', Math.PI); run(60);
+    return { open, early, late, holding: P.inside(H).length, before: men(br).filter(u => !u.routing && Math.hypot(u.x - H.x, u.y - H.y) < 170).length, fallen: sent - units.filter(u => ids.has(u.id) && !u.dead).length };
   });
   expect(r.early).toBeLessThan(r.open * 0.7); expect(r.late).toBeLessThan(r.early); expect(r.fallen).toBeGreaterThan(2);
   // The attackers are driven off, or at least outnumbered by those who still hold the house.
@@ -59,7 +59,8 @@ test('driven off the ramparts with the enemy in the yard, a regiment makes a hou
     const calm = P.fallBack(make('france', 24, 3700, 2300)); run(4); const early = !!reg.housePost;
     const foes = make('britain', 12, X - 60, Y - 100); for (const u of men(foes)) { u.targetX = u.x; u.targetY = u.y; u.hp = 5000; } reg.fortDriven = elapsed;
     updateUnit = (base => (u, dt) => u.side === 'britain' ? undefined : base(u, dt))(updateUnit);
-    run(3); const went = home.some(h => h.id === reg.housePost?.id), h = P.find(reg.housePost?.id), told = statusEl.textContent; run(40, () => { men(reg).forEach(u => { u.hp = 100; u.morale = 100; }); return P.inside(h).length > 20; });
+    // Another message (the river froze) may follow at once.
+    const heard = new Set(); run(3, () => { heard.add(statusEl.textContent); return false; }); const went = home.some(h => h.id === reg.housePost?.id), h = P.find(reg.housePost?.id), told = [...heard].join(' | '); run(40, () => { men(reg).forEach(u => { u.hp = 100; u.morale = 100; }); return P.inside(h).length > 20; });
     return { calm, early, went, told, inside: P.inside(h).length, spots: P.inside(h).every(u => P.houseAt(u.x, u.y) === h), slots: P.slots(h, 0).length };
   });
   expect(r).toMatchObject({ calm: false, early: false, went: true, spots: true }); expect(r.told).toContain('trekt zich terug'); expect(r.inside).toBeGreaterThan(20); expect(r.slots).toBeLessThanOrEqual(36); expect(errors).toEqual([]);

@@ -91,7 +91,7 @@
 
     const group = [...selectedUnits].filter(u => !u.dead && !u.routing);
     const eligible = regimentEligibility(group);
-    const hasLooseRegimentMaterial = group.some(u => ['infantry','officer','drummer'].includes(u.type) && !u.regimentId);
+    const hasLooseRegimentMaterial = group.some(u => ['infantry','officer','drummer'].includes(u.type) && !u.regimentId && !u.loose);
     if (hasLooseRegimentMaterial) {
       fragment.append(makeDynamicButton(
         'create-regiment',

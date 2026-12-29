@@ -8,6 +8,7 @@
 //   Oude Garde     - the Emperor's veterans: very tough and steady; very dear, capped.
 //   Sapeur         - engineers: their regiment digs, upgrades and repairs works faster.
 //   95th Rifles    - (British) Baker rifle: far and accurate; slow to load.
+//   Scherpschutter - rifled barrel, belongs to no regiment (sharpshooter-v1).
 //   Kurassier      - heavy horse: armoured against musket balls, crushing charge; slow.
 //   Poolse Lansier - lance: deadly against infantry out of square and fugitives; weak against horse.
 //   Huzaar         - light horse (British: Light Dragoon): fast, sees far; frail.
@@ -27,7 +28,7 @@
 
   function applyTroop(u, key) {
     const t = T[key]; if (!t || u.troop) return;
-    u.troop = key;
+    u.troop = key; if (t.loose) u.loose = true;       // never in a regiment (sharpshooter-v1)
     u.maxHp = Math.round((u.maxHp || TYPES[u.type].hp) * (t.hp || 1)); u.hp = u.maxHp;
   }
   // Change a man's kind (or make him line, key ''), keeping his share of health.
@@ -51,15 +52,15 @@
   // Candidates for a regiment, of one kind for the soldiers of 'type'; France tops a
   // short list up with free men of that kind nearby.
   function oneKind(side, list, type, min) {
-    const men = list.filter(u => u && u.type === type && !u.dead && !u.regimentId);
+    const men = list.filter(u => u && u.type === type && !u.dead && !u.regimentId && !u.loose);
     if (!men.length) return { list, kind: null };
     const kind = mainKind(men);
     const keep = list.filter(u => u && (u.type !== type || kindOf(u) === kind));
-    let n = keep.filter(u => u.type === type && !u.dead && !u.regimentId).length;
+    let n = keep.filter(u => u.type === type && !u.dead && !u.regimentId && !u.loose).length;
     stats.leftOut += men.length - n;
     if (side === 'france' && n < min) {
       const c = centroid(men);
-      const more = units.filter(u => !u.dead && !u.routing && !u.regimentId && u.side === side && u.type === type && kindOf(u) === kind && !keep.includes(u) && Math.hypot(u.x - c.x, u.y - c.y) <= cfg.fillReach)
+      const more = units.filter(u => !u.dead && !u.routing && !u.regimentId && !u.loose && u.side === side && u.type === type && kindOf(u) === kind && !keep.includes(u) && Math.hypot(u.x - c.x, u.y - c.y) <= cfg.fillReach)
         .sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)).slice(0, min - n);
       keep.push(...more);
     }
