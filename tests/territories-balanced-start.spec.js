@@ -27,7 +27,7 @@ test('balanced authoritative starts, fair supply positions, capture and conteste
    resetGame();const reset={zones:__TERRITORIES__.state(),counts:['france','britain'].map(side=>units.filter(u=>u.side===side&&!u.dead).length),economies:JSON.parse(JSON.stringify(economies))};
    return{start,placements,separation,frontSpan,before,captured,earned,contested,recaptured,britishIncome,pausedSame,reset};
   });
-  expect(result.start.france).toEqual(result.start.britain);expect(result.start.france.economy).toEqual({food:1100,wood:1100,iron:100,popCap:45});
+  expect(result.start.france).toEqual(result.start.britain);expect(result.start.france.economy).toEqual({food:1100,wood:1100,iron:100,stone:0,gold:0,popCap:45});
   expect(result.start.france.roster).toHaveLength(6);expect(result.start.france.roster.every(u=>u.type==='worker')).toBe(true);
   expect(result.start.france.roster.every(u=>u.task===null)).toBe(true);for(const p of result.placements){expect(p.dry).toBe(true);expect(p.open).toBe(true);expect(p.gap).toBeLessThan(.001);}
   expect(result.separation).toBeGreaterThanOrEqual(1700);expect(result.frontSpan).toBeGreaterThan(3500);

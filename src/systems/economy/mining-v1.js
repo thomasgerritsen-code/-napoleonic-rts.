@@ -46,7 +46,7 @@
         const a=i/24*Math.PI*2,p={x:center.x+Math.cos(a)*ring*24,y:center.y+Math.sin(a)*ring*24};
         if(clearSite(p)&&!deposits().some(r=>Math.hypot(r.x-p.x,r.y-p.y)<220))point=p;
       }
-      if(!point)throw Error('Geen veilige plek voor steenrijk gebied');
+      if(!point)throw Error('Geen veilige plek voor ijzerrijk gebied');
       const r=group[0],amount=group.reduce((n,r)=>n+r.amount,0);
       Object.assign(r,{...point,amount,maxAmount:amount,radius:cfg.depositRadius,deposit:true,visualKind:'iron-field'});
       for(const old of group.slice(1)){removed.add(old);old.dead=true;old.amount=0;}
@@ -65,7 +65,7 @@
   constructBuilding=function constructMine(side,type,x,y,workers){
     if(type!=='mine')return baseConstruct(side,type,x,y,workers);
     const r=buildSite(x,y);
-    if(!r){if(side==='france')statusEl.textContent='Bouw een mijn op een vrije, steenrijke afzetting.';return null;}
+    if(!r){if(side==='france')statusEl.textContent='Bouw een mijn op een vrije, ijzerrijke afzetting.';return null;}
     return baseConstruct(side,type,r.x,r.y,workers);
   };
   const baseNearest=nearestResource;
@@ -96,7 +96,7 @@
   assignGather=function gatherThroughMine(r){
     if(r?.type!=='iron')return baseGather(r);
     let count=0;for(const u of selectedUnits)if(u?.side==='france'&&assign(u,r))count++;
-    statusEl.textContent=count?`${count} boer${count===1?'':'en'} werkt in de ijzermijn.`:'Bouw en voltooi eerst een eigen mijn op dit steenrijke gebied.';
+    statusEl.textContent=count?`${count} boer${count===1?'':'en'} werkt in de ijzermijn.`:'Bouw en voltooi eerst een eigen mijn op dit ijzerrijke gebied.';
     return count>0;
   };
   const baseWorker=updateWorker;
@@ -188,7 +188,7 @@
   };
   actionsEl.addEventListener('click',e=>{
     const action=e.target.closest('button')?.dataset.action;
-    if(action==='build-mine'){startBuild('mine');statusEl.textContent='Plaats de ijzermijn op een steenrijk gebied.';}
+    if(action==='build-mine'){startBuild('mine');statusEl.textContent='Plaats de ijzermijn op een ijzerrijk gebied.';}
     if(action==='mine-assign'){const u=[...selectedUnits].find(u=>u.type==='worker');const r=u&&api.nearestMine('france',u.x,u.y);if(r)assignGather(r);}
   });
   canvas.addEventListener('contextmenu',e=>{

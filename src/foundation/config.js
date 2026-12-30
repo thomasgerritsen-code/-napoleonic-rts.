@@ -168,7 +168,7 @@
       levels:Object.freeze([ { label:'gehucht', yield:1, after:0 }, { label:'dorp', yield:1.3, after:240 }, { label:'marktstadje', yield:1.7, after:720 } ].map(Object.freeze)) }) : null,
     // The settlement round the town hall (town-v1): `hall` people live there, a step wants people in houses and different works; what
     // it gives a minute and the share of the worth the market pays. grain: harvest with a mill; speed: training with a smithy, in `arms`.
-    town: OPEN_MAP ? Object.freeze({ hall:30, lot:100, worth:Object.freeze({ food:1, wood:1, iron:2 }), grain:1.25, speed:1.25, arms:Object.freeze(['barracks', 'stable', 'foundry']),
+    town: OPEN_MAP ? Object.freeze({ hall:30, lot:100, lots:Object.freeze({ stone:50, gold:20 }), worth:Object.freeze({ food:1, wood:1, iron:2, stone:2, gold:5 }), grain:1.25, speed:1.25, arms:Object.freeze(['barracks', 'stable', 'foundry']),
       church:Object.freeze({ radius:420, rest:.8 }), ai:Object.freeze({ from:420, every:45, spare:220, low:60, much:600, order:Object.freeze(['mill', 'smithy', 'church', 'market']) }),
       levels:Object.freeze([ { label:'gehucht', people:0, works:0, trade:.6, gift:{} }, { label:'dorp', people:75, works:2, trade:.65, gift:{ food:14, wood:10 } },
         { label:'marktstadje', people:135, works:4, trade:.75, gift:{ food:32, wood:24, iron:8 } } ].map(Object.freeze)),
@@ -176,7 +176,7 @@
         market:Object.freeze({ label:'Markt', w:104, h:74, hp:420, cost:Object.freeze({ wood:160 }), title:'Ruil hier voedsel, hout en ijzer tegen elkaar.', does:'Ruil voorraad die je over hebt. Een groter dorp krijgt een betere prijs.' }),
         mill:Object.freeze({ label:'Korenmolen', w:62, h:58, hp:340, cost:Object.freeze({ wood:170 }), title:'Elke oogst brengt een kwart meer op.', does:'Al je graan gaat door de molen: een kwart meer voedsel van elke oogst.' }),
         smithy:Object.freeze({ label:'Smederij', w:66, h:54, hp:380, cost:Object.freeze({ wood:150, iron:30 }), title:'Soldaten, ruiters en kanonnen zijn een kwart sneller klaar.', does:'De wapens liggen klaar: kazerne, stal en gieterij werken een kwart sneller.' }),
-        church:Object.freeze({ label:'Kerk', w:104, h:76, hp:800, cost:Object.freeze({ wood:220, iron:40 }), title:'Troepen in de buurt krijgen hun moed terug.', does:'Eigen troepen in de omtrek krijgen hier hun moed terug.' }) }) }) : null,
+        church:Object.freeze({ label:'Kerk', w:104, h:76, hp:800, cost:Object.freeze({ wood:220, iron:40, mason:true }), title:'Troepen in de buurt krijgen hun moed terug.', does:'Eigen troepen in de omtrek krijgen hier hun moed terug.' }) }) }) : null,
     // Regiments that follow each other over a bridge (bridge-convoy-v1): px of the last man on the deck, px between two of them,
     // and how many in a row while others wait on the far bank.
     // A regiment as one (steady-line-v1): the least courage of a man in the ranks, how far aside (rad) an enemy still stands before
@@ -198,7 +198,12 @@
       kinds:Object.freeze({
         hunt:Object.freeze({ label:'Jachthut', folk:'jagers', w:62, h:46, hp:260, hands:3, cost:Object.freeze({ wood:70 }), title:'Drie jagers schieten herten en konijnen in de omtrek, ook in de winter.', hint:'Plaats de jachthut bij een bos: daar staan de herten.' }),
         fishery:Object.freeze({ label:'Vissershut', folk:'vissers', w:62, h:46, hp:260, hands:4, load:20, seconds:9, winter:.5, cold:'ze vissen door een gat in het ijs, half zo snel', cost:Object.freeze({ wood:90 }), title:'Vier vissers aan de rivier of een meer, het hele jaar door.', hint:'Plaats de vissershut vlak bij de rivier of een meer.' }),
-        ranch:Object.freeze({ label:'Veeboerderij', folk:'veehouders', w:96, h:66, hp:420, hands:3, load:30, seconds:11, winter:.65, cold:'het vee staat op stal en geeft minder', cost:Object.freeze({ wood:150, food:60 }), title:'Koeien voor melk, kaas en vlees, het hele jaar door.', hint:'Plaats de veeboerderij op vrije grond, liefst dicht bij je opslagplaats.' }) }) }) : null,
+        ranch:Object.freeze({ label:'Veeboerderij', folk:'veehouders', w:96, h:66, hp:420, hands:3, load:30, seconds:11, winter:.65, cold:'het vee staat op stal en geeft minder', cost:Object.freeze({ wood:150, food:60 }), title:'Koeien voor melk, kaas en vlees, het hele jaar door.', hint:'Plaats de veeboerderij op vrije grond, liefst dicht bij je opslagplaats.' }),
+        quarry:Object.freeze({ label:'Steengroeve', folk:'steenhouwers', goods:'stone', site:true, w:96, h:76, hp:700, hands:4, load:20, seconds:9, winter:1, cost:Object.freeze({ wood:160 }), title:'Steen voor muren, torens en forten: 1 steen vervangt 2 hout.', hint:'Plaats de steengroeve op een plek met steengrond.' }),
+        goldmine:Object.freeze({ label:'Goudmijn', folk:'goudgravers', goods:'gold', site:true, w:96, h:76, hp:700, hands:3, load:10, seconds:12, winter:1, cost:Object.freeze({ wood:240, iron:40 }), title:'Goud is geld: voor de markt en voor de soldij van je leger.', hint:'Plaats de goudmijn op een goudader.' }) }) }) : null,
+    // Stone and gold (pits-v1). Where the places lie, px from the town hall; radius: how near one has to point. pay: gold a man a minute, and the
+    // courage a second a paid army finds back. The British commander digs from `aiFrom` on, no further than `aiReach` from home.
+    pits: OPEN_MAP ? Object.freeze({ radius:85, places:Object.freeze([{ goods:'stone', near:620, far:1500 }, { goods:'gold', near:900, far:1900 }].map(Object.freeze)), pay:Object.freeze({ each:.2, courage:.35 }), aiFrom:600, aiReach:2200 }) : null,
     // Tent camps (camp-v1): bread in stock and by the cart, how far men count as in camp and how near the enemy keeps them from
     // resting, courage and health a second (up to a share), the side of the redoubt round it and who digs it.
     camp: OPEN_MAP ? Object.freeze({ w:110, h:78, hp:260, pop:10, cost:Object.freeze({ wood:80 }), keep:120, load:40, speed:46, reach:75, radius:210, alarm:330, capture:46, guard:110, replaceSeconds:60,
@@ -206,7 +211,7 @@
     logging: OPEN_MAP ? Object.freeze({ wood:120, hp:500, radius:420, minTrees:3 }) : null,
     // The household (household-v1, farming, logging): a field feeds as many hands as a wood does. chop = seconds per five wood,
     // grow = grain a second for a field, perFarm = hands on a field; share = how peasants divide themselves.
-    economy: OPEN_MAP ? Object.freeze({ chop:1.8, grow:7, crop:400, perFarm:3, bushes:700, ironEnough:500, share:Object.freeze({ food:3, wood:2, iron:1 }) }) : null,
+    economy: OPEN_MAP ? Object.freeze({ chop:1.8, grow:7, crop:400, perFarm:3, bushes:700, ironEnough:500, share:Object.freeze({ food:3, wood:2, iron:1, stone:.8, gold:.8 }) }) : null,
     territories: OPEN_MAP ? Object.freeze({ captureSeconds:15, radius:160, updateSeconds:.25, minSeparation:1700, searchRadius:240,
       sites:Object.freeze([
         Object.freeze({id:'estate', label:'Noordelijke graanpost', resource:'food', rate:3}),
@@ -344,21 +349,21 @@
     actionMenu: OPEN_MAP ? Object.freeze({ version:1 }) : null,
     // Fort parts (open map only, fieldworks-v1): walls in short pieces and gates; distances in game px.
     fieldworks: OPEN_MAP ? Object.freeze({ pieceLength:30, thickness:9, snap:26, gateReach:40, maxPieces:160, repairReach:500,
-      wall:Object.freeze({ label:'Muur', cost:Object.freeze({ wood:12 }), hp:300 }),
-      gate:Object.freeze({ label:'Poort', cost:Object.freeze({ wood:60, iron:10 }), hp:420 }),
+      wall:Object.freeze({ label:'Muur', cost:Object.freeze({ wood:12, mason:true }), hp:300 }),
+      gate:Object.freeze({ label:'Poort', cost:Object.freeze({ wood:60, iron:10, mason:true }), hp:420 }),
       // Behind the wall (fort-posts-v1): a raised walkway, a platform for one gun, a wall tower.
       // Nests for the sharpshooters (sniper-nest-v1): reach against their own, how far they look out and from how near they are
       // seen up there (px); hand on it, last step up (px); the fall when it is shot down. room: men; cover: share of the damage;
       // height of the floor (m); inside: one does not see him. corner: the sentry boxes of a fortress, how far in he stands.
       nests:Object.freeze({ range:1.3, vision:480, seen:40, grip:30, climb:22, fall:45,
         lookout:Object.freeze({ label:'Uitkijktoren', name:'de uitkijktoren', cost:Object.freeze({ wood:70 }), hp:260, size:40, room:2, most:4, height:2.6, cover:0.5, shell:20 }),
-        guerite:Object.freeze({ label:'Hoektorentje', name:'het hoektorentje', cost:Object.freeze({ wood:30, iron:15 }), hp:420, size:32, room:1, most:6, height:1.5, cover:0.3, inside:true }),
+        guerite:Object.freeze({ label:'Hoektorentje', name:'het hoektorentje', cost:Object.freeze({ wood:30, iron:15, mason:true }), hp:420, size:32, room:1, most:6, height:1.5, cover:0.3, inside:true }),
         corner:Object.freeze({ label:'Hoektorentje', name:'het hoektorentje', room:1, height:0.4, cover:0.3, inside:true, back:16, out:9 }) }),
       // Dragging troops to a place in a fort (fort-place-v1): how near a fort, the hand on a man (screen px), before it is a drag, how near a wall.
       place:Object.freeze({ reach:900, grip:24, dragPx:12, snap:46 }),
       walk:Object.freeze({ label:'Weergang', cost:Object.freeze({ wood:8 }), hp:220, depth:36, offset:24, height:0.65, range:1.5, most:1.55 }),
-      battery:Object.freeze({ label:'Kanonplatform', cost:Object.freeze({ wood:70, iron:10 }), hp:400, depth:58, offset:35, height:0.5, range:1.3 }),
-      tower:Object.freeze({ label:'Muurtoren', cost:Object.freeze({ wood:110, iron:30 }), hp:950, size:52, spacing:90, range:250, reload:2.6, shots:3, damage:18, vision:380 }),
+      battery:Object.freeze({ label:'Kanonplatform', cost:Object.freeze({ wood:70, iron:10, mason:true }), hp:400, depth:58, offset:35, height:0.5, range:1.3 }),
+      tower:Object.freeze({ label:'Muurtoren', cost:Object.freeze({ wood:110, iron:30, mason:true }), hp:950, size:52, spacing:90, range:250, reload:2.6, shots:3, damage:18, vision:380 }),
       // Dry ditch before the wall (fort-ditch-v1): from and to (px out from the wall), depth in metres, digging
       // speed against building, bridge width, and the pace of foot soldiers and of horses and guns in it.
       ditch:Object.freeze({ label:'Droge gracht', cost:Object.freeze({ wood:5 }), hp:200, from:17, to:53, depth:0.62, pace:0.45, bridge:46, foot:0.3, heavy:0.12 }),
@@ -393,25 +398,25 @@
         post:Object.freeze({ label:'Commandopost', cost:Object.freeze({ wood:80, iron:10 }), hp:420, size:64, max:2, reach:260, morale:1.6 }) }),
       // Strengthening in steps (fort-strength-v1): stakes to stone, stone to a heavy wall, the wall tower twice.
       strength:Object.freeze({ reach:34,
-        stone:Object.freeze({ label:'Stenen muur', cost:Object.freeze({ wood:9 }), hp:300, seconds:14 }),
+        stone:Object.freeze({ label:'Stenen muur', cost:Object.freeze({ wood:9, mason:true }), hp:300, seconds:14 }),
         wall:Object.freeze([null, Object.freeze({ label:'Muur', hp:300 }),
-          Object.freeze({ label:'Zware muur', cost:Object.freeze({ wood:14, iron:3 }), hp:540, seconds:20, cover:Object.freeze({ damage:0.36, shock:0.36 }) })]),
+          Object.freeze({ label:'Zware muur', cost:Object.freeze({ wood:14, iron:3, mason:true }), hp:540, seconds:20, cover:Object.freeze({ damage:0.36, shock:0.36 }) })]),
         tower:Object.freeze([null, Object.freeze({ label:'Muurtoren', hp:950, range:250, reload:2.6, shots:3, damage:18, vision:380 }),
-          Object.freeze({ label:'Versterkte muurtoren', cost:Object.freeze({ wood:90, iron:40 }), seconds:25, hp:1350, range:270, reload:2.5, shots:4, damage:20, vision:410 }),
-          Object.freeze({ label:'Zware muurtoren', cost:Object.freeze({ wood:130, iron:70 }), seconds:35, hp:1800, range:290, reload:2.4, shots:5, damage:22, vision:440 })]) }),
+          Object.freeze({ label:'Versterkte muurtoren', cost:Object.freeze({ wood:90, iron:40, mason:true }), seconds:25, hp:1350, range:270, reload:2.5, shots:4, damage:20, vision:410 }),
+          Object.freeze({ label:'Zware muurtoren', cost:Object.freeze({ wood:130, iron:70, mason:true }), seconds:35, hp:1800, range:290, reload:2.4, shots:5, damage:22, vision:440 })]) }),
       // An arrowhead before a corner (fort-bastion-v1): how far it takes up the walls, how long its flanks are and
       // how far its point lies out (px); the corners it fits (radians between the walls).
-      bastion:Object.freeze({ label:'Bastion', cost:Object.freeze({ wood:380, iron:40 }), reach:60, gorge:112, flank:60, point:150, sharpest:1.05, bluntest:2.45 }),
+      bastion:Object.freeze({ label:'Bastion', cost:Object.freeze({ wood:380, iron:40, mason:true }), reach:60, gorge:112, flank:60, point:150, sharpest:1.05, bluntest:2.45 }),
       // Walls that close into a ring are one fort (fort-ring-v1): how near ends must lie to join, and how small and large
       // a ring may be (px squared) to have a yard and a rampart.
       ring:Object.freeze({ join:14, least:6000, most:600000 }),
       // A complete fort in one go (fortress-v1): strength of 60 px of its rampart and of its gate, and how many a side may have.
-      fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:1200, iron:260 }), hp:640, gateHp:640, sight:430, max:1, slide:1500 }),
+      fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:1200, iron:260, mason:true }), hp:640, gateHp:640, sight:430, max:1, slide:1500 }),
       // Whole forts of ordinary walls in one go (fort-design-v1): half the side of the square; of the star also how far its
       // bastions take up the walls, how long their flanks are and how far their points lie out (px).
       designs:Object.freeze({
-        fort:Object.freeze({ label:'Klein fort', cost:Object.freeze({ wood:560, iron:80 }), half:150, slide:600 }),
-        starfort:Object.freeze({ label:'Sterfort', cost:Object.freeze({ wood:860, iron:160 }), half:180, gorge:90, flank:60, point:82, slide:1300 }) }),
+        fort:Object.freeze({ label:'Klein fort', cost:Object.freeze({ wood:560, iron:80, mason:true }), half:150, slide:600 }),
+        starfort:Object.freeze({ label:'Sterfort', cost:Object.freeze({ wood:860, iron:160, mason:true }), half:180, gorge:90, flank:60, point:82, slide:1300 }) }),
       // Manning a fort in one order (fort-garrison-v1): how far the button works and enemies are looked for, room per man
       // along the parapet, the widest gap in one stretch of it, and from how many regiments of foot one stays behind as a reserve.
       garrison:Object.freeze({ call:900, watch:1100, slot:15, gap:76, reserveFrom:4 }),

@@ -56,6 +56,34 @@
    },
    "w": 545
   },
+  "goldmine": {
+   "footprint": {
+    "d": 17.18,
+    "w": 19.38
+   },
+   "h": 477,
+   "heightM": 5.24,
+   "image": "goldmine.webp",
+   "pivot": {
+    "x": 418,
+    "y": 236
+   },
+   "w": 929
+  },
+  "goldsite": {
+   "footprint": {
+    "d": 8.05,
+    "w": 11.5
+   },
+   "h": 207,
+   "heightM": 1.61,
+   "image": "goldsite.webp",
+   "pivot": {
+    "x": 264,
+    "y": 97
+   },
+   "w": 552
+  },
   "harbour": {
    "footprint": {
     "d": 11.21,
@@ -112,6 +140,20 @@
    },
    "w": 919
   },
+  "quarry": {
+   "footprint": {
+    "d": 17.07,
+    "w": 20.02
+   },
+   "h": 457,
+   "heightM": 6.4,
+   "image": "quarry.webp",
+   "pivot": {
+    "x": 435,
+    "y": 213
+   },
+   "w": 972
+  },
   "ranch": {
    "footprint": {
     "d": 13.45,
@@ -139,6 +181,20 @@
     "y": 215
    },
    "w": 494
+  },
+  "stonesite": {
+   "footprint": {
+    "d": 8.28,
+    "w": 11.96
+   },
+   "h": 209,
+   "heightM": 1.21,
+   "image": "stonesite.webp",
+   "pivot": {
+    "x": 274,
+    "y": 100
+   },
+   "w": 565
   },
   "windmill0": {
    "footprint": {

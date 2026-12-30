@@ -448,5 +448,146 @@ def build_deposit(root, side):
                  rot=(rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)), name="stone")
 
 
+# ---- quarry and gold mine (quarries-v1), and the bare places they are built on ----
+STONE, STONE2 = "#b3aa94", "#8d8571"
+QUARTZ, QUARTZ2 = "#a99b82", "#6f6250"
+
+
+def cut_blocks(root, rng, x, y, cols, rows, high, size=0.8, tone="#c6bca4"):
+    """Squared stone, stacked for the cart."""
+    for z in range(high):
+        for i in range(cols - z):
+            for j in range(rows):
+                part("box", (size * 0.95, size * 0.7, size * 0.62), (x + (i + z * 0.5) * size, y + j * size * 0.78, size * 0.32 + z * size * 0.64), M(tone, "dirt", 0.9, scale=1.6, alt="#a79d85"),
+                     root, rot=(0, 0, rng.uniform(-4, 4)), name="block")
+
+
+def crane(root, x, y, high=5.4, reach=3.4, yaw=-28):
+    """A timber sheerlegs with its jib, rope and a block in the sling."""
+    from mathutils import Vector
+    oak, pale, rope = M("#6b4728", "planks", 0.85), M("#8f6a40", "planks", 0.85), M("#cbb98d", "plain", 0.9)
+    a = math.radians(yaw)
+    for q in (0.0, 2.1, 4.2):
+        kit._rod(root, Vector((x + math.cos(q) * 1.25, y + math.sin(q) * 1.1, 0)), Vector((x, y, high)), 0.12, oak)
+    end = Vector((x + math.cos(a) * reach, y + math.sin(a) * reach, high + 0.9))
+    kit._rod(root, Vector((x - math.cos(a) * 1.1, y - math.sin(a) * 1.1, high - 0.75)), end, 0.11, pale)
+    kit._rod(root, end, Vector((end.x, end.y, 1.75)), 0.035, rope)
+    part("box", (0.95, 0.72, 0.62), (end.x, end.y, 1.42), M("#c6bca4", "dirt", 0.9, scale=1.6, alt="#a79d85"), root, rot=(0, 0, 20), name="slung")
+    part("cyl", (0.34, 1.1), (x, y - 0.55, 1.25), pale, root, rot=(0, 90, 0), name="drum", segments=14)
+
+
+def build_quarry(root, side=None):
+    rng = random.Random(17)
+    kit.yard(root, 7.4, 5.4, (0, -0.4), "#a1957a")
+    # The face, cut back in two benches, with turf along its brow.
+    face, bench = M(STONE, "dirt", 0.95, scale=0.7, alt=STONE2), M("#c4baa1", "dirt", 0.95, scale=1.2, alt="#a59b82")
+    for i, (w, d, h, x, y) in enumerate(((3.1, 2.4, 2.2, -4.0, 2.3), (3.4, 2.6, 2.9, -0.9, 2.7), (3.2, 2.4, 2.4, 2.3, 2.5), (2.4, 2.0, 1.5, 4.7, 1.9), (3.0, 1.5, 1.05, -3.6, 0.8), (3.3, 1.4, 1.3, -0.5, 1.0), (2.4, 1.3, 0.8, 2.3, 0.9))):
+        part("box", (w, d, h), (x, y, h / 2), face, root, rot=(0, 0, rng.uniform(-4, 4)), name="face")
+        part("box", (w * 0.98, d * 0.98, 0.1), (x, y, h + 0.03), bench, root, name="bench")
+        for k in range(3):          # the marks of the wedges
+            part("box", (0.06, 0.06, h * 0.85), (x + (k - 1) * w * 0.28, y - d / 2 - 0.02, h / 2), M("#756d5b", "plain", 0.95), root, name="wedge")
+    for i, (r, x, y, q) in enumerate(((1.7, -5.7, 2.6, 0.8), (1.5, 6.0, 2.4, 0.7), (1.3, -5.6, 0.7, 0.7), (0.8, 5.6, 0.4, 0.8), (0.55, -2.0, -0.5, 0.8), (0.45, 1.6, -0.3, 0.8))):
+        rock(root, r, (x, y, 0.1), 120 + i, STONE, STONE2, q)
+    turf = M("#5f7c38", "dirt", 0.95, alt="#76903f", scale=1.0)
+    for i, (r, x, y, z) in enumerate(((1.9, -4.2, 3.4, 2.0), (2.1, -0.9, 3.8, 2.65), (1.9, 2.4, 3.6, 2.15), (1.4, 5.0, 2.9, 1.2))):
+        o = rock(root, r, (x, y, z), 160 + i, squash=0.3)
+        o.data.materials.clear()
+        o.data.materials.append(turf)
+    crane(root, 0.6, -0.9)
+    cut_blocks(root, rng, -4.9, -3.3, 4, 2, 3)
+    cut_blocks(root, rng, 1.9, -3.9, 3, 1, 1)
+    # The masons' lean-to with a banker and a half-cut stone.
+    oak = M("#6b4728", "planks", 0.85)
+    for sx in (-1, 1):
+        part("box", (0.18, 0.18, 2.5), (4.9 + sx * 1.35, -1.0, 1.25), oak, root, name="post")
+        part("box", (0.18, 0.18, 1.9), (4.9 + sx * 1.35, -3.0, 0.95), oak, root, name="post")
+    part("box", (3.3, 2.6, 0.12), (4.9, -2.0, 2.28), M("#8a6a44", "planks", 0.9), root, rot=(16, 0, 0), name="roof")
+    part("box", (1.5, 0.8, 0.7), (4.8, -2.0, 0.35), oak, root, name="banker")
+    part("box", (0.85, 0.6, 0.5), (4.8, -2.0, 0.95), bench, root, rot=(0, 0, 9), name="stone")
+    for _ in range(70):
+        x, y, q = rng.gauss(0, 2.8), rng.uniform(-4.4, -0.2), rng.uniform(0.07, 0.2)
+        part("box", (q * 1.5, q * 1.2, q), (x, y, q * 0.4), bench, root, rot=(rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)), name="chip")
+
+
+def build_goldmine(root, side=None):
+    rng = random.Random(23)
+    kit.yard(root, 7.0, 5.4, (0, -0.6), "#8a6d42")
+    gold = M("#e8b52c", "dirt", 0.35, scale=2.2, alt="#a97718", metal=0.55)
+    for i, (r, x, y, q) in enumerate(((3.0, -2.2, 2.2, 1.05), (2.4, 0.9, 2.6, 0.95), (2.0, -4.8, 1.7, 0.8), (1.8, 3.5, 2.2, 0.7), (1.2, -5.9, 0.4, 0.7))):
+        rock(root, r, (x, y, 0.1), 220 + i, QUARTZ, QUARTZ2, q)
+    for i, (r, x, y, z) in enumerate(((0.5, -3.3, -0.2, 1.7), (0.42, 0.9, 0.35, 1.4), (0.38, -4.9, 0.0, 0.8), (0.4, 3.2, 0.6, 0.8), (0.34, -0.2, 0.2, 2.3), (0.3, 1.9, 0.5, 0.75))):
+        rock(root, r, (x, y, z), 250 + i, "#e8b52c", "#a97718", 0.8).data.materials[0] = gold
+    turf = M("#5f7c38", "dirt", 0.95, alt="#76903f", scale=1.0)
+    for i, (r, x, y, z) in enumerate(((2.0, -2.2, 2.9, 2.35), (1.6, 1.1, 3.2, 1.6), (1.4, -4.9, 2.2, 1.05))):
+        o = rock(root, r, (x, y, z), 260 + i, squash=0.42)
+        o.data.materials.clear()
+        o.data.materials.append(turf)
+    # The adit.
+    px, py = -1.9, -0.95
+    oak, pale = M("#6b4728", "planks", 0.85), M("#8f6a40", "planks", 0.85)
+    part("box", (1.7, 1.2, 2.2), (px, py + 0.68, 1.1), M("#0e0c0a", "plain", 0.95), root, name="dark")
+    for f in range(2):
+        yy = py - f * 0.55
+        for s in (-1, 1):
+            part("box", (0.3, 0.3, 2.35), (px + s * 1.0, yy, 1.17), oak, root, rot=(0, -s * 4, 0), name="prop")
+        part("box", (2.7, 0.34, 0.34), (px, yy, 2.45), pale, root, name="cap")
+    part("box", (0.2, 0.2, 0.3), (px + 1.2, py - 0.72, 1.85), M("#ffc45a", "plain", 0.4), root, name="lamp")
+    # The wash: a launder on trestles that brings water to a stepped trough.
+    water = M("#7fa9b4", "plain", 0.15)
+    for i in range(4):
+        z = 2.15 - i * 0.38
+        part("box", (1.75, 0.62, 0.1), (5.4 - i * 1.55, -1.5 - i * 0.35, z), pale, root, rot=(0, -12, 12), name="bed")
+        for s in (-0.3, 0.3):
+            part("box", (1.75, 0.07, 0.26), (5.4 - i * 1.55, -1.5 - i * 0.35 + s, z + 0.12), oak, root, rot=(0, -12, 12), name="side")
+        part("box", (1.72, 0.48, 0.04), (5.4 - i * 1.55, -1.5 - i * 0.35, z + 0.13), water, root, rot=(0, -12, 12), name="water")
+        for s in (-0.32, 0.32):
+            part("box", (0.13, 0.13, z), (5.9 - i * 1.55, -1.4 - i * 0.35 + s, z / 2), oak, root, name="trestle")
+    part("cyl", (0.62, 0.5), (-0.2, -3.0, 0.25), oak, root, name="tun", segments=18)
+    part("cyl", (0.54, 0.06), (-0.2, -3.0, 0.5), water, root, name="tunwater", segments=18)
+    # Washed ore in a heap, a chest on the bench of the guard's hut.
+    for _ in range(60):
+        a, q = rng.uniform(0, math.tau), rng.uniform(0, 1) ** 0.6 * 1.0
+        z = rng.uniform(0.12, 0.26)
+        part("box", (z * 1.5, z * 1.3, z * 1.2), (-4.3 + math.cos(a) * q, -2.7 + math.sin(a) * q * 0.8, 0.1 + (1.0 - q) * 0.5), gold if rng.random() < 0.4 else M(QUARTZ, "dirt", 0.9, scale=1.5, alt=QUARTZ2), root,
+             rot=(rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)), name="ore")
+    hut = empty("hut", root, loc=(4.2, 0.2, 0))
+    house(hut, 2.9, 2.6, 2.3, "#cbbd9f", "#5f6c79", roof_h=1.5, chimneys=(0.7,), overhang=0.26, bare=0.25)
+    door(hut, -0.5, -1.32, 0.85, 1.7, color="#4d3322")
+    part("box", (0.75, 0.5, 0.42), (2.35, -0.95, 0.24), M("#5b4029", "planks", 0.85), root, name="chest")
+    part("box", (0.64, 0.4, 0.1), (2.35, -0.95, 0.48), gold, root, name="coin")
+    clutter(root, -2.9, -3.6, "barrel")
+
+
+def build_stonesite(root, side=None):
+    """Pale stone that breaks the turf: here a quarry can be opened."""
+    rng = random.Random(41)
+    kit.yard(root, 5.2, 3.6, (0, 0), "#97907a")
+    for i, (x, y, r, q) in enumerate(((-2.8, 1.2, 1.4, 0.7), (-0.6, 1.7, 1.8, 0.75), (1.9, 1.3, 1.5, 0.65), (3.4, 0.2, 0.9, 0.6), (-3.8, -0.4, 0.8, 0.6), (0.6, -0.4, 0.8, 0.5), (-1.5, -0.9, 0.6, 0.5))):
+        rock(root, r, (x, y, 0.05), 300 + i, "#c2b99f", "#928a75", q)
+    for i, (x, y) in enumerate(((-1.4, 0.2), (1.9, -0.6))):
+        part("box", (1.5, 0.9, 0.7), (x, y, 0.3), M("#c2b99f", "dirt", 0.95, scale=0.8, alt="#928a75"), root, rot=(6, 4, 18 - i * 40), name="slab")
+    for _ in range(60):
+        x, y, s = rng.gauss(0, 2.2), rng.gauss(-0.3, 1.3), rng.uniform(0.08, 0.24)
+        if (x / 5) ** 2 + (y / 3.3) ** 2 < 1:
+            part("box", (s * 1.4, s * 1.2, s), (x, y, s * 0.35), M("#b3aa94", "dirt", 0.95, scale=1.4, alt="#8d8571"), root, rot=(rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)), name="chip")
+
+
+def build_goldsite(root, side=None):
+    """Quartz with veins of gold in it: here a gold mine can be sunk."""
+    rng = random.Random(43)
+    kit.yard(root, 5.0, 3.5, (0, 0), "#87704a")
+    gold = M("#e8b52c", "dirt", 0.35, scale=2.2, alt="#a97718", metal=0.55)
+    for i, (x, y, r, q) in enumerate(((-2.5, 1.2, 1.5, 0.75), (0.0, 1.7, 1.9, 0.85), (2.3, 1.1, 1.4, 0.7), (-3.6, -0.3, 0.8, 0.6), (0.9, -0.5, 0.9, 0.6), (3.5, -0.2, 0.7, 0.6))):
+        rock(root, r, (x, y, 0.05), 340 + i, QUARTZ, QUARTZ2, q)
+        rock(root, r * 0.3, (x + r * 0.2, y - r * 0.72, r * 0.35), 360 + i).data.materials[0] = gold
+        rock(root, r * 0.17, (x - r * 0.45, y - r * 0.68, r * 0.25), 380 + i).data.materials[0] = gold
+    for _ in range(60):
+        x, y, s = rng.gauss(0, 2.1), rng.gauss(-0.3, 1.3), rng.uniform(0.08, 0.22)
+        if (x / 4.8) ** 2 + (y / 3.2) ** 2 < 1:
+            part("box", (s * 1.4, s * 1.2, s), (x, y, s * 0.35), gold if rng.random() < 0.25 else M(QUARTZ, "dirt", 0.95, scale=1.4, alt=QUARTZ2), root, rot=(rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)), name="chip")
+
+
+PITS = {"quarry": build_quarry, "goldmine": build_goldmine, "stonesite": build_stonesite, "goldsite": build_goldsite}
+
 TOWN = {"store": build_store, "deposit": build_deposit, "townhall": build_townhall, "foundry": build_foundry, "mine": build_mine, "woodyard": build_woodyard}
 YAW = {"store": 28, "deposit": 0, "townhall": 30, "foundry": 28, "mine": 24, "woodyard": 28}

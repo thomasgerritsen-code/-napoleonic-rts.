@@ -33,7 +33,7 @@
   }
 
   // ---- ordinary buildings: a few steps aside ----
-  const ASIDE = 150, SPECIAL = new Set(['farm', 'mine', 'lumbercamp']);
+  const ASIDE = 150, SPECIAL = new Set(['farm', 'mine', 'lumbercamp', 'quarry', 'goldmine']);
   addEventListener('load', () => {
     if (typeof placeBuilding !== 'function') return;
     const base = placeBuilding;
