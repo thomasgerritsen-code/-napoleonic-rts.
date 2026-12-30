@@ -901,14 +901,14 @@ test('iso view: period troops - Old Guard, sapeurs, Polish lancers; 95th Rifles 
     out.work = X.workFactor(createRegiment('france', line));
     // The lance: against foot out of square, and against horse.
     const hit = (troop, victimType) => {
-      let sum = 0;
+      let sum = 0, q = 7; const chance = Math.random; Math.random = () => { q = q * 16807 % 2147483647; return (q - 1) / 2147483646; };      // the same luck for both
       for (let i = 0; i < 8; i++) {
         const v = createUnit('britain', victimType, 2400, 1800 + i * 60);
         const a = mk('france', 'cavalry', troop, 2390, 1800 + i * 60), h = v.hp;
         fire(a, v); for (let k = 0; k < 40; k++) updateProjectiles(0.02);
         sum += h - v.hp; a.dead = true; v.dead = true;
       }
-      return sum;
+      Math.random = chance; return sum;
     };
     out.lance = { line: [hit(null, 'infantry'), hit('lancer', 'infantry')], horse: [hit(null, 'cavalry'), hit('lancer', 'cavalry')] };
     out.lanceHits = X.stats().lance;
