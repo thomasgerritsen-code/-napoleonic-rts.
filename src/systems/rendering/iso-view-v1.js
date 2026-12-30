@@ -111,6 +111,14 @@
     const alpha = ctx.globalAlpha; ctx.globalAlpha = alpha * C.depth(image, snow);
     layScenery(over, ...C.args(over, image, args)); ctx.globalAlpha = alpha;
   }
+  // A ship heeling in the swell: turned by 'angle' about (px, py).
+  function drawHeeled(px, py, angle, image, ...args) {
+    if (glFrame.mode === 'scene' && !glFrame.hand && glFrame.scene.lean) {
+      glFrame.scene.lean(px, py, angle); try { drawScenery(image, ...args); } finally { glFrame.scene.lean(null); } return;
+    }
+    gpu?.end(); ctx.save(); ctx.translate(px, py); ctx.rotate(angle); ctx.translate(-px, -py);
+    ctx.drawImage(image, ...args); ctx.restore();
+  }
   function layScenery(image, ...args) {
     if (glFrame.mode === 'scene' && !glFrame.hand) {
       // The scaled-down copy the scenery cache keeps (sharp, and a smaller texture).
@@ -3197,7 +3205,7 @@
     global.__CRUMBLE_V1__?.watch(elapsed, b => b.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b));
     for (const b of buildings) { const d = b.type === 'farm' ? null : buildingDrawable(b); if (d) list.push(d); }
     if (global.__CRUMBLE_V1__) { view.stats.ruins = 0; for (const r of global.__CRUMBLE_V1__.fallen()) { const d = ruinDrawable(r); if (d) list.push(d); } }
-    if (sea) list.push(...sea.parts(artView(), t, innerWidth, innerHeight, drawScenery, drawImage));
+    if (sea) list.push(...sea.parts(artView(), t, innerWidth, innerHeight, drawScenery, drawImage, drawHeeled));
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
@@ -3760,7 +3768,7 @@
     } };
   }
   // Walls and gates of a fort (fieldworks-v1), drawn by fieldworks-art-v1.
-  const artView = () => ({ rise: (wx, wy) => heightPx(wx, wy) * LIFT, scale: ppm => PPM * z() / ppm, at: (wx, wy, up) => [sx(wx), gy(wx, wy) - up * LIFT * PPM * z()], zoom: z(), hash });
+  const artView = () => ({ light: LIGHT || MOBILE_RENDER, rise: (wx, wy) => heightPx(wx, wy) * LIFT, scale: ppm => PPM * z() / ppm, at: (wx, wy, up) => [sx(wx), gy(wx, wy) - up * LIFT * PPM * z()], zoom: z(), hash });
   // The man in a sentry box: his barrel out of the loophole on the side he faces, and a ring if he is chosen.
   function boxedDrawable(u) {
     const N = global.__SNIPER_NEST_V1__, m = N.of(u); if (!m) return null;

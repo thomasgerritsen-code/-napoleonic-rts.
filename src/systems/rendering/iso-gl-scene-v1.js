@@ -199,6 +199,9 @@
   // Queue a drawImage (4 or 8 arguments after the image, css px) at this opacity.
   // False when it cannot (yet): the caller draws it by hand. 'before' runs just
   // before it is queued (what was drawn by hand until now goes first).
+  // A picture that heels over: all that is drawn until lean(null) turns by 'angle' about a point.
+  let heel = null;
+  const lean = (x, y, angle) => { heel = x === null ? null : { x, y, c: Math.cos(angle), s: Math.sin(angle) }; };
   function draw(image, args, alpha = 1, before = null, wear = 0) {
     if (!active()) return false;
     let sx = 0, sy = 0, sw = image.width, sh = image.height, dx, dy, dw, dh;
@@ -207,7 +210,7 @@
     else return false;
     if (![sx, sy, sw, sh, dx, dy, dw, dh].every(Number.isFinite) || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0 || sx < 0 || sy < 0 ||
       sx + sw > image.width + .01 || sy + sh > image.height + .01) return false;
-    const left = Math.max(dx, 0), top = Math.max(dy, 0), right = Math.min(dx + dw, width), bottom = Math.min(dy + dh, height);
+    const out = heel ? 160 : 0, left = Math.max(dx, -out), top = Math.max(dy, -out), right = Math.min(dx + dw, width + out), bottom = Math.min(dy + dh, height + out);
     if (left >= right || top >= bottom) return true;
     sx += (left - dx) * sw / dw; sy += (top - dy) * sh / dh; sw *= (right - left) / dw; sh *= (bottom - top) / dh;
     dx = left; dy = top; dw = right - left; dh = bottom - top;
@@ -218,7 +221,7 @@
         if (!entry) { stats.fallbacks++; return false; }
         const x0 = Math.max(sx, tx), y0 = Math.max(sy, ty), x1 = Math.min(endX, tx + tw), y1 = Math.min(endY, ty + th);
         pieces.push({ layer: entry.layer, x: dx + (x0 - sx) / sw * dw, y: dy + (y0 - sy) / sh * dh, w: (x1 - x0) / sw * dw, h: (y1 - y0) / sh * dh,
-          u0: (entry.x + x0 - tx + 1) / STORAGE, v0: (entry.y + y0 - ty + 1) / STORAGE, u1: (entry.x + x1 - tx + 1) / STORAGE, v1: (entry.y + y1 - ty + 1) / STORAGE, a: alpha, wear });
+          u0: (entry.x + x0 - tx + 1) / STORAGE, v0: (entry.y + y0 - ty + 1) / STORAGE, u1: (entry.x + x1 - tx + 1) / STORAGE, v1: (entry.y + y1 - ty + 1) / STORAGE, a: alpha, wear, heel });
       }
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
     before?.();
@@ -227,6 +230,7 @@
     return true;
   }
   function vertex(offset, x, y, u, v, p) {
+    const h = p.heel; if (h) { const a = x - h.x, b = y - h.y; x = h.x + a * h.c - b * h.s; y = h.y + a * h.s + b * h.c; }
     vertices[offset] = x; vertices[offset + 1] = y; vertices[offset + 2] = u; vertices[offset + 3] = v; vertices[offset + 4] = p.layer; vertices[offset + 5] = p.a; vertices[offset + 6] = p.wear;
   }
   function flush() {
@@ -272,7 +276,7 @@
       return true;
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
   }
-  root.__ISO_GL_SCENE_V1__ = Object.freeze({
+  root.__ISO_GL_SCENE_V1__ = Object.freeze({ lean,
     active, beginFrame, draw, warm, flush, insert, show, scratch, scratchCtx, fx, fxCtx, layer: el,
     // Off and on again in a running game (comparisons, a fallback switch); only where it was enabled.
     setPaused(on) { paused = !!on; },

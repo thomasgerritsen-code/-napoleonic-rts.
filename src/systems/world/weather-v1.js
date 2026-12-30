@@ -100,9 +100,9 @@
   tag.style.cssText = 'display:inline-flex;align-items:center;gap:4px;border-radius:8px;padding:5px 8px;white-space:nowrap;pointer-events:none;user-select:none;opacity:.92';
   (document.getElementById('topdown-wind-direction-v267') || document.getElementById('resetBtn'))?.insertAdjacentElement('afterend', tag);
   function label() {
-    const k = KINDS[st.kind];
+    const k = KINDS[st.kind], sea = root.__SEA_STATE_V1__?.label();
     const snow = st.kind === 'rain' && (root.__SEASONS_V1__?.state().snow || 0) > .5;
-    tag.textContent = `${snow?'🌨':k.icon} ${snow?'Sneeuw':k.label}${st.wetness > 0.35 ? ' · nat' : ''}`;
+    tag.textContent = `${snow?'🌨':k.icon} ${snow?'Sneeuw':k.label}${sea ? ` · ${sea}` : st.wetness > 0.35 ? ' · nat' : ''}`;
     tag.title = snow ? 'Sneeuw: nat kruit, zware grond en minder zicht' : st.kind === 'rain' ? 'Regen: musketten ketsen vaker, modder vertraagt, minder zicht' : st.kind === 'fog' ? 'Mist: veel minder zicht' : 'Weer';
   }
   let labelAt = 0;
