@@ -9,7 +9,8 @@
     { key:'autumn', label:'Herfst', icon:'🍂', ground:[157,102,46,.23] },
     { key:'winter', label:'Winter', icon:'❄', ground:[238,243,247,.80] }
   ];
-  const plants = new Set(['oak','beech','birch','poplar','willow','hazel','hawthorn','bush','fern','pine','spruce']);
+  const plants = new Set(['oak','beech','birch','poplar','willow','hazel','hawthorn','bush','fern','pine','spruce',
+    'gorse','bramble','dogrose','elder','blackthorn','juniper','heather','sallow','dogwood','reed','roundbush']), evergreen = new Set(['pine','spruce','juniper','gorse']);
   function at(seconds) {
     const time = Number.isFinite(seconds) ? Math.max(0,seconds) : 0, yearSeconds = config.seasonSeconds * 4;
     const within = time % yearSeconds, index = Math.floor(within / config.seasonSeconds), local = within % config.seasonSeconds;
@@ -32,7 +33,7 @@
     const threshold=((Math.imul(h,1274126177)>>>0)+.5)/4294967296;
     const season=s.blend>threshold?s.next:s.key;
     if(season==='winter')return 'winter';
-    return season==='autumn'&&kind!=='pine'&&kind!=='spruce'?'autumn':'base';
+    return season==='autumn'&&!evergreen.has(kind)?'autumn':'base';
   }
   root.__SEASONS_V1__=Object.freeze({version:'1.0',config,at,state,paletteFor});
 })(window);

@@ -20,7 +20,9 @@
    const winter=palette==='winter',tint=winter?[214,228,235]:[218,113,30];
    for(let i=0;i<data.length;i+=4){
     if(!data[i+3])continue;
-    const r=data[i],g=data[i+1],b=data[i+2],green=Math.max(0,Math.min(1,(g-Math.max(r,b)*1.04)/Math.max(1,g)*5));
+    const r=data[i],g=data[i+1],b=data[i+2],green=Math.max(Math.min(1,(g-Math.max(r,b)*1.04)/Math.max(1,g)*5),
+     // Flowers, brown heath and reed are not green, but the snow lies on them too.
+     winter&&image.snowy&&data[i+3]>200&&r+g+b>60?.68:0);
     if(!green)continue;
     const light=(r*.25+g*.6+b*.15)/160;
     const upper=Math.max(0,Math.min(1,(.9-Math.floor(i/4/c.width)/c.height)/.3));
