@@ -187,7 +187,10 @@
     runtimeErrors.push({ source: 'promise', message: String(event.reason?.message || event.reason), at: performance.now() });
   });
 
+  // The player's own setting on the phone or computer; read live, so it holds from the moment it is changed.
+  const lessMotion = global.matchMedia?.('(prefers-reduced-motion: reduce)');
   global.NRTS = Object.freeze({
+    get reduceMotion() { return !!lessMotion?.matches; },
     gameVersion,
     foundationVersion,
     events,
