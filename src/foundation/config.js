@@ -410,7 +410,7 @@
       // bastions take up the walls, how long their flanks are and how far their points lie out (px).
       designs:Object.freeze({
         fort:Object.freeze({ label:'Klein fort', cost:Object.freeze({ wood:560, iron:80 }), half:150, slide:600 }),
-        starfort:Object.freeze({ label:'Sterfort', cost:Object.freeze({ wood:860, iron:160 }), half:180, gorge:90, flank:60, point:82, slide:900 }) }),
+        starfort:Object.freeze({ label:'Sterfort', cost:Object.freeze({ wood:860, iron:160 }), half:180, gorge:90, flank:60, point:82, slide:1300 }) }),
       // Manning a fort in one order (fort-garrison-v1): how far the button works and enemies are looked for, room per man
       // along the parapet, the widest gap in one stretch of it, and from how many regiments of foot one stays behind as a reserve.
       garrison:Object.freeze({ call:900, watch:1100, slot:15, gap:76, reserveFrom:4 }),

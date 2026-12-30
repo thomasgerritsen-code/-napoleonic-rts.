@@ -2413,6 +2413,18 @@
     if (fresh || added) { view.stats.fogSeenBuilds = (view.stats.fogSeenBuilds || 0) + 1; return true; }
     view.stats.fogGeometryReuses = (view.stats.fogGeometryReuses || 0) + 1; return false;
   }
+  // The circles that make the rim. In a rank most men see what a neighbour sees too: one whose
+  // circle reaches no more than NEAR beyond another's is left out (the soft edge is far wider).
+  const NEAR = 30;
+  function outerSights(points) {
+    const rims = [];
+    next: for (let i = 0; i < points.length; i += 3) {
+      const x = points[i], y = points[i + 1], r = points[i + 2];
+      for (let j = 0; j < rims.length; j += 3) { const d = rims[j + 2] + NEAR - r, dx = rims[j] - x, dy = rims[j + 1] - y; if (d >= 0 && dx * dx + dy * dy <= d * d) continue next; }
+      rims.push(x, y, r);
+    }
+    return rims;
+  }
   // In sight now: each source's circle, its rim lying on the relief. On a 6 px
   // grid: men shuffling in their ranks leave the (blurred) rim as it was.
   function updateSight() {
@@ -2427,8 +2439,9 @@
       view.stats.fogGeometryReuses = (view.stats.fogGeometryReuses || 0) + 1; return false;
     }
     sightCtx.clearRect(0, 0, fogField.w, fogField.h); sightCtx.fillStyle = '#000'; sightCtx.beginPath();
-    for (let i = 0; i < points.length; i += 3) fogDisc(sightCtx, points[i], points[i + 1], points[i + 2], MOBILE_RENDER ? 28 : 48);
-    sightCtx.fill();
+    const rims = outerSights(points);
+    for (let i = 0; i < rims.length; i += 3) fogDisc(sightCtx, rims[i], rims[i + 1], rims[i + 2], MOBILE_RENDER ? 28 : 48);
+    sightCtx.fill(); view.stats.fogRims = rims.length / 3;
     fogGeometry.sight = { points };
     view.stats.fogSightBuilds = (view.stats.fogSightBuilds || 0) + 1; return true;
   }
@@ -2445,10 +2458,16 @@
   // The shade over ground out of sight, and the map over ground never seen.
   // Only the window around the view is rebuilt (win, fog px): the view and half
   // its size again on every side, so panning that far needs no rebuild at all.
-  function rebuildFog(win) {
+  function rebuildFog(win, still = false) {
     const changed = updateSeen() | updateSight(), sheet = mapSheet();
     if (!changed && view.fogMaskWin === win && view.fogSheet === sheet) return false;
-    const { x, y, w, h } = win, soft = Math.max(2, 78 / FOG_K);
+    // While the view stands still and only the men move, no room is kept for panning.
+    if (changed && still && view.fogMaskWin && view.fogSheet === sheet) win = view.fogWin = fogWindow(viewInFog(), 0.12);
+    const { x, y, w, h } = win, soft = Math.max(2, 78 / FOG_K), S = MAP_S;
+    // 'copy' and 'destination-in' reach over a whole sheet: held to the window they cost a part of it.
+    const held = [[maskCtx, 1], [cloudCtx, 1], [fogCtx2, 1], [billowCtx, 1], [mapCtx, S]];
+    if (!MOBILE_RENDER) fitBillow();
+    for (const [c, k] of held) { c.save(); c.beginPath(); c.rect(Math.floor(x * k), Math.floor(y * k), Math.ceil(w * k), Math.ceil(h * k)); c.clip(); }
     const cover = (f, ...layers) => {
       f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1; f.filter = 'none';
       f.clearRect(x, y, w, h); f.fillStyle = '#fff'; f.fillRect(x, y, w, h); f.globalCompositeOperation = 'destination-out';
@@ -2481,6 +2500,7 @@
     if (sheet) m.drawImage(sheet, X, Y, W, H, X, Y, W, H); else { m.fillStyle = '#dfcda3'; m.fillRect(X, Y, W, H); }
     m.globalCompositeOperation = 'destination-in'; m.imageSmoothingEnabled = true; m.drawImage(mask, x, y, w, h, x * MAP_S, y * MAP_S, w * MAP_S, h * MAP_S);
     m.globalCompositeOperation = 'source-over';
+    for (const [c] of held) c.restore();
     view.fogMaskWin = win; view.fogSheet = sheet;
     view.stats.cloudBuilds = (view.stats.cloudBuilds || 0) + 1;
     view.stats.fogCells = fogGeometry.seen ? fogGeometry.seen.cells.size : 0;
@@ -2501,9 +2521,9 @@
     const fy = Y => Math.max(0, Math.min(fogField.h, (Y - fogField.y0) / FOG_K + FOG_PAD));
     return { x0: fx(camera.x - hw), x1: fx(camera.x + hw), y0: fy(camera.y * SQ - hh), y1: fy(camera.y * SQ + hh) };
   }
-  function fogWindow(v) {
+  function fogWindow(v, room = 0.5) {
     // Half the view again on each side, and room for the soft edge.
-    const mx = (v.x1 - v.x0) / 2 + 12, my = (v.y1 - v.y0) / 2 + 12;
+    const mx = (v.x1 - v.x0) * room + 12, my = (v.y1 - v.y0) * room + 12;
     const x = Math.max(0, Math.floor(v.x0 - mx)), y = Math.max(0, Math.floor(v.y0 - my));
     return { x, y, w: Math.min(fogField.w, Math.ceil(v.x1 + mx)) - x, h: Math.min(fogField.h, Math.ceil(v.y1 + my)) - y };
   }
@@ -2511,10 +2531,11 @@
   function drawFog() {
     if (typeof frenchVisionSources !== 'function' || typeof visionRadius !== 'function') { hideFog(); return; }
     fogFieldFor();
-    const now = performance.now(), v = viewInFog(), away = !fogCovers(view.fogWin, v);
+    const now = performance.now(), v = viewInFog(), away = !fogCovers(view.fogWin, v), at = `${v.x0},${v.y0},${v.x1},${v.y1}`;
+    if (at !== view.fogView) { view.fogView = at; view.fogPanned = now; }
     if (away || !view.fogAt || now - view.fogAt >= FOG_REBUILD) {
       if (away) view.fogWin = fogWindow(v);
-      view.fogAt = now; if (!rebuildFog(view.fogWin)) view.stats.cloudReuses = (view.stats.cloudReuses || 0) + 1;
+      view.fogAt = now; if (!rebuildFog(view.fogWin, !away && now - view.fogPanned > 400)) view.stats.cloudReuses = (view.stats.cloudReuses || 0) + 1;
     } else view.stats.cloudReuses = (view.stats.cloudReuses || 0) + 1;
     placeFog();
   }
@@ -2524,10 +2545,10 @@
   const EDGE_SPAN = 900, EDGE_PUSH = 1.0;
   const edgeCv = document.createElement('canvas'), edgeCtx = edgeCv.getContext('2d', { willReadFrequently: true });
   const billowCv = document.createElement('canvas'), billowCtx = billowCv.getContext('2d');
+  function fitBillow() { const { w, h } = fogField; if (billowCv.width !== w || billowCv.height !== h) { billowCv.width = w; billowCv.height = h; } }
   function tornEdges(win) {
-    const F = tornField(), { w, h } = fogField, bw = Math.ceil(win.w / 2), bh = Math.ceil(win.h / 2);
+    const F = tornField(), bw = Math.ceil(win.w / 2), bh = Math.ceil(win.h / 2);
     if (edgeCv.width < bw || edgeCv.height < bh) { edgeCv.width = Math.max(edgeCv.width, bw); edgeCv.height = Math.max(edgeCv.height, bh); }
-    if (billowCv.width !== w || billowCv.height !== h) { billowCv.width = w; billowCv.height = h; }
     edgeCtx.globalCompositeOperation = 'copy'; edgeCtx.drawImage(maskCv, win.x, win.y, win.w, win.h, 0, 0, bw, bh);
     edgeCtx.globalCompositeOperation = 'source-over';
     let img;
@@ -2603,13 +2624,19 @@
     if (!oc || oc.width !== W || oc.height !== H) { oc = view.rangeLayer = document.createElement('canvas'); oc.width = W; oc.height = H; }
     const g = oc.getContext('2d'), edge = Math.max(2, 1.6 * z());
     const shape = grow => { g.beginPath(); for (const [x, y, r] of circles) { const rx = Math.max(1, r * z() + grow); g.moveTo(sx(x) + rx, gy(x, y)); g.ellipse(sx(x), gy(x, y), rx, rx * SQ, 0, 0, 7); } };
+    // Only the part of the screen the field covers is painted.
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (const [x, y, r] of circles) { const X = sx(x), Y = gy(x, y), rx = r * z() + 2; x0 = Math.min(x0, X - rx); x1 = Math.max(x1, X + rx); y0 = Math.min(y0, Y - rx * SQ); y1 = Math.max(y1, Y + rx * SQ); }
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); const w = Math.min(W, Math.ceil(x1)) - x0, h = Math.min(H, Math.ceil(y1)) - y0;
+    if (w <= 0 || h <= 0) { view.stats.inReach = 0; return; }
+    const lay = alpha => { ctx.globalAlpha = alpha; ctx.drawImage(oc, x0, y0, w, h, x0, y0, w, h); ctx.globalAlpha = 1; };
     const foe = b && tower && b.side !== 'france' || [...selectedUnits].some(u => u.side !== 'france');
     g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
     g.fillStyle = foe ? '#ff8a7a' : '#ffe08a'; shape(0); g.fill();
-    ctx.globalAlpha = 0.24; ctx.drawImage(oc, 0, 0); ctx.globalAlpha = 1;
+    lay(0.24);
     // The edge: what is left of the merged field once every circle, a little smaller, is cut out.
     g.globalCompositeOperation = 'destination-out'; shape(-edge); g.fill(); g.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 0.9; ctx.drawImage(oc, 0, 0); ctx.globalAlpha = 1;
+    lay(0.9);
     // Enemies within reach: a red mark at their feet.
     const side = b && tower ? b.side : [...selectedUnits][0]?.side;
     ctx.strokeStyle = 'rgba(235,60,45,.95)'; ctx.lineWidth = Math.max(1.5, 1.4 * z()); ctx.beginPath();
