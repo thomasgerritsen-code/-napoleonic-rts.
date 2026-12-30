@@ -3217,6 +3217,8 @@
     }
     st.corpses = view.corpses.length;
     medicsDrawables(list, t, k); supplyDrawables(list, t, k);
+    global.__CAMPFIRES_V1__?.parts(list, elapsed, { at: (x, y) => [sx(x), gy(x, y)], k: spriteK(), now: t, draw: (alpha, image, ...a) => { const was = ctx.globalAlpha; ctx.globalAlpha = was * alpha; layScenery(image, ...a); ctx.globalAlpha = was; },
+      seen: (side, x, y) => side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance({ side, x, y }) });
     ruralDrawables(list, t, k);
     wildlifeDrawables(list, t, k); wildLandDrawables(list, k);
     if (!LIGHT) looseHorseDrawables(list, t, k);
