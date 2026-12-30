@@ -21,7 +21,7 @@ test('a settlement grows from hamlet to village to market town, pays its share, 
     see(); for (let i = 0; i < 3; i++) put('house', -300 + i * 90, 150); see();
     put('market', 0, 0); see(); const church = put('church', -230, -130); see();
     for (let i = 0; i < 4; i++) put('house', -300 + i * 90, 250); put('mill', 250, -150); see(); put('smithy', 190, 60); see();
-    const wood = E.wood; go(30); const gain = E.wood - wood;
+    for (const b of buildings) b.craftIdle = true; const wood = E.wood; go(30); const gain = E.wood - wood;
     church.hp = 0; church.dead = true; see();
     return { levels, gain, gift: T.config.levels[2].gift.wood, enemy: T.state('britain').level };
   });
@@ -43,22 +43,22 @@ test('on the market one supply buys another, never at a profit', async ({ page }
   expect(out).toMatchObject({ pressed: [true, true, false], left: { food: 50, wood: 60, iron: 30 }, gone: true, enemy: false }); expect(out.best).toBeLessThan(1);
 });
 
-test('the mill makes more of the harvest, the smithy speeds training, the church gives courage back', async ({ page }) => {
+test('the smithy speeds training, the church gives courage back', async ({ page }) => {
   await open(page);
   const out = await page.evaluate(() => {
     const barracks = put('barracks', 300, 250), time = () => { E.food = E.wood = E.iron = 2000; E.popCap = 90; queueUnitForBuilding('france', barracks, 'infantry'); const from = elapsed; let n = 0; while (barracks.queue.length && n++ < 900) update(.1); return elapsed - from; };
-    const plain = time(), grain = T.grain('france'); put('smithy', 190, 60); put('mill', 250, -150); go(1.2); const armed = time();
+    const plain = time(); put('smithy', 190, 60); go(1.2); const armed = time();
     const near = createUnit('france', 'infantry', 3600, 2300), far = createUnit('france', 'infantry', 3000, 2900); put('church', -230, -130); near.morale = far.morale = 40; go(20);
-    return { ratio: plain / armed, grain: [grain, T.grain('france')], near: near.morale, far: far.morale };
+    return { ratio: plain / armed, near: near.morale, far: far.morale };
   });
-  expect(out.ratio).toBeGreaterThan(1.15); expect(out.ratio).toBeLessThan(1.35); expect(out.grain).toEqual([1, 1.25]); expect(out.near).toBeGreaterThan(out.far + 8);
+  expect(out.ratio).toBeGreaterThan(1.15); expect(out.ratio).toBeLessThan(1.35); expect(out.near).toBeGreaterThan(out.far + 8);
 });
 
 test('peasants build a church, and townsfolk come to live round it', async ({ page }) => {
   const errors = await open(page);
   const out = await page.evaluate(() => {
     const men = units.filter(u => u.side === 'france' && u.type === 'worker').slice(0, 3); men.forEach((u, i) => { u.x = 3600 + i * 14; u.y = 2360; });
-    Object.assign(E, { wood: 500, iron: 100 }); selectedUnits.clear(); selectedBuilding = null; men.forEach(u => selectedUnits.add(u)); updateHud(true);
+    Object.assign(E, { wood: 500, iron: 100, planks: 50 }); selectedUnits.clear(); selectedBuilding = null; men.forEach(u => selectedUnits.add(u)); updateHud(true);
     const buttons = ['market', 'mill', 'smithy', 'church'].every(t => actionsEl.querySelector(`[data-action="build-${t}"]`));
     const site = constructBuilding('france', 'church', 3700, 2250, men); let n = 0; while (!site.complete && n++ < 1500) update(.1);
     put('house', -200, 120); put('market', 220, 120); const life = window.__RURAL_LIFE_V1__; for (let i = 0; i < 60; i++) { elapsed += .1; life.update(elapsed); }

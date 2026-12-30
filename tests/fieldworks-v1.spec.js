@@ -7,7 +7,7 @@ async function open(page, query = '') {
   // An open field: no other soldiers, plenty of timber.
   await page.evaluate(() => {
     for (const u of units) if (u.type !== 'worker' || u.side === 'britain') u.dead = true;
-    economies.france.wood = 3000; economies.france.iron = 300;
+    economies.france.wood = 3000; economies.france.iron = 300; Object.assign(economies.france, { stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 });
     window.F = __FIELDWORKS_V1__; window.X = 900; window.Y = 1100;
     window.wallOf = (x0, y0, x1, y1, side = 'france') => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 30), a = Math.atan2(y1 - y0, x1 - x0), out = [];
       for (let i = 0; i < n; i++) { const t = (i + .5) / n; out.push(F.make(side, 'fieldwall', x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, a, Math.hypot(x1 - x0, y1 - y0) / n + 2, true)); } return out; };

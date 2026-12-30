@@ -37,7 +37,7 @@
     Object.assign(economies.britain, { wood: 0, iron: 0 });
   }
   function ready(wood, iron) {
-    Object.assign(economies.france, { food: 400, wood, iron });
+    Object.assign(economies.france, { food: 400, wood, iron, planks: 120, steel: 80 });
     recalcPopCap('france'); recalcPopCap('britain'); root.__VISION_EPOCH__ = (root.__VISION_EPOCH__ || 0) + 1; root.__LARGE_ARMY_PERFORMANCE_V1__?.prepareFrameIndexes?.();
     focus(); actionSignature = ''; updateHud(true); draw();
   }

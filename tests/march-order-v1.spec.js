@@ -59,7 +59,7 @@ test('a man whose place is taken stops beside it instead of circling', async ({ 
 test('a fortress and a barracks slide to the nearest free ground', async ({ page }) => {
   const errors = await open(page);
   const r = await page.evaluate(() => {
-    for (const k of ['wood', 'iron', 'food']) economies.france[k] = 9000; const V = __FORTRESS_V1__, road = NRTS_ROAD_NETWORK_V7.find(q => q.name === 'Chaussée du Sud').points; let fits = 0, all = 0, far = 0;
+    for (const k of ['wood', 'iron', 'food', 'planks', 'steel', 'stone']) economies.france[k] = 9000; const V = __FORTRESS_V1__, road = NRTS_ROAD_NETWORK_V7.find(q => q.name === 'Chaussée du Sud').points; let fits = 0, all = 0, far = 0;
     for (let x = 900; x < 7400; x += 500) for (let y = 900; y < 4200; y += 500) { all++; const p = V.plan({ x, y }, { x, y }); if (!p.problem) { fits++; far = Math.max(far, Math.hypot(p.x - x, p.y - y)); } }
     let at = null; for (const [i, a] of road.entries()) { const b = road[i + 1]; if (b && !at) { const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; if (!validBuildingSpot('house', m.x, m.y) && __FREE_SPOT_V1__.near('t', m.x, m.y, 150, (x, y) => !validBuildingSpot('house', x, y))) at = m; } }
     selectedUnits.clear(); selectedUnits.add(createUnit('france', 'worker', at.x, at.y)); const n = buildings.length; placeBuilding('house', at.x, at.y); const h = buildings.at(-1);

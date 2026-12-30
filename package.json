@@ -19,7 +19,8 @@
     "test:multiplayer": "playwright test tests/multiplayer-online-v146.spec.js --project=chromium"
   },
   "devDependencies": {
-    "@playwright/test": "1.62.1"
+    "@playwright/test": "1.62.1",
+    "peer": "^1.0.2"
   },
   "dependencies": {
     "playwright": "1.62.1",

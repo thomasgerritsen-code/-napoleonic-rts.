@@ -6,7 +6,7 @@ async function open(page) {
   await page.waitForFunction(() => window.__RTS_DEBUG__?.tick && window.__FORT_DESIGN_V1__ && window.__FORT_GARRISON_V1__, null, { timeout: 60_000 });
   await page.evaluate(() => {
     for (const u of units) if (u.type !== 'worker' || u.side === 'britain') u.dead = true;
-    window.F = __FIELDWORKS_V1__; window.D = __FORT_DESIGN_V1__; window.X = 2850; window.Y = 2100; economies.france.wood = economies.france.iron = 9000;
+    window.F = __FIELDWORKS_V1__; window.D = __FORT_DESIGN_V1__; window.X = 2850; window.Y = 2100; economies.france.wood = economies.france.iron = 9000; Object.assign(economies.france, { stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 });
     window.tick = t => { for (let i = 0; i < t * 10; i++) { if (i % 10 === 0) for (const u of units) if (u.side === 'britain') u.dead = true; __RTS_DEBUG__.tick(.1); } };
     window.finish = () => { for (const s of F.works()) { s.complete = true; s.construction = 1; s.hp = s.maxHp; } tick(1.2); };
     window.w = [createUnit('france', 'worker', X, Y + 330)]; window.of = t => F.works().filter(s => s.type === t);
@@ -24,7 +24,7 @@ for (const [kind, guns, towers, extra] of [['fort', 4, 4, []], ['starfort', 8, 0
     return { ok: n > 20, paid, first, closed: line.closed, rings: __FORT_RING_V1__.lines().length, back: gate.y > Y + 100 && Math.abs(gate.x - X) < 2, guns: of('fieldbattery').length, towers: of('forttower').length, post: of('fieldpost').length, walks: of('fieldwalk').length === of('fieldwall').length,
       ditch: of('fieldditch').length === n && of('fieldditch').every(d => !__FORT_RING_V1__.inside(line, d.x, d.y)), bridges: __FORT_DITCH_V1__.bridges().length, yard: [...of('fieldpost'), ...of('fieldmagazine')].every(s => __FORT_RING_V1__.inside(line, s.x, s.y)), kinds: [...new Set(F.works().map(s => s.type))] };
   }, kind);
-  expect(r).toMatchObject({ ok: true, paid: kind === 'fort' ? 560 : 860, closed: true, rings: 1, back: true, guns, towers, post: 1, walks: true, ditch: true, bridges: 1, yard: true });
+  expect(r).toMatchObject({ ok: true, paid: kind === 'fort' ? 460 : 700, closed: true, rings: 1, back: true, guns, towers, post: 1, walks: true, ditch: true, bridges: 1, yard: true });
   expect(r.first).toMatch(/fieldwall|fieldgate|fieldbattery/); expect(r.kinds).toEqual(expect.arrayContaining(extra)); expect(errors).toEqual([]);
 });
 

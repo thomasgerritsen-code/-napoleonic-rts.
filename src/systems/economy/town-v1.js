@@ -15,7 +15,7 @@
   if (document.readyState !== 'complete') { addEventListener('load', () => installTownV1(root), { once: true }); return; }
   if (root.__TOWN_V1__) return;
   const stats = { trades: 0, gifts: 0, ai: 0 }, blank = () => ({ level: 0, has: {}, people: 0, short: [] });
-  const state = { france: blank(), britain: blank() }, NAMES = { food: 'voedsel', wood: 'hout', iron: 'ijzer', stone: 'steen', gold: 'goud' };
+  const state = { france: blank(), britain: blank() }, NAMES = { food: 'voedsel', wood: 'hout', iron: 'ijzer', stone: 'steen', gold: 'goud', bread: 'brood', planks: 'planken', steel: 'staal', leather: 'leer' };
   let clock = 0, aiAt = 0;
 
   // What stands, and what is still wanting for the next step.
@@ -35,7 +35,7 @@
     return { level, has, people, short };
   }
   const have = (side, type) => !!state[side]?.has[type];
-  const grain = side => have(side, 'mill') ? cfg.grain : 1;
+  const grain = side => !root.NRTS_CONFIG.crafts && have(side, 'mill') ? cfg.grain : 1;
   const rateOf = side => cfg.levels[state[side].level].trade;
   const gets = (side, from, to) => Math.floor(lotOf(from) * cfg.worth[from] / cfg.worth[to] * rateOf(side));
   function trade(side, from, to) {
@@ -66,13 +66,14 @@
   }
   // The British commander builds a town too, one work at a time and only from what he can spare; short of one supply he trades.
   function steward() {
-    if (elapsed < cfg.ai.from || elapsed < aiAt) return;
+    if (elapsed < cfg.ai.early || elapsed < aiAt) return;
     aiAt = elapsed + cfg.ai.every;
     const e = economies.britain;
     if (have('britain', 'market')) { const low = GOODS.find(g => e[g] < cfg.ai.low), much = [...GOODS].sort((a, b) => e[b] - e[a])[0]; if (low && e.gold > 80) trade('britain', 'gold', low); else if (MONEY.length && e.stone > cfg.ai.stone) trade('britain', 'stone', 'gold'); else if (low && e[much] > cfg.ai.much) trade('britain', much, low); }
     if (buildings.some(b => !b.dead && !b.complete && b.side === 'britain' && is(b))) return;
     const type = cfg.ai.order.find(t => !buildings.some(b => !b.dead && b.side === 'britain' && b.type === t)); if (!type) return;
-    const c = KINDS[type].cost; if (e.wood < c.wood + cfg.ai.spare || e.iron < (c.iron || 0) + (c.iron ? 60 : 0)) return;
+    if (elapsed < cfg.ai.from && !cfg.ai.first.includes(type)) return;
+    const c = KINDS[type].cost; if (e.wood < c.wood + (cfg.ai.first.includes(type) ? cfg.ai.little : cfg.ai.spare) || e.iron < (c.iron || 0) + (c.iron ? 60 : 0)) return;
     if (typeof aiBuild === 'function' && aiBuild(type)) stats.ai++;
   }
   const baseUpdate = updateBuildings;
@@ -88,23 +89,23 @@
   root.__TOWN_V1__ = Object.freeze({ version: '1.0', config: cfg, is, survey, state: side => state[side], look, grain, gets, trade, gift: side => cfg.levels[state[side].level].gift, stats: () => ({ ...stats }) });
 
   // ---- the buttons ----
-  const cost = c => [c.wood ? `${c.wood} 🪵` : '', c.iron ? `${c.iron} ⛓️` : ''].filter(Boolean).join(' · ');
   const ownMarket = () => { const b = selectedBuilding; return b?.type === 'market' && !b.dead && b.complete && b.side === 'france' ? b : null; };
-  // Everything can be sold for gold and bought with it; stone goes for gold only.
-  const PAIRS = [...GOODS.flatMap(a => GOODS.filter(b => b !== a).map(b => [a, b])), ...(MONEY.length ? [...GOODS, 'stone'].flatMap(g => [[g, 'gold'], ['gold', g]]) : [])];
+  // Everything can be sold for gold and bought with it; stone and what the works make go for gold only.
+  const MADE = root.NRTS_CONFIG.crafts ? ['bread', 'planks', 'steel', 'leather'] : [];
+  const PAIRS = [...GOODS.flatMap(a => GOODS.filter(b => b !== a).map(b => [a, b])), ...(MONEY.length ? [...GOODS, 'stone', ...MADE].flatMap(g => [[g, 'gold'], ['gold', g]]) : [])];
   const baseActions = renderDynamicActions;
   renderDynamicActions = function renderActionsWithTown(...args) {
     const r = baseActions.apply(this, args), hands = [...selectedUnits].some(u => !u.dead && u.side === 'france' && u.type === 'worker');
     for (const [type, k] of Object.entries(KINDS)) {
       const action = 'build-' + type; let el = actionsEl.querySelector(`[data-action="${action}"]`);
       if (!hands) { el?.remove(); continue; }
-      if (!el) { el = makeDynamicButton(action, `${k.label}<br><small>${cost(k.cost)}</small>`); delete el.dataset.dynamic; el.title = k.title; actionsEl.appendChild(el); }
+      if (!el) { el = makeDynamicButton(action, `${k.label}<br><small>${goodsText(k.cost)}</small>`); delete el.dataset.dynamic; el.title = k.title; actionsEl.appendChild(el); }
       el.disabled = !canAfford('france', k.cost);
     }
     const market = ownMarket(); if (market) look();
     for (const [a, b] of PAIRS) {
       const action = `trade-${a}-${b}`; let el = actionsEl.querySelector(`[data-action="${action}"]`);
-      if (!market || (a === 'gold' || a === 'stone') && !(economies.france[a] >= 1)) { el?.remove(); continue; }
+      if (!market || (a === 'gold' || a === 'stone') && !(economies.france[a] >= 1) || MADE.includes(a) && !(economies.france[a] >= lotOf(a))) { el?.remove(); continue; }
       if (!el) { el = makeDynamicButton(action, ''); delete el.dataset.dynamic; el.title = `Ruil ${NAMES[a]} voor ${NAMES[b]} op de markt.`; actionsEl.appendChild(el); }
       const html = `${lotOf(a)} ${NAMES[a]}<br><small>→ ${gets('france', a, b)} ${NAMES[b]}</small>`; if (el.innerHTML !== html) el.innerHTML = html;
       el.disabled = !(economies.france[a] >= lotOf(a));
@@ -139,7 +140,7 @@
   setInterval(() => {
     if (panel.hidden) return; if (root.__ONLINE_MATCH_V1__?.active) look();
     const s = state.france, next = cfg.levels[s.level + 1], gift = giftText(s.level);
-    const html = `<strong>Je nederzetting: ${rank()}</strong><small>${gift ? `De bewoners dragen bij: ${gift} per minuut. ` : ''}${next ? `Wordt ${next.label} (${giftText(s.level + 1)} per minuut) met ${s.short.join(' en ')}.` : 'Groter kan een stadje hier niet worden.'}</small>`;
+    const html = `<strong>Je nederzetting: ${rank()}</strong><small>${gift ? `De bewoners dragen bij: ${gift} per minuut. ` : ''}${next ? `Wordt ${next.label} (${giftText(s.level + 1)} per minuut)${s.short.length ? ` met ${s.short.join(' en ')}` : ''}.` : 'Groter kan een stadje hier niet worden.'}</small>`;
     if (html !== shown) { shown = html; box.innerHTML = html; }
   }, 500);
 })(window);

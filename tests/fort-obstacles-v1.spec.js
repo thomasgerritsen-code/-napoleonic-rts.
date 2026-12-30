@@ -6,7 +6,7 @@ async function open(page) {
   await page.waitForFunction(() => window.__RTS_DEBUG__?.tick && window.__FORT_OBSTACLES_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   await page.evaluate(() => {
     for (const u of units) if (u.type !== 'worker' || u.side === 'britain') u.dead = true;
-    window.F = __FIELDWORKS_V1__; window.O = __FORT_OBSTACLES_V1__; window.X = 3700; window.Y = 2300; economies.france.wood = 5000; economies.france.iron = 500;
+    window.F = __FIELDWORKS_V1__; window.O = __FORT_OBSTACLES_V1__; window.X = 3700; window.Y = 2300; economies.france.wood = 5000; economies.france.iron = 500; Object.assign(economies.france, { stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 });
     window.finish = () => { for (const s of F.works()) { s.complete = true; s.construction = 1; s.hp = s.maxHp; } __RTS_DEBUG__.tick(.3); };
     window.w = [createUnit('france', 'worker', X, Y + 90)];
     window.run = (max, done) => { let t = 0; while (t < max && !done()) { __RTS_DEBUG__.tick(.1); t += .1; } return t; };

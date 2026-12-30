@@ -60,7 +60,7 @@
     if (!el) { el = makeDynamicButton('house-upgrade', ''); delete el.dataset.dynamic; actionsEl.appendChild(el); }
     const level = b.houseLevel || 1, next = cfg.levels[level];
     const html = b.houseGrowing ? `Wordt uitgebreid…<br><small>${next.label} · ${Math.floor(b.houseProgress * 100)}%</small>`
-      : next ? `Uitbreiden<br><small>${next.label} · ${next.pop} mensen · ${next.cost.wood} 🪵</small>` : `${levelOf(b).label}<br><small>${levelOf(b).pop} mensen · grootste huis</small>`;
+      : next ? `Uitbreiden<br><small>${next.label} · ${next.pop} mensen · ${goodsText(next.cost)}</small>` : `${levelOf(b).label}<br><small>${levelOf(b).pop} mensen · grootste huis</small>`;
     if (el.innerHTML !== html) el.innerHTML = html;
     el.disabled = !can(b) || !canAfford('france', next.cost);
     el.title = next ? `Van ${levelOf(b).pop} naar ${next.pop} mensen op dezelfde plek. De bewoners blijven er tijdens het werk.` : 'Dit huis kan niet verder groeien.';

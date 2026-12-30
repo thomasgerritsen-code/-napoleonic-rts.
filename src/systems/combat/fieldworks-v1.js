@@ -32,7 +32,7 @@
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
   const stands = s => !s.ruin && s.construction >= 0.5;
   const say = text => { statusEl.textContent = text; };
-  const costText = c => [c.wood ? `${c.wood} 🪵` : '', c.iron ? `${c.iron} ⛏️` : ''].filter(Boolean).join(' · ');
+  const costText = goodsText;
   const times = (c, n) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.ceil(v * n)]));
 
   // ---- geometry ----
@@ -323,9 +323,9 @@
   // The same by command (the server, for the side it has made the local one).
   function byHand(tool, a, b) {
     if (tool === 'resume') return (root.__FORT_RESUME_V1__?.at(b.x, b.y) || 0) > 0;
-    const { wood, iron } = economies.france;
+    const before = { ...economies.france };
     if (tool === 'wall') buildWall(a, b); else if (tool === 'gate') buildGate(b.x, b.y); else if (tool === 'repair') repair(); else tools.get(tool)?.place(a, b);
-    return economies.france.wood !== wood || economies.france.iron !== iron;
+    return ['wood', 'iron', 'planks', 'steel'].some(k => economies.france[k] !== before[k]);
   }
   addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) drag = null; }, true);
   addEventListener('keydown', e => { if (mode && e.key === 'Escape') setMode(null); });

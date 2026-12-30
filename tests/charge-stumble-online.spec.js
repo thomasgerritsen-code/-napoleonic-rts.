@@ -27,7 +27,7 @@ test('the authority makes natural charge falls visible to both players and remov
   await a.goto('/?view=iso&gpu=off&server='+encodeURIComponent(`ws://127.0.0.1:${app.address.port}/multiplayer`));await a.click('#startMultiplayer');
   await expect(a.locator('#onlineHost')).toBeVisible({timeout:30000});await a.click('#onlineHost');await expect.poll(()=>a.inputValue('#onlineRoom'),{timeout:40000}).toMatch(/^[A-Z2-9]{8}$/);
   await b.goto(await a.inputValue('#onlineInvite'));await readyPlayers(a,b);
-  for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');}
+  for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());}
   const ids=await simulation.evaluate(()=>__chargingIds);
   for(const p of[a,b])await p.evaluate(ids=>{
    window.__fallObservations=[];camera.x=4000;camera.y=1800;camera.zoom=1.4;

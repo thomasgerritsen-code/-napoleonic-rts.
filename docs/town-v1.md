@@ -7,8 +7,9 @@ hij weer. Beide spelers en de computer hebben dezelfde regels; de getallen staan
 | Werk | Wat het doet |
 | --- | --- |
 | Markt | ruilt 100 van de ene voorraad voor de andere; betere prijs naarmate de nederzetting groter is |
-| Korenmolen | een kwart meer voedsel van elke oogst |
-| Smederij | kazerne, stal en gieterij werken een kwart sneller |
+| Korenmolen | maalt graan tot brood (`docs/crafts-v1.md`) |
+| Zagerij | zaagt hout tot planken |
+| Smederij | smeedt erts tot staal; kazerne, stal en gieterij werken een kwart sneller |
 | Kerk | eigen troepen in de omtrek krijgen moed terug |
 
 Vanaf dorp dragen de bewoners elke minuut bij. Er zijn geen boeren voor nodig. De bewoners op straat

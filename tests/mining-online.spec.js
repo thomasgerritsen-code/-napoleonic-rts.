@@ -19,7 +19,7 @@ test('two connected players build their own mines through the UI and receive aut
       const home=livingBuildings(side).find(b=>b.type==='towncenter'),d=__MINES_V1__.deposits().filter(d=>__MINES_V1__.buildSite(d.x,d.y)).sort((a,b)=>Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y))[0];return[side,{id:d.id,x:d.x,y:d.y}];
     })));
     for(const [p,side]of[[a,'france'],[b,'britain']]){
-      await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');
+      await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());
       await p.evaluate(()=>{selectedUnits.clear();selectedBuilding=null;for(const u of livingUnits('france'))selectedUnits.add(u);updateHud(true);});
       await p.locator('[data-action="build-mine"]').click();
       await p.evaluate(d=>placeBuilding('mine',d.x,d.y),sites[side]);

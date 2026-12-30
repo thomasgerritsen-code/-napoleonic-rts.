@@ -6,7 +6,7 @@ async function open(page) {
   await page.waitForFunction(() => window.__RTS_DEBUG__?.tick && window.__FORT_POSTS_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   await page.evaluate(() => {
     for (const u of units) if (u.type !== 'worker' || u.side === 'britain') u.dead = true;
-    economies.france.wood = 3000; economies.france.iron = 500;
+    economies.france.wood = 3000; economies.france.iron = 500; Object.assign(economies.france, { planks: 500, steel: 200, stone: 0 });
     window.F = __FIELDWORKS_V1__; window.P = __FORT_POSTS_V1__; window.X = 1000; window.Y = 1330;
     window.run = (seconds, until) => { let t = 0; while (t < seconds && !until?.()) { __RTS_DEBUG__.tick(.1); t += .1; } return t; };
     window.finish = () => { for (const s of F.works()) { s.complete = true; s.construction = 1; s.hp = s.maxHp; } };
@@ -31,7 +31,7 @@ test('peasants build a walkway, a tower and a gun platform from the menu', async
   });
   expect(r.walks).toBe(12); expect(r.again).toBe(0); expect(r.close).toBe(null); expect(Math.hypot(r.tower[0] - 1180, r.tower[1] - 1210)).toBeLessThan(3); expect(r.battery).toBe(true);
   expect(r.inner.length).toBe(13); expect(r.inner.every(Boolean)).toBe(true);
-  expect(r.paid).toBe(12 * 8 + 110 + 70); expect(r.done).toBe(true); expect(r.idle).toBe(true);
+  expect(r.paid).toBe(80 + 40); expect(r.done).toBe(true); expect(r.idle).toBe(true);
   await page.evaluate(() => window.__ACTION_MENU_V1__.openTab('vesting'));
   for (const a of ['build-fieldwalk', 'build-forttower', 'build-fieldbattery']) { const b = page.locator(`[data-action="${a}"]`); await expect(b).toBeVisible(); expect(await b.getAttribute('data-menu-group')).toBe('bouwen'); }
   expect(errors).toEqual([]);

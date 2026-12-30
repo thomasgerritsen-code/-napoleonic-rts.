@@ -83,7 +83,7 @@ test('server-earned ranks reach both online sides, reveal no combat ledger and s
   await a.goto('/?view=iso&gpu=off&server='+encodeURIComponent(endpoint));await a.click('#startMultiplayer');await a.click('#onlineHost');
   await expect.poll(()=>a.inputValue('#onlineRoom'),{timeout:30000}).toMatch(/^[A-Z2-9]{8}$/);await b.goto(await a.inputValue('#onlineInvite'));
   await readyPlayers(a,b);
-  for(const p of [a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');}
+  for(const p of [a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());}
   const ids=await sim.evaluate(()=>{
    for(const side of ['france','britain'])for(let i=0;i<3;i++)__rankFixture.defeat(__rankArmies[side]);
    return Object.fromEntries(Object.entries(__rankArmies).map(([side,r])=>[side,r.id]));

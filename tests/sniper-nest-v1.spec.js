@@ -30,7 +30,7 @@ test('two of them climb a look-out, shoot farther and are hit less; a third find
 test('the workers raise a look-out, and a stone sentry box on the end of a wall', async ({ page }) => {
   const errors = await open(page);
   const r = await page.evaluate(() => {
-    economies.france.wood = economies.france.iron = 5000; const w = [0, 1, 2, 3].map(i => createUnit('france', 'worker', X - 60 + i * 12, Y + 50)); pick(...w); const wall = F.make('france', 'fieldwall', X, Y, 0, 30, true);
+    economies.france.wood = economies.france.iron = 5000; Object.assign(economies.france, { stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 }); const w = [0, 1, 2, 3].map(i => createUnit('france', 'worker', X - 60 + i * 12, Y + 50)); pick(...w); const wall = F.make('france', 'fieldwall', X, Y, 0, 30, true);
     const on = N.build('fieldguerite', { x: X + 16, y: Y }, w), bad = N.plan('fieldguerite', null, { x: X + 200, y: Y }).problem; const free = N.build('fieldlookout', { x: X + 120, y: Y + 60 }, w);
     run(90, () => on?.complete && free?.complete); const u = rifle('france', X + 40, Y + 40); pick(u); issueMove(on.x, on.y); run(10, () => u.nestUp);
     return { at: on && [Math.round(on.x - wall.x), Math.round(on.y - wall.y)], bad: !!bad, done: on?.complete && free?.complete, up: !!u.nestUp, hidden: N.hidden(u), left: 5000 - economies.france.wood };

@@ -2,15 +2,21 @@
 // ---------- Economy ----------
   // Masonry (cost.mason): one stone stands for two wood, as far as there is stone (pits-v1).
   const stoneFor = (e, cost) => cost.mason ? Math.min(Math.floor(e.stone || 0), Math.ceil(cost.wood / 2)) : 0;
+  // Stone where nothing else will do, what is made of the raw goods (crafts-v1), and gold: asked for as they are.
+  const MADE_GOODS = ['stone', 'bread', 'planks', 'steel', 'leather', 'gold'], ALL_GOODS = ['food', 'wood', 'iron', ...MADE_GOODS];
+  const GOODS_ICON = { food: '🌾', bread: '🥖', wood: '🪵', planks: '🪚', iron: '⛏️', steel: '🗡️', leather: '👞', gold: '🪙', stone: '🧱' };
+  const goodsText = cost => ALL_GOODS.filter(k => cost[k]).map(k => `${cost[k]} ${GOODS_ICON[k]}`).join(' · ');
+  // Bread feeds a recruit as well as grain does: it makes up for the food that is short.
   function canAfford(side, cost) {
     const e = economies[side];
-    return (!cost.food || e.food >= cost.food) && (!cost.wood || e.wood >= cost.wood - stoneFor(e, cost) * 2) && (!cost.iron || e.iron >= cost.iron);
+    return (!cost.food || e.food + Math.max(0, (e.bread || 0) - (cost.bread || 0)) >= cost.food) && (!cost.wood || e.wood >= cost.wood - stoneFor(e, cost) * 2) && (!cost.iron || e.iron >= cost.iron) && MADE_GOODS.every(k => !cost[k] || (e[k] || 0) >= cost[k]);
   }
   function pay(side, cost) {
     const e = economies[side];
-    if (cost.food) e.food -= cost.food;
+    if (cost.food) { const loaves = Math.min(Math.max(0, cost.food - e.food), Math.max(0, (e.bread || 0) - (cost.bread || 0))); if (loaves) e.bread -= loaves; e.food -= cost.food - loaves; }
     if (cost.wood) { const stone = stoneFor(e, cost); if (stone) e.stone -= stone; e.wood -= Math.max(0, cost.wood - stone * 2); }
     if (cost.iron) e.iron -= cost.iron;
+    for (const k of MADE_GOODS) if (cost[k]) e[k] = (e[k] || 0) - cost[k];
   }
 
   function nearestTownCenter(side, x, y) {

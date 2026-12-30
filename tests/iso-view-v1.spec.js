@@ -6,7 +6,7 @@ async function openGame(page, query) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/play.html?' + query, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__RTS_DEBUG__?.getState));
+  await page.waitForFunction(() => Boolean(window.__RTS_DEBUG__?.getState) && document.readyState === 'complete');
   return errors;
 }
 const stats = page => page.evaluate(() => window.__ISO_VIEW_V1__.stats());
@@ -327,7 +327,10 @@ test('iso view: the British attack in waves on a clock, and buildings can be sho
   // Men in reach of an undefended town center damage it.
   const hp = await page.evaluate(() => {
     const tc = livingBuildings('france').find(b => b.type === 'towncenter');
-    livingUnits('france').filter(u => u.type !== 'worker').forEach(u => { u.dead = true; });
+    livingUnits('france').forEach(u => { u.dead = true; });      // the peasants too, or the men shoot at them first
+    // Nobody else to make up a regiment with: the commander would march them off.
+    livingUnits('britain').filter(u => u.type !== 'worker').forEach(u => { u.dead = true; }); for (const b of livingBuildings('britain')) if (b.queue) b.queue.length = 0;
+    economies.britain.food = economies.britain.bread = 0;
     const men = Array.from({ length: 10 }, (_, i) => createUnit('britain', 'infantry', tc.x + 90 + (i % 5) * 14, tc.y + (i < 5 ? 0 : 18)));
     const before = tc.hp;
     for (let k = 0; k < 70; k++) { men.forEach(u => { u.targetX = u.x; u.targetY = u.y; }); window.__RTS_DEBUG__.tick(0.5); }
@@ -806,7 +809,7 @@ test('iso view: one button forms a regiment from a few chosen men, and a barrack
     const bk = buildings.find(q => q.side === 'france' && q.type === 'barracks' && q.complete) || createBuilding('france', 'barracks', 900, 1100, true);
     selectedUnits.clear(); selectedBuilding = bk; actionSignature = ''; updateHud(true);
     out.disabled = document.querySelector('[data-action="quick-regiment-barracks"]').disabled;
-    economies.france.food = 5000; economies.france.wood = 5000; economies.france.popCap = 300;
+    economies.france.food = 5000; economies.france.wood = 5000; economies.france.popCap = 300; Object.assign(economies.france, { stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 });
     document.querySelector('[data-action="train-regiment"]').click();
     out.ordered = bk.regimentOrder;
     const n0 = regiments.filter(q => q.side === 'france' && !q.destroyed).length;
@@ -829,7 +832,7 @@ test('iso view: troop kinds - grenadiers, voltigeurs, kurassiers and huzaren are
   await page.waitForFunction(() => window.__TROOPS_V1__ && window.__ACTION_MENU_V1__, null, { timeout: 60_000 });
   const r = await page.evaluate(() => {
     const X = window.__TROOPS_V1__, out = {};
-    economies.france.food = 9000; economies.france.wood = 9000; economies.france.iron = 900; economies.france.popCap = 400;
+    economies.france.food = 9000; economies.france.wood = 9000; economies.france.iron = 900; economies.france.popCap = 400; Object.assign(economies.france, { stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 });
     const bk = buildings.find(q => q.side === 'france' && q.type === 'barracks' && q.complete) || createBuilding('france', 'barracks', 900, 1100, true);
     const st = buildings.find(q => q.side === 'france' && q.type === 'stable' && q.complete) || createBuilding('france', 'stable', 1100, 1100, true);
     selectedUnits.clear(); selectedBuilding = bk; actionSignature = ''; updateHud(true);

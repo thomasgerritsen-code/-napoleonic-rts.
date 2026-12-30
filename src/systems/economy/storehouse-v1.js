@@ -62,7 +62,7 @@
     if (!farm) { b?.remove(); return; }
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.dataset.action = 'build-storehouse';
-      b.innerHTML = `Opslagplaats<br><small>${cfg.cost.wood} 🪵</small>`;
+      b.innerHTML = `Opslagplaats<br><small>${goodsText(BUILDINGS[TYPE].cost)}</small>`;
       b.title = 'Hier leveren de boeren graan en ijzer af. Bouw er een bij je akkers of mijn: dat scheelt lopen.';
       farm.after(b);
     }

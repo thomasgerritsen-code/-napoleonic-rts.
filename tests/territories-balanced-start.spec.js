@@ -27,7 +27,7 @@ test('balanced authoritative starts, fair supply positions, capture and conteste
    resetGame();const reset={zones:__TERRITORIES__.state(),counts:['france','britain'].map(side=>units.filter(u=>u.side===side&&!u.dead).length),economies:JSON.parse(JSON.stringify(economies))};
    return{start,placements,separation,frontSpan,before,captured,earned,contested,recaptured,britishIncome,pausedSame,reset};
   });
-  expect(result.start.france).toEqual(result.start.britain);expect(result.start.france.economy).toEqual({food:1100,wood:1100,iron:100,stone:0,gold:0,popCap:45});
+  expect(result.start.france).toEqual(result.start.britain);expect(result.start.france.economy).toEqual({food:1100,wood:1100,iron:100,stone:160,gold:0,bread:380,planks:90,steel:20,leather:10,popCap:45});
   expect(result.start.france.roster).toHaveLength(6);expect(result.start.france.roster.every(u=>u.type==='worker')).toBe(true);
   expect(result.start.france.roster.every(u=>u.task===null)).toBe(true);for(const p of result.placements){expect(p.dry).toBe(true);expect(p.open).toBe(true);expect(p.gap).toBeLessThan(.001);}
   expect(result.separation).toBeGreaterThanOrEqual(1700);expect(result.frontSpan).toBeGreaterThan(3500);
@@ -88,7 +88,7 @@ test('two real online players capture supplies by movement orders, see canonical
   await a.goto('/?view=iso&gpu=off&server='+encodeURIComponent(endpoint));await a.click('#startMultiplayer');await a.click('#onlineHost');
   await expect.poll(()=>a.inputValue('#onlineRoom'),{timeout:30000}).toMatch(/^[A-Z2-9]{8}$/);await b.goto(await a.inputValue('#onlineInvite'));
   await readyPlayers(a,b);
-  for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');}
+  for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());}
   const order=(page,index,type)=>page.evaluate(({index,type})=>{
    const p=__ONLINE_MATCH_V1__.view.state.territories.points[index];
    const u=units.filter(u=>u.side==='france'&&u.type===type).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
@@ -103,7 +103,7 @@ test('two real online players capture supplies by movement orders, see canonical
   const before=await a.evaluate(()=>({food:__ONLINE_MATCH_V1__.view.state.economy.food,elapsed:__ONLINE_MATCH_V1__.view.state.elapsed}));
   await expect.poll(()=>a.evaluate(t=>__ONLINE_MATCH_V1__.view.state.elapsed-t,before.elapsed)).toBeGreaterThan(1);
   expect(await a.evaluate(()=>__ONLINE_MATCH_V1__.view.state.economy.food)).toBe(before.food);
-  await b.reload();await b.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await b.click('#onlineClose');
+  await b.reload();await b.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await b.evaluate(()=>document.getElementById('onlineLobby').close());
   const views=await Promise.all([a,b].map(p=>p.evaluate(()=>__ONLINE_MATCH_V1__.view.state.territories)));
   expect(views[0]).toEqual(views[1]);expect(views[1].points.map(p=>p.owner)).toEqual(['france',null,'britain']);
   await b.click('#mobileMenuBtn');await b.click('#phoneMenu [data-for="territoriesButton"]');await expect(b.locator('#territoriesPanel article').last()).toContainText('Groot-Brittannië');

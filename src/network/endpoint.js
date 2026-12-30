@@ -1,4 +1,4 @@
 'use strict';
-// Static Vercel clients may set a public wss:// endpoint here. The dedicated
-// server serves this path dynamically so its own game uses the same origin.
-window.NRTS_MULTIPLAYER_URL = window.NRTS_MULTIPLAYER_URL || 'wss://napoleonic-rts-multiplayer.onrender.com/multiplayer';
+// 'peer:' - the player who hosts runs the match in his own browser and the friend has a direct line to it
+// (peer-match.js): free, no server. The dedicated server (server/index.js) serves this path with its own address.
+window.NRTS_MULTIPLAYER_URL = window.NRTS_MULTIPLAYER_URL || 'peer:';

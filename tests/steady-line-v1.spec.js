@@ -75,8 +75,8 @@ test('the computer pays for its elite like the player', async ({ page }) => {
   await open(page);
   const r = await page.evaluate(() => {
     window.__NRTS_HUMAN_BRITAIN__ = false; const rnd = Math.random; Math.random = () => .01; const out = [];
-    for (const food of [50, 5000]) { economies.britain.food = food; economies.britain.wood = 5000; const reg = make('britain', 6000, 2300, Math.PI, 18); out.push({ troop: reg.troop, paid: food - economies.britain.food }); }
+    for (const leather of [5, 500]) { Object.assign(economies.britain, { food: 5000, wood: 5000, bread: 5000, steel: 500, leather }); const reg = make('britain', 6000, 2300, Math.PI, 18); out.push({ troop: reg.troop, paid: leather - economies.britain.leather }); }
     Math.random = rnd; return out;
   });
-  expect(r[0]).toEqual({ troop: null, paid: 0 }); expect(r[1].troop).toBe('grenadier'); expect(r[1].paid).toBe(18 * 60);
+  expect(r[0]).toEqual({ troop: null, paid: 0 }); expect(r[1].troop).toBe('grenadier'); expect(r[1].paid).toBe(18);
 });

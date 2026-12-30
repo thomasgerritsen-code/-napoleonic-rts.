@@ -17,10 +17,11 @@
     for (const u of units) if (!u.dead && u.type !== 'worker' && u.side in n && !camp?.fed(u)) n[u.side]++;
     for (const side of SIDES) {
       owed[side] += n[side] * cfg.foodPerMinute * dt / 60;
-      const want = Math.floor(owed[side]), e = economies[side], eaten = Math.min(want, Math.max(0, Math.floor(e.food)));
-      owed[side] -= want; e.food -= eaten;
+      const want = Math.floor(owed[side]), e = economies[side], loaves = Math.min(want, Math.floor(e.bread || 0)), more = root.NRTS_CONFIG.crafts?.porridge || 1, eaten = loaves + Math.min(want - loaves, Math.max(0, Math.floor(e.food / more)));
+      // Bread first, and what the fishermen and hunters bring; then the grain is boiled to porridge, which feeds half as well.
+      owed[side] -= want; if (loaves) e.bread -= loaves; e.food -= (eaten - loaves) * more;
       // A cartload stays the hunger for as long as it lasts; only half a minute of bread in store ends it.
-      if (e.food >= n[side] * cfg.foodPerMinute / 2) hungry[side] = 0;
+      if (e.food + (e.bread || 0) >= n[side] * cfg.foodPerMinute / 2) hungry[side] = 0;
       else if (want) hungry[side] = eaten < want ? hungry[side] + dt : Math.max(0, hungry[side] - dt);
       else if (hungry[side]) hungry[side] += dt;
     }
@@ -39,7 +40,7 @@
   const baseHud = updateHud;
   updateHud = function updateHudWithRations(...args) {
     const r = baseHud.apply(this, args);
-    if (!root.__NRTS_SERVER__ && !gameOver && elapsed - told > 60 && economies.france.food < 1 && soldiers('france')) { told = elapsed; statusEl.textContent = 'De voorraad voedsel is op: je soldaten hebben honger en verliezen de moed.'; }
+    if (!root.__NRTS_SERVER__ && !gameOver && elapsed - told > 60 && economies.france.food + (economies.france.bread || 0) < 1 && soldiers('france')) { told = elapsed; statusEl.textContent = 'De voorraad voedsel is op: je soldaten hebben honger en verliezen de moed.'; }
     return r;
   };
   root.__RATIONS_V1__ = Object.freeze({ version: '1.0', perMinute, hungry: side => hungry[side] > cfg.grace });

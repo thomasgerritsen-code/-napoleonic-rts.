@@ -78,7 +78,7 @@
   // He pays for them what the player pays on top of an ordinary soldier; too dear means ordinary men.
   function afford(reg, key, n) {
     const extra = key && T[key].extra; if (!extra) return key;
-    const price = {}; for (const k of ['food', 'wood', 'iron']) if (extra[k]) price[k] = extra[k] * n;
+    const price = {}; for (const k of ALL_GOODS) if (extra[k]) price[k] = extra[k] * n;
     if (!canAfford(reg.side, price)) return '';
     pay(reg.side, price); return key;
   }
@@ -94,8 +94,8 @@
   // ---- training: barracks and stable get a button per kind ----
   const BUILDING_FOR = { infantry: 'barracks', cavalry: 'stable', artillery: 'foundry', officer: 'barracks' };
   const buildingFor = key => T[key].building || BUILDING_FOR[T[key].base];
-  const costOf = key => { const t = T[key], base = TRAINING[t.base].cost, c = {}; for (const k of ['food', 'wood', 'iron']) { const v = (base[k] || 0) + (t.extra?.[k] || 0); if (v) c[k] = v; } return c; };
-  const costText = c => [c.food ? `${c.food} 🍞` : '', c.wood ? `${c.wood} 🪵` : '', c.iron ? `${c.iron} ⛏️` : ''].filter(Boolean).join(' · ');
+  const costOf = key => { const t = T[key], base = TRAINING[t.base].cost, c = {}; for (const k of ALL_GOODS) { const v = (base[k] || 0) + (t.extra?.[k] || 0); if (v) c[k] = v; } return c; };
+  const costText = goodsText, short = c => root.__CRAFTS_V1__?.short('france', c) || '';
   function trainTroop(key, b = selectedBuilding) {
     if (root.__COMMAND_GATEWAY_V1__) return root.__COMMAND_GATEWAY_V1__.run('train-troop', {troop:key}, () => trainTroopNow(key,b), b);
     return trainTroopNow(key,b);
@@ -106,7 +106,7 @@
     if (t.max && strength('france', key) >= t.max) { statusEl.textContent = `Hooguit ${t.max} ${t.plural}.`; return false; }
     const extra = t.extra || {};
     // The base price is paid by the game's own queue; the kind's extra on top.
-    if (!canAfford('france', costOf(key))) { statusEl.textContent = `Niet genoeg grondstoffen voor een ${t.label}: ${costText(costOf(key))}.`; return false; }
+    if (!canAfford('france', costOf(key))) { statusEl.textContent = `Niet genoeg grondstoffen voor een ${t.label}: ${short(costOf(key)) || costText(costOf(key))}.`; return false; }
     // A kind trained away from its type's usual building (the mounted officer at the
     // stable) is queued here by hand; the rest through the game's own queue.
     const own = BUILDING_FOR[t.base] === b.type;
@@ -267,7 +267,7 @@
         if (buildingFor(key) !== b.type || !fields(key, root.__NRTS_COMMAND_SIDE__ || root.__ONLINE_MATCH_V1__?.side || 'france') || actionsEl.querySelector(`[data-action="train-${key}"]`)) continue;
         const c = costOf(key), btn = makeDynamicButton(`train-${key}`, `${t.label}<br><small>${costText(c)}</small>`, !canAfford('france', c));
         const vs = root.NRTS_CONFIG.troopTraits?.kinds[key];
-        btn.title = `${t.label}: ${t.pro} — maar ${t.con}.` + (vs?.good ? `\nOp zijn best: ${vs.good.join(', ')}.\nPas op voor: ${vs.bad.join(', ')}.` : '');
+        btn.title = (short(c) ? `Nog nodig: ${short(c)}.\n` : '') + `${t.label}: ${t.pro} — maar ${t.con}.` + (vs?.good ? `\nOp zijn best: ${vs.good.join(', ')}.\nPas op voor: ${vs.bad.join(', ')}.` : '');
         actionsEl.appendChild(btn);
       }
     };
