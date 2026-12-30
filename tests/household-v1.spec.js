@@ -71,8 +71,12 @@ for (const [name, device] of [['computer', null], ['phone', devices['Pixel 7']]]
   try {
     const page = await context.newPage(), errors = await boot(page), press = s => device ? page.locator(s).tap() : page.locator(s).click();
     const chip = page.locator('#idleWorkers'); await expect(chip).toHaveText('6 boeren zonder werk');
-    await press('#idleWorkers'); const panel = page.locator('#householdPanel'); await expect(panel).toBeVisible();
+    // On a phone the number stands on the button Boeren, and the panel opens from the menu.
+    const panel = page.locator('#householdPanel');
+    if (device) { await expect(page.locator('[data-go="boeren"] i')).toHaveText('6'); await press('[data-go="boeren"]'); } else await press('#idleWorkers');
     expect(await page.evaluate(() => selectedUnits.size)).toBe(6);
+    if (device) { await press('#mobileMenuBtn'); await press('#phoneMenu [data-for="householdPanel"]'); }
+    await expect(panel).toBeVisible();
     await press('#householdPanel [data-do="employ"]'); await expect(chip).toBeHidden();
     await expect(panel.locator('tr[data-kind="food"] b')).toHaveText('6');
     await expect(panel.locator('tr[data-kind="wood"] [data-do="more"]')).toBeDisabled();

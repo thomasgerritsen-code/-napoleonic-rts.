@@ -61,24 +61,18 @@ test('mobile night is exactly one readable colour layer; dawn/day return without
  }finally{await context.close();}
 });
 
-test('the phone clock fits portrait, landscape and the open menu without covering controls',async({browser})=>{
+test('on a phone the clock stands in the menu, not over the field',async({browser})=>{
  const {context,page,errors}=await open(browser,{width:390,height:844});
  try{
   for(const viewport of [{width:390,height:844},{width:844,height:390}]){
    await page.setViewportSize(viewport);await page.evaluate(()=>lightFrame(400));
-   const boxes=await page.evaluate(()=>{
-    const b=document.getElementById('day-night-indicator'),r=b.getBoundingClientRect(),o=document.getElementById('isoOverviewToggle').getBoundingClientRect();
-    return{parent:b.parentElement.tagName,box:{left:r.left,right:r.right,top:r.top,bottom:r.bottom},overlap:r.left<o.right&&r.right>o.left&&r.top<o.bottom&&r.bottom>o.top,text:b.textContent,pointer:getComputedStyle(b).pointerEvents,budget:window.__MOBILE_RENDER_BUDGET_V1__.state()};
-   });
-   expect(boxes.parent).toBe('BODY');expect(boxes.box.left).toBeGreaterThanOrEqual(0);expect(boxes.box.right).toBeLessThanOrEqual(viewport.width);expect(boxes.overlap).toBe(false);
-   expect(boxes.text).toContain('Nacht 00:00');expect(boxes.pointer).toBe('none');expect(boxes.budget.renderDpr).toBe(1.5);
+   await expect(page.locator('#day-night-indicator')).toBeHidden();
+   await page.locator('#mobileMenuBtn').click();await expect(page.locator('#phoneMenu .phone-clock')).toContainText('Nacht 00:00');
+   const r=await page.locator('#phoneMenu').boundingBox();expect(r.x).toBeGreaterThanOrEqual(0);expect(r.x+r.width).toBeLessThanOrEqual(viewport.width);expect(r.y+r.height).toBeLessThanOrEqual(viewport.height);
+   await page.locator('#mobileMenuBtn').click();await expect(page.locator('#phoneMenu')).toBeHidden();
+   expect(await page.evaluate(()=>window.__MOBILE_RENDER_BUDGET_V1__.state().renderDpr)).toBe(1.5);
   }
-  await page.locator('#mobileMenuBtn').click();
-  const menu=await page.evaluate(()=>{
-   const b=document.getElementById('day-night-indicator').getBoundingClientRect(),o=document.getElementById('isoOverviewToggle').getBoundingClientRect(),r=document.getElementById('resetBtn').getBoundingClientRect();
-   return{badgeTop:b.top,overviewBottom:o.bottom,resetTarget:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id};
-  });
-  expect(menu.badgeTop).toBeGreaterThan(menu.overviewBottom);expect(menu.resetTarget).toBe('resetBtn');expect(errors).toEqual([]);
+  expect(errors).toEqual([]);
  }finally{await context.close();}
 });
 

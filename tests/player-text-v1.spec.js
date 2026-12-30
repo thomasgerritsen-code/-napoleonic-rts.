@@ -173,18 +173,15 @@ test('a phone says tap, a computer says click: gathering and the rally point', a
 });
 
 for (const device of ['Pixel 7 landscape', 'Galaxy Tab S4 landscape']) {
-  test(`${device}: the enemy panel sits under Overzicht and Gebieden, above the bottom bar`, async ({ browser }) => {
+  test(`${device}: the enemy panel sits under the top bar, clear of the buttons below`, async ({ browser }) => {
     const context = await browser.newContext({ ...devices[device] });
     const page = await context.newPage();
     const errors = await start(page);
     const box = s => page.locator(s).boundingBox();
-    await expect.poll(async () => (await box('.hud.objective'))?.y).toBeGreaterThanOrEqual(((await box('#territoriesButton')).y + (await box('#territoriesButton')).height));
-    const [panel, overview, areas, bottom] = await Promise.all(['.hud.objective', '#isoOverviewToggle', '#territoriesButton', '.hud.bottombar'].map(box));
+    await expect.poll(async () => (await box('.hud.objective'))?.y).toBeGreaterThanOrEqual((await box('#mobileMenuBtn')).y + (await box('#mobileMenuBtn')).height);
+    const [panel, dock] = await Promise.all(['.hud.objective', '#phoneDock'].map(box));
     const apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-    expect(apart(panel, overview)).toBe(true);
-    expect(apart(panel, areas)).toBe(true);
-    expect(panel.y + panel.height).toBeLessThanOrEqual(bottom.y);
-    expect(overview.y).toBe(58);
+    expect(apart(panel, dock)).toBe(true);
     expect(errors).toEqual([]);
     await context.close();
   });

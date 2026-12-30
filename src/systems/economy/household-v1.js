@@ -212,5 +212,5 @@
     const go = panel.querySelector('[data-do="employ"]'); go.hidden = !n.idle; set(go, `Zet ${n.idle} ${n.idle === 1 ? 'boer' : 'boeren'} aan het werk`);
   }
   setInterval(() => { watch(); draw(); }, 400);
-  Object.assign(api, { income, more, less, employ, open: () => toggle(true) });
+  Object.assign(api, { income, more, less, employ, idle: () => at('idle'), open: () => toggle(true) });
 })(window);
