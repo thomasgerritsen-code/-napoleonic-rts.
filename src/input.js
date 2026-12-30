@@ -166,7 +166,7 @@
   function frame(now) {
     // The dedicated simulation is stepped by its server clock and never draws.
     if (window.__NRTS_SERVER__) return;
-    if (frameCapped(now) && now - lastFrameAt < FRAME_CAP_MS - 4) { requestAnimationFrame(frame); return; }
+    if (frameCapped(now) && now - lastFrameAt < FRAME_CAP_MS - 4) { window.__FRAME_WARP_V1__?.between(); requestAnimationFrame(frame); return; }
     lastFrameAt = now;
     window.__NRTS_FRAMES__ = (window.__NRTS_FRAMES__ || 0) + 1;   // frames drawn (tests)
     const frameStartedAt = performance.now();

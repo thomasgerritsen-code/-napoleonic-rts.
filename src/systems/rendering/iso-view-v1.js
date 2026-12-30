@@ -3130,6 +3130,7 @@
     if (!view.on) { grade.hide(); hideFog(); sky.style.display = 'none'; topLayer.hide(); global.__ISO_GL_SCENE_V1__?.show(false); return typeof inner === 'function' ? inner(drawGame, now) : drawGame(); }
     // The game is drawn in the iso view only: the 2D renderer does not run at all
     // (its effect lists are capped where they are filled; exploring is simulation).
+    if (global.__FRAME_WARP_V1__?.hold()) return;
     const t0 = performance.now();
     const oldWidth = frameWidth, oldHeight = frameHeight;
     frameWidth = innerWidth; frameHeight = innerHeight;
@@ -3139,6 +3140,7 @@
       gpu?.end(); const dpr = canvas.width / Math.max(1, frameWidth); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       frameWidth = oldWidth; frameHeight = oldHeight;
     }
+    global.__FRAME_WARP_V1__?.note(SQ, placeFog, performance.now() - t0, view.stats.nightLayer);
   }
   Object.defineProperty(global, 'renderStableFrameV1', { configurable: true, get: () => stableFrame, set: v => { inner = v; } });
 
