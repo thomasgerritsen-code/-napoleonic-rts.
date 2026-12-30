@@ -135,11 +135,11 @@
   const seasonState = () => global.__SEASONS_V1__?.state();
   function drawPlant(prop, kind, wx, wy, ...args) {
     const palette = global.__SEASONS_V1__?.paletteFor(kind,wx,wy,seasonState()) || 'base';
-    const image = global.__SEASONAL_PROPS_V1__?.source(prop.late&&palette!=='base'?prop.late:prop.image,palette) || prop.image;
+    const image = global.__BARE_TREES_V1__?.image(kind,palette) || global.__SEASONAL_PROPS_V1__?.source(prop.late&&palette!=='base'?prop.late:prop.image,palette) || prop.image;
     drawScenery(image,...args);
   }
   function drawSeasonGround(g = ctx) {
-    const season=seasonState();view.stats.seasons=season||null;view.stats.seasonGroundDraws=0;
+    const season=seasonState();view.stats.seasons=season||null;view.stats.seasonGroundDraws=0;global.__BARE_TREES_V1__?.prepare(season);
     if(!season?.groundTint)return;
     const W=frameWidth||innerWidth,H=frameHeight||innerHeight;
     g.save();
@@ -729,7 +729,7 @@
     const reach = Math.max(prop.w, prop.h) * k;
     return { gpu: false, y: wy, area: [X - reach, Y - reach, X + reach, Y + reach * .3], draw: () => {
       const palette = global.__SEASONS_V1__?.paletteFor(kind, wx, wy, seasonState()) || 'base';
-      const image = global.__SEASONAL_PROPS_V1__?.source(prop.image, palette) || prop.image;
+      const image = global.__BARE_TREES_V1__?.image(kind, palette) || global.__SEASONAL_PROPS_V1__?.source(prop.image, palette) || prop.image;
       ctx.save(); ctx.globalAlpha *= Math.max(0, alpha); ctx.translate(X, Y); ctx.rotate(angle);
       ctx.drawImage(image, -prop.pivot.x * k, -prop.pivot.y * k, prop.w * k, prop.h * k);
       ctx.restore(); view.stats.props++; view.stats.fallingTrees++; } };
@@ -1272,6 +1272,10 @@
     if (coat && !view.atlases[p + 'c' + coat]) want(p + 'c' + coat, ['cavalry', 'cavfight']);
     return mountedKey(u, p) || (view.atlases[p + 'c' + coat] ? p + 'c' + coat : p + 'c');
   }
+  // The horse of rider `id` in the plain sheets, which paint every one of them chestnut: 0 as painted,
+  // else 10 for a bay, 20 a black, 30 a grey, 40 a sorrel (iso-gl-scene-v1). His own for life, and after it.
+  const PLAIN_HORSE = /^(fr|br)c$/;
+  const coatOf = (id, key) => { if (!PLAIN_HORSE.test(key)) return 0; const h = hash(id, 23); return h < .34 ? 0 : h < .64 ? 10 : h < .76 ? 20 : h < .84 ? 30 : 40; };
   // Animation for one live unit: [atlas key, animation, frame].
   function frameFor(u, m, now) {
     const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br'; let d = DIRS[m.dir];
@@ -1597,7 +1601,7 @@
       if (!atlas || X < -80 || X > innerWidth + 80 || Y < -40 || Y > innerHeight + 90) continue;
       if (typeof isVisibleToFrance === 'function' && !isVisibleToFrance({ side: 'wild', x: h.x, y: h.y })) continue;
       const [anim, f] = R.frame(h, elapsed);
-      list.push({ gpu: true, y: h.y, draw: () => drawSprite(atlas, anim + '_' + DIRS[dirOf(h.facing)], f, X, Y, k) }); n++;
+      list.push({ gpu: true, y: h.y, draw: () => { glFrame.wear = coatOf(h.id, /2$/.test(h.sheet) ? '' : 'frc'); drawSprite(atlas, anim + '_' + DIRS[dirOf(h.facing)], f, X, Y, k); glFrame.wear = 0; } }); n++;
     }
     st().looseHorses = n;
   }
@@ -1826,7 +1830,10 @@
   }
   function resourceDrawable(r) {
     if(r.deposit&&!r.dead&&global.__MINING_ART_V1__){
-      const rich=r.amount>0,rocks=view.props[rich?'deposit_fr':'deposit_br'],image=global.__MINING_ART_V1__.sprite(rich?'deposit':'empty','neutral',rocks),q=image.width/256,k=r.radius*2*z()/256;
+      const rich=r.amount>0,rocks=view.props[rich?'deposit_fr':'deposit_br'];
+      // The rendered rocks themselves, so that snow lies on them as on the stone and the gold.
+      if(rocks){const k=r.radius*2*z()/256*250/rocks.w,x=sx(r.x),y=gy(r.x,r.y)+r.radius*z()/64;return{gpu:true,y:r.y-.01,box:box(x,y,rocks.pivot.x,rocks.pivot.y,rocks.w,rocks.h,k),draw:()=>{drawScenery(rocks.image,x-rocks.pivot.x*k,y-rocks.pivot.y*k,rocks.w*k,rocks.h*k);view.stats.props++;}};}
+      const image=global.__MINING_ART_V1__.sprite(rich?'deposit':'empty','neutral',rocks),q=image.width/256,k=r.radius*2*z()/256;
       const h=buildings.some(b=>!b.dead&&b.type==='mine'&&Math.hypot(b.x-r.x,b.y-r.y)<2)?188:224;
       return {gpu:true,y:r.y-.01,box:box(sx(r.x),gy(r.x,r.y),128,144,256,h,k),draw:()=>{drawScenery(image,0,0,256*q,h*q,sx(r.x)-128*k,gy(r.x,r.y)-144*k,256*k,h*k);view.stats.props++;}};
     }
@@ -3172,6 +3179,7 @@
         // His own build and the wear of his coat; none on the canvas path: there only his build shows.
         const own = C?.traits(u);
         if (own) { shape.scaleX = own.scaleX * (pose?.scaleX || 1); shape.scaleY = own.scaleY * (pose?.scaleY || 1); glFrame.wear = own.wear; }
+        glFrame.wear += coatOf(u.id, key);
         const drawn = drawSprite(view.atlases[key], anim, f, X + dx, Y + dy, k, own ? shape : pose); glFrame.wear = 0;
         if (drawn) st.sprites++;
         if (bearers.has(u.id)) C.flag(drawImage, u, X + dx, Y + dy, PPM * z() * LIFT, t);
@@ -3195,7 +3203,7 @@
       const age = t - c.t0, fly = c.far && age < .6 ? 1 - age / .6 : 0, back = c.far * fly * fly;
       const X = sx(c.x - Math.cos(c.dir) * back), Y = gy(c.x, c.y - Math.sin(c.dir) * back) - Math.sin(fly * Math.PI) * c.up * LIFT * PPM * z();
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
-      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { if (!fly) bloodPool(X, Y, age, hash(c.x, c.y)); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); } });
+      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { if (!fly) bloodPool(X, Y, age, hash(c.x, c.y)); glFrame.wear = coatOf(c.id, c.key); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); glFrame.wear = 0; } });
     }
     st.corpses = view.corpses.length;
     medicsDrawables(list, t, k); supplyDrawables(list, t, k);
