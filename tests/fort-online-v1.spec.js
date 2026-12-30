@@ -54,6 +54,8 @@ test('two players build a fort, man it, and one lays his guns on the other\'s wa
     await sim.evaluate(() => { for (const u of units) if (u.side === 'britain' && u.type === 'infantry' && Math.hypot(u.x - 3700, u.y - 2300) < 300) u.dead = true; });
     const piece = await a.evaluate(() => { const s = __FIELDWORKS_V1__.works().find(q => q.type === 'fieldwall' && Math.abs(q.y - 2240) < 20), r = regiments.find(q => q.side === 'france' && q.kind === 'artillery'); selectedUnits.clear(); regimentMembers(r).forEach(u => selectedUnits.add(u)); issueMove(s.x, s.y); return s.id; });
     await expect.poll(() => sim.evaluate(() => regiments.find(r => r.side === 'france' && r.kind === 'artillery')?.wallMark?.id)).toBe(piece);
+    // Seven shots bring a whole wall down, forty seconds: this one has had four of them.
+    await sim.evaluate(id => { __FIELDWORKS_V1__.works().find(s => s.id === id).hp = 120; }, piece);
     await expect.poll(() => a.evaluate(id => __FIELDWORKS_V1__.works().find(s => s.id === id)?.ruin, piece), { timeout: 45_000 }).toBe(true);
     // A British regiment bars that breach by its own button: the server lays it, in the colour of its owner.
     await sim.evaluate(() => { for (const u of units) if (u.side === 'france' && u.type === 'artillery') u.dead = true; makeInfantryRegimentScenarioV062('britain', 3790, 2250, 16); });

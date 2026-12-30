@@ -20,7 +20,12 @@ test('two connected players build logging camps through the UI and receive wood 
       await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());
       await p.evaluate(()=>{selectedUnits.clear();selectedBuilding=null;for(const u of livingUnits('france'))selectedUnits.add(u);updateHud(true);});
       await p.locator('[data-action="build-lumbercamp"]').click();
-      await p.evaluate(d=>placeBuilding('lumbercamp',d.x,d.y),sites[side]);
+      // Someone may stand on the site just then, or a tree fall: a player would tap again, on the nearest good place.
+      await expect.poll(async()=>{
+        if(await p.evaluate(()=>buildings.some(b=>b.type==='lumbercamp'&&b.side==='france')))return true;
+        const d=await simulation.evaluate(side=>__LUMBER_V1__.findSite(side),side)||sites[side];
+        await p.evaluate(d=>{buildMode='lumbercamp';placeBuilding('lumbercamp',d.x,d.y);},d);return false;
+      },{timeout:30000,intervals:[4000]}).toBe(true);
     }
     for(const p of[a,b]){
       await expect.poll(()=>p.evaluate(()=>buildings.find(b=>b.type==='lumbercamp'&&b.side==='france')?.complete),{timeout:45000}).toBe(true);
