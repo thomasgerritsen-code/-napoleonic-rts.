@@ -25,7 +25,9 @@ async function open(browser, size = { width: 844, height: 390 }) {
     await page.waitForTimeout(90); await send('touchEnd', []);
   };
   const cam = () => page.evaluate(() => ({ x: camera.x, y: camera.y, zoom: camera.zoom }));
-  return { context, page, errors, send, drag, cam, tap: async p => { await send('touchStart', [p]); await send('touchEnd', []); } };
+  return { context, page, errors, send, drag, cam, twice: p => {     // a tenth of a second apart by the finger's own clock, however busy the page is
+    const now = Date.now() / 1000; return Promise.all([['touchStart', 0], ['touchEnd', .04], ['touchStart', .12], ['touchEnd', .16]].map(([type, dt]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [p] : [], timestamp: now + dt })));
+  }, tap: async p => { await send('touchStart', [p]); await send('touchEnd', []); } };
 }
 
 test('one finger moves the map and gives no order, two fingers zoom', async ({ browser }) => {
@@ -57,7 +59,7 @@ test('tap a regiment, draw it to a place, two taps take them all, a long press d
   // Let go where it began: nothing is ordered.
   const goal = await t.page.evaluate(() => goal(R[0])); await t.send('touchStart', [p]); for (const d of [20, 40, 20, 5]) await t.send('touchMove', [{ x: p.x + d, y: p.y }]); await t.send('touchEnd', []);
   expect(await t.page.evaluate(() => goal(R[0]))).toEqual(goal);
-  await t.page.waitForTimeout(400); await t.tap(p); await t.page.waitForTimeout(60); await t.tap(p); expect(await chosen()).toEqual([0, 1]);
+  await t.page.waitForTimeout(400); await t.twice(p); expect(await chosen()).toEqual([0, 1]);
   // Let go of them all with the cross, then draw a box round one.
   await t.page.locator('#phoneClose').tap(); expect(await chosen()).toEqual([]);
   const q = await t.page.evaluate(() => { const s = regimentMembers(R[1]).map(u => worldToScreen(u.x, u.y)); return { a: { x: Math.min(...s.map(v => v.x)) - 30, y: Math.min(...s.map(v => v.y)) - 14 }, b: { x: Math.max(...s.map(v => v.x)) + 30, y: Math.max(...s.map(v => v.y)) + 20 } }; });
