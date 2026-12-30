@@ -115,7 +115,8 @@ for(const gpu of['off','on'])test(`mobile mine controls and cached artwork work 
     // Mine and rocky reserve are drawn through both render paths and use a
     // bounded texture cache, without network art or per-worker canvases.
     await page.evaluate(d=>{camera.x=d.x;camera.y=d.y;camera.zoom=2.8;},target);
-    await page.waitForFunction(()=>__MINING_ART_V1__.stats().textures>=1);
+    // (The rocks come straight from the shared props sheet; the drawn textures only stand in until it is there.)
+    await page.waitForFunction(()=>__ISO_VIEW_V1__.stats().assets.background===0&&__ISO_VIEW_V1__.stats().props>0);
     await page.screenshot({path:test.info().outputPath(`mining-mobile-${gpu}.png`)});
     const s=await page.evaluate(()=>({art:__MINING_ART_V1__.stats(),frame:__ISO_VIEW_V1__.frameOf([...selectedUnits][0].id),renderer:__ISO_VIEW_V1__.stats().gpu}));
     expect(s.art.textures).toBeLessThanOrEqual(4);expect(s.art.bytes).toBeLessThan(2e6);expect(s.frame[1]).toMatch(/mine|march/);expect(errors).toEqual([]);console.log('MINING_MOBILE',gpu,JSON.stringify(s));

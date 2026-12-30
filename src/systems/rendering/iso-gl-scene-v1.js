@@ -69,11 +69,17 @@
     // 'wear' (-1..1, 0 as painted): darker below nought, above it lighter, dusty and less bright of colour.
     // With MAN (10) added it is a man or beast out of an atlas: his shadow a see-through blue, his dark side with
     // colour in it, and light along his upper left edge, so that in a close rank one man stands clear of the next.
+    // Each ten more is another coat for a chestnut horse: bay, black, grey, sorrel. Horsehair is told by its brown
+    // (cuffs are redder, leather greyer, a face paler), so rider and saddle keep their colours.
     sprite = programOf(VS('vec3').replace('uniform vec2', 'in float wear; out float vWear; uniform vec2').replace('vOpacity=opacity;', 'vOpacity=opacity;vWear=wear;'), `#version 300 es
       precision mediump float; in vec3 vUv; in float vOpacity; in float vWear; uniform highp sampler2DArray image; out vec4 color;
       void main(){vec4 c=texture(image,vUv);
         float w=vWear;
-        if(w>5.0){w-=10.0;float a=c.a;if(a>.01){vec3 u=c.rgb/a;float l=max(dot(u,vec3(.3,.59,.11)),.012);
+        if(w>5.0){float n=floor((w+5.0)*.1);w-=n*10.0;float a=c.a;if(a>.01){vec3 u=c.rgb/a;
+          if(n>1.5){float q=(u.g-u.b)/max(u.r-u.b,.02),t=(u.r-u.b)/max(u.r,.02),v=dot(u,vec3(.3,.59,.11));
+            float m=smoothstep(.14,.22,q)*smoothstep(.76,.66,q)*smoothstep(.24,.36,t)*smoothstep(.07,.14,u.r)*(1.0-smoothstep(.48,.58,u.r)*smoothstep(.48,.40,t));
+            u=mix(u,n<2.5?u*vec3(.66,.60,.55):n<3.5?v*vec3(.34,.32,.35)+.012:n<4.5?pow(min(v*1.25,1.0),.62)*vec3(.9,.89,.88):min(u*vec3(1.12,1.22,1.18)+vec3(.03,.03,.01),vec3(1.0)),m);}
+          float l=max(dot(u,vec3(.3,.59,.11)),.012);
           float s=smoothstep(.93,.76,a)*smoothstep(.18,.08,l),rim=max(0.0,a-textureOffset(image,vUv,ivec2(-2,-2)).a)*(1.0-s);
           u=min(u*min(pow(l,-.15),1.6)+rim*vec3(.2,.18,.12),vec3(1.0));
           a*=1.0-s*.36;c=vec4(mix(u,vec3(.12,.15,.26),s)*a,a);}}

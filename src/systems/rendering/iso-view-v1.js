@@ -1272,6 +1272,10 @@
     if (coat && !view.atlases[p + 'c' + coat]) want(p + 'c' + coat, ['cavalry', 'cavfight']);
     return mountedKey(u, p) || (view.atlases[p + 'c' + coat] ? p + 'c' + coat : p + 'c');
   }
+  // The horse of rider `id` in the plain sheets, which paint every one of them chestnut: 0 as painted,
+  // else 10 for a bay, 20 a black, 30 a grey, 40 a sorrel (iso-gl-scene-v1). His own for life, and after it.
+  const PLAIN_HORSE = /^(fr|br)c$/;
+  const coatOf = (id, key) => { if (!PLAIN_HORSE.test(key)) return 0; const h = hash(id, 23); return h < .34 ? 0 : h < .64 ? 10 : h < .76 ? 20 : h < .84 ? 30 : 40; };
   // Animation for one live unit: [atlas key, animation, frame].
   function frameFor(u, m, now) {
     const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br'; let d = DIRS[m.dir];
@@ -1597,7 +1601,7 @@
       if (!atlas || X < -80 || X > innerWidth + 80 || Y < -40 || Y > innerHeight + 90) continue;
       if (typeof isVisibleToFrance === 'function' && !isVisibleToFrance({ side: 'wild', x: h.x, y: h.y })) continue;
       const [anim, f] = R.frame(h, elapsed);
-      list.push({ gpu: true, y: h.y, draw: () => drawSprite(atlas, anim + '_' + DIRS[dirOf(h.facing)], f, X, Y, k) }); n++;
+      list.push({ gpu: true, y: h.y, draw: () => { glFrame.wear = coatOf(h.id, /2$/.test(h.sheet) ? '' : 'frc'); drawSprite(atlas, anim + '_' + DIRS[dirOf(h.facing)], f, X, Y, k); glFrame.wear = 0; } }); n++;
     }
     st().looseHorses = n;
   }
@@ -3175,6 +3179,7 @@
         // His own build and the wear of his coat; none on the canvas path: there only his build shows.
         const own = C?.traits(u);
         if (own) { shape.scaleX = own.scaleX * (pose?.scaleX || 1); shape.scaleY = own.scaleY * (pose?.scaleY || 1); glFrame.wear = own.wear; }
+        glFrame.wear += coatOf(u.id, key);
         const drawn = drawSprite(view.atlases[key], anim, f, X + dx, Y + dy, k, own ? shape : pose); glFrame.wear = 0;
         if (drawn) st.sprites++;
         if (bearers.has(u.id)) C.flag(drawImage, u, X + dx, Y + dy, PPM * z() * LIFT, t);
@@ -3198,7 +3203,7 @@
       const age = t - c.t0, fly = c.far && age < .6 ? 1 - age / .6 : 0, back = c.far * fly * fly;
       const X = sx(c.x - Math.cos(c.dir) * back), Y = gy(c.x, c.y - Math.sin(c.dir) * back) - Math.sin(fly * Math.PI) * c.up * LIFT * PPM * z();
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
-      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { if (!fly) bloodPool(X, Y, age, hash(c.x, c.y)); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); } });
+      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { if (!fly) bloodPool(X, Y, age, hash(c.x, c.y)); glFrame.wear = coatOf(c.id, c.key); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); glFrame.wear = 0; } });
     }
     st.corpses = view.corpses.length;
     medicsDrawables(list, t, k); supplyDrawables(list, t, k);
