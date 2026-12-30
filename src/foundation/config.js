@@ -186,8 +186,9 @@
     steady: OPEN_MAP ? Object.freeze({ rank:26, arc:0.75, follow:0.3, patience:1.6, pinned:6, reach:240, forget:5, panic:2 }) : null,
     // An idle regiment helps a neighbour in a fight (come-to-aid-v1): s between two looks, s it must have stood idle, px it sees a
     // neighbour, px from the enemy it takes its place, px between two regiments, px it goes at most from where it was put,
-    // rad an enemy stands aside of the front before it turns.
-    aid: OPEN_MAP ? Object.freeze({ every:1, wait:3, see:420, range:135, apart:105, leash:460, aside:0.8 }) : null,
+    // rad an enemy stands aside of the front before it turns, px at which two standing lines are in a fight; for horse: px at which enemy riders beset a neighbour, and the
+    // most (cos) it may come from before a line's front.
+    aid: OPEN_MAP ? Object.freeze({ every:1, wait:2, see:600, range:135, apart:105, leash:650, aside:0.8, beset:170, flank:0.4, near:260 }) : null,
     convoy: OPEN_MAP ? Object.freeze({ onDeck:-10, gap:42, most:3 }) : null,
     storehouse: OPEN_MAP ? Object.freeze({ w:112, h:74, hp:700, from:200, cost:Object.freeze({ wood:140 }) }) : null,
     // Food from hunt, river and cattle (larder-v1). A man brings `load` in `seconds` of work, at `winter` of the pace while snow lies.
