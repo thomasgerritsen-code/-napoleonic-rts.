@@ -18,6 +18,7 @@
     }).catch(error => console.warn('iso: schepen', error));
     return null;
   }
+  let mirrors = 0;
   const headOf = a => ((Math.round(a / (Math.PI / 8)) % 16) + 16) % 16;
   const F = () => root.__SHIPS_V1__, side = s => (s.nativeSide || s.side) === 'france' ? 'fr' : 'br';
   // The picture that suits her heading as it looks on the ground, which the view squeezes: headings are worked out in the plane.
@@ -68,6 +69,16 @@
     }
     g.globalAlpha = 1;
   }
+  // Herself in the water below her: torn to strips by the swell, and by her own way through it.
+  function mirrored(g, V, s, t) {
+    const M = root.__WATER_MIRROR_V1__; if (!M || s.dead || V.zoom < .4) return 0;
+    const sail = s.pace > 9 || s.way.length > 0, a = `${s.type}_${side(s)}_`, m = sheet(a + (sail ? 'sail' : 'furled')) || sheet(a + (sail ? 'furled' : 'sail')); if (!m) return 0;
+    const [X, Y] = V.at(s.x, s.y, 0), k = V.scale(PPM);
+    // As far as the water goes: off a beach the masts do not lie on the sand.
+    const long = m.y * .8 * k * .55 / (V.zoom * SQ); let clear = 0; while (clear < long && S.inland(s.x, s.y + clear + 24) < -8) clear += 24;
+    const reach = .8 * Math.min(1, clear / long); if (reach < .06) return 0;
+    return M.reflect(g, m.frames[headOf(s.facing)], m.w, m.y, X - m.x * k, Y + (m.h - m.y) * k * .3, k, M.still(t), { alpha: .34 - .14 * Math.min(1, s.pace / 70), squash: .55, reach, seed: s.x });
+  }
   function wake(g, V, s, t) {
     const pace = Math.min(1, s.pace / 70), c = Math.cos(s.facing), n = Math.sin(s.facing), half = F().kinds[s.type].half * .82, z = V.zoom, p = (a, b) => V.at(s.x + c * a - n * b, s.y + n * a + c * b, 0);
     // A darker water round the hull, then the foam: a moustache at the bow, and the track astern.
@@ -84,14 +95,14 @@
     g.globalAlpha = 1;
   }
   function water(g, V, t, W, H, view) {
-    const calm = root.NRTS?.reduceMotion; surf(g, V, calm ? 3 : t, W, H); swell(g, V, calm ? 3 : t, W, H, view);
+    mirrors = 0; const calm = root.NRTS?.reduceMotion; surf(g, V, calm ? 3 : t, W, H); swell(g, V, calm ? 3 : t, W, H, view);
     const f = F(); if (!f) return;
     for (const s of f.ships()) {
       if (!shown(s) || !near(V, s.x, s.y, W, H, 420 * V.zoom)) continue;
       if (s.dead) {       // rings and bubbles where she went down
         const age = elapsed - s.sunkAt; g.strokeStyle = '#e8f2f0'; for (let i = 0; i < 4; i++) { const u = (age * .3 + i / 4) % 1, [X, Y] = V.at(s.x, s.y, 0); g.globalAlpha = .5 * (1 - u) * Math.min(1, (9 - age) / 3); g.lineWidth = 2 * V.zoom; g.beginPath(); g.ellipse(X, Y, (30 + u * 130) * V.zoom, (30 + u * 130) * V.zoom * SQ, 0, 0, 7); g.stroke(); } g.globalAlpha = 1; continue;
       }
-      wake(g, V, s, t);
+      mirrors += mirrored(g, V, s, t); wake(g, V, s, t);
       const picked = f.chosen() === s, [X, Y] = V.at(s.x, s.y, 0), r = f.kinds[s.type].half * V.zoom;
       if (picked) {
         g.strokeStyle = 'rgba(245,226,160,.9)'; g.lineWidth = Math.max(1.5, 2.4 * V.zoom); g.beginPath(); g.ellipse(X, Y, r * 1.12, r * 1.12 * SQ, 0, 0, 7); g.stroke();
@@ -123,5 +134,5 @@
     }
     return out;
   }
-  root.__SHIP_ART_V1__ = Object.freeze({ version: '1.0', load, water, parts, ready: () => [...sheets].filter(([, s]) => s.frames).map(([n]) => n) });
+  root.__SHIP_ART_V1__ = Object.freeze({ version: '1.0', load, water, parts, mirrored: () => mirrors, ready: () => [...sheets].filter(([, s]) => s.frames).map(([n]) => n) });
 })(window);

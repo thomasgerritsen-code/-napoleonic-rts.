@@ -3050,6 +3050,7 @@
     if (ditchRuns.length) global.__FIELDWORKS_ART_V1__?.ditches(ctx, ditchRuns, ditch.config, artView(), innerWidth, innerHeight);
     drawCraters(); drawKit();
     if (!view.overview) global.__LIVING_GROUND_V1__?.sky(alive, global.NRTS?.reduceMotion ? 3 : t);
+    st.mirrors = view.overview ? 0 : global.__WATER_MIRROR_V1__?.bridges(ctx, alive, crossings().flatMap(b => { const prop = view.props[bridgeKind(b)]; return prop ? [{ prop, y: b.y, X: sx(b.x), Y: gy(b.x, b.y), k: spriteK() * b.length / (BRIDGE_DECKS[bridgeKind(b)][0] * PPM) }] : []; }), t) || 0;
     drawRiverGlints(t);
     const sea = global.__SHIP_ART_V1__;
     if (!view.overview && z() >= .4) global.__LAKE_ART_V1__?.water(ctx, artView(), t, innerWidth, innerHeight);
