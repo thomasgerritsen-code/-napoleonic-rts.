@@ -3032,7 +3032,10 @@
     ensureAttackHook();
     drawBakedGround();
     view.stats.trenches = 0;
+    const alive = livingView(), ground = global.__LIVING_GROUND_V1__;
+    st.trodden = ground?.trodden(alive, weather()?.wetness || 0, elapsed) || 0;
     if (!LIGHT) drawWetGround(t);
+    st.tufts = ground && view.ground && !view.overview ? ground.grass(alive, global.NRTS?.reduceMotion ? 3 : t, global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .8, strength: 1 }) : 0;
     drawTrenchBeds(t);
     // Cornfields in use (field-art-v1): the earth now, the corn among the men below.
     const choosing = typeof buildMode !== 'undefined' && buildMode === 'farm', fields = global.__FIELD_ART_V1__ && global.__FIELD_SITES_V1__ ? buildings.filter(b => b.type === 'farm' && !b.dead && (b.side !== 'britain' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b))) : [];
@@ -3046,6 +3049,7 @@
     const ditch = global.__FORT_DITCH_V1__, ditchRuns = ditch?.stats().pieces ? ditch.runs().filter(r => !r.pieces[0].fortress) : [];
     if (ditchRuns.length) global.__FIELDWORKS_ART_V1__?.ditches(ctx, ditchRuns, ditch.config, artView(), innerWidth, innerHeight);
     drawCraters(); drawKit();
+    if (!view.overview) global.__LIVING_GROUND_V1__?.sky(alive, global.NRTS?.reduceMotion ? 3 : t);
     drawRiverGlints(t);
     const sea = global.__SHIP_ART_V1__;
     if (!view.overview && z() >= .4) global.__LAKE_ART_V1__?.water(ctx, artView(), t, innerWidth, innerHeight);
@@ -3091,6 +3095,7 @@
       m.digging = sunk && (sunk.progress < 1 || sunk.upgrade) && musketeer && orders?.diggingAt?.(u.x, u.y) ? sunk : null;
       if (m.digging) st.digging++;
       if (!LIGHT) wetTracks.sample(u, m, trackWetness, elapsed, !deck && !sunk);
+      if (!deck && !sunk && m.moving) ground?.tread(u, heightPx);
       // The front rank of a finished trench steps up to the parapet and leans on it.
       let wx = u.x, wy = u.y;
       if (C) { C.drift(u, m, t, dt, !!deck || !!sunk || m.stand > 1 || crewIds.has(u.id)); wx += m.ox; wy += m.oy; }
@@ -3441,6 +3446,7 @@
       // Soaked earth and grass: darker, a little cooler.
       g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgba(150,158,170,${0.55 * surfaceWet})`; g.fillRect(0, 0, (frameWidth || innerWidth), (frameHeight || innerHeight));
       g.globalCompositeOperation = 'source-over';
+      global.__LIVING_GROUND_V1__?.ruts(g, livingView(g), view.mapData?.roads, surfaceWet);
       // Puddles in low spots (a fixed scatter over the map), reflecting the sky.
       if (surfaceWet > 0.35) {
         const cell = 150, x0 = flatScreenToWorld(-60, -60), x1 = flatScreenToWorld((frameWidth || innerWidth) + 60, (frameHeight || innerHeight) + 60);
@@ -3454,6 +3460,12 @@
         }
       }
     }
+  }
+  // What living-ground-v1 needs of the camera and the map, for the frame or the larger ground picture.
+  function livingView(g = ctx) {
+    const G = view.ground, season = seasonState();
+    return { ctx: g, sx, sy, zoom: z(), W: frameWidth || innerWidth, H: frameHeight || innerHeight, back: flatScreenToWorld, height: heightPx, mobile: MOBILE_RENDER || LIGHT, maxLift: (view.relief?.maxM || 0) * PPM * LIFT,
+      k: G?.k, pad: G?.pad, cover: G?.covers?.[0], snow: season?.snow || 0, autumn: seasonState()?.name === 'autumn' };
   }
   function drawWetGround(now) {
     const w = weather(); if (!w) return;
