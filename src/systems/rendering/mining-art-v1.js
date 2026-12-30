@@ -15,7 +15,7 @@
     const key=kind+':'+(kind==='mine'?side:rocks?'rocks':'neutral');if(cache.has(key))return cache.get(key);
     const c=document.createElement('canvas'),fine=rocks?2:1;c.width=256*fine;c.height=224*fine;
     const g=c.getContext('2d');g.scale(fine,fine);
-    if(rocks){const k=250/rocks.w;g.imageSmoothingQuality='high';g.drawImage(rocks.image,128-rocks.pivot.x*k,146-rocks.pivot.y*k,rocks.w*k,rocks.h*k);return label(g,c,key,kind);}
+    if(rocks){const k=250/rocks.w;g.imageSmoothingQuality='high';g.drawImage(rocks.image,128-rocks.pivot.x*k,146-rocks.pivot.y*k,rocks.w*k,rocks.h*k);cache.set(key,c);return c;}   // its name is written by pits-v1, as large as the others'
     const mine=kind==='mine',empty=kind==='empty';
     const polygon=(points,fill,stroke)=>{g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.stroke();}};
     const line=(points,color,width)=>{g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=color;g.lineWidth=width;g.stroke();};
