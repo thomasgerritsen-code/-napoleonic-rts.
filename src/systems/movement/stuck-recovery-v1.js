@@ -125,7 +125,9 @@
   function formationIsSettling(reg){const phase=movementPhase(reg);return phase==='forming-column'||phase==='deploying';}
   function trafficYieldOwnsRecovery(reg){const bias=reg?.formationTrafficV132;return!!(bias&&bias.reason==='bridge-yield'&&bias.until>elapsed);}
   function nearFinalTarget(reg,center){const target=reg?.finalTarget||((Number.isFinite(reg?.targetX)&&Number.isFinite(reg?.targetY))?{x:reg.targetX,y:reg.targetY}:null);if(!target||!center)return false;return Math.hypot(center.x-target.x,center.y-target.y)<52;}
-  function activeGroupMove(reg){return!!reg&&!reg.destroyed&&Array.isArray(reg.path)&&reg.path.length>0&&!formationIsSettling(reg)&&!global.__CAVALRY_CONTACT_V1__?.engaged(reg);}
+  function activeGroupMove(reg){return!!reg&&!reg.destroyed&&Array.isArray(reg.path)&&reg.path.length>0&&!formationIsSettling(reg)&&!global.__CAVALRY_CONTACT_V1__?.engaged(reg)&&!firing(reg);}
+  // Standing to fire is not being stuck: sent off anew every few seconds, a line turned round in the middle of the fight.
+  function firing(reg){return!!global.NRTS_CONFIG?.steady&&reg.engagementV069?.mode==='fire';}
   function replanGroup(reg,now){
     if(crossingOwnsRecovery(reg)){stats.crossingReplansSuppressed++;return false;}
     if(formationIsSettling(reg)){stats.formationReplansSuppressed++;return false;}

@@ -1,0 +1,68 @@
+'use strict';
+const { test, expect } = require('@playwright/test');
+
+async function open(page) {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => { window.__NRTS_HUMAN_BRITAIN__ = true; let q = 23; Math.random = () => { q = q * 16807 % 2147483647; return (q - 1) / 2147483646; }; });
+  await page.goto('/play.html?view=iso&gpu=off&licht=1&test=linie');
+  await page.waitForFunction(() => window.__STEADY_LINE_V1__ && window.__COME_TO_AID_V1__ && window.__TERRITORIES__?.state()?.points?.length === 3, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    for (const n of ['aiMilitaryOrder', 'aiCommanderMilitaryOrderV1', 'aiOrderReg']) if (typeof window[n] === 'function') window[n] = () => false;
+    for (const u of units) u.dead = true; units.length = regiments.length = 0; TERRAIN_WOODS.length = 0;
+    window.make = (side, x, y, facing, n = 24) => {
+      const men = Array.from({ length: n }, () => createUnit(side, 'infantry', x, y)); men.push(createUnit(side, 'officer', x, y), createUnit(side, 'drummer', x, y));
+      const reg = createRegiment(side, men); reg.facing = facing; arrangeRegiment(reg, x, y, 'line'); regimentMembers(reg).forEach(u => { u.x = u.targetX; u.y = u.targetY; }); return reg;
+    };
+    window.run = s => { for (let i = 0; i < s * 20; i++) update(.05); };
+  });
+  return errors;
+}
+
+test('the men of a full regiment stay in the ranks, and without officer and drummer it still steps back in order', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const reg = make('france', 3700, 2300, 0), men = regimentMembers(reg), loose = createUnit('france', 'infantry', 3700, 2900);
+    men[3].morale = 5; loose.morale = 5; make('britain', 3700, 2480, 0); run(.1); const kept = !men[3].routing, ran = loose.routing;
+    for (const u of men) if (u.type !== 'infantry') u.dead = true; for (const u of men) u.morale = 45;
+    let phase = null; for (let i = 0; i < 60 && !phase; i++) { run(.1); if (['broken', 'withdrawing'].includes(reg.cohesionPhase)) phase = reg.cohesionPhase; }
+    return { kept, ran, phase, gone: reg.destroyed };
+  });
+  expect(r.kept).toBe(true); expect(r.ran).toBe(true); expect(r.gone).toBe(false); expect(r.phase).not.toBeNull(); expect(errors).toEqual([]);
+});
+
+test('a line in a fire fight keeps its front between two enemies', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const reg = make('france', 3600, 2300, 0); make('britain', 3860, 2210, Math.PI); make('britain', 3860, 2400, Math.PI); orderGroupPathV06(reg, 3720, 2300, 'line', 0);
+    let turned = 0, last = null; for (let i = 0; i < 500; i++) { update(.05); if (reg.destroyed) break; if (i > 160) { if (last !== null) turned += Math.abs(Math.atan2(Math.sin(reg.facing - last), Math.cos(reg.facing - last))); last = reg.facing; } }
+    return { turned, wheels: __STEADY_LINE_V1__.stats().wheels };
+  });
+  expect(r.turned).toBeLessThan(1.6); expect(r.wheels).toBeLessThan(2);
+});
+
+test('an idle regiment helps its neighbour; one that defends or was told to halt stays', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => [null, 'defend', 'halt'].map((how, k) => {
+    for (const u of units) u.dead = true; units.length = regiments.length = 0;
+    const friend = make('france', 3700, 2200, 0), idle = make('france', 3560, 2520, 0); make('britain', 3860, 2200, Math.PI); orderGroupPathV06(friend, 3720, 2200, 'line', 0);
+    if (how === 'defend') idle.defend = true; if (how === 'halt') { selectedUnits.clear(); regimentMembers(idle).forEach(u => selectedUnits.add(u)); haltSelectedRegiments(); }
+    const a = centroid(regimentMembers(idle)); run(14); const b = centroid(regimentMembers(idle)); return Math.round(Math.hypot(a.x - b.x, a.y - b.y));
+  }));
+  expect(r[0]).toBeGreaterThan(80); expect(r[1]).toBeLessThan(20); expect(r[2]).toBeLessThan(20);
+});
+
+test('a standing regiment turns to the enemy who fires at its flank', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => { const reg = make('france', 3700, 2300, 0), foe = make('britain', 3700, 2600, -Math.PI / 2); reg.defend = true; orderGroupPathV06(foe, 3700, 2470, 'line', -Math.PI / 2); run(12); const c = centroid(regimentMembers(reg)); return { facing: reg.facing, moved: Math.hypot(c.x - 3700, c.y - 2300) }; });
+  expect(Math.abs(r.facing - Math.PI / 2)).toBeLessThan(.5); expect(r.moved).toBeLessThan(60);
+});
+
+test('the computer pays for its elite like the player', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    window.__NRTS_HUMAN_BRITAIN__ = false; const rnd = Math.random; Math.random = () => .01; const out = [];
+    for (const food of [50, 5000]) { economies.britain.food = food; economies.britain.wood = 5000; const reg = make('britain', 6000, 2300, Math.PI, 18); out.push({ troop: reg.troop, paid: food - economies.britain.food }); }
+    Math.random = rnd; return out;
+  });
+  expect(r[0]).toEqual({ troop: null, paid: 0 }); expect(r[1].troop).toBe('grenadier'); expect(r[1].paid).toBe(18 * 60);
+});

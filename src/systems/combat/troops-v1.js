@@ -75,10 +75,17 @@
     }
     return '';
   }
+  // He pays for them what the player pays on top of an ordinary soldier; too dear means ordinary men.
+  function afford(reg, key, n) {
+    const extra = key && T[key].extra; if (!extra) return key;
+    const price = {}; for (const k of ['food', 'wood', 'iron']) if (extra[k]) price[k] = extra[k] * n;
+    if (!canAfford(reg.side, price)) return '';
+    pay(reg.side, price); return key;
+  }
   function settle(reg, type, kind) {
     if (!reg) return reg;
     const m = regimentMembers(reg).filter(u => u.type === type);
-    if (reg.side === 'britain' && !root.__NRTS_HUMAN_BRITAIN__) { kind = rollBritish(type); for (const u of m) setTroop(u, kind); if (kind) stats.british++; }
+    if (reg.side === 'britain' && !root.__NRTS_HUMAN_BRITAIN__) { kind = afford(reg, rollBritish(type), m.length); for (const u of m) setTroop(u, kind); if (kind) stats.british++; }
     reg.troop = kind || null;
     if (kind && !reg.customName) reg.name = `${reg.side === 'france' ? 'Franse' : 'Britse'} ${nameOf(kind, reg.side)[1]} ${reg.id}`;
     return reg;

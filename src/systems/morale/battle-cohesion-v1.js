@@ -48,14 +48,14 @@
     const heading=foe&&distance(foe,c)>40?Math.atan2(foe.y-c.y,foe.x-c.x):foe?(reg.facing??0):(reg.engagementV069?.heading??reg.facing??0);
     const goal=safeGoal(reg,m,c,heading);if(!goal)return false;
     s.goal=goal;s.originalFormation=reg.formation;s.heading=heading;s.startedAt=elapsed;s.rallyAt=null;s.boundAt=elapsed;s.bounds=0;
-    s.cohesion=Math.min(s.cohesion,34);setPhase(reg,s,'broken');stats.breaks++;stats.withdrawals++;active.add(reg);
+    s.cohesion=Math.min(s.cohesion,34);setPhase(reg,s,'broken');root.__TROOP_TRAITS_V1__?.gaveWay(reg);stats.breaks++;stats.withdrawals++;active.add(reg);
     delete reg.orderlyFallbackV289;delete reg.regroupV290;
     clearContact(reg);// A full regiment steps back in line, facing the enemy; a handful simply gets away.
     order(reg,goal,full(reg)?'line':'column',heading);
     return true;
   }
-  // When the officer of a full regiment has fallen, the drummer beats the rally for the men who are left.
-  const leader=(reg,m)=>m.find(u=>u.id===reg.officerId)||(full(reg)?m.find(u=>u.id===reg.drummerId):undefined);
+  // When the officer of a full regiment has fallen, the drummer beats the rally for the men who are left; without him a sergeant calls them.
+  const leader=(reg,m)=>m.find(u=>u.id===reg.officerId)||(full(reg)?m.find(u=>u.id===reg.drummerId)||(root.NRTS_CONFIG.steady?m[0]:undefined):undefined);
   function recoverable(reg,m){return m.length>Math.max(3,(reg.initialStrength||reg.memberIds.length)/3)&&!!leader(reg,m);}
   function tick(reg){
     if(!reg||reg.destroyed||!['infantry','cavalry'].includes(groupKindV06(reg)))return;
@@ -63,7 +63,7 @@
     s.lastAt=elapsed;s.pressure=Math.max(0,s.pressure-dt*1.8);
     const m=living(reg);if(!m.length)return;
     const c=centroid(m),officer=m.find(u=>u.id===reg.officerId),lead=leader(reg,m);
-    const morale=m.reduce((n,u)=>n+(u.morale||0),0)/m.length+(officer?5:full(reg)?-12:-20)+(groupKindV06(reg)==='infantry'?(m.some(u=>u.id===reg.drummerId)?5:-8):0);
+    const morale=m.reduce((n,u)=>n+(u.morale||0),0)/m.length+(officer?5:-20*(root.__NERVE_V1__?.lead(reg)??1))+(groupKindV06(reg)==='infantry'?(m.some(u=>u.id===reg.drummerId)?5:-8*(root.__NERVE_V1__?.lead(reg)??1)):0);
     const threats=enemies(reg,c,260),near=threats.length>0;
     if(crossing(reg,m))return;
     if(phaseActive(s)){

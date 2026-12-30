@@ -83,16 +83,20 @@
     return 1;
   }
   function noteLoss(u) { const reg = regOf(u); if (reg && cfg.kinds[reg.troop]?.aura) dismay(reg); }
-  function dismay(reg) {
+  function dismay(reg, gone = false) {
     const a = cfg.kinds[reg.troop].aura; if (fallen.has(reg)) return;
     const men = regimentMembers(reg), up = men.filter(u => !u.dead && !u.routing).length;
     hearts.set(reg, Math.max(hearts.get(reg) || 0, men.length, up));
-    if (up > hearts.get(reg) * a.breaks) return;
+    if (!gone && up > hearts.get(reg) * a.breaks) return;
     fallen.add(reg); stats.dismay++;
     const c = centroid(men.length ? men : [{ x: 0, y: 0 }]);
     for (const u of around(reg.side, c.x, c.y, a.reach * 1.6, q => q.type !== 'worker' && q.regimentId !== reg.id)) u.morale = Math.max(0, u.morale - a.dismay);
     if (typeof statusEl !== 'undefined' && statusEl) statusEl.textContent = 'De Garde wijkt! Het nieuws gaat als een lopend vuur door de linies.';
   }
+  // Its men stay in the ranks (steady-line-v1): then it gives way as a whole, stepping back or falling apart.
+  const gaveWay = reg => { if (reg && !reg.destroyed && cfg.kinds[reg.troop]?.aura) dismay(reg, true); };
+  const baseDissolve = dissolveGroupV06;
+  dissolveGroupV06 = function dissolveByTrait(reg, reason, route) { if (route) gaveWay(reg); return baseDissolve(reg, reason, route); };
   const baseRoute = routeUnit;
   routeUnit = function routeUnitByTrait(u) { const was = u.routing, r = baseRoute(u); if (!was && u.routing) noteLoss(u); return r; };
 
@@ -174,7 +178,7 @@
   };
   root.NRTS?.events?.on?.('game:reset', () => { guards = []; guardAt = -9; for (const k of Object.keys(stats)) stats[k] = 0; });
 
-  root.__TROOP_TRAITS_V1__ = Object.freeze({ version: '1.0', kinds: cfg.kinds, traitOf, weight, spent, heartOf,
+  root.__TROOP_TRAITS_V1__ = Object.freeze({ version: '1.0', kinds: cfg.kinds, traitOf, weight, spent, heartOf, gaveWay,
     // How far a rider minds a hedge of bayonets, and how good a hedge this regiment makes.
     squareHold: (rider, reg) => (traitOf(rider).reach || 1) * (cfg.kinds[reg?.troop || 'infantry']?.square || 1),
     stats: () => ({ ...stats }) });
