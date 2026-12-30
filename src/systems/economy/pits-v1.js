@@ -127,7 +127,7 @@
       const wanted = typeof buildMode !== 'undefined' && goodsOf(buildMode); if (over ? !wanted : zoom < .5) return false;
       ctx.save(); ctx.textAlign = 'center'; ctx.font = '700 13px Georgia, serif'; ctx.lineWidth = 3;
       for (const s of sites) {
-        const x = sx(s.x), y = gy(s.x, s.y); if (x < -120 || y < -80 || x > innerWidth + 120 || y > innerHeight + 80 || taken(s) || (over ? s.goods !== wanted : s.goods === wanted)) continue;
+        const x = sx(s.x), y = gy(s.x, s.y); if (x < -120 || y < -80 || x > innerWidth + 120 || y > innerHeight + 80 || taken(s) || !over && typeof isExploredV06 === 'function' && !isExploredV06(s.x, s.y) || (over ? s.goods !== wanted : s.goods === wanted)) continue;
         if (wanted === s.goods) { ctx.strokeStyle = '#f0cf6a'; ctx.beginPath(); ctx.ellipse(x, y, cfg.radius * zoom, cfg.radius * zoom * .55, 0, 0, Math.PI * 2); ctx.stroke(); }
         ctx.strokeStyle = 'rgba(20,16,10,.8)'; ctx.fillStyle = s.goods === 'gold' ? '#ffdf83' : '#f1e9d3'; const t = s.goods === 'gold' ? 'Goudader' : 'Steengrond';
         ctx.strokeText(t, x, y + 34 * zoom + 12); ctx.fillText(t, x, y + 34 * zoom + 12);

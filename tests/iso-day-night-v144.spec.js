@@ -54,7 +54,7 @@ test('mobile night is exactly one readable colour layer; dawn/day return without
   });
   for(const [name,png] of [['dag',r.dayPNG],['avond',r.duskPNG],['nacht',r.nightPNG]])await attach(name,png);
   expect(r.changed).toBe(0);expect(r.max).toBe(0);expect(r.returnedChanges).toBe(0);
-  expect(r.canvasChanged).toBe(0);expect(r.sameColour).toBe(true);expect(r.dayGrade).toBe('');expect(r.returnGrade).toBe('');
+  expect(r.canvasChanged).toBe(0);expect(r.sameColour).toBe(true);expect(r.dayGrade).toMatch(/^linear-gradient\(250deg/);expect(r.returnGrade).toBe(r.dayGrade);   // by day only the low morning sun
   expect(r.day.dayNightDraws).toBe(0);expect(r.dusk.dayNightDraws).toBe(1);expect(r.night.dayNightDraws).toBe(1);expect(r.dawn.dayNightDraws).toBe(1);expect(r.returnDay.dayNightDraws).toBe(0);
   expect(r.brightness).toBeGreaterThan(.6);expect(r.brightness).toBeLessThan(.9);
   expect(r.sameBattle).toBe(true);expect(r.sameWeather).toBe(true);expect(r.sameSight).toBe(true);expect(r.hudAfter).toEqual(r.hudBefore);expect(errors).toEqual([]);

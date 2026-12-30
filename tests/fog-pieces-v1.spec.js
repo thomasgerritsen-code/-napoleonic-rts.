@@ -28,11 +28,11 @@ test('in pieces it becomes the same picture as all at once', async ({ page }) =>
 test('men walking over known ground renew the shade, not the paper; with nothing unknown in view the map stays away', async ({ page }) => {
   const errors = await open(page);
   const r = await page.evaluate(async () => {
-    await frame(); await settle(); await frame(950); await settle();
+    camera.zoom = .32; clampCamera(); await frame(); await settle(); await frame(950); await settle();      // so far off that the staff map lies over it
     man.x += 12; await frame(240); for (let i = 0; i < 4; i++) await frame(); const a = __ISO_VIEW_V1__.stats(); man.x += 12; await frame(240); await frame(); const b = __ISO_VIEW_V1__.stats(), map = document.getElementById('iso-map');
-    const was = map.style.display, cells = [...exploredCells]; for (let x = 0; x < 60; x++) for (let y = 0; y < 60; y++) exploredCells.add(`${x},${y}`);
-    await settle(); const known = map.style.display, free = __ISO_VIEW_V1__.stats().paperFree;
-    exploredCells.clear(); cells.forEach(c => exploredCells.add(c)); await settle();
+    const was = map.style.display, cells = [...exploredCells]; for (let x = -2; x < 90; x++) for (let y = -2; y < 90; y++) exploredCells.add(`${x},${y}`);
+    camera.zoom = 1; clampCamera(); await settle(); const known = map.style.display, free = __ISO_VIEW_V1__.stats().paperFree;
+    exploredCells.clear(); cells.forEach(c => exploredCells.add(c)); camera.zoom = .32; clampCamera(); await settle();
     return { shade: b.cloudBuilds - a.cloudBuilds, paper: b.paperBuilds - a.paperBuilds, was, known, free, back: map.style.display, paint: pixels()[1].some(v => v > 0) };
   });
   expect(r).toEqual({ shade: 1, paper: 0, was: 'block', known: 'none', free: true, back: 'block', paint: true }); expect(errors).toEqual([]);

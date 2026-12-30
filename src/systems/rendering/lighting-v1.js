@@ -66,7 +66,8 @@
     const { W, H } = view, now = view.now;
     if (part !== 'sun') stats.frames++;
     // Low sun: warm from the sun's side, cool on the far side.
-    const low = light.warmth * light.daylight;
+    // By day it still leans: golden in the early morning and the late afternoon, clear at noon.
+    const height = Math.sin(clamp((light.hour - 6) / 12) * Math.PI), low = Math.max(light.warmth, (1 - height) * .95) * light.daylight;
     if (low > .02 && part !== 'night') {
       const morning = light.hour < 12, g = ctx.createLinearGradient(morning ? W : 0, 0, morning ? 0 : W, H * .35);
       g.addColorStop(0, `rgba(255,186,104,${.42 * low})`);
