@@ -80,7 +80,8 @@
       case 'train': return root.queuePlayerUnit(d.unitType);
       case 'train-troop': return root.__TROOPS_V1__?.trainTroop(d.troop, selectedBuilding) ?? false;
       case 'assign-officer': return root.__OFFICER_ASSIGNMENT_V1__?.assign() ?? false;
-      case 'build': return root.placeBuilding(d.buildingType,d.x,d.y);
+      case 'ship': return root.__SHIPS_V1__?.obey(d) ?? false;
+      case 'build': return !!BUILDINGS[d.buildingType] && root.placeBuilding(d.buildingType,d.x,d.y);
       case 'create-regiment': return root[d.kind === 'infantry' ? 'makePlayerRegiment' : d.kind === 'cavalry' ? 'makePlayerCavalryRegimentV06' : 'makePlayerArtilleryBatteryV06']();
       case 'bayonet': return root.bayonetCommand();
       case 'charge': return root.cavalryCharge();

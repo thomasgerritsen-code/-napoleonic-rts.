@@ -60,7 +60,7 @@
     // reaches; src/maps/sea-v1.js lays the water round the islands. The west and the east island are each other's
     // mirror image, and so are the three islets between them, with a post each: nobody walks there.
     eilanden: {
-      id: 'eilanden', name: 'De Eilanden', sea: true, seed: 1805,      // of the fields: as much corn by the one headquarters as by the other
+      id: 'eilanden', name: 'De Eilanden', online: true, sea: true, seed: 1805,      // of the fields: as much corn by the one headquarters as by the other
       river: 'La Manche',
       riverPoints: [[-6000, 0], [-6000, 2500], [-6000, 5000]],
       crossings: [{ id: 'hors-carte', name: 'Hors carte', type: 'bridge', material: 'stone', x: -6000, y: 2500, angle: 0, length: 270, width: 112 }],

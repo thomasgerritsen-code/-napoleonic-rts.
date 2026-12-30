@@ -29,6 +29,8 @@
   }
   const pick = (obj,keys) => Object.fromEntries(keys.filter(k => scalar(obj[k])).map(k => [k,obj[k]]));
 
+  const SHIPS = () => root.__SHIPS_V1__;
+
   if (root.__NRTS_SERVER__) {
     if(!root.NRTS_STATE_DELTA?.createEncoder)throw Error('Missing state delta codec');
     const deaths=new Map(),deadSeen=new WeakSet();
@@ -44,7 +46,7 @@
     function apply(side,command) {
       if(gameOver)return false;
       const swap = side === 'britain';
-      const sideEntities=()=>[...units,...buildings,...regiments,...FORT(),...(root.__REGIMENT_ORDERS_V1__?.trenches()||[])];
+      const sideEntities=()=>[...units,...buildings,...regiments,...FORT(),...(root.__REGIMENT_ORDERS_V1__?.trenches()||[]),...(SHIPS()?.owned()||[])];
       const before = swap ? sideEntities() : [];
       const queueLength = command.buildingId ? buildings.find(b=>b.id===command.buildingId)?.queue.length : 0;
       const buildingCount=buildings.length,groupCount=regiments.length;
@@ -85,6 +87,7 @@
       // only within this snapshot; the next side/tick gets fresh visibility.
       const watchers=[...units.filter(u=>!u.dead&&u.side===side),...buildings.filter(b=>!b.dead&&b.complete&&b.side===side),
         ...FORT().filter(s=>s.type==='forttower'&&s.complete&&!s.ruin&&s.side===side)]
+        .concat((SHIPS()?.ships()||[]).filter(s=>!s.dead&&s.side===side))
         .map(w=>({x:w.x,y:w.y,r2:visionRadius(w)**2}));
       const seen=new Map();
       const canSee=e=>{
@@ -104,7 +107,7 @@
       });
       const buildingViews=buildings.filter(b=>!b.dead&&canSee(b)).map(b=>{
         const own=b.side===side, v=own?copyScalars(b):pick(b,['id','kind','side','type','x','y','w','h','hp','maxHp','complete','construction','dead','towerLevel','burning','scorched']);
-        v.queue=own?b.queue.map(copyScalars):[]; v.production=own?b.production:0;
+        v.queue=own?b.queue.map(copyScalars):[]; v.production=own?b.production:0;if(own&&b.yard?.length)v.yard=b.yard.map(copyScalars);
         return viewSide(v);
       });
       const groups=regiments.filter(r=>!r.destroyed&&r.memberIds.some(id=>ids.has(id))).map(r=>{
@@ -130,7 +133,7 @@
       let winner=battle?.result?.winner||null;
       if(gameOver&&!winner){const alive=s=>buildings.some(b=>!b.dead&&b.side===s&&b.type==='towncenter')||units.some(u=>!u.dead&&u.side===s&&u.type!=='worker');winner=alive('france')?'france':alive('britain')?'britain':'draw';}
       return {elapsed,world:{...WORLD},economy:{...economies[side]},units:unitViews,buildings:buildingViews,groups,
-        resources:resourceViews,projectiles:shots,trenches,works,wounded,teams,carts,villages:root.__VILLAGE_TRADES_V1__?.view(side,canSee)||[],camps:root.__CAMP_V1__?.view(side,canSee)||[],pits:root.__PITS_V1__?.view()||[],animals,grenades,deaths:[...deaths.values()].filter(d=>canSee(d.u)).map(d=>d.u.id),weather:root.__WEATHER_V1__?.state(),territories:root.__TERRITORIES__?.state(),battle,gameOver,winner};
+        resources:resourceViews,projectiles:shots,trenches,works,wounded,teams,carts,villages:root.__VILLAGE_TRADES_V1__?.view(side,canSee)||[],ships:(SHIPS()?.view(side)||[]).filter(canSee).map(viewSide),camps:root.__CAMP_V1__?.view(side,canSee)||[],pits:root.__PITS_V1__?.view()||[],animals,grenades,deaths:[...deaths.values()].filter(d=>canSee(d.u)).map(d=>d.u.id),weather:root.__WEATHER_V1__?.state(),territories:root.__TERRITORIES__?.state(),battle,gameOver,winner};
     }
     const authority=root.NRTS_MATCH_AUTHORITY.create({unit:id=>units.find(u=>u.id===id),building:id=>buildings.find(b=>b.id===id),world:()=>WORLD,
       apply,step:dt=>{for(let i=0;i<3&&!gameOver;i++)update(dt/3);},snapshotFor},{hz:20});
@@ -184,7 +187,7 @@
     const trenches=root.__REGIMENT_ORDERS_V1__?.trenches();if(trenches)trenches.splice(0,trenches.length,...s.trenches);
     const animals=root.__WILDLIFE_V1__?.animals();if(animals)animals.splice(0,animals.length,...s.animals);
     for(const key of ['flying','bursts','scorches']){const list=root.__GRENADES_V1__?.[key]();if(list)list.splice(0,list.length,...s.grenades[key]);}
-    root.__ARMY_SUPPLY_V1__?.receive(s.carts||[]);root.__VILLAGE_TRADES_V1__?.receive(s.villages);root.__CAMP_V1__?.receive(s.camps);root.__PITS_V1__?.receive(s.pits);
+    root.__ARMY_SUPPLY_V1__?.receive(s.carts||[]);root.__VILLAGE_TRADES_V1__?.receive(s.villages);root.__CAMP_V1__?.receive(s.camps);SHIPS()?.receive(s.ships||[]);root.__PITS_V1__?.receive(s.pits);
     const M=root.__MEDICS_V1__;
     if(M){
       for(const w of s.wounded){const old=remoteWoundById.get(w.id)||{};Object.assign(old,w);remoteWoundById.set(w.id,old);}
@@ -217,6 +220,7 @@
       let angle=to.facing-from.facing;angle=Math.atan2(Math.sin(angle),Math.cos(angle));u.facing=from.facing+angle*t;
       u.renderPrevXV071=u.x;u.renderPrevYV071=u.y;u.renderPrevFacingV071=u.facing;
     }
+    SHIPS()?.glide(t);
     elapsed=online.phase==='playing'?Math.max(0,serverElapsed-.1)+Math.min(.1,(now-receivedAt)/1000):serverElapsed;
     if(typeof V071_RENDER_ALPHA!=='undefined')V071_RENDER_ALPHA=1;
     const speed=520/camera.zoom*dt;

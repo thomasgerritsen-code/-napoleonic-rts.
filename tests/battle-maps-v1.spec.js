@@ -15,8 +15,8 @@ test('the first map is untouched, and an unknown map falls back to it', async ({
     bridge: WATER_CROSSINGS_V067[0].id, hills: TERRAIN_HILLS.length }))).toEqual({ map: null, woods: 5, first: { x: 250, y: 390, w: 720, h: 430 }, river: 'Ruisseau de la Campagne', pace: undefined, bridge: 'pont-chaussee', hills: 12 });
 });
 
-test('the forts keep the first map, and online the islands do too', async ({ page }) => {
-  for (const [query, map] of [['view=iso&mode=singleplayer&scenario=verdedig&kaart=bergpas', null], ['view=iso&mode=multiplayer&kaart=eilanden', null], ['view=iso&mode=multiplayer&kaart=bergpas', 'bergpas']]) {
+test('the forts keep the first map, and online every map is played', async ({ page }) => {
+  for (const [query, map] of [['view=iso&mode=singleplayer&scenario=verdedig&kaart=bergpas', null], ['view=iso&mode=multiplayer&kaart=eilanden', 'eilanden'], ['view=iso&mode=multiplayer&kaart=bergpas', 'bergpas']]) {
     await page.goto(`/play.html?${query}`, { waitUntil: 'domcontentloaded' });
     expect(await page.evaluate(() => window.__BATTLE_MAP__?.id ?? null)).toBe(map);
   }
@@ -93,9 +93,5 @@ test('the start menu offers the maps and remembers the choice', async ({ page })
   expect(await page.locator('#startSingleplayer').getAttribute('href')).toContain('kaart=bergpas');
   expect(await page.locator('#startLab').getAttribute('href')).toContain('kaart=bergpas');
   expect(await page.locator('#startFort').getAttribute('href')).not.toContain('kaart=');
-  // Online plays the pass as well, the islands not yet.
   expect(await page.locator('#startMultiplayer').getAttribute('href')).toContain('kaart=bergpas');
-  await page.locator('input[value=eilanden]').check({ force: true });
-  expect(await page.locator('#startSingleplayer').getAttribute('href')).toContain('kaart=eilanden');
-  expect(await page.locator('#startMultiplayer').getAttribute('href')).not.toContain('kaart=');
 });

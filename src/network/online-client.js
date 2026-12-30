@@ -48,7 +48,11 @@
     'server-error':'De spelserver kon de veldslag niet verwerken.','stale-round':'Deze opdracht hoort bij de vorige slag.',
     'rematch-unavailable':'Opnieuw spelen kan na de uitslag als beide spelers verbonden zijn.','match-started':'De strijd is al begonnen.','name-locked':'Je naam kan alleen vóór de slag worden veranderd als je niet gereed bent.'
   };
-  function message(reason){status(reasons[reason]||'De opdracht is geweigerd. Probeer het opnieuw.');}
+  function message(reason){
+    const text=reasons[reason]||'De opdracht is geweigerd. Probeer het opnieuw.';status(text);
+    // In the battle the lobby is closed: there it is said where the game says everything.
+    if(online.phase==='playing'&&!dialog.open)statusEl.textContent=text;
+  }
   function sessionKey(){return `nrts-session:${endpoint}:${room}`;}
   function controls(){for(const id of ['onlineHost','onlineJoin','onlineServer','onlineRoom','onlineName'])el(id).disabled=online.active;el('onlineLeave').hidden=!online.active;el('onlineHostingNote').hidden=!!endpoint;document.body.classList.toggle('online-match',online.active);}
   function renderLobby(){
@@ -87,20 +91,20 @@
   assignGather=function(r){return online.active?(r?send(selection('gather',{resourceId:r.id})):false):baseGather(r);};
   const baseRally=finishRallyPlacementV06;
   finishRallyPlacementV06=function(x,y,b=rallyPlacementBuilding){if(!online.active)return baseRally(x,y,b);const ok=send(selection('rally',{x,y},b));if(ok){rallyPlacementBuilding=null;buildHintEl.classList.add('hidden');}return ok;};
-  const remoteActions=new Set(['fort-man','fort-hold','craft-pause','burn-wood','larder-assign','stone-assign','gold-assign','quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment','defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','resume-construction','skirmish']);
+  const remoteActions=new Set(['fort-man','fort-hold','craft-pause','burn-wood','larder-assign','stone-assign','gold-assign','quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment','defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','resume-construction','skirmish','train-transport','train-frigate']);
   actionsEl.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!online.active||!b||b.disabled||!(remoteActions.has(b.dataset.action)||b.dataset.action.startsWith('train-regiment')||b.dataset.action.startsWith('trade-')))return;e.preventDefault();e.stopImmediatePropagation();send(selection('action',{action:b.dataset.action}));},true);
   // Keyboard shortcuts belonging to closure-based tactical modules must also
   // use the command path rather than mutate the local read-only view.
   addEventListener('keydown',e=>{if(!online.active||e.target.closest?.('input,textarea,select,[contenteditable="true"]')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key.toLowerCase()==='v'){e.preventDefault();e.stopImmediatePropagation();send(selection('action',{action:'defend-stance'}));}},true);
   el('resetBtn').addEventListener('click',e=>{if(!online.active)return;e.preventDefault();e.stopImmediatePropagation();dialog.showModal();status('Verlaat eerst de online veldslag om een nieuwe slag te starten.');},true);
-  function apply(message){
-    if((message.round??1)!==online.round)return;
-    if(message.type==='snapshot')baseline=message.view;
+  function apply(packet){
+    if((packet.round??1)!==online.round)return;
+    if(packet.type==='snapshot')baseline=packet.view;
     else{
       if(!baseline){socket.close(4000,'Missing baseline');return;}
-      const state={...message.view.state};
+      const state={...packet.view.state};
       for(const key of ['units','buildings','groups','resources','works']){if(!state[key])continue;const rows=new Map((baseline.state[key]||[]).map(e=>[e.id,e]));for(const id of state[key].remove)rows.delete(id);for(const e of state[key].put)rows.set(e.id,e);state[key]=[...rows.values()];}
-      baseline={...message.view,state};
+      baseline={...packet.view,state};
     }
     if(baseline.tick<lastTick)return;lastTick=baseline.tick;
     online.view=baseline;root.__ONLINE_VIEW_V1__.receive(baseline);online.lastReceivedAt=performance.now();
