@@ -173,6 +173,11 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
 - **Versterken** (`fort-strength-v1.js`), tik of sleep: palissade → steen → zware muur (300 → 540,
   betere dekking) en de muurtoren in drie niveaus (950/1350/1800, 3/4/5 schoten). Het stuk blijft
   intussen staan en schieten en houdt zijn schade; een puinhoop begint weer onderaan.
+- **Zo ziet een versterkte muur eruit** (`fort-ring-art-v1.js`): gehouwen blokken op een schuine voet, een
+  stenen band onder de borstwering, steunberen en hoekstenen; de geschutsplaats tussen twee zware
+  muren gaat mee. Tijdens het werk staat er een steiger. Alleen tekening, elk stuk wordt één keer gemaakt.
+- **Sneeuw op forten** (`snow-cover-v1.js`, `frost`): uit de tekening zelf gemaakt, een paar milliseconden
+  per keer en pas als het wintert. Gras, plein en gracht worden wit, daken krijgen een laagje.
 - **Bastion** (`fort-bastion-v1.js`), tik op een hoek: een pijlpunt met vier schietgaten, twee op het
   veld en twee langs de muur. Het bestaat uit gewone muurstukken en kanonplatforms. Eerst het
   bastion, dan pas de gracht.

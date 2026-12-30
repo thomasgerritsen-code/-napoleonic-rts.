@@ -11,7 +11,7 @@
   function load(dir, loadImage) {
     return loading ||= fetch(dir + 'fortress.json' + REV).then(r => r.json()).then(async m => {
       const [ground, ...sheets] = await Promise.all([m.ground.image, ...Object.values(m.sheets)].map(q => loadImage(dir + q + REV)));
-      m.ground.image = ground; Object.keys(m.sheets).forEach((k, i) => { m.sheets[k] = sheets[i]; }); set = m;
+      const snow = root.__SNOW_COVER_V1__; snow?.frost(ground, { ground: true }); sheets.forEach((q, i) => snow?.frost(q, { tiles: Object.keys(m.sheets)[i] === 'yard' })); m.ground.image = ground; Object.keys(m.sheets).forEach((k, i) => { m.sheets[k] = sheets[i]; }); set = m;
     }).catch(e => { console.warn('fortress', e); setTimeout(() => { loading = null; }, 5000); });
   }
   // Which parts of piece i show in its present state.
@@ -28,7 +28,7 @@
   function ground(g, f, v, w, h) {
     if (!set) return;
     const k = v.scale(set.pxPerM), [x, y] = v.at(f.x, f.y, 0), q = set.ground, X = x + q.x * k, Y = y + q.y * k, W = q.w * q.scale * k, H = q.h * q.scale * k;
-    if (X < w && Y < h && X + W > 0 && Y + H > 0) g.drawImage(q.image, X, Y, W, H);
+    if (X < w && Y < h && X + W > 0 && Y + H > 0) { g.drawImage(q.image, X, Y, W, H); root.__SNOW_COVER_V1__?.lay(g, q.image, X, Y, W, H); }
   }
   // { y, draw } for whatever of the fort is on the screen.
   function parts(f, v, paint, gate, w, h, house = null) {

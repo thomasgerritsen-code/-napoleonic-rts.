@@ -9,16 +9,26 @@
 (function installFortRingArt(root) {
   const PPM = 22.5, LIFT = 0.866, TILE = 62, FINE = 2.4;    // tile pixels per metre; canvas pixels per game pixel
   const TILES = { stone: [0, 0, 512, 192], brick: [0, 192, 512, 64], turf: [0, 256, 256, 256], path: [256, 256, 256, 256], plank: [512, 0, 256, 128], slate: [512, 128, 256, 128] };
-  const OUT = 8, IN = 6, DECK = 42, GUNDECK = 64, SLOPE = 17, HIGH = 1.5, LOW = 1.2, HEAVY = 1.9, GATE = 2.6, ARCH = 1.8, SILL = 0.8;
+  const OUT = 8, IN = 6, DECK = 42, GUNDECK = 64, SLOPE = 17, HIGH = 1.5, LOW = 1.2, HEAVY = 2.05, GATE = 2.6, ARCH = 1.8, SILL = 0.8;
   let skin = null, loading = null; const stats = { walls: 0, sheets: 0 };
   function load(dir, loadImage) {
     return loading ||= loadImage(dir + 'skin.webp').then(image => {
       const made = {};
       for (const [name, [x, y, w, h]] of Object.entries(TILES)) { const c = made[name] = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(image, x, y, w, h, 0, 0, w, h); }
-      skin = made;
+      made.ashlar = dressed(made.stone); skin = made;
     }).catch(e => { console.warn('fort skin', e); setTimeout(() => { loading = null; }, 5000); });
   }
   const hash = (a, b) => { let h = Math.imul(Math.round(a) * 374761393 + b * 668265263, 1274126177) >>> 0; h ^= h >>> 13; return (Math.imul(h, 1103515245) >>> 0) / 4294967296; };
+  // Dressed blocks in even courses, laid over the grain of the rough stone: the strengthened walls.
+  function dressed(stone) {
+    const c = document.createElement('canvas'), g = c.getContext('2d'), W = 64, H = 26; c.width = W * 8; c.height = H * 8;
+    g.drawImage(stone, 0, 0, stone.width, stone.height, 0, 0, c.width, c.height);
+    for (let y = 0; y < 8; y++) for (let x = -1; x < 8; x++) {
+      const X = x * W + (y & 1) * W / 2, Y = y * H, k = hash((x + 8) % 8 + 1, y + 70); g.fillStyle = ['rgba(196,178,138,.66)', 'rgba(178,160,122,.68)', 'rgba(206,190,152,.66)', 'rgba(164,147,114,.7)'][k * 4 | 0]; g.fillRect(X, Y, W, H);
+      g.fillStyle = 'rgba(255,248,222,.4)'; g.fillRect(X + 2, Y + 2, W - 4, 2); g.fillStyle = 'rgba(44,34,16,.62)'; g.fillRect(X, Y + H - 2, W, 2.6); g.fillRect(X + W - 2, Y, 2.6, H);
+    }
+    return c;
+  }
   const ring = () => root.__FORT_RING_V1__;
 
   // ---- lines beside the wall ----
@@ -42,10 +52,12 @@
 
   // ---- how high a piece stands ----
   const built = s => s.complete ? 1 : Math.max(0.12, s.construction);
+  // Of dressed stone: a strengthened wall, and the gun place that stands between two of them.
+  const strongAt = (line, i) => { const s = line.pieces[i]; return !!s && !s.ruin && (s.level === 2 || s.type === 'fieldbattery' && s.complete && [-1, 1].every(way => { const j = next(line, i, way); return j >= 0 && line.pieces[j].level === 2; })); };
   function high(line, i) {
     const s = line.pieces[i]; if (!s || s.palisade) return 0;
     if (s.ruin) return 0.25;
-    return (s.type === 'fieldgate' ? GATE : s.level === 2 ? HEAVY : line.closed || s.type === 'fieldbattery' || line.decks?.has(s.id) ? HIGH : LOW) * built(s);
+    return (s.type === 'fieldgate' ? GATE : strongAt(line, i) ? HEAVY : line.closed || s.type === 'fieldbattery' || line.decks?.has(s.id) ? HIGH : LOW) * built(s);
   }
   const next = (line, i, way) => { const n = line.pieces.length, j = i + way; return line.closed ? (j + n) % n : j < 0 || j >= n ? -1 : j; };
 
@@ -53,21 +65,24 @@
   const kept = new WeakMap();
   function keyOf(line, i) {
     const s = line.pieces[i], beside = j => j < 0 ? 0 : Math.round(high(line, j) * 10);
-    return `${Math.round((line.decks?.get(s.id)?.up || 0) * 20)},${s.x | 0},${s.y | 0},${s.length | 0},${Math.round(high(line, i) * 20)},${s.ruin ? 1 : 0}${s.complete && s.hp < s.maxHp * 0.6 ? 1 : 0}${s.complete ? 1 : 0}${s.open ? 1 : 0}${s.side[0]}${line.closed ? 1 : 0},${beside(next(line, i, -1))},${beside(next(line, i, 1))},${line.pieces.length}`;
+    return `${Math.round((line.decks?.get(s.id)?.up || 0) * 20)},${s.x | 0},${s.y | 0},${s.length | 0},${Math.round(high(line, i) * 20)},${s.ruin ? 1 : 0}${s.complete && s.hp < s.maxHp * 0.6 ? 1 : 0}${s.complete ? 1 : 0}${strongAt(line, i) ? 1 : 0}${s.upgrade > 0 ? 1 : 0}${s.open ? 1 : 0}${s.side[0]}${line.closed ? 1 : 0},${beside(next(line, i, -1))},${beside(next(line, i, 1))},${line.pieces.length}`;
   }
   function piece(line, i, v) {
     const s = line.pieces[i], key = keyOf(line, i), old = kept.get(s);
     if (old?.key === key) return old;
-    const w = ways(line), t = w.t[i], gate = s.type === 'fieldgate' && !s.ruin, H = high(line, i), out = gate ? OUT + 3 : s.level === 2 ? OUT + 2 : OUT, inn = gate ? IN + 6 : IN;
-    const o = beside(line, out), n = beside(line, -inn), R = [v.rise(line.points[i].x, line.points[i].y), v.rise(line.points[i + 1].x, line.points[i + 1].y)], mid = v.rise(s.x, s.y);
+    const w = ways(line), t = w.t[i], gate = s.type === 'fieldgate' && !s.ruin, H = high(line, i), out = gate ? OUT + 3 : strongAt(line, i) ? OUT + 3 : OUT, inn = gate ? IN + 6 : IN;
+    const R = [v.rise(line.points[i].x, line.points[i].y), v.rise(line.points[i + 1].x, line.points[i + 1].y)], mid = v.rise(s.x, s.y);
     // Screen place (game px, from the foot of the piece's middle) of a point `u` along, on the outer or inner line, `up` metres high.
-    const at = (u, outer, up) => { const q = outer ? mix(o[i], o[i + 1], u) : mix(n[i], n[i + 1], u); return [q.x - s.x, (q.y - s.y) * 0.5 - (R[0] + (R[1] - R[0]) * u - mid) - up * LIFT * PPM]; };
+    const spot = (u, off, up) => { const e = beside(line, off), q = mix(e[i], e[i + 1], u); return [q.x - s.x, (q.y - s.y) * 0.5 - (R[0] + (R[1] - R[0]) * u - mid) - up * LIFT * PPM]; }, at = (u, outer, up) => spot(u, outer ? out : -inn, up);
+    const heavy = !gate && strongAt(line, i), edge = heavy || s.upgrade > 0 ? 18 : 9;
     const spots = [0, 1].flatMap(u => [at(u, true, 0), at(u, false, 0)]), rise = (gate ? GATE + 3.4 : Math.max(H, 0.6)) * LIFT * PPM + 6;
-    const x0 = Math.min(...spots.map(p => p[0])) - 9, x1 = Math.max(...spots.map(p => p[0])) + 9, y0 = Math.min(...spots.map(p => p[1])) - rise, y1 = Math.max(...spots.map(p => p[1])) + 7;
+    const x0 = Math.min(...spots.map(p => p[0])) - edge, x1 = Math.max(...spots.map(p => p[0])) + edge, y0 = Math.min(...spots.map(p => p[1])) - rise, y1 = Math.max(...spots.map(p => p[1])) + (edge > 9 ? 13 : 7);
     const canvas = document.createElement('canvas'); canvas.width = Math.ceil((x1 - x0) * FINE); canvas.height = Math.ceil((y1 - y0) * FINE);
     const g = canvas.getContext('2d'); g.setTransform(FINE, 0, 0, FINE, -x0 * FINE, -y0 * FINE);
-    const c = { g, s, t, at, L: t.l, run: w.start[i], thick: out + inn, H, foot: line.decks?.get(s.id)?.up || 0 };
+    const c = { g, s, t, at, spot, out, inn, heavy, i, L: t.l, run: w.start[i], thick: out + inn, H, foot: line.decks?.get(s.id)?.up || 0 };
     if (s.ruin) ruin(c); else if (gate) portal(c, line, i); else wall(c, line, i);
+    if (s.upgrade > 0) scaffold(c);
+    root.__SNOW_COVER_V1__?.frost(canvas, { cap: gate ? 5 : 0, old: old?.canvas });
     const made = { key, canvas, x: x0, y: y0, w: canvas.width / FINE, h: canvas.height / FINE }; kept.set(s, made); stats.walls++; return made;
   }
   // A parallelogram a-b (top, left to right) down to d, covered with a tile: `long` and `deep` in metres.
@@ -94,6 +109,7 @@
     // Left to right on the screen.
     const flip = (at(u1, outer, 0)[0] < at(u0, outer, 0)[0]), [a, b] = flip ? [u1, u0] : [u0, u1], long = (u1 - u0) * L / PPM, from = (flip ? -(c.run + u1 * L) : c.run + u0 * L) / PPM;
     const strip = (tile, h1, h0, skip = 0) => face(g, tile, at(a, outer, h1), at(b, outer, h1), at(a, outer, h0), long, h1 - h0, from, skip);
+    if (c.heavy) { strong(c, u0, u1, low, top, plain, a, b, long, from, strip); return; }
     const brick = plain ? 0 : Math.min(top - low, show ? 0.42 : top - low);
     strip('stone', top - brick, low, 0.1); if (brick) strip('brick', top, top - brick);
     shade(g, light(outer ? t.nx : -t.nx, 1), at(a, outer, top), at(b, outer, top), at(a, outer, low), long, top - low);
@@ -101,11 +117,47 @@
     // Damp at the foot.
     if (low < 0.1) { strip('rgba(40,36,16,.22)', Math.min(top, 0.42), low); strip('rgba(34,34,14,.3)', Math.min(top, 0.18), low); }
   }
+  // A strengthened wall: dressed blocks on a sloping foot, a cordon under the parapet and piers against the pressure of the earth.
+  const FOOT = 0.62, BATTER = 5;
+  function strong(c, u0, u1, low, top, plain, a, b, long, from, strip) {
+    const { g, t, at, spot, out } = c, outer = t.ny > 0, k = light(outer ? t.nx : -t.nx, 1), foot = outer && top > FOOT ? FOOT : low;
+    strip('ashlar', top, foot); shade(g, k, at(a, outer, top), at(b, outer, top), at(a, outer, foot), long, top - foot);
+    if (outer && foot) {
+      const f = [spot(a, out, foot), spot(b, out, foot), spot(a, out + BATTER, 0)]; face(g, 'ashlar', ...f, long, foot + 0.1, from, 0.2); shade(g, k + 0.03, ...f, long, foot + 0.1);
+      strip('rgba(255,246,214,.35)', foot + 0.03, foot - 0.02); face(g, 'rgba(38,34,14,.3)', spot(a, out + BATTER - 1.6, 0.2), spot(b, out + BATTER - 1.6, 0.2), spot(a, out + BATTER, 0), long, 0.2);
+    }
+    if (plain) return;
+    const cord = Math.min(top - 0.42, HEAVY - 0.42); if (cord < foot + 0.2) return;
+    strip('rgba(24,18,8,.42)', cord - 0.09, cord - 0.19); strip('#d9cba7', cord, cord - 0.1); strip('rgba(255,250,228,.55)', cord, cord - 0.035);
+  }
+  // One pier: its front, the side we see, and the sloping cap.
+  function pier(c, u, wide) {
+    const { g, t, spot, out, run, L } = c; if (t.ny < 0.05) return;
+    const e = wide / 2 / L, top = 1.28, far = out + BATTER + 1.5, near = out - 0.5, [a, b] = spot(1, out, 0)[0] < spot(0, out, 0)[0] ? [u + e, u - e] : [u - e, u + e], long = wide / PPM, k = light(t.nx, 1);
+    const side = t.x > 0 ? (t.y > 0 ? b : a) : (t.y > 0 ? a : b), s = [spot(side, near, top), spot(side, far, top - 0.1), spot(side, near, 0)];
+    if (Math.abs(t.y) > 0.08) { face(g, 'ashlar', ...s, 0.35, top, run / PPM); face(g, 'rgba(22,17,8,.42)', ...s, 0.35, top); }
+    const f = [spot(a, far, top - 0.1), spot(b, far, top - 0.1), spot(a, far, 0)]; face(g, 'ashlar', ...f, long, top - 0.1, run / PPM, 0.1); shade(g, k + 0.05, ...f, long, top - 0.1);
+    const cap = [spot(a, near, top + 0.24), spot(b, near, top + 0.24), spot(a, far + 0.6, top - 0.12)]; face(g, '#c9b98f', ...cap, long, 0.3); shade(g, k, ...cap, long, 0.3);
+    face(g, 'rgba(24,18,8,.4)', spot(a, far, top - 0.14), spot(b, far, top - 0.14), spot(a, far, top - 0.22), long, 0.08);
+  }
+  // Long and short stones where the wall turns.
+  function quoins(c, u, top) {
+    const { g, t, at, L } = c, outer = t.ny > 0; if (Math.abs(t.ny) < 0.05) return;
+    for (let h = FOOT, n = 0; h < top - 0.6; h += 0.21, n++) { const w = (n & 1 ? 6 : 10) / L, e = u ? u - w : w, [a, b] = at(u, outer, 0)[0] < at(e, outer, 0)[0] ? [u, e] : [e, u]; face(g, n % 3 ? '#cbbb92' : '#d8caa4', at(a, outer, h + 0.2), at(b, outer, h + 0.2), at(a, outer, h), w * L / PPM, 0.2, 0, 0, 0); face(g, 'rgba(40,30,14,.45)', at(a, outer, h + 0.03), at(b, outer, h + 0.03), at(a, outer, h), w * L / PPM, 0.03, 0, 0, 0); }
+  }
+  // Poles and boards against a wall that is being strengthened.
+  function scaffold(c) {
+    const { g, t, spot, out, inn, H } = c, off = t.ny > 0 ? out + 9 : -inn - 7, up = Math.max(1.5, H + 0.3); g.lineCap = 'round';
+    const line = (p, q, w, tone) => { for (const [d, s] of [[0.5, 'rgba(24,16,6,.55)'], [0, tone]]) { g.strokeStyle = s; g.lineWidth = w; g.beginPath(); g.moveTo(p[0] + d, p[1] + d); g.lineTo(q[0] + d, q[1] + d); g.stroke(); } };
+    line(spot(0.1, off, 0), spot(0.9, off, up * 0.72), 0.9, '#8a6a42');
+    for (const h of [up * 0.42, up * 0.78]) line(spot(0, off - 2, h), spot(1, off - 2, h), 2.6, '#b08c5a');
+    for (const u of [0.06, 0.94]) line(spot(u, off, 0), spot(u, off, up), 1.5, '#7b5b36');
+  }
   // The end of a stretch that stands higher than what comes after it.
   function end(c, u, way, low, top) {
     const { g, t, at, thick } = c; if (t.y * way < 0.02 || top - low < 0.04) return;
     const a = at(u, true, top), b = at(u, false, top), [l, r] = a[0] < b[0] ? [true, false] : [false, true], f = [at(u, l, top), at(u, r, top), at(u, l, low), thick / PPM, top - low];
-    face(g, 'stone', ...f, 0, 0.3, 0.1); shade(g, light(t.x * way, 1) - 0.05, ...f);
+    face(g, c.heavy ? 'ashlar' : 'stone', ...f, 0, 0.3, 0.1); shade(g, light(t.x * way, 1) - 0.05, ...f);
   }
   function lid(c, u0, u1, top, tile, tint) { const { at, g } = c; flat(g, tile, [at(u0, true, top), at(u1, true, top), at(u1, false, top), at(u0, false, top)], tint); }
   // Stretches of one piece, each of its own height: [u0, u1, height, rough].
@@ -115,7 +167,9 @@
       const [u0, u1, top, rough] = list[k];
       end(c, u0, -1, k ? list[k - 1][2] : before, top); end(c, u1, 1, k < list.length - 1 ? list[k + 1][2] : after, top);
       front(c, u0, u1, c.t.ny > 0 ? 0 : Math.min(c.foot, top - 0.1), top, rough); lid(c, u0, u1, top, rough ? '#a39372' : 'turf', rough ? 0 : 0.05);
-      if (!rough) crest(c, u0, u1, top);
+      if (rough) continue;
+      if (c.heavy) { const { g, spot, out, inn } = c, band = (p, q, tone) => flat(g, tone, [spot(u0, p, top), spot(u1, p, top), spot(u1, q, top), spot(u0, q, top)]); band(out, out - 3.4, '#cdbd94'); band(-inn, -inn + 2.6, '#bfae86'); }
+      else crest(c, u0, u1, top);
     }
   }
   // The edges of the top: a light brim, and grass that hangs over it.
@@ -141,7 +195,12 @@
     else if (s.type === 'fieldbattery') list.push([0, 0.38, H], [0.38, 0.62, SILL], [0.62, 1, H]);
     else if (s.hp < s.maxHp * 0.6) for (let k = 0; k < 5; k++) { const broken = k && k < 4 && hash(s.id, k + 5) > 0.35; list.push([k / 5, (k + 1) / 5, H * (broken ? 0.58 + 0.25 * hash(s.id, k) : 1), broken]); }
     else list.push([0, 1, H]);
-    stretches(c, list, before, after); tufts(c, 0, 1);
+    stretches(c, list, before, after);
+    if (c.heavy && s.complete) {
+      const w = ways(line).t, turns = j => j >= 0 && Math.abs(w[i].x * w[j].y - w[i].y * w[j].x) > 0.2;
+      if (a < 0 || turns(a)) quoins(c, 0, H); if (b < 0 || turns(b)) quoins(c, 1, H);
+      if (s.type === 'fieldwall' && i % 2 && s.hp >= s.maxHp * 0.6) pier(c, 0.5, 9);
+    } else tufts(c, 0, 1);
     if (s.complete && s.hp < s.maxHp * 0.6) stones(c, 9, 5);
   }
   function stones(c, count, spread) {
@@ -246,6 +305,7 @@
       g.restore();
     }
     rampart(g, line, decks, W, paints);
+    root.__SNOW_COVER_V1__?.frost(canvas, { ground: true, old: old?.canvas });
     const made = { key, canvas, x: x0, y: y0 / 2, w: canvas.width / k, h: canvas.height / k }; sheets.set(line, made);
     if (byShape.size > 12) byShape.clear(); byShape.set(key, made); stats.sheets++; return made;
   }
@@ -270,15 +330,19 @@
     const fan = (q, d, h) => { const j = q.i + 1 < n ? q.i + 1 : line.closed ? 0 : -1; if (j < 0) return null; const e = t[j], turn = q.e.x * e.y - q.e.y * e.x; if (turn > -0.05 || !decks.get(line.pieces[j].id)) return null; const c = p[q.i + 1], a = Math.atan2(-q.e.ny, -q.e.nx), b = a + Math.atan2(turn, q.e.x * e.x + q.e.y * e.y), pts = [W(c.x, c.y, h)]; for (let k = 0; k <= 5; k++) { const f = a + (b - a) * k / 5; pts.push(W(c.x + Math.cos(f) * d, c.y + Math.sin(f) * d, h)); } return pts; };
     const tint = k => k < 0 ? `rgba(18,20,6,${-k})` : `rgba(255,240,180,${k})`;
     // The slopes, the farthest first; then all the tops as one.
+    const sides = [];
     for (const q of [...list].sort((a, b) => a.s.y - b.s.y)) {
       const outer = fan(q, q.d.deep + SLOPE, 0); if (outer) { area(outer); cover(paints.turf); g.fillStyle = tint(-0.05); g.fill(); }
       area(quad(q, q.d.deep - 1, up(q), q.d.deep + SLOPE, 0)); cover(paints.turf); g.fillStyle = tint(q.e.nx * 0.13 - 0.05); g.fill();
       for (const way of [-1, 1]) {
         const j = next(line, q.i, way), other = j < 0 ? null : decks.get(line.pieces[j].id); if (other && other.deep >= q.d.deep) continue;
-        const c = p[way > 0 ? q.i + 1 : q.i], from = other ? other.deep : 0; if (q.e.y * way < 0.02) continue;
-        area([W(...off(c, from, q.e), up(q)), W(...off(c, q.d.deep, q.e), up(q)), W(...off(c, q.d.deep + SLOPE, q.e), 0), W(...off(c, from, q.e), 0)]); cover('#7f7053'); g.fillStyle = tint(-0.12); g.fill();
+        // The bank slopes down to that side too: to the ground, or into the lower slope of the neighbour. It rounds its own corner.
+        const e = q.e, m = p[way > 0 ? q.i + 1 : q.i], b = t[(q.i + way + n) % n], run = SLOPE * 1.2, h = up(q), deep = q.d.deep, tone = e.x * way * 0.13 - e.y * way * 0.1; if (j >= 0 && Math.abs(b.x * e.y - b.y * e.x) > 0.2) continue;
+        const put = (d, along, z) => W(m.x - e.nx * d + e.x * way * along, m.y - e.ny * d + e.y * way * along, z), from = other ? other.deep : 0;
+        sides.push([[put(from, 0, h), put(deep, 0, h), put(deep, run, 0), put(other ? from + SLOPE : 0, run, 0)], tone], [[put(deep, 0, h), put(deep, run, 0), put(deep + SLOPE * 0.72, run * 0.72, 0), put(deep + SLOPE, 0, 0)], (tone + e.nx * 0.13 - 0.05) / 2]);
       }
     }
+    for (const [pts, tone] of sides) { area(pts); cover(paints.turf); g.fillStyle = tint(tone); g.fill(); }
     for (const q of list) { const f = fan(q, q.d.deep, up(q)); if (f) { area(f); cover(paints.turf); area(fan(q, q.d.deep - 13, up(q))); cover(paints.path); } area(quad(q, 0, up(q), q.d.deep, up(q))); cover(paints.path); }
     // Grass along the inner edge, and under the parapet where nobody walks.
     for (const q of list) { for (const [d0, d1, a] of [[q.d.deep - 7, q.d.deep + 0.9, 1], [q.d.deep - 12, q.d.deep - 6, 0.45]]) { if (covered(q, line, list, d1)) continue; g.globalAlpha = a; area(quad(q, d0, up(q), d1, up(q))); g.fillStyle = paints.turf; g.fill(); } g.globalAlpha = 1; }
@@ -300,7 +364,7 @@
       if (line.side === 'britain' && typeof isVisibleToFrance === 'function' && !line.pieces.some(s => isVisibleToFrance(s))) continue;
       const m = sheetOf(line, v); if (!m) continue;
       const p = line.points[0], [ax, ay] = v.at(p.x, p.y, 0), z = v.zoom, X = ax + (m.x - p.x) * z, Y = ay + (m.y - p.y / 2 + v.rise(p.x, p.y)) * z;
-      if (X < w && Y < h && X + m.w * z > 0 && Y + m.h * z > 0) g.drawImage(m.canvas, X, Y, m.w * z, m.h * z);
+      if (X < w && Y < h && X + m.w * z > 0 && Y + m.h * z > 0) { g.drawImage(m.canvas, X, Y, m.w * z, m.h * z); root.__SNOW_COVER_V1__?.lay(g, m.canvas, X, Y, m.w * z, m.h * z); }
     }
   }
   // The earth and planks behind a wall of ours lie on the sheet.

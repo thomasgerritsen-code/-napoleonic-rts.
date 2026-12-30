@@ -108,7 +108,7 @@
     layScenery(image, ...args);
     const snow = seasonState()?.snow || 0, C = snow > .02 && global.__SNOW_COVER_V1__, over = C && C.over(image);
     if (!over) return;
-    const alpha = ctx.globalAlpha; ctx.globalAlpha = alpha * Math.min(1, snow * 1.15);
+    const alpha = ctx.globalAlpha; ctx.globalAlpha = alpha * C.depth(image, snow);
     layScenery(over, ...C.args(over, image, args)); ctx.globalAlpha = alpha;
   }
   function layScenery(image, ...args) {

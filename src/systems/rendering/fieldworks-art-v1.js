@@ -6,14 +6,15 @@
 // the scale, scale(pxPerM) the size of a sprite.
 (function installFieldworksArt(root) {
   const HALF = 6, SUN = 0.345 * 22.5;   // px of shadow per metre of height, to the lower right
+  const ROUND = new Set(['forttower', 'fieldguerite']), RIM = Array.from({ length: 14 }, (_, k) => [Math.cos(k * Math.PI / 7), Math.sin(k * Math.PI / 7)]);
   const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15, fieldmagazine: 1.7, fieldpost: 1.7, fieldbarricade: 0.7, fieldearth: 0.6, fieldlookout: 3.2, fieldguerite: 3.4 };
   let set = null, loading = null;
   function poly(g, pts, fill) { g.fillStyle = fill; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
   // A sheet marked `late` is fetched when first drawn.
   let fetchLate = () => {};
   function load(dir, loadImage) {
-    fetchLate = q => { q.asked = true; loadImage(dir + q.image).then(image => { q.image = image; q.late = false; }).catch(() => { setTimeout(() => { q.asked = false; }, 5000); }); };
-    return loading ||= fetch(dir + 'fieldworks.json').then(r => r.json()).then(m => Promise.all(Object.values(m.sheets).filter(q => !q.late).map(q => loadImage(dir + q.image).then(image => { q.image = image; }))).then(() => { set = m; }))
+    fetchLate = q => { q.asked = true; loadImage(dir + q.image).then(image => { root.__SNOW_COVER_V1__?.frost(image); q.image = image; q.late = false; }).catch(() => { setTimeout(() => { q.asked = false; }, 5000); }); };
+    return loading ||= fetch(dir + 'fieldworks.json').then(r => r.json()).then(m => Promise.all(Object.values(m.sheets).filter(q => !q.late).map(q => loadImage(dir + q.image).then(image => { root.__SNOW_COVER_V1__?.frost(image); q.image = image; }))).then(() => { set = m; }))
       .catch(e => { console.warn('fieldworks', e); setTimeout(() => { loading = null; }, 5000); });
   }
   // Do its points turn away from us at the heading it is drawn with (half a turn only)?
@@ -79,6 +80,7 @@
       if (to > from) g.drawImage(sheet.image, fx + col, fy + r0, 1, r1 - r0, col, from, 1, to - from + 0.5);
       if (r1 < sheet.h) g.drawImage(sheet.image, fx + col, fy + r1, 1, sheet.h - r1, col, to, 1, sheet.h - r1);
     }
+    root.__SNOW_COVER_V1__?.frost(canvas, { old: old?.canvas });
     const made = { key, canvas, pad }; bent.set(s, made); stats.bent++; return made;
   }
   // `paint(image, sx, sy, sw, sh, dx, dy, dw, dh)`: the view's own sprite painter.
@@ -101,7 +103,10 @@
     for (const s of list) {
       if (root.__FORT_RING_ART_V1__?.earth(s)) continue;      // it lies on the sheet of its fort
       const c = Math.cos(s.angle), n = Math.sin(s.angle), L = s.length / 2 + 1, W = s.type === 'forttower' || s.type === 'fieldmagazine' || s.type === 'fieldpost' || s.type === 'fieldlookout' || s.type === 'fieldguerite' ? s.length / 2 * (s.type === 'forttower' ? 1 : 0.8) : s.depth ? s.depth / 2 : s.type === 'pier' ? 8 : HALF, up = s.ruin ? 0.25 : (HEIGHT[s.type] || 1) * (s.complete ? 1 : Math.max(0.2, s.construction)), d = up * SUN, pts = [];
-      for (const [u, w] of [[-L, -W], [L, -W], [L, W], [-L, W]]) { const x = s.x + c * u - n * w, y = s.y + n * u + c * w; pts.push([x, y], [x + d, y + d]); }
+      // Towers are round, and the roof of a tent slopes: neither throws the shadow of a box.
+      const foot = ROUND.has(s.type) ? RIM.map(([a, b]) => [a * L * 0.92, b * L * 0.92]) : [[-L, -W], [L, -W], [L, W], [-L, W]];
+      if (s.type === 'fieldpost') { for (const [u, w, h] of [[-0.62, -0.5, 0.45], [0.62, -0.5, 0.45], [0.62, 0.45, 0.45], [-0.62, 0.45, 0.45], [-0.62, 0, 1], [0.62, 0, 1]]) { const x = s.x + (c * u - n * w) * L, y = s.y + (n * u + c * w) * L; pts.push([x, y], [x + d * h, y + d * h]); } }
+      else for (const [u, w] of foot) { const x = s.x + c * u - n * w, y = s.y + n * u + c * w; pts.push([x, y], [x + d, y + d]); }
       hull(pts).forEach((p, i) => { const q = v.at(p[0], p[1], 0); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
       g.closePath();
     }
@@ -139,13 +144,13 @@
       if (!m || m.key !== key || (!still && !moved)) {
         const x = [], y = []; for (const p of lineOf(run, cfg.to + 14)) { const q = v.at(p.x, p.y, 0); x.push(q[0] - ax); y.push(q[1] - ay); }
         const x0 = Math.min(0, ...x) - 24, y0 = Math.min(0, ...y) - 24, W = Math.max(0, ...x) + 24 - x0, H = Math.max(0, ...y) + 24 - y0, k = Math.min(g.getTransform().a || 1, Math.sqrt(4e6 / (W * H)), 4000 / Math.max(W, H));
-        const canvas = m?.canvas || document.createElement('canvas'); canvas.width = Math.ceil(W * k); canvas.height = Math.ceil(H * k);
+        const canvas = document.createElement('canvas'); root.__SNOW_COVER_V1__?.frost(canvas, { ground: true, old: m?.canvas }); canvas.width = Math.ceil(W * k); canvas.height = Math.ceil(H * k);
         const c = canvas.getContext('2d'); c.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
         paintDitch(c, run, cfg, { at: (wx, wy, up) => { const q = v.at(wx, wy, up); return [q[0] - ax, q[1] - ay]; }, zoom: v.zoom, hash: v.hash });
         sheets.set(run, m = { key, canvas, x0, y0, W: canvas.width / k, H: canvas.height / k, zoom: v.zoom, seen: v.zoom }); stats.ditchSheets++;
       }
       const f = v.zoom / m.zoom, X = ax + m.x0 * f, Y = ay + m.y0 * f;
-      if (X < w && Y < h && X + m.W * f > 0 && Y + m.H * f > 0) g.drawImage(m.canvas, X, Y, m.W * f, m.H * f);
+      if (X < w && Y < h && X + m.W * f > 0 && Y + m.H * f > 0) { g.drawImage(m.canvas, X, Y, m.W * f, m.H * f); root.__SNOW_COVER_V1__?.lay(g, m.canvas, X, Y, m.W * f, m.H * f); }
     }
   }
   function paintDitch(g, run, cfg, v) {
