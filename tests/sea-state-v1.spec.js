@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 // The sea gets up in rain and in a dry blow and lies still in fog; ships roll in it. Display only.
 test('the sea follows the weather, and nothing in the game changes by it', async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/play.html?view=iso&test=zee&kaart=eilanden', { waitUntil: 'domcontentloaded' });
+  await page.goto('/play.html?view=iso&test=zee&licht=1&kaart=eilanden', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   const r = await page.evaluate(async () => {
     window.requestAnimationFrame = () => 0; const S = __SEA_STATE_V1__, A = __SHIP_ART_V1__, W = __WEATHER_V1__, at = (kind, t) => { elapsed = t; W.receive({ kind, from: kind, blend: 1, wetness: 0, until: 1e9, nextRainAt: 1e9 }); return S.rough(); };

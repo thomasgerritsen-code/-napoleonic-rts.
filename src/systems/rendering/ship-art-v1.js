@@ -45,17 +45,23 @@
   function surf(g, V, t, W, H) {
     const r = wild();
     const z = V.zoom; if (z < .3) return; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#f3f8f4';
-    // Two breakers after one another run in, rise and are spent on the sand; each stretch of beach at its own time.
-    for (const wave of r > .45 ? [0, 1, 2] : [0, 1]) {
-      let on = false, group = -1;
-      const end = () => { if (on) g.stroke(); on = false; };
+    // Breakers run in after one another, rise and are spent on the sand, each stretch of beach a little later
+    // than the one beside it: a broad soft wash with a ragged white edge before it.
+    g.lineCap = 'butt';
+    for (const wave of r > .45 ? [0, 1, 2] : [0, 1]) for (const edge of [0, 1]) {
+      let on = false, count = 0, before = 0; const end = () => { if (on) g.stroke(); on = false; };
       for (const q of shore) {
         if (!q) { end(); continue; }
-        const at = Math.floor(q[4] / 9), h = V.hash(at, 31 + wave), phase = (t * .16 + h + wave * (wave > 1 ? .27 : .5)) % 1;
-        if (at !== group) { end(); group = at; }
-        const off = 46 + 44 * r - (52 + 46 * r) * phase + Math.sin(q[4] * .9 + t) * 3, [X, Y] = V.at(q[0] - q[2] * off, q[1] - q[3] * off, 0);
-        if (X < -40 || X > W + 40 || Y < -40 || Y > H + 40) { end(); continue; }
-        if (!on) { on = true; g.globalAlpha = Math.sin(Math.PI * phase) * (.35 + .4 * phase) * (wave > 1 ? Math.min(1, (r - .45) * 5) : 1); g.lineWidth = Math.max(1, (1.2 + 3.4 * phase) * (1 + 1.3 * r) * z); g.beginPath(); g.moveTo(X, Y); } else g.lineTo(X, Y);
+        const n = q[4], phase = (t * .13 + wave * .37 + .5 + .3 * Math.sin(n * .07) + .16 * Math.sin(n * .19 + wave * 2) + V.hash(wave, 31)) % 1, off = 46 + 44 * r - (52 + 46 * r) * phase + Math.sin(n * .9 + t) * 2 + (V.hash(n, 33 + wave) - .5) * (4 + 7 * r) - edge * 3;
+        const [X, Y] = V.at(q[0] - q[2] * off, q[1] - q[3] * off, 0);
+        if (X < -40 || X > W + 40 || Y < -40 || Y > H + 40 || on && Math.abs(phase - before) > .4) { end(); if (X < -40 || X > W + 40 || Y < -40 || Y > H + 40) continue; }
+        if (on && ++count >= 4) { g.lineTo(X, Y); end(); }
+        if (!on) {
+          const a = Math.sin(Math.PI * phase) * (wave > 1 ? Math.min(1, (r - .45) * 5) : 1), patch = .45 + V.hash(n >> 2, 35 + wave) * .55;
+          g.globalAlpha = Math.min(1, a * (edge ? (.4 + .5 * phase) * patch : .2 + .1 * r)); g.lineWidth = edge ? Math.max(.8, (1 + 2.6 * phase * patch) * (1 + .5 * r) * z) : (6 + 12 * phase) * (1 + r) * z;
+          on = true; count = 0; g.beginPath(); g.moveTo(X, Y);
+        } else g.lineTo(X, Y);
+        before = phase;
       }
       end();
     }
@@ -69,34 +75,32 @@
       const a = V.hash(i * 31 + j, 41), b = V.hash(j * 57 + i, 42), glow = Math.sin(t * (.7 + a * .8) + b * 9); if (glow < .1) continue;
       const x = (i + a) * C + dx, y = (j + b) * C + dy; if (x < 0 || y < 0 || x > WORLD.width || y > WORLD.height || S.inland(x, y) > -50) continue;
       const l = (9 + a * 16) * (1 + r * .8) / Math.sqrt(z), [X0, Y0] = V.at(x - l, y + l * .5, 0), [X1, Y1] = V.at(x + l, y - l * .5, 0);
-      g.globalAlpha = glow * (.3 + r * .15); g.beginPath(); g.moveTo(X0, Y0); g.quadraticCurveTo((X0 + X1) / 2, (Y0 + Y1) / 2 - 5 * z, X1, Y1); g.stroke();
+      g.globalAlpha = glow * .3 * (V.light ? Math.max(0, 1 - Math.max(0, r - .25) * 2.5) : .35 * (1 - r)); g.beginPath(); g.moveTo(X0, Y0); g.quadraticCurveTo((X0 + X1) / 2, (Y0 + Y1) / 2 - 5 * z, X1, Y1); g.stroke();
     }
-    g.globalAlpha = 1; heads = r > .3 ? seas(g, V, t, r, W, H) : 0;
+    g.globalAlpha = 1; heads = r > .3 || !V.light ? seas(g, V, t, r, W, H) : 0;
   }
-  // Heavy seas: two sheets of waves (scripts/make-sea-waves.py) that roll over the sea at their own pace. Where
-  // they meet, crests rise and fall and break; the open water only, the beaches keep their breakers.
-  const TILE = 512, rolls = {}; let heads = 0, deep = null;
-  function roll(name) {
-    if (rolls[name] === undefined && get) { rolls[name] = null; get(from.replace(/ships\/$/, 'sea/') + name + '.webp' + REV).then(image => { rolls[name] = image; }).catch(error => console.warn('iso: golven', error)); }
-    return rolls[name];
+  // Heavy seas: sixteen moments of a wind sea worked out beforehand (scripts/make-sea-waves.py), one flowing into
+  // the next, laid over the open water; it thins out towards the beaches, which keep their breakers.
+  const LOOP = 5.6, MOMENTS = 16, film = { asked: false, image: null, frames: [] }; let heads = 0, deep = null;
+  function moment(i, light) {
+    if (!film.asked && get) { film.asked = true; get(from.replace(/ships\/$/, 'sea/') + (light ? 'storm-light' : 'storm') + '.webp' + REV).then(image => { film.image = image; }).catch(error => console.warn('iso: golven', error)); }
+    if (!film.image) return null; if (film.frames[i]) return film.frames[i];
+    const n = film.image.width / 4, c = film.frames[i] = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').drawImage(film.image, i % 4 * n, (i >> 2) * n, n, n, 0, 0, n, n); return c;
   }
   function seas(g, V, t, r, W, H) {
-    const water = roll('waves'), foam = roll('foam'); if (!water || !foam) return 0;
-    // On a canvas of its own, coarser than the screen: moving water needs no more, and it is a quarter of the work.
-    const q = V.light ? .55 : .8, w = Math.ceil(W * q), h = Math.ceil(H * q), z = V.zoom, [ox, oy] = V.at(0, 0, 0), [ex, ey] = V.at(WORLD.width, WORLD.height, 0);
+    const at = (t / LOOP % 1 + 1) % 1 * MOMENTS, now = moment(at | 0, V.light), next = moment(((at | 0) + 1) % MOMENTS, V.light); if (!now || !next) return 0;
+    // On a canvas of its own, coarser than the screen: moving water needs no more, and it is less than half the work.
+    const q = V.light ? .55 : 1, w = Math.ceil(W * q), h = Math.ceil(H * q), z = V.zoom, [ox, oy] = V.at(0, 0, 0), [ex, ey] = V.at(WORLD.width, WORLD.height, 0);
     deep ||= document.createElement('canvas'); if (deep.width !== w || deep.height !== h) { deep.width = w; deep.height = h; } const c = deep.getContext('2d');
-    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h);
-    const lay = (sheet, k, speed, alpha) => {
-      const p = c.createPattern(sheet, 'repeat'), s = TILE * k, at = (o, v) => ((o + run * v * z) % s + s) % s; p.setTransform(new DOMMatrix([k * q, 0, 0, k * q, at(ox, speed) * q, at(oy, speed * .8) * q]));
-      c.globalAlpha = alpha; c.fillStyle = p; c.fillRect(0, 0, w, h);
-    };
-    const rise = Math.min(1, (r - .3) / .6), k = 1.3 * z ** .8; lay(water, k, 15, .85 * rise); if (!V.light) lay(water, k * .61, 9, .4 * rise);
-    if (r > .45) { const f = Math.min(1, (r - .45) / .45); lay(foam, k, 15, f); if (r > .75 && !V.light) lay(foam, k * .61, 9, (r - .75) * 2); }
-    // Not over the land, nor right up to it: the islands are taken out, a little wider than they are.
-    c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; c.fillStyle = '#000'; c.beginPath(); let first = true, near = false;
-    for (const a of shore) { if (!a) { c.closePath(); first = true; continue; } const [X, Y] = V.at(a[0] - a[2] * 34, a[1] - a[3] * 34, 0); if (first) c.moveTo(X * q, Y * q); else c.lineTo(X * q, Y * q); first = false; near = true; } if (near) c.fill();
-    if (ox > 0) c.fillRect(0, 0, ox * q, h); if (oy > 0) c.fillRect(0, 0, w, oy * q); if (ex < W) c.fillRect(ex * q, 0, w, h); if (ey < H) c.fillRect(0, ey * q, w, h);
-    g.globalAlpha = 1; g.drawImage(deep, 0, 0, w / q, h / q); return 1;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over';
+    const lay = (picture, alpha) => { const p = c.createPattern(picture, 'repeat'), k = 760 * z / picture.width * q, s = picture.width * k, m = v => (v * q % s + s) % s; p.setTransform(new DOMMatrix([k, 0, 0, k, m(ox), m(oy)])); c.globalAlpha = alpha; c.fillStyle = p; c.fillRect(0, 0, w, h); };
+    lay(now, 1); lay(next, at % 1);
+    // Not over the land, and thinner and thinner towards it.
+    c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; c.fillStyle = c.strokeStyle = '#000'; c.lineJoin = 'round'; c.beginPath(); let first = true;
+    for (const a of shore) { if (!a) { c.closePath(); first = true; continue; } const [X, Y] = V.at(a[0], a[1], 0); if (first) c.moveTo(X * q, Y * q); else c.lineTo(X * q, Y * q); first = false; } c.fill();
+    c.globalAlpha = V.light ? .5 : .3; for (const wide of V.light ? [60, 150] : [40, 76, 116, 160, 210]) { c.lineWidth = wide * z * q; c.stroke(); }
+    if (ox > 0) c.clearRect(0, 0, ox * q, h); if (oy > 0) c.clearRect(0, 0, w, oy * q); if (ex < W) c.clearRect(ex * q, 0, w, h); if (ey < H) c.clearRect(0, ey * q, w, h);
+    g.globalAlpha = Math.min(.94, r < .3 ? .16 + r * .6 : .34 + (r - .3) * 1.2); g.drawImage(deep, 0, 0, w / q, h / q); g.globalAlpha = 1; return 1;
   }
   // How a ship lies in it: up and down, and rolling from side to side; steady for those who asked for calm.
   function motion(s, t) {
