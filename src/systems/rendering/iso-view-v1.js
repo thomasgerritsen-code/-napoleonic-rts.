@@ -125,7 +125,7 @@
   const seasonState = () => global.__SEASONS_V1__?.state();
   function drawPlant(prop, kind, wx, wy, ...args) {
     const palette = global.__SEASONS_V1__?.paletteFor(kind,wx,wy,seasonState()) || 'base';
-    const image = global.__SEASONAL_PROPS_V1__?.source(prop.image,palette) || prop.image;
+    const image = global.__SEASONAL_PROPS_V1__?.source(prop.late&&palette!=='base'?prop.late:prop.image,palette) || prop.image;
     drawScenery(image,...args);
   }
   function drawSeasonGround(g = ctx) {
@@ -360,7 +360,8 @@
   function loadProps() {
     return fetch(ASSETS + 'iso/props/props.json').then(r => r.json()).then(m => Promise.all(Object.entries(m.props)
       .map(([kind, meta]) => loadImage(ASSETS + 'iso/props/' + meta.image).then(image => { view.props[kind] = { ...meta, image }; if (!plantKinds.has(kind)) global.__SNOW_COVER_V1__?.register(image, kind); }))))
-      ;
+      // The other shrubs (shrubs-v1); without their sheet the plain bush stands in their place.
+      .then(() => global.__SHRUBS_V1__?.load(ASSETS + 'iso/shrubs/', loadImage, view.props).catch(() => { for (const k of global.__SHRUBS_V1__.KINDS) view.props[k] = view.props.bush; }));
   }
   // The whole battlefield rendered in Blender (scripts/render-iso-gamemap.py).
   function loadGround() {
@@ -566,6 +567,8 @@
   function pickKind(table, r) { for (const [k, w] of table) { if ((r -= w) < 0) return k; } return table[table.length - 1][0]; }
   // The props this browser has: a kind not yet loaded falls back to the oak.
   const tree = k => view.props[k] ? k : 'oak';
+  // Which shrub stands at a place (shrubs-v1 knows where each kind grows).
+  const shrub = (where, x, y, plain) => global.__SHRUBS_V1__?.kind(where, x, y) || tree(plain);
   function buildWoodTrees() {
     const woods = typeof TERRAIN_WOODS !== 'undefined' ? TERRAIN_WOODS : [], trees = [];
     const blocked = (x, y, river = 110) => (typeof roadNetworkAtV066 === 'function' && roadNetworkAtV066(x, y)) ||
@@ -576,7 +579,7 @@
         const r = hash(Math.round(x), Math.round(y) + i), tx = x + (r - 0.5) * 50, ty = y + (hash(Math.round(y), Math.round(x)) - 0.5) * 40;
         // Undergrowth between the trees: bracken, hazel and hawthorn.
         const u = hash(Math.round(x) + 17, Math.round(y) + i), ux = x + 35 + (u - 0.5) * 20, uy = y + 20;
-        if (u < 0.45 && !blocked(ux, uy)) trees.push({ x: ux, y: uy, kind: tree(pickKind(UNDERGROWTH, u / 0.45)), scale: 0.55 + u * 0.3 });
+        if (u < 0.45 && !blocked(ux, uy)) trees.push({ x: ux, y: uy, kind: shrub('wood', ux, uy, pickKind(UNDERGROWTH, u / 0.45)), scale: 0.55 + u * 0.3 });
         if (r < 0.12) continue;   // clearings
         if (blocked(tx, ty)) continue;
         trees.push({ x: tx, y: ty, kind: tree(pickKind(WOOD_MIX[mix], hash(Math.round(tx), Math.round(ty)))), scale: 0.5 + r * 0.25, wood: true });
@@ -630,14 +633,19 @@
       const px = x + (hash(Math.round(y), Math.round(x) + 3) - 0.5) * 120, py = y + (hash(Math.round(x), Math.round(y) + 4) - 0.5) * 120;
       if (blocked(px, py, 200) || inWood(px, py) || houses.some(h => Math.hypot(px - h.x, py - h.y) < 140) || bases.some(b => Math.hypot(px - b.x, py - b.y) < 420)) continue;
       const q = r / 0.13, kind = q < 0.3 ? 'bush' : q < 0.5 ? 'hazel' : q < 0.65 ? 'hawthorn' : q < 0.8 ? 'fern' : q < 0.9 ? 'birch' : 'beech';
-      trees.push({ x: px, y: py, kind: tree(kind), scale: q >= 0.8 ? 0.45 + q * 0.1 : 0.6 + q * 0.3 }); field++;
+      trees.push({ x: px, y: py, kind: q < .8 ? shrub('field', px, py, kind) : tree(kind), scale: q >= 0.8 ? 0.45 + q * 0.1 : 0.6 + q * 0.3 }); field++;
     }
     // The green strips between the fields and the scrub, as painted on the ground (greenery-data.js).
     const G = global.__GREENERY__; let strips = 0;
     for (const [x, y, k, s] of G?.rows || []) {
       if (blocked(x, y) || inWood(x, y) || bases.some(b => Math.hypot(x - b.x, y - b.y) < 330)) continue;
-      trees.push({ x, y, kind: tree(G.kinds[k]), scale: s / 100, strip: true }); strips++;
+      trees.push({ x, y, kind: k > 2 ? shrub('hedge', x, y, G.kinds[k]) : tree(G.kinds[k]), scale: s / 100, strip: true }); strips++;
     }
+    // Reed and sallow in clumps along the banks.
+    view.stats.bankPlants = global.__SHRUBS_V1__?.banks((x, y, kind, scale) => {
+      if (waterAtV067(x, y) || roadNetworkAtV066(x, y) || bridges.some(c => Math.hypot(x - c.x, y - c.y) < 200) || houses.some(h => Math.hypot(x - h.x, y - h.y) < 110) || bases.some(b => Math.hypot(x - b.x, y - b.y) < 330)) return false;
+      trees.push({ x, y, kind, scale, strip: true }); return true;
+    }) || 0;
     view.stats.willows = willows; view.stats.fieldPlants = field; view.stats.greenery = strips;
     return trees;
   }
@@ -1782,7 +1790,7 @@
     if (r.dead || r.amount <= 0) return null;
     if (r.type === 'iron') { const x = sx(r.x), y = gy(r.x, r.y), s = 9 * z() + 2; return { gpu: glScene(), y: r.y, area: [x - s * 1.3, y - s * 1.4, x + s * 1.5, y + s * .7], draw: () => drawRock(r) }; }
     // Berry bushes: some hawthorns with their red haws among the bushes.
-    const bare=!!global.__WINTER_LAND_V1__?.barren(),kind=!bare&&hash(r.id, 9) < 0.5 && view.props.hawthorn ? 'hawthorn' : 'bush',prop=view.props[kind]; if (!prop) return null;
+    const bare=!!global.__WINTER_LAND_V1__?.barren(),kind=!bare&&hash(r.id, 9) < 0.5 && view.props.hawthorn ? 'hawthorn' : hash(r.id, 4) < .5 && view.props.bramble ? 'bramble' : 'bush',prop=view.props[kind]; if (!prop) return null;
     const bk = spriteK() * 0.75;
     // area: where it is drawn by hand (the WebGL scene lays in only that).
     return { gpu: glScene(), y: r.y, area: box(sx(r.x), gy(r.x, r.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, bk), draw: () => { const k = spriteK() * 0.75;
