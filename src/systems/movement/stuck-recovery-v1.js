@@ -65,7 +65,7 @@
     }
     stats.obstacleQueries=(stats.obstacleQueries||0)+1;stats.obstacleCandidates=(stats.obstacleCandidates||0)+nearby.length;
     // Player buildings stay live: placing, moving or destroying one is visible immediately.
-    return nearby.concat(gameplayObstacles(a,b,pad));
+    const own=gameplayObstacles(a,b,pad);return own.length?nearby.concat(own):nearby;
   }
   nrts.events.on('game:reset',()=>{villageSource=null;});
   function toLocal(p,o){const c=Math.cos(o.angle||0),s=Math.sin(o.angle||0),dx=p.x-o.x,dy=p.y-o.y;return{x:dx*c+dy*s,y:-dx*s+dy*c};}
