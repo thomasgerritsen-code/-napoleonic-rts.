@@ -5,7 +5,7 @@
 // all over the map; a few at a time, while nothing else is asked of the browser. They go into the ground picture that iso-view-v1 keeps, so a frame costs nothing extra.
 (function installCropDetail(root) {
   if (root.__NRTS_SERVER__ || root.__CROP_DETAIL_V1__) return;
-  const M = 22.5, FROM = .85, SORTS = 3, TURNS = 6, SIZES = [1, 1.4, 2, 2.8, 4], stats = { metres: 0, drawn: 0, tiles: 0 };
+  const M = 22.5, FROM = .55, SORTS = 3, TURNS = 6, SIZES = [1, 1.4, 2, 2.8, 4], stats = { metres: 0, drawn: 0, tiles: 0 };
   const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   let map = null, asked = '', scale = 0, waiting = 0; const tiles = new Map();
   function load(url) {
@@ -54,7 +54,7 @@
   // v: {sx, gy, dpr, strength, part: [x0, y0, x1, y1] on the screen, left/right/top/bottom: the same in game px}
   function draw(g, zoom, v) {
     if (!map || zoom < FROM || v.strength < .03) return stats.drawn = 0; scale = sizeFor(zoom * v.dpr); prepare(scale); const by = zoom / scale;
-    const [x0, y0, x1, y1] = v.part, c = i => Math.floor(i / M), m = M * zoom, was = g.globalAlpha; let n = 0; g.globalAlpha = was * v.strength * Math.min(1, (zoom - FROM) / .25 + .3);
+    const [x0, y0, x1, y1] = v.part, c = i => Math.floor(i / M), m = M * zoom, was = g.globalAlpha; let n = 0; g.globalAlpha = was * v.strength * Math.min(1, (zoom - FROM) / .15 + .3);
     for (let j = Math.max(0, c(v.top)); j <= Math.min(map.h - 1, c(v.bottom)); j++) for (let i = Math.max(0, c(v.left) - 1); i <= Math.min(map.w - 1, c(v.right) + 1); i++) {
       const q = (j * map.w + i) * 4, kind = map.d[q]; if (!kind) continue;
       const X = v.sx(i * M), Y = v.gy((i + .5) * M, (j + .5) * M) - m / 4; if (X < x0 - m * 1.5 || X > x1 + m || Y < y0 - m || Y > y1 + m) continue;
