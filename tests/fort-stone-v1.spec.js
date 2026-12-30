@@ -40,3 +40,14 @@ test('in winter a fort lies under snow, made bit by bit; not before', async ({ p
   });
   expect(r).toMatchObject({ first: false, brick: 0, clear: 0 }); expect(r.turf).toBeGreaterThan(200); expect(r.cap).toBeGreaterThan(200); expect(errors).toEqual([]);
 });
+
+test('snow covers the walks of the fortress, not its stone, its brick or the flag', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const tones = { path: '#b09465', shade: '#5a5a30', stone: '#72674c', arch: '#867657', brick: '#7a4030', flag: '#24315c', slate: '#5f6c78' }, names = Object.keys(tones);
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = names.length * 10; c.height = 30; names.forEach((n, i) => { g.fillStyle = tones[n]; g.fillRect(i * 10, 0, 10, 30); });
+    __SNOW_COVER_V1__.frost(c, { earth: true, cap: 0 }); __SNOW_COVER_V1__.over(c);
+    return new Promise(done => setTimeout(() => { const d = __SNOW_COVER_V1__.over(c).getContext('2d'); done(Object.fromEntries(names.map((n, i) => [n, d.getImageData(i * 10 + 5, 15, 1, 1).data[3]]))); }, 400));
+  });
+  for (const n of ['path', 'shade', 'slate']) expect(r[n], n).toBeGreaterThan(140); for (const n of ['stone', 'arch', 'brick', 'flag']) expect(r[n], n).toBeLessThan(30); expect(errors).toEqual([]);
+});
