@@ -39,7 +39,7 @@
   const VILLAGE_SCALE = 1.6;
   // Readability: scenery in front of soldiers turns see-through, and below this
   // zoom (or with Overzicht on) the small village dressing and chimney smoke go.
-  const COVER_ALPHA = 0.32, OVERVIEW_ALPHA = 0.5, DETAIL_ZOOM = 0.55;
+  const COVER_ALPHA = 0.32, THIN_ALPHA = 0.4, BEHIND_ALPHA = 0.55, OVERVIEW_ALPHA = 0.5, DETAIL_ZOOM = 0.55;
   const detailed = () => !view.overview && z() >= DETAIL_ZOOM;
   // Screen box of a sprite drawn at (X, Y) with its pivot, for the see-through test.
   const box = (X, Y, px, py, w, h, k) => [X - px * k, Y - py * k, X + (w - px) * k, Y + (h - py) * k];
@@ -469,7 +469,7 @@
     if (detailed() && !global.__STRONGPOINT_V1__?.state(house)?.ruin) chimneys(house, kind, meta, heading);
     const k = houseScale(house, meta) * z() / V.pxPerM;
     const held = inHouses.has(house.id);
-    return { gpu: !held, held, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
+    return { gpu: !held, held, solid: !held, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
       const hold = global.__STRONGPOINT_V1__?.state(house), ruin = hold?.ruin ? ruinOf(house, meta, f, heading) : hold?.hp > 0 ? global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, meta.image, [f.x, f.y, f.w, f.h], 1 - hold.hp / (house.hp || NRTS_CONFIG.strongpoint?.hp || hold.hp)) : null;
       drawScenery(ruin || meta.image, ruin ? 0 : f.x, ruin ? 0 : f.y, f.w, f.h, X - f.px * k, Y - f.py * k, f.w * k, f.h * k);
       view.stats.houses++; heldHouse(house, 1.3 * houseScale(house, meta) * LIFT * z());
@@ -573,6 +573,9 @@
     const woods = typeof TERRAIN_WOODS !== 'undefined' ? TERRAIN_WOODS : [], trees = [];
     const blocked = (x, y, river = 110) => (typeof roadNetworkAtV066 === 'function' && roadNetworkAtV066(x, y)) ||
       (typeof riverHitV067 === 'function' && (h => h && h.distance < river)(riverHitV067(x, y)));
+    // Nor does a wood swallow the houses of a village.
+    const homes = villageHouses().filter(h => woods.some(w => h.x > w.x - 80 && h.x < w.x + w.w + 80 && h.y > w.y - 140 && h.y < w.y + w.h + 40));
+    const atHome = (x, y) => homes.some(h => Math.abs(x - h.x) < 75 && y > h.y - 45 && y < h.y + 120);
     woods.forEach((w, i) => {
       const mix = ['leaf', 'mixed', 'conifer'][Math.floor(hash(i * 31 + 7, 11) * 3)];
       for (let y = w.y + 30; y < w.y + w.h - 10; y += 62) for (let x = w.x + 30; x < w.x + w.w - 10; x += 70) {
@@ -581,7 +584,7 @@
         const u = hash(Math.round(x) + 17, Math.round(y) + i), ux = x + 35 + (u - 0.5) * 20, uy = y + 20;
         if (u < 0.45 && !blocked(ux, uy)) trees.push({ x: ux, y: uy, kind: shrub('wood', ux, uy, pickKind(UNDERGROWTH, u / 0.45)), scale: 0.55 + u * 0.3 });
         if (r < 0.12) continue;   // clearings
-        if (blocked(tx, ty)) continue;
+        if (blocked(tx, ty) || atHome(tx, ty)) continue;
         trees.push({ x: tx, y: ty, kind: tree(pickKind(WOOD_MIX[mix], hash(Math.round(tx), Math.round(ty)))), scale: 0.5 + r * 0.25, wood: true });
       }
     });
@@ -649,11 +652,20 @@
     view.stats.willows = willows; view.stats.fieldPlants = field; view.stats.greenery = strips;
     return trees;
   }
-  // A tree of the green strips makes way for what is built on its place.
-  const builtOver = tr => {
-    if (tr.seen !== buildings.length) { tr.seen = buildings.length; tr.gone = buildings.some(b => !b.dead && b.type !== 'farm' && Math.abs(b.x - tr.x) < b.w / 2 + 26 && Math.abs(b.y - tr.y) < b.h / 2 + 26); }
-    return tr.gone;
-  };
+  // Plants make way for what is built: none stands on the place itself, nor so close before it that its crown hides
+  // the building. Worked out again when something is built or falls.
+  const BEFORE = new WeakMap();
+  function hidesBuilding(o, kind, scale) {
+    let m = BEFORE.get(o); if (!m) BEFORE.set(o, m = {});
+    if (m.n === buildings.length && m.kind === kind) return m.hides;
+    m.n = buildings.length; m.kind = kind; const prop = view.props[kind]; if (!prop) { m.n = -1; return false; }
+    const k = PPM / SPRITE_PPM * scale, up = prop.pivot.y * k, half = prop.w * k * .32;
+    return m.hides = buildings.some(b => {
+      if (b.dead || b.type === 'farm') return false; const dx = Math.abs(b.x - o.x), dy = o.y - b.y;
+      if (dx < b.w / 2 + 26 && Math.abs(dy) < b.h / 2 + 26) return true;
+      return dy > 0 && dx < b.w * (WIDE[b.type] || 1.45) * .42 + half && dy * SQ - up < b.h * .3 * SQ - b.w * .4;
+    });
+  }
   // ---- felling ----
   // Most of a wood is scenery; the trees peasants fell (wood resources) stand
   // among it. Each scenery tree of a wood belongs to the nearest such tree and
@@ -1699,7 +1711,7 @@
     if (crumble) prop = crumble.look(b, prop, k / z());
     if (b.type === 'tower') towerSmoke(b, prop, k);
     // A site whose walls are still low hides no one behind it: no see-through yet.
-    return { gpu: b.complete !== false, y: b.y + b.h * 0.3, cover: b.complete !== false || (b.construction || 0) >= 0.6, box: box(sx(b.x), gy(b.x, b.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
+    return { gpu: b.complete !== false, solid: true, y: b.y + b.h * 0.3, cover: b.complete !== false || (b.construction || 0) >= 0.6, box: box(sx(b.x), gy(b.x, b.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
       if (b.complete === false) { drawConstruction(b, prop, k); view.stats.props++; return; }
       drawScenery(prop.image, sx(b.x) - prop.pivot.x * k, gy(b.x, b.y) - prop.pivot.y * k, prop.w * k, prop.h * k);
       if (b.type === 'tower' && b.towerLevel >= 2) {
@@ -1804,7 +1816,8 @@
       const f = fallState(r, r.dead || r.amount <= 0, now);
       if (f) return fallingDrawable(prop, kind, r.x, r.y, k, f, now);
       standing.add(r);
-      return { gpu: true, y: r.y, box: box(sx(r.x), gy(r.x, r.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
+      // (A tree that is stock stays; it lets a building behind it show through.)
+      return { gpu: true, thin: hidesBuilding(r, kind, k / spriteK()), y: r.y, box: box(sx(r.x), gy(r.x, r.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
         drawPlant(prop,kind,r.x,r.y, sx(r.x) - prop.pivot.x * k, gy(r.x, r.y) - prop.pivot.y * k, prop.w * k, prop.h * k); view.stats.props++; } };
     }
     if (r.dead || r.amount <= 0) return null;
@@ -3156,7 +3169,7 @@
     for (const it of view.dressing || []) { const d = cleared?.(it.x, it.y) || it.site && global.__RURAL_LIFE_V1__.taken(it.site) ? null : dressingDrawable(it); if (d) list.push(d); }
     if (view.props.oak && !view.woodTrees) view.woodTrees = buildWoodTrees();
     linkWoodTrees();
-    for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y) || tr.strip && builtOver(tr)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }
+    for (const tr of treesInView()) { if (cleared?.(tr.x, tr.y) || hidesBuilding(tr, tr.kind, tr.scale)) continue; const d = woodTreeDrawable(tr); if (d) list.push(d); }
     const M = global.__RALLY_MAST_V1__; M?.begin();
     if (M) for (const b of buildings) {
       if (!M.stands(b) || !visible({ side: b.side, x: b.rallyX, y: b.rallyY })) continue;
@@ -3173,7 +3186,7 @@
     drawOrders(t);
     ctx.fillStyle = 'rgba(58,92,190,.26)'; ctx.fill(rings.france); ctx.fillStyle = 'rgba(190,52,42,.26)'; ctx.fill(rings.britain);
     list.sort((p, q) => p.y - q.y);
-    const men = list.filter(d => d.unit), covered = new Set();
+    const men = list.filter(d => d.unit), covered = new Map();
     // The men by screen cell, for the see-through test: a crown or roof looks
     // only at the men in the cells its picture covers, not at every man.
     const MEN_CELL = 96, menCells = new Map();
@@ -3181,7 +3194,7 @@
       const key = Math.floor(man.unit.x / MEN_CELL) * 65536 + Math.floor(man.unit.y / MEN_CELL);
       let c = menCells.get(key); if (!c) menCells.set(key, c = []); c.push(man);
     }
-    st.seeThrough = 0;
+    st.seeThrough = st.fadedBuildings = 0;
     // The WebGL scene layer, when it runs: sprites to the graphics chip, hand
     // drawing through the scratch canvas, in the same painter's order.
     const S = global.__ISO_GL_SCENE_V1__, glOn = !!S?.active() && S.beginFrame(innerWidth, innerHeight, canvas.width / Math.max(1, innerWidth), performance.now());
@@ -3189,19 +3202,20 @@
     if (glOn) { glFrame.scene = S; glFrame.mode = 'scene'; ctx = S.scratchCtx; watchScratch(ctx); }
     const drawOne = d => {
       if (!d.box) { d.draw(); return; }
-      // Scenery with a soldier behind it (inside its picture) turns see-through.
+      // Scenery with a soldier behind it (inside its picture) turns see-through. A building stays as it is, or it would
+      // be lost among the trees: the men behind it are laid over it faintly.
       const [x0, y0, x1, y1] = d.box, ix = (x1 - x0) * 0.12, iy = (y1 - y0) * 0.08;
-      let a = view.overview ? OVERVIEW_ALPHA : 1;
+      let a = view.overview ? OVERVIEW_ALPHA : d.thin ? THIN_ALPHA : 1;
       let covering=false;
       if (d.cover !== false && men.length) {
         const bx0 = x0 + ix, bx1 = x1 - ix, by0 = y0 + iy, by1 = y1 - iy;
         const cx0 = Math.floor(bx0 / MEN_CELL), cx1 = Math.floor(bx1 / MEN_CELL), cy0 = Math.floor(by0 / MEN_CELL), cy1 = Math.floor(by1 / MEN_CELL);
         for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) {
           const c = menCells.get(cx * 65536 + cy); if (!c) continue;
-          for (const man of c) { const p=man.unit; if (p.wy < d.y && p.x > bx0 && p.x < bx1 && p.y > by0 && p.y < by1) { covering=true; covered.add(man); } }
+          for (const man of c) { const p=man.unit; if (p.wy < d.y && p.x > bx0 && p.x < bx1 && p.y > by0 && p.y < by1) { covering=true; covered.set(man, d.solid || !!covered.get(man)); } }
         }
       }
-      if(covering){a=Math.min(a,d.held?.8:COVER_ALPHA);st.seeThrough++;}
+      if(covering){a=Math.min(a,d.solid?1:d.held?.8:COVER_ALPHA);st.seeThrough++;if(d.solid&&a<1&&!view.overview)st.fadedBuildings++;}
       ctx.globalAlpha = a; d.draw(); ctx.globalAlpha = 1;
     };
     const drawInOrder = d => {
@@ -3215,7 +3229,8 @@
     // visible unit drawables in depth order, including their trench clipping.
     // This adds no textures, world scans or information from outside vision.
     st.readabilityOverlays=covered.size;
-    for(const man of men)if(covered.has(man)){if(!glOn){if(man.gpu)gpu?.begin(ctx);else gpu?.end();man.draw();}else{glFrame.current=man;glFrame.hand=!man.gpu;try{man.draw();}finally{glFrame.hand=false;}if(glFrame.dirty)glNote(man);}}
+    for(const man of men)if(covered.has(man)){ctx.globalAlpha=covered.get(man)?BEHIND_ALPHA:1;if(!glOn){if(man.gpu)gpu?.begin(ctx);else gpu?.end();man.draw();}else{glFrame.current=man;glFrame.hand=!man.gpu;try{man.draw();}finally{glFrame.hand=false;}if(glFrame.dirty)glNote(man);}}
+    ctx.globalAlpha=1;
     if (glOn) { if (glFrame.area) glInsert(); S.flush(); glFrame.mode = 'fx'; ctx = S.fxCtx; } else gpu?.end();
     drawCloudShadows(t);
     drawProjectiles();
@@ -3887,6 +3902,8 @@
     // The sprite a unit is drawn with now ([atlas, anim, frame]), and the kinds of tree and bush on the map.
     frameOf: id => { const u = units.find(q => q.id === id), m = view.info.get(id); return u && m ? frameFor(u, m, performance.now() / 1000) : null; },
     presentationOf: id => { const p = view.info.get(id)?.motion; return p ? { ...p } : null; },
+    // The plants shown within so far of a place, and none of them behind it.
+    plants: (x, y, w, h) => (view.woodTrees || []).filter(tr => Math.abs(tr.x - x) < w && tr.y > y - 20 && tr.y < y + h && !hidesBuilding(tr, tr.kind, tr.scale)).length,
     plantKinds: () => (view.woodTrees || []).reduce((n, tr) => (n[tr.kind] = (n[tr.kind] || 0) + 1, n), {}),
     mapSources: () => ({ data: view.mapData, ground: view.ground }),
     hasProp: name => !!view.props[name],
