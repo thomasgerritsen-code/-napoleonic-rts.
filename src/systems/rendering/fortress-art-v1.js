@@ -11,7 +11,7 @@
   function load(dir, loadImage) {
     return loading ||= fetch(dir + 'fortress.json' + REV).then(r => r.json()).then(async m => {
       const [ground, ...sheets] = await Promise.all([m.ground.image, ...Object.values(m.sheets)].map(q => loadImage(dir + q + REV)));
-      const snow = root.__SNOW_COVER_V1__; snow?.frost(ground, { ground: true }); sheets.forEach((q, i) => snow?.frost(q, { tiles: Object.keys(m.sheets)[i] === 'yard' })); m.ground.image = ground; Object.keys(m.sheets).forEach((k, i) => { m.sheets[k] = sheets[i]; }); set = m;
+      const snow = root.__SNOW_COVER_V1__; snow?.frost(ground, { ground: true }); Object.keys(m.sheets).forEach((k, i) => snow?.frost(sheets[i], k === 'body' ? { earth: true, cap: 0 } : { tiles: k === 'yard' })); m.ground.image = ground; Object.keys(m.sheets).forEach((k, i) => { m.sheets[k] = sheets[i]; }); set = m;
     }).catch(e => { console.warn('fortress', e); setTimeout(() => { loading = null; }, 5000); });
   }
   // Which parts of piece i show in its present state.
