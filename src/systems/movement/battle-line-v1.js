@@ -6,7 +6,7 @@
 (function installBattleLineV1(root){
   if(!root.NRTS_CONFIG?.troopPhysics||typeof groupCenterV070!=='function')return;
   if(document.readyState!=='complete'){addEventListener('load',()=>installBattleLineV1(root),{once:true});return;}
-  const STAND=84,CADENCE=26,KEEP=52,LOOK=340,RANGE=185;
+  const STAND=84,CADENCE=26,KEEP=52,SHORT=90,LOOK=340,RANGE=185;
   let gaps=new WeakMap();
   const stats={halts:0,deployed:0,barred:0,turnedAway:0,stoodFast:0};
   const recovering=reg=>['broken','withdrawing','regrouping','threatened','reforming'].includes(reg.cohesionPhase);
@@ -51,6 +51,8 @@
     if(!(speed>0)||groupKindV06(reg)!=='infantry'||inTraffic(reg)||recovering(reg))return speed;
     const e=reg.engagementV069,bayonet=e?.mode==='bayonet',way=course(reg,march);
     if(e?.enemyGroupId&&!bayonet&&Math.cos(e.heading-way)<-.2){
+      // Past the end of its march by a few paces only: it stands and fires.
+      const end=reg.path?.[reg.path.length-1];if(end&&Math.hypot(end.x-march.anchorX,end.y-march.anchorY)<SHORT)return 0;
       // Ordered to the rear: break contact for good instead of halting again every step.
       reg.manualDisengageUntilV070=elapsed+1;stats.turnedAway++;return speed;
     }

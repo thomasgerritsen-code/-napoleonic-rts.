@@ -105,15 +105,17 @@ test('a real sword strike completes its frames while stepping and a waiting char
 test('mounted regiments hold a real melee without formation replans or large corrective jumps',async({page})=>{
  const errors=await open(page);
  const r=await page.evaluate(()=>{
-  const officer=createUnit('france','officer',3900,1800);__TROOPS_V1__.applyTroop(officer,'mounted');
-  const riders=Array.from({length:4},()=>createUnit('france','cavalry',3900,1800));
+  // On open ground: beside a house the riders rightly go round it first. The foot forms square and
+  // stands; the riders swing round it, so the way back is straight away from it, wherever they are.
+  const officer=createUnit('france','officer',3600,2300);__TROOPS_V1__.applyTroop(officer,'mounted');
+  const riders=Array.from({length:4},()=>createUnit('france','cavalry',3600,2300));
   const cavalry=createCavalryRegimentV06('france',[...riders,officer]);
-  const men=Array.from({length:12},()=>createUnit('britain','infantry',4120,1800));
-  const foot=createRegiment('britain',[...men,createUnit('britain','officer',4120,1800),createUnit('britain','drummer',4120,1800)]);
-  arrangeRegiment(cavalry,3900,1800,'line');arrangeFacingRegimentV146(foot,4120,1800,'line',Math.PI);
+  const men=Array.from({length:12},()=>createUnit('britain','infantry',3820,2300));
+  const foot=createRegiment('britain',[...men,createUnit('britain','officer',3820,2300),createUnit('britain','drummer',3820,2300)]);
+  arrangeRegiment(cavalry,3600,2300,'line');arrangeFacingRegimentV146(foot,3820,2300,'line',Math.PI);
   const all=[...regimentMembers(cavalry),...regimentMembers(foot)];
   for(const u of all){u.x=u.targetX;u.y=u.targetY;u.hp=u.maxHp=10000;u.morale=100;}
-  orderGroupPathV06(cavalry,4120,1800,'line',0);riders.forEach(u=>u.chargeTimer=7);
+  orderGroupPathV06(cavalry,3820,2300,'line',0);riders.forEach(u=>u.chargeTimer=7);
   const before=__STUCK_RECOVERY_V2__.stats();let maxStep=0,contactFrames=0;
   for(let i=0;i<720;i++){
    const old=riders.map(u=>({x:u.x,y:u.y}));all.forEach(u=>u.morale=100);RTS_SIM.step(1/60);
@@ -121,8 +123,9 @@ test('mounted regiments hold a real melee without formation replans or large cor
    if(__CAVALRY_CONTACT_V1__.engaged(cavalry))contactFrames++;
   }
   const groupReplans=__STUCK_RECOVERY_V2__.stats().groupReplans-before.groupReplans,start=centroid(regimentMembers(cavalry));
-  selectWholeRegiment(cavalry);issueMove(3820,1800);RTS_SIM.step(1.2);
+  const foe=centroid(regimentMembers(foot)),away=Math.atan2(start.y-foe.y,start.x-foe.x);
+  selectWholeRegiment(cavalry);issueMove(start.x+Math.cos(away)*300,start.y+Math.sin(away)*300);RTS_SIM.step(1.2);
   const end=centroid(regimentMembers(cavalry));
-  return{contactFrames,maxStep,groupReplans,intact:!cavalry.destroyed&&riders.every(u=>u.regimentId===cavalry.id),strikes:__CAVALRY_CONTACT_V1__.stats().strikes,retreat:start.x-end.x,released:!__CAVALRY_CONTACT_V1__.engaged(cavalry)};
- });console.log('MOUNTED_REGIMENT_MELEE',JSON.stringify(r));expect(r.contactFrames).toBeGreaterThan(300);expect(r.maxStep).toBeLessThan(4.5);expect(r.groupReplans).toBe(0);expect(r.intact).toBe(true);expect(r.strikes).toBeGreaterThan(12);expect(r.retreat).toBeGreaterThan(50);expect(r.released).toBe(true);expect(errors).toEqual([]);
+  return{contactFrames,maxStep,groupReplans,intact:!cavalry.destroyed&&riders.every(u=>u.regimentId===cavalry.id),strikes:__CAVALRY_CONTACT_V1__.stats().strikes,stood:Math.hypot(foe.x-3820,foe.y-2300),retreat:(end.x-start.x)*Math.cos(away)+(end.y-start.y)*Math.sin(away),released:!__CAVALRY_CONTACT_V1__.engaged(cavalry)};
+ });console.log('MOUNTED_REGIMENT_MELEE',JSON.stringify(r));expect(r.contactFrames).toBeGreaterThan(300);expect(r.maxStep).toBeLessThan(4.5);expect(r.groupReplans).toBe(0);expect(r.intact).toBe(true);expect(r.strikes).toBeGreaterThan(12);expect(r.retreat).toBeGreaterThan(50);expect(r.stood).toBeLessThan(60);expect(r.released).toBe(true);expect(errors).toEqual([]);
 });

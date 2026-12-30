@@ -238,7 +238,10 @@ updateGroupPathsV06 = function updateGroupPathsV064() {
     const arrivalFactor = isLastWaypoint
       ? clampV064(distance / 82, 0.16, 1)
       : clampV064(distance / 52, 0.58, 1);
-    const step = Math.min(distance, speed * arrivalFactor * formationDtV063);
+    // A line aimed at the enemy steps no farther forward than its road leads that way: with the end
+    // of its march behind it, it walked straight on, through the enemy.
+    const along = Number.isFinite(aimed) ? Math.max(0, Math.cos(Math.atan2(dy, dx) - march.marchFacing)) : 1;
+    const step = Math.min(distance, speed * arrivalFactor * formationDtV063) * along;
     march.anchorX += Math.cos(march.marchFacing) * step;
     march.anchorY += Math.sin(march.marchFacing) * step;
     setLocomotionTargetsV064(reg, march, roadMarch);

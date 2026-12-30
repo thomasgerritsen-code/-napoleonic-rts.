@@ -121,6 +121,8 @@ refreshEngagementStatesV069 = function refreshEngagementStatesV070FlankContact()
 
   for (const reg of regiments) {
     if (!reg || reg.destroyed || groupKindV06(reg) !== 'infantry' || !reg.marchV063?.v064) continue;
+    // Ordered to the rear it lets go of the enemy: one shooter must not lock it again at once.
+    if (window.NRTS_CONFIG?.steady && Number(reg.manualDisengageUntilV070) > elapsed) continue;
     const traffic = reg.crossingTrafficV068;
     if (traffic?.forcedColumn && ['waiting','approach','crossing'].includes(traffic.state)) continue;
 
