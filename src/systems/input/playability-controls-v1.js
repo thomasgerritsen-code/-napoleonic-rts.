@@ -118,7 +118,6 @@
     style.textContent = `
       .mobile-chrome-button{display:none}
       #mobileGestureHint{display:none;position:fixed;z-index:19;left:50%;transform:translateX(-50%);padding:6px 10px;border-radius:999px;background:rgba(16,20,17,.88);border:1px solid rgba(245,241,232,.2);color:#f5f1e8;font:650 12px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
-      #mobileRotateHint{display:none;position:fixed;z-index:18;top:50%;left:50%;transform:translate(-50%,-50%);max-width:260px;padding:10px 14px;border-radius:10px;background:rgba(16,20,17,.92);border:1px solid rgba(244,216,109,.45);color:#f5f1e8;font:650 13px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none}
       @media (pointer:coarse),(max-width:860px){
         button,.actions button{min-height:44px;min-width:44px}
         .topbar{top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right));padding:6px 8px;min-height:48px}
@@ -133,7 +132,7 @@
         .topbar{grid-template-columns:1fr auto}.brand{min-width:0}.resources{grid-column:1/-1}.topbar #resetBtn{padding:5px 8px;min-height:40px}
         .selection-panel strong{font-size:.7rem}.selection-panel .label{font-size:.56rem}#selectionDetails{font-size:.57rem}
       }
-      @media (pointer:coarse) and (orientation:portrait) and (max-width:700px){#mobileRotateHint{display:block}.bottombar{grid-template-columns:1fr}.army-counts{display:none}.actions{justify-content:flex-start}.selection-panel{max-height:48px}}
+      @media (pointer:coarse) and (orientation:portrait) and (max-width:700px){.bottombar{grid-template-columns:1fr}.army-counts{display:none}.actions{justify-content:flex-start}.selection-panel{max-height:48px}}
       @media (pointer:coarse),(max-width:860px){
         .topbar{top:max(4px,env(safe-area-inset-top));left:max(4px,env(safe-area-inset-left));right:max(4px,env(safe-area-inset-right));min-height:44px;height:44px;padding:3px 5px;display:flex;gap:4px}
         .topbar .brand,.topbar #status{display:none}
@@ -154,7 +153,6 @@
         .production-queue .rally-line,.production-queue li.empty{display:none}
         #mobileGestureHint{display:none;bottom:calc(max(4px,env(safe-area-inset-bottom)) + 85px);max-width:calc(100vw - 16px);overflow:hidden;text-overflow:ellipsis;font-size:.65rem}
         #mobileGestureHint.visible{display:block}
-        #mobileRotateHint{display:none !important}
         .build-hint{top:calc(max(4px,env(safe-area-inset-top)) + 48px);max-width:calc(100vw - 12px);white-space:nowrap;font-size:.65rem}
       }
     `;
@@ -164,10 +162,6 @@
     hint.setAttribute('aria-live', 'polite');
     hint.textContent = 'Tik: selecteer/verplaats · sleep: selectie/richting · 2 vingers: camera';
     document.body.appendChild(hint);
-    const rotate = document.createElement('div');
-    rotate.id = 'mobileRotateHint';
-    rotate.textContent = 'Landscape geeft de beste slagveldweergave. Portrait blijft speelbaar.';
-    document.body.appendChild(rotate);
     const topbar = document.querySelector('.topbar');
     for (const [id, label, className] of [
       ['mobileMapBtn', 'Kaart', 'mobile-map-open'],

@@ -2,13 +2,16 @@
 // The start page loads no battlefield, renderer, sprites or network connection.
 (function installStartMenu(){
   const params=new URLSearchParams(location.search);
-  for(const [id,mode,lab,scenario] of [['startSingleplayer','singleplayer'],['startMultiplayer','multiplayer'],['startLab','singleplayer',true],['startFort','singleplayer',false,'verdedig'],['startAssault','singleplayer',false,'verover']]){
+  for(const [id,mode,lab,scenario,learn] of [['startLearn','singleplayer',false,null,true],['startSingleplayer','singleplayer'],['startMultiplayer','multiplayer'],['startLab','singleplayer',true],['startFort','singleplayer',false,'verdedig'],['startAssault','singleplayer',false,'verover']]){
     const link=document.getElementById(id),url=new URL('play.html',location.href);
     for(const key of ['gpu','hd'])if(params.has(key))url.searchParams.set(key,params.get(key));
     if(mode==='multiplayer'&&params.has('server'))url.searchParams.set('server',params.get('server'));
-    url.searchParams.set('view','iso');url.searchParams.set('mode',mode);if(lab)url.searchParams.set('lab','1');if(scenario)url.searchParams.set('scenario',scenario);url.searchParams.set('v','147');
+    url.searchParams.set('view','iso');url.searchParams.set('mode',mode);if(lab)url.searchParams.set('lab','1');if(scenario)url.searchParams.set('scenario',scenario);if(learn)url.searchParams.set('leer','1');url.searchParams.set('v','147');
     link.href=url.href;
   }
+  // Someone who has never played sees the lesson stand out (tutorial-v1.js remembers it).
+  let taught=true;try{taught=!!(localStorage.getItem('nrts-geleerd')||localStorage.getItem('nrts-kaart'));}catch{}
+  document.getElementById('startLearn').classList.toggle('first',!taught);
   // The map (src/maps/battle-maps.js), remembered on this device. The forts and the online game have their own ground.
   const maps=[...document.querySelectorAll('input[name="kaart"]')],KEY='nrts-kaart';
   const mapId=()=>maps.find(m=>m.checked)?.value||'rivierdal';

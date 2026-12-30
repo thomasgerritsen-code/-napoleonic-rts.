@@ -47,7 +47,8 @@ test('both real players vote for a fresh match in the same room, keep names and 
    const p=__TERRITORIES__.state().points[0],u=units.find(u=>u.side==='france'&&u.type==='cavalry');Object.assign(u,{x:p.x,y:p.y,targetX:p.x,targetY:p.y,reload:99999});
    for(let i=0;i<60;i++)__ONLINE_SIM_V1__.advance([],true,false,.25);
    for(const r of regiments)if(r.side==='france'){r.victories=3;r.rank=2;}
-   for(const u of units)if(u.side==='france'&&u.type!=='worker'){u.dead=true;u.hp=0;}for(const b of buildings)if(b.side==='france'&&b.type==='towncenter'){b.dead=true;b.hp=0;}
+   // Beaten is who has no soldier and no building left.
+   for(const u of units)if(u.side==='france'){u.dead=true;u.hp=0;}for(const b of buildings)if(b.side==='france'){b.dead=true;b.hp=0;}
   });
   for(const p of[a,b])await expect(p.locator('#battleResult')).toBeVisible();await expect(a.locator('#battleRematch')).toBeEnabled();await expect(b.locator('#battleResultTitle')).toHaveText('Overwinning!');
   await a.click('#battleRematch');await expect(a.locator('#battleRematch')).toBeDisabled();await expect(b.locator('#battleRematchStatus')).toContainText('Napoleon');expect(await b.evaluate(()=>__ONLINE_MATCH_V1__.round)).toBe(1);expect(s.metrics.created).toBe(1);

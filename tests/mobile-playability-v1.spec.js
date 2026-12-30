@@ -277,7 +277,7 @@ test('orientation change keeps the same canvas and HUD inside the viewport', asy
       innerWidth,
       innerHeight,
       rects,
-      rotateHint: getComputedStyle(document.getElementById('mobileRotateHint')).display,
+      rotateHint: document.getElementById('mobileRotateHint') ? 'block' : 'none',
       activePointers: window.__PLAYABILITY_CONTROLS_V1__.mobile.state().activePointers
     };
   });
@@ -296,7 +296,7 @@ test('orientation change keeps the same canvas and HUD inside the viewport', asy
     sameCanvas: document.getElementById('game') === window.__mobileCanvasIdentity,
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth,
-    rotateHint: getComputedStyle(document.getElementById('mobileRotateHint')).display
+    rotateHint: document.getElementById('mobileRotateHint') ? 'block' : 'none'
   }));
   expect(landscape.sameCanvas).toBeTruthy();
   expect(landscape.scrollWidth).toBeLessThanOrEqual(landscape.innerWidth + 1);
