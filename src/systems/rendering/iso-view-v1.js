@@ -470,7 +470,7 @@
     const k = houseScale(house, meta) * z() / V.pxPerM;
     const held = inHouses.has(house.id);
     return { gpu: !held, held, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
-      const ruin = global.__STRONGPOINT_V1__?.state(house)?.ruin ? ruinOf(house, meta, f, heading) : null;
+      const hold = global.__STRONGPOINT_V1__?.state(house), ruin = hold?.ruin ? ruinOf(house, meta, f, heading) : hold?.hp > 0 ? global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, meta.image, [f.x, f.y, f.w, f.h], 1 - hold.hp / (house.hp || NRTS_CONFIG.strongpoint?.hp || hold.hp)) : null;
       drawScenery(ruin || meta.image, ruin ? 0 : f.x, ruin ? 0 : f.y, f.w, f.h, X - f.px * k, Y - f.py * k, f.w * k, f.h * k);
       view.stats.houses++; heldHouse(house, 1.3 * houseScale(house, meta) * LIFT * z());
     } };
@@ -1688,13 +1688,15 @@
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
     const base = b.type === 'house' && b.houseLevel > 1 ? HOUSE_PROP[b.houseLevel] : BUILDING_PROP[b.type] || 'cottage', kind = SIDED_PROPS.has(base) ? base + '_' + ((b.nativeSide || b.side) === 'france' ? 'fr' : 'br') : base;
     let prop = view.props[kind]; if (!prop) { if (TRADE_BUILDINGS.has(b.type)) loadTrades(); return null; }
-    if (b.type === 'mill' && b.complete) prop = view.props['windmill' + Math.floor(elapsed * 3.2 + b.id) % 6] || prop;      // the sails turn
+    const crumble = global.__CRUMBLE_V1__;
+    if (b.type === 'mill' && b.complete && !(crumble?.step(b) > 0)) prop = view.props['windmill' + Math.floor(elapsed * 3.2 + b.id) % 6] || prop;      // the sails turn
     else if(z()>=.85&&!view.overview){const plain=prop;prop=buildingPresentation?.decorate(b.houseLevel>1?'house-large':b.type,b.nativeSide||b.side,prop)||prop;global.__SNOW_COVER_V1__?.link(prop.image,plain.image);}
     // Fit the rendered building to the game's footprint (a little larger: the
     // props carry their eaves and yard beyond the walls).
     // A tower stands tall over the men (a bit over half true size, like a
     // house's miniature footprint would make it a stump next to them).
     const k = b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * (WIDE[b.type] || 1.45) * (b.houseLevel > 1 ? .95 + b.houseLevel * .15 : 1) / prop.w;
+    if (crumble) prop = crumble.look(b, prop, k / z());
     if (b.type === 'tower') towerSmoke(b, prop, k);
     // A site whose walls are still low hides no one behind it: no see-through yet.
     return { gpu: b.complete !== false, y: b.y + b.h * 0.3, cover: b.complete !== false || (b.construction || 0) >= 0.6, box: box(sx(b.x), gy(b.x, b.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
@@ -1705,6 +1707,15 @@
         drawScenery(towerWorksSprite(b.towerLevel), sx(b.x) - w / 2, gy(b.x, b.y) - w * 30 / 160, w, w * 84 / 160);
       }
       view.stats.props++;
+    } };
+  }
+  // What is left of a building that fell (crumble-v1): it sinks into its own dust, then the broken walls stay.
+  function ruinDrawable(r) {
+    const { b, prop } = r, X = sx(b.x), Y = gy(b.x, b.y), k = r.k * z(), left = X - prop.pivot.x * k, top = Y - prop.pivot.y * k, w = prop.w * k, h = prop.h * k;
+    if (left > innerWidth || left + w < 0 || top > innerHeight || top + h < 0 || typeof isExploredV06 === 'function' && !isExploredV06(b.x, b.y)) return null;
+    return { gpu: r.fall >= 1 && !r.old, y: b.y + b.h * .3, box: box(X, Y, prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
+      const alpha = ctx.globalAlpha; ctx.globalAlpha = alpha * (1 - r.old); drawScenery(r.image, left, top, w, h); ctx.globalAlpha = alpha; view.stats.ruins = (view.stats.ruins || 0) + 1;
+      if (r.fall < 1) { const f = r.fall * r.fall, foot = Y + b.h * z() * .25; ctx.save(); ctx.beginPath(); ctx.rect(left, top - 9, w, foot - top + 9); ctx.clip(); ctx.globalAlpha = alpha * (1 - f * .7); ctx.drawImage(r.whole, left, top + h * .6 * f, w, h); ctx.restore(); }
     } };
   }
   // A building going up, in stages: first the plot pegged out with timber and
@@ -3124,7 +3135,9 @@
     if (!LIGHT) looseHorseDrawables(list, t, k);
     for (const f of fields) list.push(...global.__FIELD_ART_V1__.parts(f, artView(), drawScenery));
     view.stats.fields = fields.length; view.stats.props += fields.length;
+    global.__CRUMBLE_V1__?.watch(elapsed, b => b.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b));
     for (const b of buildings) { const d = b.type === 'farm' ? null : buildingDrawable(b); if (d) list.push(d); }
+    if (global.__CRUMBLE_V1__) { view.stats.ruins = 0; for (const r of global.__CRUMBLE_V1__.fallen()) { const d = ruinDrawable(r); if (d) list.push(d); } }
     if (sea) list.push(...sea.parts(artView(), t, innerWidth, innerHeight, drawScenery, drawImage));
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
@@ -3213,6 +3226,7 @@
     drawHitDust(t);
     drawFallingLeaves(t);
     drawBuildingDamage(t);
+    if (z() > .4) view.stats.rubble = global.__CRUMBLE_V1__?.draw(ctx, { sx, gy, zoom: z(), ppm: PPM, lift: LIFT, dust: puff('dust') }) || 0;
     drawFires(t);
     drawHoofDust(t);
     drawBirds(t);
@@ -3873,6 +3887,7 @@
     plantKinds: () => (view.woodTrees || []).reduce((n, tr) => (n[tr.kind] = (n[tr.kind] || 0) + 1, n), {}),
     mapSources: () => ({ data: view.mapData, ground: view.ground }),
     hasProp: name => !!view.props[name],
+    prop: kind => view.props[kind],
     stats: () => ({ ...view.stats, assets: { ...assetState }, sceneryCache: global.__STATIC_SPRITE_CACHE_V1__?.stats(), gpu: global.__ISO_GPU_V1__?.stats(), on: view.on, atlases: Object.keys(view.atlases).length, props: Object.keys(view.props).length,
       tiles: view.tiles.size, info: view.info.size, woodTrees: view.woodTrees ? view.woodTrees.length : 0,
       wetTracks: wetTracks.stats(), groundDetail:groundDetail.stats(), seasonalProps: global.__SEASONAL_PROPS_V1__?.stats(), buildingPresentation:buildingPresentation?.stats(),

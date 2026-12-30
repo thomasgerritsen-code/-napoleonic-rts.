@@ -10,8 +10,16 @@
   function register(image, name) { if (image) known.set(image, name); }
   // A worn or weathered copy wears the same snow as the art it was made from.
   function link(copy, image) { if (copy && copy !== image && known.has(image) && !known.has(copy)) known.set(copy, known.get(image)); }
+  // A battered copy: snow only on what still stands of it.
+  function mask(copy, image) { if (known.has(image) && !known.has(copy)) known.set(copy, { of: image, copy, made: null }); }
   function over(image) {
     const name = known.get(image); if (!name) return null;
+    if (name.of) {
+      if (name.made) return name.made;
+      const snow = over(name.of); if (!snow) return null;
+      const c = document.createElement('canvas'); c.width = image.width; c.height = image.height; const g = c.getContext('2d');
+      g.drawImage(snow, 0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(image, 0, 0); return name.made = c;
+    }
     let f = files.get(name);
     if (!f) {
       f = { image: null }; files.set(name, f); loads++;
@@ -78,6 +86,6 @@
     }
     g.restore(); return row.length;
   }
-  root.__SNOW_COVER_V1__ = Object.freeze({ version: '1.0', register, link, over, args, ice,
+  root.__SNOW_COVER_V1__ = Object.freeze({ version: '1.0', register, link, mask, over, args, ice,
     stats: () => ({ loads, draws, ready: [...files.values()].filter(f => f.image).length, failed: [...files].filter(([, f]) => f.failed).map(([n]) => n) }) });
 })(window);
