@@ -135,11 +135,11 @@
   const seasonState = () => global.__SEASONS_V1__?.state();
   function drawPlant(prop, kind, wx, wy, ...args) {
     const palette = global.__SEASONS_V1__?.paletteFor(kind,wx,wy,seasonState()) || 'base';
-    const image = global.__SEASONAL_PROPS_V1__?.source(prop.late&&palette!=='base'?prop.late:prop.image,palette) || prop.image;
+    const image = global.__BARE_TREES_V1__?.image(kind,palette) || global.__SEASONAL_PROPS_V1__?.source(prop.late&&palette!=='base'?prop.late:prop.image,palette) || prop.image;
     drawScenery(image,...args);
   }
   function drawSeasonGround(g = ctx) {
-    const season=seasonState();view.stats.seasons=season||null;view.stats.seasonGroundDraws=0;
+    const season=seasonState();view.stats.seasons=season||null;view.stats.seasonGroundDraws=0;global.__BARE_TREES_V1__?.prepare(season);
     if(!season?.groundTint)return;
     const W=frameWidth||innerWidth,H=frameHeight||innerHeight;
     g.save();
@@ -729,7 +729,7 @@
     const reach = Math.max(prop.w, prop.h) * k;
     return { gpu: false, y: wy, area: [X - reach, Y - reach, X + reach, Y + reach * .3], draw: () => {
       const palette = global.__SEASONS_V1__?.paletteFor(kind, wx, wy, seasonState()) || 'base';
-      const image = global.__SEASONAL_PROPS_V1__?.source(prop.image, palette) || prop.image;
+      const image = global.__BARE_TREES_V1__?.image(kind, palette) || global.__SEASONAL_PROPS_V1__?.source(prop.image, palette) || prop.image;
       ctx.save(); ctx.globalAlpha *= Math.max(0, alpha); ctx.translate(X, Y); ctx.rotate(angle);
       ctx.drawImage(image, -prop.pivot.x * k, -prop.pivot.y * k, prop.w * k, prop.h * k);
       ctx.restore(); view.stats.props++; view.stats.fallingTrees++; } };
@@ -1826,7 +1826,10 @@
   }
   function resourceDrawable(r) {
     if(r.deposit&&!r.dead&&global.__MINING_ART_V1__){
-      const rich=r.amount>0,rocks=view.props[rich?'deposit_fr':'deposit_br'],image=global.__MINING_ART_V1__.sprite(rich?'deposit':'empty','neutral',rocks),q=image.width/256,k=r.radius*2*z()/256;
+      const rich=r.amount>0,rocks=view.props[rich?'deposit_fr':'deposit_br'];
+      // The rendered rocks themselves, so that snow lies on them as on the stone and the gold.
+      if(rocks){const k=r.radius*2*z()/256*250/rocks.w,x=sx(r.x),y=gy(r.x,r.y)+r.radius*z()/64;return{gpu:true,y:r.y-.01,box:box(x,y,rocks.pivot.x,rocks.pivot.y,rocks.w,rocks.h,k),draw:()=>{drawScenery(rocks.image,x-rocks.pivot.x*k,y-rocks.pivot.y*k,rocks.w*k,rocks.h*k);view.stats.props++;}};}
+      const image=global.__MINING_ART_V1__.sprite(rich?'deposit':'empty','neutral',rocks),q=image.width/256,k=r.radius*2*z()/256;
       const h=buildings.some(b=>!b.dead&&b.type==='mine'&&Math.hypot(b.x-r.x,b.y-r.y)<2)?188:224;
       return {gpu:true,y:r.y-.01,box:box(sx(r.x),gy(r.x,r.y),128,144,256,h,k),draw:()=>{drawScenery(image,0,0,256*q,h*q,sx(r.x)-128*k,gy(r.x,r.y)-144*k,256*k,h*k);view.stats.props++;}};
     }

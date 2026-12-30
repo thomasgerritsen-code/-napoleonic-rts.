@@ -21,7 +21,7 @@ from pathlib import Path
 import bpy
 from mathutils import Euler, Vector
 from math import radians
-from PIL import Image
+from PIL import Image, ImageChops
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -173,6 +173,9 @@ def main(argv: list[str]) -> int:
         for sort, kind in jobs:
             if sort == "prop":
                 im, m = snow(kind, tmp), P[kind]
+                if kind.startswith("deposit"):   # bare ground round the rocks: snow on the rocks alone
+                    art = Image.open(ART / "props" / f"{kind}.webp").convert("RGBA").split()[3].point([max(0, min(255, round((v - 150) * 3.2))) for v in range(256)])
+                    im.putalpha(ImageChops.multiply(im.split()[3], art.resize(im.size)))
                 if im.size != (m["w"], m["h"]):
                     raise SystemExit(f"{kind}: model {im.size} is not the art {m['w']}x{m['h']}")
                 save(half(im, (im.width + 1) // 2, (im.height + 1) // 2), out / f"{kind}.webp")
