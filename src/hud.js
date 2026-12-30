@@ -71,10 +71,17 @@
     return button;
   }
 
+  let actionsBuiltAt = 0;
+  const actionChoice = sig => sig.replace(/\|economy:.*$/, '').replace(/(?!mounted)\b([a-z]+):\d+(?=[,|])/g, '$1');
   function renderDynamicActions(force = false) {
     const sig = getActionSignature();
     if (!force && sig === actionSignature) return;
-    actionSignature = sig;
+    // The same regiments with other numbers (a man fell, a sack of grain came in): twice a second at
+    // most, or the buttons are built anew all battle long, now and then right under a finger. What a
+    // building offers follows the stores at once.
+    const choice = actionChoice(sig), now = performance.now();
+    if (!force && actionSignature && !selectedBuilding && selectedRegiments().length && choice === actionChoice(actionSignature) && now - actionsBuiltAt < 500 && now >= actionsBuiltAt) return;
+    actionSignature = sig; actionsBuiltAt = now;
     actionsEl.querySelectorAll('[data-dynamic="1"]').forEach(el => el.remove());
     const fragment = document.createDocumentFragment();
 

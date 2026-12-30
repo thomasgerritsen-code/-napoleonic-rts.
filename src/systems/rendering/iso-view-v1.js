@@ -2379,7 +2379,7 @@
       mapEl.width = Math.round(w * MAP_S); mapEl.height = Math.round(h * MAP_S); view.mapSheet = null;
       // One CSS px per fog px before the transform (page styles size canvases to the screen).
       for (const el of [fogEl, mapEl]) Object.assign(el.style, { width: `${w}px`, height: `${h}px`, maxWidth: 'none', maxHeight: 'none' });
-      fogGeometry.seen = fogGeometry.sight = null; view.fogAt = 0; view.fogWin = view.fogMaskWin = null;
+      fogGeometry.seen = fogGeometry.sight = null; view.fogAt = 0; view.fogWin = view.fogMaskWin = view.fogWork = null;
     }
     return fogField;
   }
@@ -2458,11 +2458,41 @@
   // The shade over ground out of sight, and the map over ground never seen.
   // Only the window around the view is rebuilt (win, fog px): the view and half
   // its size again on every side, so panning that far needs no rebuild at all.
-  function rebuildFog(win, still = false) {
-    const changed = updateSeen() | updateSight(), sheet = mapSheet();
-    if (!changed && view.fogMaskWin === win && view.fogSheet === sheet) return false;
+  // Four pieces of work: the mask, its torn edge, the shade and the map. They all lie at their place
+  // in the field, so with an older picture still in place they come in turn, one a frame ('spread');
+  // only where nothing was drawn yet they come at once. The paper (mask, edge, map) changes where new
+  // ground is seen; men walking over known ground only move the shade, the paper follows now and then.
+  const PAPER_EVERY = 900;
+  // Is all ground of a window (and the reach of the soft, torn edge round it) seen before? Then no
+  // paper lies in it: no mask, no edge, no map, and the map's layer stays off the screen.
+  function knownGround(win) {
+    if (typeof exploredCells === 'undefined' || typeof EXPLORE_CELL !== 'number') return false;
+    const m = 30, C = EXPLORE_CELL, lift = view.relief ? view.relief.maxM * PPM * LIFT : 0, X = f => (f - FOG_PAD) * FOG_K + fogField.x0, Y = f => (f - FOG_PAD) * FOG_K + fogField.y0;
+    const x0 = X(win.x - m), x1 = X(win.x + win.w + m), y0 = Y(win.y - m) / SQ, y1 = (Y(win.y + win.h + m) + lift) / SQ;
+    if (x0 < 0 || y0 < 0 || x1 > WORLD.width || y1 > WORLD.height + lift / SQ) return false;
+    for (let cy = Math.floor(y0 / C); cy * C < Math.min(y1, WORLD.height); cy++) for (let cx = Math.floor(x0 / C); cx * C < x1; cx++) if (!exploredCells.has(`${cx},${cy}`)) return false;
+    return true;
+  }
+  function rebuildFog(win, still = false, spread = false) {
+    const seen = updateSeen(), changed = updateSight() | seen, sheet = mapSheet(), now = performance.now();
+    const moved = view.fogMaskWin !== win || view.fogSheet !== sheet; if (changed) view.paperOld = true;
+    const late = view.paperOld && now - (view.paperAt || 0) >= PAPER_EVERY;
+    if (!changed && !moved && !late) return false;
     // While the view stands still and only the men move, no room is kept for panning.
     if (changed && still && view.fogMaskWin && view.fogSheet === sheet) win = view.fogWin = fogWindow(viewInFog(), 0.12);
+    const paper = moved || seen || late;       // (a smaller window lies in the old one: its paper holds)
+    const known = knownGround(win), returns = view.fogKnown && !known; view.fogKnown = known; view.stats.paperFree = known;
+    if (paper && !known) { view.paperAt = now; view.paperOld = false; view.stats.paperBuilds = (view.stats.paperBuilds || 0) + 1; }
+    view.fogMaskWin = win; view.fogSheet = sheet;
+    view.stats.cloudBuilds = (view.stats.cloudBuilds || 0) + 1;
+    view.stats.fogCells = fogGeometry.seen ? fogGeometry.seen.cells.size : 0;
+    view.stats.fogSources = fogGeometry.sight ? fogGeometry.sight.points.length / 3 : 0;
+    view.fogWork = !known && (paper || returns) ? ['mask', 'edge', 'shade', 'map'] : ['shade'];
+    if (!spread || returns) while (view.fogWork.length) fogPiece();
+    return true;
+  }
+  function fogPiece() {
+    const piece = view.fogWork.shift(), win = view.fogMaskWin, sheet = view.fogSheet;
     const { x, y, w, h } = win, soft = Math.max(2, 78 / FOG_K), S = MAP_S;
     // 'copy' and 'destination-in' reach over a whole sheet: held to the window they cost a part of it.
     const held = [[maskCtx, 1], [cloudCtx, 1], [fogCtx2, 1], [billowCtx, 1], [mapCtx, S]];
@@ -2478,6 +2508,7 @@
       }
       f.filter = 'none'; f.globalAlpha = 1; f.globalCompositeOperation = 'source-over';
     };
+    if (piece === 'mask') {
     cover(maskCtx, seenLayer, sightLayer);
     // Beyond the edge of the map there is only paper.
     const f = maskCtx, r = fogX(WORLD.width), b = fogField.h - FOG_PAD; f.fillStyle = '#fff';
@@ -2485,7 +2516,9 @@
     f.beginPath(); f.moveTo(0, 0); f.lineTo(0, fogY(0, 0)); for (let X = 0; X <= WORLD.width; X += 100) f.lineTo(fogX(X), fogY(X, 0) + 0.5); f.lineTo(fogField.w, fogY(WORLD.width, 0)); f.lineTo(fogField.w, 0); f.fill();
     // The torn edge reads the mask back from the graphics chip: on a phone that
     // stalls the frame, so there the edge stays soft.
-    const mask = !MOBILE_RENDER && tornEdges(win) || maskCv;
+    } else if (piece === 'edge') view.fogEdge = !MOBILE_RENDER && tornEdges(win) || maskCv;
+    const mask = view.fogEdge || maskCv;
+    if (piece === 'shade') {
     cover(cloudCtx, sightLayer);
     const g = fogCtx2; g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(x, y, w, h);
     g.fillStyle = VEIL; g.fillRect(x, y, w, h);
@@ -2493,25 +2526,22 @@
     // The paper lies on the land: its shadow falls to the lower right.
     g.globalCompositeOperation = 'source-over';
     const so = 12 / FOG_K; g.globalAlpha = 0.3;
-    for (const o of [so * 0.5, so]) { cloudCtx.globalCompositeOperation = 'copy'; cloudCtx.fillStyle = '#1a120a'; cloudCtx.fillRect(x, y, w, h); cloudCtx.globalCompositeOperation = 'destination-in'; cloudCtx.drawImage(mask, x, y, w, h, x, y, w, h); g.drawImage(cloudCv, x, y, w, h, x + o, y + o * 1.4, w, h); }
+    if (!view.fogKnown) for (const o of [so * 0.5, so]) { cloudCtx.globalCompositeOperation = 'copy'; cloudCtx.fillStyle = '#1a120a'; cloudCtx.fillRect(x, y, w, h); cloudCtx.globalCompositeOperation = 'destination-in'; cloudCtx.drawImage(mask, x, y, w, h, x, y, w, h); g.drawImage(cloudCv, x, y, w, h, x + o, y + o * 1.4, w, h); }
     g.globalAlpha = 1;
+    } else if (piece === 'map') {
     const m = mapCtx, X = Math.floor(x * MAP_S), Y = Math.floor(y * MAP_S), W = Math.ceil(w * MAP_S), H = Math.ceil(h * MAP_S);
     m.globalCompositeOperation = 'source-over'; m.clearRect(X, Y, W, H);
     if (sheet) m.drawImage(sheet, X, Y, W, H, X, Y, W, H); else { m.fillStyle = '#dfcda3'; m.fillRect(X, Y, W, H); }
     m.globalCompositeOperation = 'destination-in'; m.imageSmoothingEnabled = true; m.drawImage(mask, x, y, w, h, x * MAP_S, y * MAP_S, w * MAP_S, h * MAP_S);
     m.globalCompositeOperation = 'source-over';
+    }
     for (const [c] of held) c.restore();
-    view.fogMaskWin = win; view.fogSheet = sheet;
-    view.stats.cloudBuilds = (view.stats.cloudBuilds || 0) + 1;
-    view.stats.fogCells = fogGeometry.seen ? fogGeometry.seen.cells.size : 0;
-    view.stats.fogSources = fogGeometry.sight ? fogGeometry.sight.points.length / 3 : 0;
-    return true;
   }
   function placeFog() {
     const k = FOG_K * z(), W = frameWidth || innerWidth, H = frameHeight || innerHeight;
     const tx = (fogField.x0 - FOG_PAD * FOG_K - camera.x) * z() + W / 2, ty = (fogField.y0 - FOG_PAD * FOG_K - camera.y * SQ) * z() + H / 2;
     const t = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${k.toFixed(5)})`;
-    for (const el of [fogEl, mapEl]) { if (el.style.transform !== t) el.style.transform = t; if (el.style.display !== 'block') el.style.display = 'block'; }
+    for (const el of [fogEl, mapEl]) { const d = el === mapEl && view.fogKnown ? 'none' : 'block'; if (el.style.display !== d) el.style.display = d; if (d === 'block' && el.style.transform !== t) el.style.transform = t; }
   }
   function hideFog() { for (const el of [fogEl, mapEl]) if (el.style.display !== 'none') el.style.display = 'none'; }
   // The view in fog px, clamped to the field.
@@ -2533,9 +2563,14 @@
     fogFieldFor();
     const now = performance.now(), v = viewInFog(), away = !fogCovers(view.fogWin, v), at = `${v.x0},${v.y0},${v.x1},${v.y1}`;
     if (at !== view.fogView) { view.fogView = at; view.fogPanned = now; }
-    if (away || !view.fogAt || now - view.fogAt >= FOG_REBUILD) {
-      if (away) view.fogWin = fogWindow(v);
-      view.fogAt = now; if (!rebuildFog(view.fogWin, !away && now - view.fogPanned > 400)) view.stats.cloudReuses = (view.stats.cloudReuses || 0) + 1;
+    // Nearing the edge of what is ready, the next window is made in good time, piece by piece.
+    const mx = (v.x1 - v.x0) * 0.1, my = (v.y1 - v.y0) * 0.1, on = (a, size) => Math.max(0, Math.min(size, a));
+    const near = !away && !view.fogWork?.length && now - view.fogPanned < 100 && !fogCovers(view.fogWin, { x0: on(v.x0 - mx, fogField.w), x1: on(v.x1 + mx, fogField.w), y0: on(v.y0 - my, fogField.h), y1: on(v.y1 + my, fogField.h) });
+    // Work under way is only for ground the view does not show yet, or for a small change in it.
+    if (!away && view.fogWork?.length) fogPiece();
+    else if (away || near || !view.fogAt || now - view.fogAt >= FOG_REBUILD) {
+      const spread = !away && !!view.fogMaskWin; if (away || near) view.fogWin = fogWindow(v);
+      view.fogAt = now; if (!rebuildFog(view.fogWin, !away && !near && now - view.fogPanned > 400, spread)) view.stats.cloudReuses = (view.stats.cloudReuses || 0) + 1;
     } else view.stats.cloudReuses = (view.stats.cloudReuses || 0) + 1;
     placeFog();
   }
@@ -3784,7 +3819,7 @@
     wetTracks.reset(); clearTrackPaths(); global.__SEASONAL_PROPS_V1__?.reset(); view.stats.tracks = view.stats.rainDrops = view.stats.trackDrawCalls = 0;
     view.attack = view.lastCam = null;
     fogGeometry.seen = fogGeometry.sight = null;
-    view.lastNow = view.fogAt = 0; view.fogWin = view.fogMaskWin = null; groundBake = null;
+    view.lastNow = view.fogAt = 0; view.fogWin = view.fogMaskWin = view.fogWork = null; groundBake = null;
     view.stats.corpses = view.stats.smoke = view.stats.hitDust = view.stats.hitDustDraws = view.stats.groundDetailDraws = 0;
     queueMicrotask(frameStartingForce);
   });
