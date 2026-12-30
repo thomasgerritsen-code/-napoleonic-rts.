@@ -119,6 +119,8 @@
     gpu?.end(); ctx.save(); ctx.translate(px, py); ctx.rotate(angle); ctx.translate(-px, -py);
     ctx.drawImage(image, ...args); ctx.restore();
   }
+  // Foam and water against a hull: a small picture, see-through by 'alpha'.
+  function drawFaint(alpha, image, ...args) { const was = ctx.globalAlpha; ctx.globalAlpha = was * alpha; drawImage(image, ...args); ctx.globalAlpha = was; }
   function layScenery(image, ...args) {
     if (glFrame.mode === 'scene' && !glFrame.hand) {
       // The scaled-down copy the scenery cache keeps (sharp, and a smaller texture).
@@ -3205,7 +3207,7 @@
     global.__CRUMBLE_V1__?.watch(elapsed, b => b.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b));
     for (const b of buildings) { const d = b.type === 'farm' ? null : buildingDrawable(b); if (d) list.push(d); }
     if (global.__CRUMBLE_V1__) { view.stats.ruins = 0; for (const r of global.__CRUMBLE_V1__.fallen()) { const d = ruinDrawable(r); if (d) list.push(d); } }
-    if (sea) list.push(...sea.parts(artView(), t, innerWidth, innerHeight, drawScenery, drawImage, drawHeeled));
+    if (sea) list.push(...sea.parts(artView(), t, innerWidth, innerHeight, drawScenery, drawImage, drawHeeled, drawFaint));
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
     if (global.__FIELDWORKS_V1__?.works().length || global.__FIELDWORKS_V1__?.mode()) {
