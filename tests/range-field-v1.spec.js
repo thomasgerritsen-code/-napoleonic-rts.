@@ -34,7 +34,7 @@ test('the field covers what every man reaches, and no more', async ({ page }) =>
 test('it is worked out anew when the men walk or the zoom changes, not when the camera pans', async ({ page }) => {
   await open(page);
   const r = await page.evaluate(async () => {
-    const wait = () => new Promise(r => setTimeout(r, 100)), built = async f => { const n = shot().rangeBuilds; f(); await wait(); return shot().rangeBuilds - n; };
+    const wait = () => new Promise(r => setTimeout(r, 200)), built = async f => { const n = shot().rangeBuilds; f(); await wait(); return shot().rangeBuilds - n; };
     shot(); await wait();
     return { still: await built(() => {}), pan: await built(() => { camera.x += 40; }), walk: await built(() => men.forEach(u => u.x += 20)), zoom: await built(() => { camera.zoom = 1.2; }) };
   });

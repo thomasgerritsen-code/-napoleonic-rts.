@@ -2674,18 +2674,18 @@
     return [...keep];
   }
   // The merged field as one shape and its outer edge as arcs: of every circle only what lies in none
-  // of the others. Worked out when the zoom changes or the men have moved (12 times a second at
+  // of the others. Worked out when the zoom changes or the men have moved (6 times a second at
   // most) and moved along while the camera pans; drawn straight onto the ground, no pictures between.
   function rangeField(circles, foe) {
     const zz = z(), now = performance.now(), L = view.rangeShape ||= { sum: NaN, at: 0 };
     let sum = circles.length; for (const [x, y, r] of circles) sum = (sum * 31 + Math.round(x / 2) * 7 + Math.round(y / 2) * 13 + r) % 1e12;
-    if (L.zoom !== zz || L.relief !== view.relief || L.w !== innerWidth || L.h !== innerHeight || L.count !== circles.length || L.sum !== sum && !(now - L.at < 80)) {
+    if (L.zoom !== zz || L.relief !== view.relief || L.w !== innerWidth || L.h !== innerHeight || L.count !== circles.length || L.sum !== sum && !(now - L.at < 160)) {
       Object.assign(L, { x: camera.x, y: camera.y, w: innerWidth, h: innerHeight, zoom: zz, relief: view.relief, count: circles.length, sum, at: now, field: new Path2D(), rim: new Path2D(), edge: Math.max(2, 1.6 * zz) });
       const men = outline(circles).map(([x, y, r]) => [sx(x), gy(x, y) / SQ, r * zz]), full = Math.PI * 2; let arcs = 0;
       for (let i = 0; i < men.length; i++) {
         const [X, Y, r] = men[i], hid = []; let gone = false;
         for (let j = 0; j < men.length && !gone; j++) {
-          if (j === i) continue; const dx = men[j][0] - X, dy = men[j][1] - Y, d = Math.hypot(dx, dy), q = men[j][2];
+          if (j === i) continue; const dx = men[j][0] - X, dy = men[j][1] - Y, q = men[j][2], dd = dx * dx + dy * dy; if (dd >= (r + q) * (r + q)) continue; const d = Math.sqrt(dd);
           if (d + r <= q + 1e-6 && (d + q > r + 1e-6 || j < i)) gone = true;
           else if (d < r + q && d + q > r) { const half = Math.acos(Math.max(-1, Math.min(1, (d * d + r * r - q * q) / (2 * d * r)))), from = ((Math.atan2(dy, dx) - half) % full + full) % full; hid.push([from, from + 2 * half]); if (from + 2 * half > full) hid.push([from - full, from + 2 * half - full]); }
         }
@@ -2728,9 +2728,16 @@
     // Enemies within reach: a red mark at their feet.
     const side = b && tower ? b.side : [...selectedUnits][0]?.side;
     let marked = 0;
+    // The chosen men by block of ground, with how far a block reaches: most enemies are out of reach of most blocks.
+    const blocks = new Map();
+    for (const c of circles) {
+      const key = Math.floor(c[0] / 160) * 4096 + Math.floor(c[1] / 160), [x, y, r] = c; let k = blocks.get(key);
+      if (!k) blocks.set(key, k = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, men: [] });
+      k.x0 = Math.min(k.x0, x - r); k.y0 = Math.min(k.y0, y - r); k.x1 = Math.max(k.x1, x + r); k.y1 = Math.max(k.y1, y + r); k.men.push(c);
+    }
+    const reach = [...blocks.values()], within = (X, Y) => { for (const k of reach) if (X >= k.x0 && X <= k.x1 && Y >= k.y0 && Y <= k.y1) for (const [x, y, r] of k.men) if ((X - x) ** 2 + (Y - y) ** 2 <= r * r) return true; return false; };
     for (const e of units) {
-      if (e.dead || e.side === side || (side === 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(e))) continue;
-      if (!circles.some(([x, y, r]) => (e.x - x) ** 2 + (e.y - y) ** 2 <= r * r)) continue;
+      if (e.dead || e.side === side || !within(e.x, e.y) || (side === 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(e))) continue;
       const rr = (e.type === 'cavalry' ? 1.1 : 0.55) * PPM * z();
       footRing(sx(e.x), gy(e.x, e.y), rr, 'rgba(235,60,45,.95)', Math.max(1.5, 1.4 * z())); marked++;
     }
