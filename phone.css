@@ -31,6 +31,11 @@ body.phone-ui .actions.menu-v1 [data-phone-page="meer"]::before { content: "" !i
 body.phone-ui .actions.menu-v1 [data-phone-page="info"]::before { content: "i" !important; color: #f0d796; font: italic 700 20px/24px Georgia, serif !important; text-align: center; }
 body.phone-ui:not(.phone-card) #troopCard { display: none; }
 body.phone-ui.phone-card #troopCard { opacity: 1 !important; bottom: calc(var(--bar-top, 88px) + 48px) !important; width: min(330px, 86vw); }
+/* No bar, so what stands on it comes down to the four buttons. */
+body.phone-ui.phone-idle { --bar-top: 78px; }
+/* The map: large, under the top buttons; a tap on it goes there and puts it away. */
+body.phone-ui.period.mobile-map-open #minimap { display: block; z-index: 44; right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: calc(max(4px, env(safe-area-inset-top)) + 56px);
+  width: min(calc(100vw - 20px), calc((100dvh - 74px) * 1.6)); height: auto; aspect-ratio: 1.6; border-width: 4px; border-radius: 4px; touch-action: none; }
 /* Picking a place: the whole field, and a button to call it off. */
 #phoneStop { display: none; position: fixed; z-index: 46; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); min-height: 48px; padding: 0 20px; border: 1px solid #c8a45c; border-radius: 10px; background: linear-gradient(180deg, #a5473a, #7a2a1f); color: #fff; font: 700 1rem/1 Georgia, serif; }
 body.phone-ui.phone-placing #phoneStop { display: block; }

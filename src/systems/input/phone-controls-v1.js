@@ -60,7 +60,7 @@
     }
     if (e.target !== canvas || !e.isPrimary || drawing() || !buildMode && root.__PLAYABILITY_CONTROLS_V1__?.rallyAt?.(e.clientX, e.clientY)) return;   // the rally flag is dragged as before
     eat(e); if (document.activeElement !== body) document.activeElement?.blur?.();
-    menu(false);
+    menu(false); map(false);
     one = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, kind: 'wait', grip: !buildMode && near(e.clientX, e.clientY), anchor: screenToWorld(e.clientX, e.clientY), vx: 0, vy: 0, at: performance.now() };
     clearTimeout(timer);
     if (!buildMode) timer = setTimeout(() => {
@@ -221,7 +221,7 @@
 
   // What stood round the edges is in one menu; the old buttons do the work.
   const sheet = make('div', { id: 'phoneMenu', hidden: true }), clock = make('p', { className: 'phone-clock' }), list = make('div', { className: 'phone-list' }); sheet.append(clock, list);
-  const ITEMS = [['mobileMapBtn', 'Kaart'], ['isoOverviewToggle', 'Overzicht'], ['territoriesButton', 'Gebieden'], ['householdPanel', 'Huishouding'], ['topdown-audio-toggle', 'Geluid'], ['multiplayerButton', 'Online kamer'], ['resetBtn', 'Nieuwe slag'], ['mainMenuButton', 'Hoofdmenu']];
+  const ITEMS = [['isoOverviewToggle', 'Overzicht'], ['territoriesButton', 'Gebieden'], ['householdPanel', 'Huishouding'], ['topdown-audio-toggle', 'Geluid'], ['multiplayerButton', 'Online kamer'], ['resetBtn', 'Nieuwe slag'], ['mainMenuButton', 'Hoofdmenu']];
   for (const [id, label] of ITEMS) {
     const b = make('button', { type: 'button', textContent: label }); b.dataset.for = id;
     b.addEventListener('click', () => { menu(false); if (id === 'householdPanel') root.__HOUSEHOLD_V1__.open(); else document.getElementById(id)?.click(); }); list.append(b);
@@ -240,7 +240,9 @@
   }
   const menuButton = document.getElementById('mobileMenuBtn');
   menuButton?.addEventListener('click', e => { e.stopImmediatePropagation(); menu(sheet.hidden); }, true);
-  // The map: a tap beside it puts it away.
+  // The map: the finger shows where to, lifting it goes there; a tap on the field puts it away too.
+  function map(on) { if (body.classList.contains('mobile-map-open') !== on) document.getElementById('mobileMapBtn')?.click(); }
+  document.getElementById('minimap')?.addEventListener('pointerup', e => { if (e.pointerType === 'touch') setTimeout(() => map(false), 160); });
   addEventListener('load', () => { menuPages(); updateHud(true); }, { once: true });
   menuPages();
 

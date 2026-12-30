@@ -15,7 +15,7 @@
       location.replace(game.href);
     }
   </script>
-  <link rel="stylesheet" href="src/menu/start-menu.css?build=zee1" />
+  <link rel="stylesheet" href="src/menu/start-menu.css?build=leer1" />
 </head>
 <body>
   <main class="start-screen" aria-labelledby="game-title">
@@ -25,6 +25,11 @@
       <h1 id="game-title">NAPOLEONIC <span>RTS</span></h1>
       <p class="start-intro">Kies je veldslag.</p>
     </header>
+    <a class="mode-card start-learn" id="startLearn" href="play.html?view=iso&amp;mode=singleplayer&amp;leer=1&amp;v=147">
+      <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 12c-5-4-11-5-18-4v29c7-1 13 0 18 4 5-4 11-5 18-4V8c-7-1-13 0-18 4z" fill="currentColor" fill-opacity=".22"/><path d="M24 12v29M11 16c3 0 6 .5 8 1.500M11 23c3 0 6 .5 8 1.500M37 16c-3 0-6 .5-8 1.500M37 23c-3 0-6 .5-8 1.500"/></svg></span>
+      <span class="mode-title">Leer spelen</span>
+      <span class="mode-description">Nieuw hier? In een paar minuten leer je alles door het te doen.</span>
+    </a>
     <fieldset class="start-maps" aria-label="Kaart kiezen">
       <label><input type="radio" name="kaart" value="rivierdal" checked><img src="src/menu/map-rivierdal.webp" alt="" width="360" height="120"><span><b>Het Rivierdal</b> — akkers en dorpen langs de rivier.</span></label>
       <label><input type="radio" name="kaart" value="bergpas"><img src="src/menu/map-bergpas.webp" alt="" width="360" height="120"><span><b>De Bergpas</b> — steile bergen; wie de passen houdt, houdt het land.</span></label>
@@ -73,6 +78,6 @@
   <script src="src/foundation/deployment-info.js?build=local"></script>
   <script src="src/foundation/update-check.js?build=upd1"></script>
   <script src="src/foundation/version.js?build=147menu"></script>
-  <script src="src/menu/start-menu.js?build=kaart1"></script>
+  <script src="src/menu/start-menu.js?build=leer1"></script>
 </body>
 </html>

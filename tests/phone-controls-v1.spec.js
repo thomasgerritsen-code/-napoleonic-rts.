@@ -102,6 +102,11 @@ for (const [name, size] of [['lying', { width: 844, height: 390 }], ['standing',
   await t.page.locator('[data-go="bouwen"]').tap(); expect(await names()).toEqual(expect.arrayContaining(['build-house', 'phoneClose'])); await sound();
   await t.page.locator('[data-action="build-house"]').tap(); expect(await names()).toEqual(['mobileMapBtn', 'mobileMenuBtn', 'phoneStop']);
   await t.page.locator('#phoneStop').tap(); expect(await t.page.evaluate(() => buildMode)).toBe(null);
+  // The map opens large with nobody chosen, and a tap on it goes there.
+  await t.page.locator('#phoneClose').tap({ timeout: 500 }).catch(() => {}); await t.page.locator('#mobileMapBtn').tap(); const m = await t.page.locator('#minimap').boundingBox();
+  expect(m.width).toBeGreaterThan(Math.min(W * .9, 480)); expect(m.x).toBeGreaterThanOrEqual(0); expect(m.y + m.height).toBeLessThanOrEqual(H);
+  await t.page.touchscreen.tap(m.x + m.width * .5, m.y + m.height * .5); await expect(t.page.locator('#minimap')).toBeHidden();
+  const over = await t.cam(); expect(Math.abs(over.x - 4000)).toBeLessThan(500); expect(Math.abs(over.y - 2500)).toBeLessThan(500);
   // The menu holds what stood round the edges.
   await t.page.locator('#mobileMenuBtn').tap(); await expect(t.page.locator('#phoneMenu')).toBeVisible(); await sound();
   await t.page.locator('#phoneMenu [data-for="isoOverviewToggle"]').tap(); expect(await t.page.evaluate(() => document.getElementById('isoOverviewToggle').getAttribute('aria-pressed'))).toBe('true');
