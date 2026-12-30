@@ -1232,7 +1232,7 @@
     const a = u.facing || 0, gun = u.type === 'artillery';
     if (u.type === 'cavalry' || u.type === 'drummer' || u.type === 'worker' || u.attackMode === 'bayonet') return;
     if (u.side !== 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(u)) return;
-    global.__LIGHTING_V1__?.flash(u.x, u.y, u.type, now);
+    global.__LIGHTING_V1__?.flash(u.x, u.y, u.type, now); global.__NIGHT_FIRE_V1__?.shot(u.x, u.y, a, gun, now);
     const reach = gun ? 2.4 : 1.1, height = gun ? 0.9 : 1.45, n = gun ? 6 : 1;
     for (let i = 0; i < n; i++) {
       const s = hash(u.id + i * 7, Math.floor(now * 10));
@@ -3352,7 +3352,9 @@
     if (choosing) global.__FIELD_ART_V1__?.choose(top, artView(), t);
     drawTerritories(top); view.stats.villages = global.__VILLAGE_SIGNS_V1__?.draw(top, { sx, gy, z: z() }) || 0;
     drawWeather(t, top);
-    drawDayNight(top); view.stats.lamps = global.__LIT_WINDOWS_V1__?.glow(frameWidth || innerWidth, frameHeight || innerHeight, grade.layers.night) || 0;
+    drawDayNight(top);
+    global.__NIGHT_FIRE_V1__?.draw({ at: (x, y, up) => [sx(x), gy(x, y) - up * LIFT * PPM * z()], m: PPM * z(), now: t, seen: (side, x, y) => side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance({ side, x, y }) });
+    view.stats.lamps = global.__LIT_WINDOWS_V1__?.glow(frameWidth || innerWidth, frameHeight || innerHeight, grade.layers.night) || 0;
     // What the player is laying out, over the fog too: a whole fort reaches past what his peasants see.
     const laying = global.__FIELDWORKS_V1__?.preview();
     if (laying) global.__FIELDWORKS_ART_V1__?.preview(top, laying, artView());
