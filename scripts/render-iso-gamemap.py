@@ -20,6 +20,7 @@ import base64
 import json
 import math
 import random
+import struct
 import sys
 from pathlib import Path
 
@@ -703,6 +704,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--samples", type=int, default=24)
     ap.add_argument("--land", type=float, default=iso_farmland.RES, help="painted land, pixels per metre")
     ap.add_argument("--map", help="another map (src/maps/battle-maps.js): reads and writes iso/maps/<id>")
+    ap.add_argument("--bushes", help="do not render: write where the bushes of the picture stand beside it, for scrub-v1.js", action="store_true")
     args = ap.parse_args(argv)
     if args.map:
         args.out = str(map_file(args.map).parent)
@@ -805,6 +807,13 @@ def main(argv: list[str]) -> int:
             mask.capsule((gx, gy), (gx + 0.01, gy), max(L, D) * 0.45)
 
     scatter(wm, hm, mask, land, rnd, relief)
+    if args.bushes:
+        # From north to south, four bytes each: x in 13 bits with the size in the upper 3, then y (game px).
+        found = [(round(o.location.x * PPM_GAME), round(-o.location.y * PPM_GAME), min(7, max(0, round((o.scale.x - 0.3) * 10))))
+                 for o in bpy.context.collection.objects if o.type == "MESH" and o.data.name.startswith("Icosphere")]
+        (Path(args.out) / "scrub.bin").write_bytes(b"".join(struct.pack("<HH", x | s << 13, y) for x, y, s in sorted(found, key=lambda b: b[1]) if 0 <= x < 8192 and y >= 0))
+        print(len(found), "bushes")
+        return 0
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
