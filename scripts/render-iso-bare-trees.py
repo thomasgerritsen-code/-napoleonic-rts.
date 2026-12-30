@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Leaf trees in winter for the iso view: bare branches with snow on them.
+"""Trees and shrubs in winter for the iso view: bare branches with snow on them, evergreens
+laden with it, reed and bracken withered to straw.
 
 The same frame and foot as the leafy picture of render-iso-props.py, so the game
 only swaps the image (src/systems/rendering/bare-trees-v1.js). Original models:
@@ -12,6 +13,7 @@ import importlib.util
 import json
 import math
 import sys
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -176,15 +178,107 @@ def build_willow(root):
     t.done(root, bark("#a08645", "#7a6737", .8))
 
 
+def shrub(seed, color, dark, clumps, canes, length, r=.022, snow=.6, spread=.9, depth=2, berries=None, **habits):
+    """A bare bush: canes from the ground that fork until the shape of the leafy one is full.
+    clumps: the leafy bush's, ((x, y, z), (a, b, c)); a cane keeps to the one it grows in."""
+    def build(root):
+        t, ends = Tree(seed), []
+        for k in range(canes):
+            (x, y, z), (a, b, c) = clumps[k % len(clumps)]
+            z = c = (z + c) / 2          # its canes stand on the ground
+            s = dict(crook=.2, up=.03, tip=-.02, angle=(22, 60), fork=(3, 3, 3), thin=.0115, gap=0, mid=np.array([x, y, z]), size=(a * 1.1, b * 1.1, c * 1.15)) | habits
+            o = k * 2.4
+            q = (.1 + .3 * ((k * 7) % canes) / canes)
+            d = (math.cos(o) * spread * (.3 + q), math.sin(o) * spread * (.3 + q), .55 + .5 * ((k * 5) % canes) / canes)
+            t.grow((x * .75 + math.cos(o) * a * q, y * .75 + math.sin(o) * b * q, 0), d, length * c * (.8 + .4 * ((k * 3) % 7) / 7), r, depth, s)
+        t.done(root, bark(color, dark, snow))
+        if berries:
+            n, size, red = berries
+            pick, V = np.random.default_rng(seed + 1), np.array(t.v)
+            high = V[V[:, 2] > .35 * V[:, 2].max()]
+            for p in high[pick.integers(len(high), size=n)]:
+                props.part("ball", (size * pick.uniform(.8, 1.25),), tuple(p - (0, 0, .03)), props.M(red, "plain", .5), root, name="berry", segments=6)
+    return build
+
+
+BUSH = [((0, 0, .6), (.85, .8, .6)), ((.75, .3, .45), (.6, .55, .45)), ((-.7, -.2, .45), (.6, .55, .45))]
+HAW = [((0, 0, .85), (.9, .85, .8)), ((.75, .4, .65), (.65, .6, .6)), ((-.7, -.3, .65), (.65, .6, .6)), ((.1, .5, 1.35), (.5, .5, .5))]
+BRAMBLE = [((0, 0, .38), (.9, .7, .38)), ((1.0, .25, .3), (.7, .55, .3)), ((-1.0, -.2, .32), (.7, .55, .32)), ((.3, -.55, .25), (.7, .4, .25))]
+ELDER = [((0, 0, 1.7), (.95, .9, .75)), ((.85, .25, 1.35), (.65, .6, .55)), ((-.8, -.2, 1.45), (.7, .6, .6)), ((.1, .4, 2.35), (.65, .6, .5))]
+THORN = [((0, 0, .95), (.85, .8, .8)), ((.75, .3, .7), (.6, .55, .55)), ((-.75, -.2, .75), (.6, .55, .6)), ((-.1, .45, 1.45), (.5, .45, .45))]
+SALLOW = [((0, 0, 1.05), (1.05, .95, .8)), ((.95, .25, .85), (.7, .6, .6)), ((-.9, -.2, .9), (.7, .65, .65)), ((.2, .5, 1.6), (.6, .55, .45))]
+ROUND = [((0, 0, .75), (.95, .9, .72)), ((.5, -.45, .5), (.6, .5, .48)), ((-.6, .3, .6), (.6, .55, .5))]
+# What keeps its green, with snow on it; and what withers to straw.
+LADEN, STRAW = {"spruce": 1.0, "pine": 1.0, "gorse": .9, "juniper": .9}, ("reed", "heather", "fern")
+
 BUILD = {
     "oak": crown(11, "#7d6b57", "#54473a", 1.9, .33, 4.9, 2.95, 2.5, 13, up=.02, crook=.24, angle=(30, 66)),
     "beech": crown(23, "#928e84", "#6a665d", 1.9, .3, 4.95, 2.8, 2.85, 14, up=.09, crook=.12, angle=(20, 48)),
     "birch": build_birch, "poplar": build_poplar, "willow": build_willow, "hazel": build_hazel,
+    "bush": shrub(3, "#76624f", "#4c3f36", BUSH, 54, 1.0), "roundbush": shrub(151, "#7d6a55", "#50433a", ROUND, 54, .95),
+    "hawthorn": shrub(17, "#6e6052", "#453a33", HAW, 52, .95, berries=(70, .036, "#a51f1c")),
+    "bramble": shrub(61, "#80504a", "#553733", BRAMBLE, 60, 1.5, r=.018, snow=.5, up=-.08, tip=-.12),
+    "dogrose": shrub(71, "#7a6a45", "#544a35", [((0, 0, .95), (1.05, .95, .95))], 34, .95, up=-.05, tip=-.16, berries=(60, .046, "#b8321f")),
+    "elder": shrub(81, "#94886f", "#665c4c", ELDER, 30, .85, r=.05, spread=.7, depth=3),
+    "blackthorn": shrub(91, "#4a3f3a", "#2c2523", THORN, 56, .95, crook=.28, angle=(35, 75), berries=(24, .042, "#33416f")),
+    "sallow": shrub(121, "#93803f", "#66592f", SALLOW, 52, .95, up=.12, tip=.08, angle=(14, 38)),
+    "dogwood": shrub(131, "#a5352c", "#76241f", [((0, 0, .95), (1.0, .9, .95))], 48, 1.0, up=.12, tip=.1, angle=(8, 26), snow=.75),
 }
 
 
+def meta(kind):
+    trees, shrubs = (json.loads((ART / f).read_text())["props"] for f in ("props/props.json", "shrubs/shrubs.json"))
+    return trees.get(kind) or shrubs[kind]
+
+
+def leafy(kind):
+    """The summer picture, in the size it has in the game."""
+    m = meta(kind)
+    if "src" not in m: return Image.open(ART / "props" / m["image"]).convert("RGBA")
+    x, y, w, h = m["src"]
+    return Image.open(ART / "shrubs/shrubs.webp").convert("RGBA").crop((x, y, x + w, y + h))
+
+
+def straw(kind, out):
+    a = np.asarray(leafy(kind)).astype(np.float32)
+    rgb, lum = a[..., :3], a[..., :3] @ np.array([.3, .59, .11], np.float32)
+    tone = np.clip((lum - 20) / 150, 0, 1)[..., None]
+    dry = np.array([70, 52, 36]) * (1 - tone) + np.array([226, 200, 146]) * tone
+    plant = (lum > 24)[..., None] * (a[..., 3:] > 150)      # the shadow stays as it is
+    top = np.linspace(1, 0, a.shape[0])[:, None, None] ** 2 * .35
+    dry = dry * (1 - top * tone) + 242 * top * tone          # hoar frost on the tips
+    a[..., :3] = np.where(plant, dry, rgb)
+    save(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA"), kind, out)
+
+
+def laden(kind, out, much):
+    """An evergreen: its own picture, a little greyer, under the snow of render-iso-snow.py."""
+    spec = importlib.util.spec_from_file_location("isosnow", HERE / "render-iso-snow.py")
+    isosnow = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(isosnow)
+    from iso_shrubs import SHRUBS
+    isosnow.props.BUILDERS.update(SHRUBS)
+    with tempfile.TemporaryDirectory() as t:
+        white = isosnow.snow(kind, Path(t))
+    art = leafy(kind)
+    white = white.convert("RGBa").resize(art.size, Image.LANCZOS).convert("RGBA")
+    a, s = np.asarray(art).astype(np.float32), np.asarray(white).astype(np.float32)
+    bloom = (a[..., 0] > a[..., 1] * .98) & (a[..., 2] < a[..., 1] * .62)      # no flowers on the gorse
+    a[bloom, :3] = a[bloom, :3] * (.42, .5, .75)
+    k = np.clip(s[..., 3:] / 255 * much, 0, 1) * (a[..., 3:] > 90)
+    a[..., :3] = a[..., :3] * (1 - k) + s[..., :3] * k
+    save(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA"), kind, out)
+
+
+def save(im, kind, out):
+    im.save(out / f"{kind}.webp", quality=80, alpha_quality=80, method=6)
+    print(kind, im.size, (out / f"{kind}.webp").stat().st_size, flush=True)
+
+
 def render(kind, out, samples):
-    info = json.loads((ART / "props/props.json").read_text())["props"][kind]
+    if kind in STRAW: return straw(kind, out)
+    if kind in LADEN: return laden(kind, out, LADEN[kind])
+    info = meta(kind)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     props.setup_render(samples)
     BUILD[kind](props.empty("root"))
@@ -206,9 +300,8 @@ def render(kind, out, samples):
     s = (dark & (A < 150))[..., None]
     rgb = np.where(s, (30, 38, 66), np.clip(rgb * 1.12 + 6, 0, 255))
     im = Image.fromarray(np.dstack([rgb, A]).astype(np.uint8), "RGBA")
-    im.save(out / f"{kind}.webp", quality=80, alpha_quality=80, method=6)
     path.unlink()
-    print(kind, (out / f"{kind}.webp").stat().st_size)
+    save(im, kind, out)
 
 
 if __name__ == "__main__":
@@ -218,5 +311,5 @@ if __name__ == "__main__":
     ap.add_argument("--samples", type=int, default=48)
     args = ap.parse_args()
     Path(args.out).mkdir(parents=True, exist_ok=True)
-    for kind in args.only or BUILD:
+    for kind in args.only or [*BUILD, *LADEN, *STRAW]:
         render(kind, Path(args.out), args.samples)
