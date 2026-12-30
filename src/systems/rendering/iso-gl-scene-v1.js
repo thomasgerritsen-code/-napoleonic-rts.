@@ -67,11 +67,18 @@
     void main(){gl_Position=vec4(position.x*2.0/resolution.x-1.0,1.0-position.y*2.0/resolution.y,0.0,1.0);vUv=uv;vOpacity=opacity;}`;
   function setup() {
     // 'wear' (-1..1, 0 as painted): darker below nought, above it lighter, dusty and less bright of colour.
+    // With MAN (10) added it is a man or beast out of an atlas: his shadow a see-through blue, his dark side with
+    // colour in it, and light along his upper left edge, so that in a close rank one man stands clear of the next.
     sprite = programOf(VS('vec3').replace('uniform vec2', 'in float wear; out float vWear; uniform vec2').replace('vOpacity=opacity;', 'vOpacity=opacity;vWear=wear;'), `#version 300 es
       precision mediump float; in vec3 vUv; in float vOpacity; in float vWear; uniform highp sampler2DArray image; out vec4 color;
       void main(){vec4 c=texture(image,vUv);
-        if(vWear!=0.0){float d=max(vWear,0.0);vec3 dust=vec3(dot(c.rgb,vec3(.33,.5,.17)))*vec3(1.1,1.02,.86);
-          c.rgb=min(mix(c.rgb,dust,d*.3)*(1.0+vWear*.17)+c.a*d*vec3(.035,.03,.018),vec3(c.a));}
+        float w=vWear;
+        if(w>5.0){w-=10.0;float a=c.a;if(a>.01){vec3 u=c.rgb/a;float l=max(dot(u,vec3(.3,.59,.11)),.012);
+          float s=smoothstep(.93,.76,a)*smoothstep(.18,.08,l),rim=max(0.0,a-textureOffset(image,vUv,ivec2(-2,-2)).a)*(1.0-s);
+          u=min(u*min(pow(l,-.15),1.6)+rim*vec3(.2,.18,.12),vec3(1.0));
+          a*=1.0-s*.36;c=vec4(mix(u,vec3(.12,.15,.26),s)*a,a);}}
+        if(w!=0.0){float d=max(w,0.0);vec3 dust=vec3(dot(c.rgb,vec3(.33,.5,.17)))*vec3(1.1,1.02,.86);
+          c.rgb=min(mix(c.rgb,dust,d*.3)*(1.0+w*.17)+c.a*d*vec3(.035,.03,.018),vec3(c.a));}
         color=c*vOpacity;}`, [['position', 2], ['uv', 3], ['opacity', 1], ['wear', 1]]);
     plain = programOf(VS('vec2'), `#version 300 es
       precision mediump float; in vec2 vUv; in float vOpacity; uniform sampler2D image; out vec4 color;

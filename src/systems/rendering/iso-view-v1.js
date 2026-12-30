@@ -156,6 +156,8 @@
   const sx = wx => (wx - camera.x) * z() + (frameWidth || innerWidth) / 2;
   const sy = wy => (wy - camera.y) * z() * SQ + (frameHeight || innerHeight) / 2;
   const spriteK = () => z() * PPM / SPRITE_PPM;
+  // Seen from farther off the men are drawn a little larger than life, so a rank still reads as men.
+  const menK = () => { const t = Math.max(0, Math.min(1, (1.25 - z()) / .55)); return spriteK() * (1 + .16 * t * t * (3 - 2 * t)); };
   // Relief: ground heights from the Blender ground (ground.json "relief", metres
   // on a grid in game metres, stored as cm). A point h metres up shows h*LIFT
   // higher on screen, so everything standing on the ground is lifted by it.
@@ -1019,8 +1021,9 @@
       if (magnified) { src.used = now; if (s < 1 && !src.sharpening) sharpen(src, now); }
     }
     const kx = k * (pose?.scaleX || 1), ky = k * (pose?.scaleY || 1);
+    glFrame.wear += 10;      // (MAN in iso-gl-scene-v1)
     drawImage(src.image, fr.x * s, fr.y * s, fr.w * s, fr.h * s, x - p.x * kx, y - p.y * ky, fr.w * kx, fr.h * ky);
-    return true;
+    glFrame.wear -= 10; return true;
   }
   let bandageStamp = null;
   function drawBandage(x,y,k){
@@ -1363,12 +1366,19 @@
     // Behind the wall of a fort he loads out of sight, on one knee.
     if (ranks?.wall && kneel && !m.moving) { view.stats.kneeling = (view.stats.kneeling || 0) + 1; return [key, 'kaim_' + d, 0]; }
     if (ranks?.wall && Number.isFinite(ranks.facing) && !m.moving && !(since < 0.42)) return [key, 'aim_' + d, 1];
-    if(Number.isFinite(u.musketReload)&&u.reload>0){const p=Math.max(0,Math.min(1,1-u.reload/u.musketReload));return[key,'reload_'+d,Math.min(3,Math.floor(p*4))];}
+    if(Number.isFinite(u.musketReload)&&u.reload>0){const p=Math.max(0,Math.min(1,1-u.reload/u.musketReload));
+      // One man has his cartridge bitten while the next still fumbles in his pouch.
+      return[key,'reload_'+d,Math.max(0,Math.min(3,Math.floor(Math.pow(p,.72+hash(u.id,51)*.7)*4+(hash(u.id,52)-.5)*.5)))];}
     if(u.volleyFireAt>=elapsed&&u.volleyFireAt-elapsed<.45)return[key,(kneel?'kaim_':'aim_')+d,1];
     if (since < 0.42) return [key, (kneel ? 'kfire_' : 'fire_') + d, Math.min(2, Math.floor(since / 0.14))];
     if (since < 2.1) return [key, 'reload_' + d, Math.min(3, Math.floor((since - 0.42) / 0.42))];
     const quiet = now - (view.regFire.get(u.regimentId) ?? -99);
     if (kneel) { view.stats.kneeling = (view.stats.kneeling || 0) + 1; return [key, 'kaim_' + d, 0]; }
+    if (quiet < 6 && quiet > 1.6 && !Number.isFinite(ranks?.facing)) {
+      // Between two volleys not everyone stands at the aim: some have the musket still at the shoulder or beside the foot.
+      const w = (now / (3.5 + hash(u.id, 53) * 3) + hash(u.id, 54)) % 1;
+      if (w < .2) return [key, 'idle_' + d, 0]; if (w < .36) return [key, 'reload_' + d, 3];
+    }
     if (quiet < 6 || Number.isFinite(ranks?.facing)) return [key, 'aim_' + d, 1];
     // At rest each man keeps his own time: now and then he grounds his musket
     // beside his foot (order arms) for a few seconds, then shoulders it again,
@@ -3041,7 +3051,7 @@
     if (!view.overview && z() >= .4) global.__LAKE_ART_V1__?.water(ctx, artView(), t, innerWidth, innerHeight);
     if (sea) { sea.load(ASSETS + 'iso/ships/', loadImage); if (!view.overview) sea.water(ctx, artView(), t, innerWidth, innerHeight, camera); }
     drawRainRings(t);
-    const k = spriteK(), seen = new Set(), list = [], trackWetness = Math.max(weather()?.wetness || 0,(seasonState()?.snow || 0)*.8);
+    const k = menK(), seen = new Set(), list = [], trackWetness = Math.max(weather()?.wetness || 0,(seasonState()?.snow || 0)*.8);
     // The faint rings in the side's colour under every man, horse and gun lie on
     // the ground under everything: gathered into one path a side, filled once.
     const rings = { france: new Path2D(), britain: new Path2D() };
@@ -3806,23 +3816,33 @@
     } });
     return out;
   }
-  // A shield over each regiment in the defensive stance: outlined while it
-  // braces, filled once braced (regiment-orders-v1).
+  // A small shield before the bar of a regiment in the defensive stance: outlined
+  // while it braces, filled once braced (regiment-orders-v1).
+  function stanceShield(X, Y, s, side, braced) {
+    ctx.beginPath(); ctx.moveTo(X - s, Y - s); ctx.lineTo(X + s, Y - s); ctx.lineTo(X + s, Y);
+    ctx.quadraticCurveTo(X + s, Y + s * 0.9, X, Y + s * 1.4); ctx.quadraticCurveTo(X - s, Y + s * 0.9, X - s, Y); ctx.closePath();
+    ctx.fillStyle = side === 'france' ? (braced ? '#3f61b5' : 'rgba(20,27,45,.8)') : (braced ? '#b8342a' : 'rgba(45,20,20,.8)');
+    ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = '#e8cf95'; ctx.stroke();
+    view.stats.stances = (view.stats.stances || 0) + 1;
+  }
   // Morale over every regiment in sight (battle-depth-v1): a bar from green to
   // red, a red "!" when it wavers, a white flag when most of it runs; a small
   // drum and sword show the drummer and officer who hold it together.
   function drawMorale() {
     takenBoxes.length = 0; const D = global.__BATTLE_DEPTH_V1__; if (!D) return;
-    let n = 0; const words = [];
+    let n = 0; const words = [], R = global.__REGIMENT_ORDERS_V1__;
     for (const reg of regiments) {
       if (reg.destroyed) continue;
       const m = regimentMembers(reg).filter(u => !u.dead); if (!m.length) continue;
       if (reg.side === 'britain' && typeof isVisibleToFrance === 'function' && !m.some(u => isVisibleToFrance(u))) continue;
       const info = D.regimentMorale(reg); if (!info) continue;
-      const c = centroid(m), X = sx(c.x), Y = gy(c.x, c.y) - 2.4 * LIFT * PPM * z() - (reg.defend ? 46 : 14);
+      const c = centroid(m), X = sx(c.x), Y = gy(c.x, c.y) - 2.4 * LIFT * PPM * z() - 14;
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 40) continue;
       const w = 34 + 6 * Math.min(2, z()), h = 6, f = Math.max(0, Math.min(1, info.morale / 100));
-      marks.plaque(ctx, X, Y, w, h, f, reg.side); takenBoxes.push([X - w / 2 - 6, Y - 4, X + w / 2 + 18, Y + h + 6]);
+      // A steady regiment nobody is looking at keeps its bar in the background.
+      ctx.globalAlpha = info.morale >= 80 && !(info.routing > 0) && !info.wavering && !m.some(u => selectedUnits.has(u)) ? .62 : 1;
+      marks.plaque(ctx, X, Y, w, h, f, reg.side); takenBoxes.push([X - w / 2 - (reg.defend ? 30 : 6), Y - 4, X + w / 2 + 18, Y + h + 6]);
+      if (reg.defend) stanceShield(X - w / 2 - 19 - (reg.rank ? 11 : 0), Y + h / 2 - 1, 5.5, reg.side, R?.isBraced(reg));
       ctx.font = '600 13px "NRTS Icons",Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       if (info.routing >= 0.5) { ctx.fillStyle = '#fff'; ctx.fillText('🏳', X, Y - 2); }
       else if (info.wavering) { ctx.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ff5a45' : '#ffd0c8'; ctx.font = '700 14px Georgia,serif'; ctx.fillText('!', X, Y - 1); }
@@ -3846,7 +3866,7 @@
         for (let i = 0; i < rank; i++) { const cx = X - w / 2 - 10, cy = Y + h - 1 - i * 5; ctx.moveTo(cx - 5, cy + 1); ctx.lineTo(cx, cy - 3); ctx.lineTo(cx + 5, cy + 1); } ctx.stroke(); } }
       ctx.font = '11px "NRTS Icons",Georgia,serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       ctx.fillText((info.officer ? '⚔' : '') + (info.drummer ? '🥁' : ''), X + w / 2 + 4, Y + h / 2);
-      ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
       n++;
     }
     writeWords(words); view.stats.moraleBars = n;
@@ -3863,24 +3883,7 @@
     }
     ctx.restore();
   }
-  function drawStances() {
-    drawMorale();
-    const R = global.__REGIMENT_ORDERS_V1__; if (!R) return;
-    for (const reg of regiments) {
-      if (reg.destroyed || !reg.defend) continue;
-      const m = regimentMembers(reg); if (!m.length) continue;
-      if (reg.side === 'britain' && typeof isVisibleToFrance === 'function' && !m.some(u => isVisibleToFrance(u))) continue;
-      const c = centroid(m), X = sx(c.x), Y = gy(c.x, c.y) - 2.4 * LIFT * PPM * z() - 14, s = 7 + 4 * z();
-      if (X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 40) continue;
-      const braced = R.isBraced(reg);
-      ctx.beginPath();
-      ctx.moveTo(X - s, Y - s); ctx.lineTo(X + s, Y - s); ctx.lineTo(X + s, Y);
-      ctx.quadraticCurveTo(X + s, Y + s * 0.9, X, Y + s * 1.4); ctx.quadraticCurveTo(X - s, Y + s * 0.9, X - s, Y); ctx.closePath();
-      ctx.fillStyle = reg.side === 'france' ? (braced ? 'rgba(52,92,200,.92)' : 'rgba(52,92,200,.25)') : (braced ? 'rgba(200,52,46,.92)' : 'rgba(200,52,46,.25)');
-      ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,248,230,.95)'; ctx.stroke();
-      view.stats.stances = (view.stats.stances || 0) + 1;
-    }
-  }
+  function drawStances() { drawMorale(); }
 
   // ---- switching ----
   // The 2D game's own layers; overlays drawn on top of any view (data-overlay) stay.
