@@ -64,3 +64,16 @@ test('the yard to themselves is a victory, no army left a defeat, and relief com
 test('the start menu opens it', async ({ page }) => {
   await page.goto('/'); await expect(page.locator('#startAssault')).toHaveAttribute('href', /play\.html\?.*scenario=verover/);
 });
+
+test('the garrison bars a breach when it is left alone, and steps back; your guns can clear it', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const H = __FORT_HOLD_V1__, hole = front().slice(3, 5); for (const u of of('france')) if (u.type !== 'worker') { u.x = u.targetX = u.x - 700; } for (const g of regs('france', 'infantry').concat(regs('france', 'artillery'), regs('france', 'cavalry'))) { g.path = null; }
+    hole.forEach(s => F.batter(s, 99999)); let t = 0; while (t < 90 && !(H.parts().length && H.parts().every(s => s.complete))) { tick(1); t++; }
+    const parts = H.parts(), held = H.holds().length; tick(8);
+    const out = { t, held, sides: [...new Set(parts.map(s => s.side))], n: parts.length, after: H.holds().length, away: S.rules.parts().reserve.filter(q => !q.destroyed && !q.housePost).map(q => Math.hypot(centroid(regimentMembers(q)).x - hole[0].x, centroid(regimentMembers(q)).y - hole[0].y)) };
+    const g = regs('france', 'artillery').slice(0, 1); out.said = go(g, parts[0].x, parts[0].y); out.mark = g[0].wallMark?.id === parts[0].id; return out;
+  });
+  expect(r).toMatchObject({ held: 1, sides: ['britain'], after: 0, mark: true }); expect(r.n).toBeGreaterThanOrEqual(2); expect(r.t).toBeLessThan(80);
+  expect(r.said).toContain('beschiet de versperring'); for (const d of r.away) expect(d).toBeGreaterThan(110); expect(errors).toEqual([]);
+});

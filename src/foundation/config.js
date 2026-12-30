@@ -442,8 +442,8 @@
       supply:Object.freeze({ wood:260, iron:80 }),
       // "Verover het fort" (fort-assault-v1): regiments of the attacker and of the garrison,
       // seconds until relief, and the least morale of a man over the wall (of all,
-      // once they are so many times stronger).
-      assault:Object.freeze({ distance:1130, sight:760, foot:7, men:30, battery:5, garrison:24, guns:2, reserve:2, relief:540, again:240, nerve:45, beaten:3.5, reliefFoot:2, wood:500, iron:100 }),
+      // once they are so many times stronger); how often they bar a breach, and with how many men at least.
+      assault:Object.freeze({ distance:1130, sight:760, foot:7, men:30, battery:5, garrison:24, guns:2, reserve:2, relief:540, again:240, nerve:45, beaten:3.5, bars:4, barMen:8, reliefFoot:2, wood:500, iron:100 }),
       waves:Object.freeze([ { foot:2, men:16 }, { foot:2, men:20, guns:1, from:-0.6 }, { foot:3, men:20, horse:1, from:0.6 }, { foot:3, men:24, guns:2 },
         { foot:4, men:24, horse:1, guns:2, from:-0.7 }, { foot:5, men:24, guns:3, from:0.7 }, { foot:5, men:28, horse:2, guns:3 }, { foot:7, men:30, horse:2, guns:4 } ].map(Object.freeze)) }) : null,
     // A village house held by foot (strongpoint-v1): its strength, how much larger it is drawn than its plan, px of

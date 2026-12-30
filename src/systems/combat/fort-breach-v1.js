@@ -14,9 +14,9 @@
   const stats = { ordered: 0, down: 0 }, say = text => { statusEl.textContent = text; }, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const gunOf = reg => regimentMembers(reg).find(u => u.type === 'artillery' && !u.dead);
   const reach = gun => TYPES.artillery.range * (root.NRTS_CONFIG.troops?.kinds?.[gun.troop]?.range || 1);
-  const target = (s, side) => s.side !== side && !s.ruin && (F.barrier(s) || s.type === 'fieldmagazine'), marks = s => target(s, 'france') && isVisibleToFrance(s);
+  const target = (s, side) => s.side !== side && !s.ruin && (F.barrier(s) || s.type === 'fieldmagazine' || s.type === 'fieldbarricade'), marks = s => target(s, 'france') && isVisibleToFrance(s);
   function pick(x, y) { let best = null, bd = cfg.tap; for (const s of F.works()) if (marks(s)) { const d = F.distanceTo(s, x, y); if (d < bd) { bd = d; best = s; } } return best; }
-  const nameOf = s => ({ fieldwall: 'de muur', fieldgate: 'de poort', forttower: 'de toren', fieldbattery: 'het schietgat', fieldmagazine: 'het kruitmagazijn', fieldearth: 'de aarden wal' })[s.type] || 'het werk';
+  const nameOf = s => ({ fieldwall: 'de muur', fieldgate: 'de poort', forttower: 'de toren', fieldbattery: 'het schietgat', fieldmagazine: 'het kruitmagazijn', fieldbarricade: 'de versperring', fieldearth: 'de aarden wal' })[s.type] || 'het werk';
 
   function bombard(regs, s) {
     let n = 0;

@@ -8,7 +8,7 @@
 // themselves. Everything both scenarios share is in fort-scenario-v1.js.
 window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, state, say, fighters, inYard, raise, ready, finish, time, horse }) {
   const A = cfg.assault, P = window.__FORT_POSTS_V1__, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  let posts = [], reserve = [], relief = [], clock = 0, told = false;
+  let posts = [], reserve = [], relief = [], clock = 0, told = false, bars = 0;
   const alive = reg => reg && !reg.destroyed && regimentMembers(reg).some(u => !u.dead && !u.routing);
   const middle = reg => centroid(regimentMembers(reg).filter(u => !u.dead && !u.routing));
   const FELL_BACK = new Set(['broken', 'withdrawing', 'regrouping', 'threatened', 'reforming']), shaken = reg => FELL_BACK.has(window.__BATTLE_COHESION_V1__?.state?.(reg)?.phase);
@@ -25,7 +25,7 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
   }
 
   function setup() {
-    raise('britain'); posts = []; reserve = []; relief = []; clock = 0; told = false;
+    raise('britain'); posts = []; reserve = []; relief = []; clock = 0; told = false; bars = 0;
     Object.assign(state, { wave: 0, phase: 'beleg', next: elapsed + A.relief, start: elapsed, held: 0, over: null });
     const foot = (side, x, y, n) => makeInfantryRegimentScenarioV062(side, x, y, n);
     const west = X - 540 + 24;      // the rampart that looks at him
@@ -43,6 +43,17 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
   }
   // Where the wall is open, or will be soon.
   const breaches = () => F.works().filter(s => s.side === 'britain' && s.ruin && F.barrier(s) && s.type !== 'fieldearth');
+  // While nobody comes through, one regiment of the reserve bars the breach (fort-hold-v1) and
+  // then steps back out of the line of the guns, to receive whoever climbs over it.
+  function bar(holes, inside) {
+    const Hold = window.__FORT_HOLD_V1__; if (!Hold) return;
+    const parts = Hold.parts(), open = holes.filter(s => { const own = parts.filter(p => p.wall === s.id); return !own.length || own.some(p => p.ruin || !p.complete); });
+    for (const reg of reserve) if (reg.fortHold && (inside.length || !open.length)) { Hold.release(reg); reg.fortOrder = null; }
+    if (inside.length || !open.length || bars >= A.bars || reserve.some(r => alive(r) && r.fortHold)) return;
+    const reg = reserve.filter(r => alive(r) && !shaken(r) && !r.housePost && regimentMembers(r).filter(u => !u.dead && !u.routing).length >= A.barMen).sort((a, b) => dist(middle(a), open[0]) - dist(middle(b), open[0]))[0]; if (!reg) return;
+    const hole = open.slice().sort((a, b) => dist(a, middle(reg)) - dist(b, middle(reg)))[0], group = Hold.breachAt('britain', hole.x, hole.y, 30);
+    if (group && Hold.hold([reg], group)) { bars++; reg.fortOrder = null; say('De Britten versperren de bres! Storm nu, of schiet de versperring met je kanonnen weg.'); }
+  }
   function command() {
     const foes = fighters('france'), inside = foes.filter(inYard);
     for (const [reg, x, y] of posts) if (alive(reg) && !reg.housePost && !reg.fortPost && !reg.fortLost && !shaken(reg) && !(reg.fortTry > elapsed)) {
@@ -51,7 +62,7 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
     const holes = breaches(), near = (p, list) => list.slice().sort((a, b) => dist(a, p) - dist(b, p))[0];
     reserve.filter(alive).forEach((reg, i) => {
       if (shaken(reg)) { reg.fortOrder = null; return; }
-      if (reg.housePost) return;
+      if (reg.housePost || reg.fortHold && !inside.length) return;
       const c = middle(reg), foe = near(c, inside), S = globalThis.__STRONGPOINT_V1__;
       // As soon as the wall is open, one regiment makes the houses of the yard its second line.
       if (holes.length && !inside.length && S && !reserve.some(r => r.housePost && !r.destroyed) && S.fallBack(reg)) { reg.fortOrder = null; say('Een Brits regiment verschanst zich op de binnenplaats! Bestorm het gebouw, of schiet het met je kanonnen in brand.'); return; }
@@ -61,6 +72,7 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
       const nx = -Math.sin(hole.angle), ny = Math.cos(hole.angle), side = (X - hole.x) * nx + (Y - hole.y) * ny < 0 ? -1 : 1;
       order(reg, hole.x + nx * side * (190 + i * 45), hole.y + ny * side * (190 + i * 45), 'line', Math.atan2(-ny * side, -nx * side));
     });
+    bar(holes, inside);
     if (elapsed >= state.next) {
       state.next = elapsed + A.again; state.wave++;
       for (let i = 0; i < A.reliefFoot; i++) relief.push(foot2(X + 1500, Y + (i - (A.reliefFoot - 1) / 2) * 220));
