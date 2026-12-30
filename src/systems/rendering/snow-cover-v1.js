@@ -12,8 +12,56 @@
   function link(copy, image) { if (copy && copy !== image && known.has(image) && !known.has(copy)) known.set(copy, known.get(image)); }
   // A battered copy: snow only on what still stands of it.
   function mask(copy, image) { if (known.has(image) && !known.has(copy)) known.set(copy, { of: image, copy, made: null }); }
+  // Forts are painted by the game itself, so no snow picture fits them: theirs is made from the drawing.
+  // Turf turns white, and whatever looks up to the sky wears a cap; as `ground` all of it is covered.
+  // Until it is ready the snow of the drawing it replaces will do.
+  function frost(image, { ground = false, cap = 4, tiles = false, old = null } = {}) {
+    if (!image || known.has(image)) return;
+    const before = old && known.get(old); known.set(image, { frost: true, ground, cap, tiles, made: null, before: before?.made || before?.before || null });
+  }
+  const jobs = []; let working = false, frosted = 0;
+  function start(name, image) {
+    name.asked = true; const size = image.width * image.height, k = size > 7e5 ? 0.5 : 1, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(image.width * k)); c.height = Math.max(1, Math.round(image.height * k));
+    jobs.push({ name, image, c, k, row: 0 }); if (!working) { working = true; setTimeout(work, 0); }
+  }
+  // A few milliseconds at a time.
+  function work() {
+    const end = performance.now() + 5;
+    while (jobs.length && performance.now() < end) {
+      const j = jobs[0], { c, name } = j;
+      try {
+        if (!j.data) { const g = j.g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(j.image, 0, 0, c.width, c.height); j.data = g.getImageData(0, 0, c.width, c.height); j.open = new Int16Array(c.width).fill(99); if (performance.now() > end) break; }
+        whiten(j, end); if (j.row < c.height) break;
+        j.g.putImageData(j.data, 0, 0); name.made = c; name.before = null; frosted++;
+      } catch (_) { name.failed = true; }
+      jobs.shift();
+    }
+    if (jobs.length) setTimeout(work, 12); else working = false;
+  }
+  function whiten(j, end) {
+    const { data } = j.data, W = j.c.width, H = j.c.height, { ground, tiles } = j.name, part = v => v < 0 ? 0 : v > 1 ? 1 : v, cap = j.name.cap * j.k, open = j.open;
+    for (; j.row < H; j.row++) {
+      if (!(j.row & 7) && performance.now() > end) return;
+      for (let x = 0, i = j.row * W * 4; x < W; x++, i += 4) {
+        const a = data[i + 3]; if (a < 90 && !ground) { open[x] = 0; data[i + 3] = 0; continue; } if (!a) continue;
+        const r = data[i], g = data[i + 1], b = data[i + 2], light = (r * 0.3 + g * 0.55 + b * 0.15) / 255, under = open[x]++; if (open[x] > 200) open[x] = 200;
+        const green = part((g - Math.max(r, b)) / Math.max(12, g) * 13), slate = 0.72 * part((b - r + 8) / 12) * part((light - 0.16) * 9) * part((0.86 - light) * 5), roof = tiles ? 0.8 * part((r - b * 1.45) / 25) * part((r * 0.68 - g) / 12) : 0, edge = under < cap ? 0.95 : under < cap * 1.8 ? 0.45 : 0;
+        const w = ground ? 0.86 : Math.max(green * 0.95, slate, roof, edge), s = ground ? 0.66 + light * 0.62 : 0.74 + light * 0.36;
+        data[i] = Math.min(255, 226 * s); data[i + 1] = Math.min(255, 235 * s); data[i + 2] = Math.min(255, 243 * s); data[i + 3] = a * w;
+      }
+    }
+  }
+  // How thick it lies. A fort is many drawings that overlap at the joints, so its snow closes sooner.
+  const depth = (image, snow) => Math.min(1, snow * (known.get(image)?.frost ? 1.8 : 1.15));
+  // For what is laid on the ground without the painter of the view: its snow over it.
+  function lay(g, image, ...at) {
+    const snow = root.__SEASONS_V1__?.state()?.snow || 0; if (snow <= 0.02) return;
+    const white = over(image); if (!white) return;
+    const alpha = g.globalAlpha; g.globalAlpha = alpha * depth(image, snow); g.drawImage(white, ...at); g.globalAlpha = alpha;
+  }
   function over(image) {
     const name = known.get(image); if (!name) return null;
+    if (name.frost) { if (!name.asked) start(name, image); const white = name.made || name.before; if (white) draws++; return white; }
     if (name.of) {
       if (name.made) return name.made;
       const snow = over(name.of); if (!snow) return null;
@@ -86,6 +134,6 @@
     }
     g.restore(); return row.length;
   }
-  root.__SNOW_COVER_V1__ = Object.freeze({ version: '1.0', register, link, mask, over, args, ice,
-    stats: () => ({ loads, draws, ready: [...files.values()].filter(f => f.image).length, failed: [...files].filter(([, f]) => f.failed).map(([n]) => n) }) });
+  root.__SNOW_COVER_V1__ = Object.freeze({ version: '1.0', register, link, mask, frost, lay, depth, over, args, ice,
+    stats: () => ({ loads, draws, frosted, waiting: jobs.length, ready: [...files.values()].filter(f => f.image).length, failed: [...files].filter(([, f]) => f.failed).map(([n]) => n) }) });
 })(window);
