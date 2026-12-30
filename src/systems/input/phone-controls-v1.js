@@ -11,7 +11,7 @@
 (function installPhoneControlsV1(root) {
   const coarse = root.matchMedia?.('(pointer: coarse)');
   if (root.__PHONE_CONTROLS_V1__ || !coarse?.matches || new URLSearchParams(location.search).get('view') !== 'iso' || typeof canvas === 'undefined') return;
-  const DRAG = 12, HOLD = 340, GRIP = 30, DOUBLE = 320, body = document.body;
+  const DRAG = 12, HOLD = 340, GRIP = 30, DOUBLE = 380, body = document.body;
   const stats = { pans: 0, carries: 0, holds: 0, taps: 0, all: 0 };
   body.classList.add('phone-ui');
 
@@ -87,7 +87,7 @@
   addEventListener('pointerup', e => {
     if (!one || e.pointerId !== one.id || sent.has(e)) return;
     eat(e); clearTimeout(timer); const { kind, vx, vy, at, sx, sy } = one, x = e.clientX, y = e.clientY;
-    if (kind === 'wait') tap(sx, sy);
+    if (kind === 'wait') tap(sx, sy, e.timeStamp);
     else if (kind === 'pan') { if (performance.now() - at < 60) letGlide(vx, vy); }
     else if (Math.hypot(x - sx, y - sy) > GRIP) order(x, y);
     one = null; ring(null);
@@ -96,8 +96,8 @@
   addEventListener('pointercancel', e => { if (one && e.pointerId === one.id && !sent.has(e)) { eat(e); cancel(); } }, true);
 
   const nearFort = () => { const f = root.__FIELDWORKS_V1__?.works?.() || []; const c = centroid(chosen()); return f.some(w => w.side === 'france' && Math.hypot(w.x - c.x, w.y - c.y) < 700); };
-  function tap(x, y) {
-    stats.taps++; const now = performance.now(), w = screenToWorld(x, y), hit = !buildMode && unitAt(w.x, w.y, 'france');
+  function tap(x, y, now) {
+    stats.taps++; const w = screenToWorld(x, y), hit = !buildMode && unitAt(w.x, w.y, 'france');
     if (hit?.regimentId && lastTap?.reg && now - lastTap.at < DOUBLE && Math.hypot(x - lastTap.x, y - lastTap.y) < 34) { lastTap = null; allInSight(); return; }
     lastTap = { at: now, x, y, reg: hit?.regimentId };
     send('pointerdown', x, y); send('pointerup', x, y);
