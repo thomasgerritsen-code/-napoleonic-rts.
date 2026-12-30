@@ -122,6 +122,18 @@ function moveToward(u, tx, ty, dt, speed = TYPES[u.type].speed) {
   return d <= 4;
 }
 
+// What a living officer and drummer do for the men's hearts. The list of living members is the same
+// one until somebody falls: found once for the list, not once for every man in it.
+const supportMemo = new WeakMap();
+function supportOf(reg, mates) {
+  let m = supportMemo.get(mates);
+  if (!m || m.officer !== reg.officerId || m.drummer !== reg.drummerId || m.men !== mates.length) {
+    const has = id => mates.some(u => u.id === id);
+    supportMemo.set(mates, m = { officer: reg.officerId, drummer: reg.drummerId, men: mates.length, value: (has(reg.officerId) ? 0.55 : -0.5) + (has(reg.drummerId) ? 0.45 : 0) });
+  }
+  return m.value;
+}
+
 function updateUnit(u, dt) {
   if (u.dead) return;
   u.reload -= dt; u.recentHit = Math.max(0, u.recentHit - dt); u.chargeTimer = Math.max(0, u.chargeTimer - dt);
@@ -133,7 +145,7 @@ function updateUnit(u, dt) {
 
   const reg = u.regimentId ? getRegiment(u.regimentId) : null;
   const mates = reg ? regimentMembers(reg) : null;
-  const regSupport = reg ? (mates.some(m => m.id === reg.officerId) ? 0.55 : -0.5) + (mates.some(m => m.id === reg.drummerId) ? 0.45 : 0) : 0;
+  const regSupport = reg ? supportOf(reg, mates) : 0;
   const near = nearestEnemyEntity(u, 180);
   if (!u.routing) {
     u.morale = Math.min(100, u.morale + (near ? 0.2 : 1.2 + regSupport) * dt);
