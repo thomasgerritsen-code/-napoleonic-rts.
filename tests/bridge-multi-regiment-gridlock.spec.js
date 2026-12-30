@@ -9,7 +9,7 @@ test('four infantry regiments sharing one bridge from both banks eventually cros
     Math.random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   });
   await page.goto('/?test=movement-coverage', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => window.RTS_SIM && window.NRTS_NAVIGATION_V2?.active && window.__RIVER_CROSSING_RECOVERY_V1__);
+  await page.waitForFunction(() => window.RTS_SIM && window.NRTS_NAVIGATION_V2?.active && window.__RIVER_CROSSING_RECOVERY_V1__ && window.__RTS_DEBUG__?.crossingTrafficV068);
   const result = await page.evaluate(() => {
     resetGame();
     v05PeaceMode = true;
