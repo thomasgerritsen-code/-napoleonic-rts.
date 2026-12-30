@@ -2834,7 +2834,8 @@
     }
     const colour = foe ? '#ff8a7a' : '#ffe08a';
     ctx.save(); ctx.translate((L.x - camera.x) * zz, (L.y - camera.y) * zz * SQ);
-    ctx.globalAlpha = 0.24; ctx.fillStyle = colour; ctx.fill(L.field);
+    // A breath of colour: hedges and crops lie in the ground, and under a thicker veil they paled.
+    ctx.globalAlpha = 0.11; ctx.fillStyle = colour; ctx.fill(L.field);
     ctx.globalAlpha = 0.9; ctx.strokeStyle = colour; ctx.lineWidth = L.edge * 0.7; ctx.lineCap = 'round'; ctx.stroke(L.rim); ctx.restore();
   }
   // A ring at a man's feet, drawn once for every size and colour and set down as a stamp.
