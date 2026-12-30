@@ -6,7 +6,7 @@ async function open(page) {
   await page.waitForFunction(() => window.__RTS_DEBUG__?.tick && window.__FORT_STRENGTH_V1__ && window.__FORT_BASTION_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   await page.evaluate(() => {
     for (const u of units) if (u.type !== 'worker' || u.side === 'britain') u.dead = true;
-    window.F = __FIELDWORKS_V1__; window.S = __FORT_STRENGTH_V1__; window.B = __FORT_BASTION_V1__; window.X = 3700; window.Y = 2300; economies.france.wood = economies.france.iron = 9000;
+    window.F = __FIELDWORKS_V1__; window.S = __FORT_STRENGTH_V1__; window.B = __FORT_BASTION_V1__; window.X = 3700; window.Y = 2300; economies.france.wood = economies.france.iron = 9000; Object.assign(economies.france, { stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 });
     window.tick = t => { for (let i = 0; i < t * 10; i++) __RTS_DEBUG__.tick(.1); };
     window.finish = () => { for (const s of F.works()) { s.complete = true; s.construction = 1; s.hp = s.maxHp; } tick(1); };
     window.w = [createUnit('france', 'worker', X, Y - 90)]; window.of = t => F.works().filter(s => s.type === t);

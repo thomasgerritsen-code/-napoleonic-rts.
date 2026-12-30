@@ -4,7 +4,7 @@
 /* The symbols in the texts, drawn in the game's own hand (scripts/build-icon-font.py). */
 @font-face {
   font-family: "NRTS Icons"; src: url("graphics-lab/assets/ui/period-icons.woff2") format("woff2"); font-display: swap;
-  unicode-range: U+2600-2601, U+2694, U+26A0, U+26CF, U+2744, U+FE0F, U+1F1E7, U+1F1EB-1F1EC, U+1F1F7, U+1F305, U+1F307, U+1F319, U+1F327-1F328, U+1F32B, U+1F331, U+1F33E, U+1F342, U+1F35E, U+1F396, U+1F3ED, U+1F3F3, U+1F441, U+1F465, U+1F507, U+1F50A, U+1F528, U+1F6A9, U+1F6E1, U+1F941, U+1FAB5;
+  unicode-range: U+2600-2601, U+2694, U+26A0, U+26CF, U+2744, U+FE0F, U+1F1E7, U+1F1EB-1F1EC, U+1F1F7, U+1F305, U+1F307, U+1F319, U+1F327-1F328, U+1F32B, U+1F331, U+1F33E, U+1F342, U+1F35E, U+1F396, U+1F3ED, U+1F3F3, U+1F441, U+1F45E, U+1F465, U+1F507, U+1F50A, U+1F528, U+1F5E1, U+1F6A9, U+1F6E1, U+1F941, U+1F956, U+1F9F1, U+1FA99-1FA9A, U+1FAB5;
 }
 body.period {
   --cloth: #1d2740; --cloth-2: #131a2c; --brass: #c8a45c; --brass-2: #8d6c33; --gilt: #f0d796;
@@ -83,6 +83,24 @@ body.period .message { font-family: var(--serif); }
 @media (min-width: 1500px) and (min-height: 481px) and (pointer: fine) { body.period .bottombar { width: 1000px; } }
 @media (min-width: 861px) and (max-width: 1499px) and (min-height: 481px) and (pointer: fine) {
   body.period .bottombar { left: 0; transform: none; width: calc(100% - 272px); border-radius: 0 8px 0 0; }
+}
+/* Nine stores in the bar: closer together on a laptop, so that the bar keeps to one line. */
+@media (min-width: 861px) and (max-width: 1599px) and (min-height: 481px) and (pointer: fine) {
+  body.period .topbar .brand > strong { display: none; }
+  body.period .topbar .resources { gap: 4px; } body.period .topbar .resources span { padding: 5px 6px; gap: 4px; }
+  body.period .topbar .resources svg { width: 16px; height: 16px; }
+}
+@media (min-width: 861px) and (max-width: 1399px) and (min-height: 481px) and (pointer: fine) {
+  body.period .topbar { gap: 6px !important; } body.period .topbar button, body.period .topbar #territoriesButton { padding: 5px 8px; }
+  body.period .topbar #status { flex-basis: 0; }
+}
+/* When the bar does take two lines, what hangs under it goes down with it. */
+@media (min-width: 861px) and (min-height: 481px) and (pointer: fine) {
+  body.period .hud.help, body.period .hud.objective { top: var(--topbar-end, 50px) !important; }
+}
+/* A low laptop screen: the building menu scrolls instead of covering the field. */
+@media (min-width: 861px) and (min-height: 481px) and (max-height: 700px) and (pointer: fine) {
+  body.period .actions.menu-v1 { max-height: calc(50vh - 50px); overflow: hidden auto; overscroll-behavior: contain; }
 }
 /* Papers handed to the commander: the result of the battle and the lobby. */
 body.period #battleResult, body.period #onlineLobby { background: linear-gradient(170deg, #f1e4c0, var(--paper) 55%, var(--paper-2)); color: var(--ink); border: 1px solid #a98c52; border-radius: 3px; font-family: var(--serif); box-shadow: 0 14px 50px rgba(0,0,0,.6); }

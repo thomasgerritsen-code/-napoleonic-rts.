@@ -119,7 +119,8 @@ foe = company('britain', along(MARCH + GAP), 12, ground.a + Math.PI);
     foot.textContent = s.last ? '' : `${i + 1} van ${STEPS.length - 1}`; skip.textContent = s.last ? 'Hier blijven oefenen' : 'Overslaan'; play.hidden = !s.last; s.begin();
   }
   // Skipping a step still leaves what the next one needs.
-  skip.addEventListener('click', () => { if (STEPS[at].last) return end(); show(at + 1); });
+  let praise = 0;
+  skip.addEventListener('click', () => { clearTimeout(praise); waiting = 0; if (STEPS[at].last) return end(); show(at + 1); });
   play.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('leer'); location.href = u.href; });
   function end() { over = true; card.remove(); mark.remove(); glow([]); document.body.classList.remove('lesson'); }
   function glow(list) {
@@ -132,7 +133,7 @@ foe = company('britain', along(MARCH + GAP), 12, ground.a + Math.PI);
     economies.britain.food = economies.britain.wood = 0; if ('iron' in economies.britain) economies.britain.iron = 0;
     if (waiting) { glow([]); return; }
     s.tick?.(); glow(s.glow?.() || []);
-    if (s.done()) { waiting = 1; card.classList.add('well'); title.textContent = 'Goed zo!'; text.textContent = ''; setTimeout(() => { waiting = 0; if (!over) show(at + 1); }, 1100); }
+    if (s.done()) { waiting = 1; card.classList.add('well'); title.textContent = 'Goed zo!'; text.textContent = ''; praise = setTimeout(() => { waiting = 0; if (!over) show(at + 1); }, 1100); }
   }
   setInterval(check, 200);
   (function follow() {

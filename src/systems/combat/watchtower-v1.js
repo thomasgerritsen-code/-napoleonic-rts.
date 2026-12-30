@@ -11,7 +11,7 @@
   const stats = { volleys: 0, shots: 0, aiBuilt: 0, upgradesStarted: 0, upgrades: 0 };
   const towers = side => buildings.filter(b => !b.dead && b.type === 'tower' && (!side || b.side === side));
   const levelOf = b => cfg.levels[b?.towerLevel || 1] || cfg.levels[1];
-  const costText = cost => `${cost.wood} 🪵 · ${cost.iron} ⛏️`;
+  const costText = goodsText;
 
   // The garrison strengthens its completed tower while continuing to fire.
   // Scalar progress fields travel through the existing authoritative snapshots.
@@ -63,7 +63,7 @@
     if (typeof actionsEl === 'undefined' || actionsEl.querySelector('[data-action="build-tower"]')) return;
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.action = 'build-tower';
-    b.innerHTML = `Schiettoren<br><small>${cfg.cost.wood} 🪵</small>`;
+    b.innerHTML = `Schiettoren<br><small>${goodsText(cfg.cost)}</small>`;
     b.title = 'Verdedigingstoren: schutters vuren op vijanden binnen bereik en zien ver over het veld';
     const farm = actionsEl.querySelector('[data-action="build-farm"]');
     farm ? farm.after(b) : actionsEl.appendChild(b);

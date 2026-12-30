@@ -18,7 +18,7 @@ test('both online parties fight at real horse contact distance and a mobile play
   const ca=await browser.newContext({viewport:{width:1280,height:900}}),cb=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});contexts.push(ca,cb);
   const a=await ca.newPage(),b=await cb.newPage();for(const p of[a,b])p.on('pageerror',e=>errors.push(e.message));
   await a.goto('/?view=iso&gpu=off&server='+encodeURIComponent(`ws://127.0.0.1:${app.address.port}/multiplayer`));await a.click('#startMultiplayer');await expect(a.locator('#onlineHost')).toBeVisible({timeout:30000});await a.click('#onlineHost');await expect.poll(()=>a.inputValue('#onlineRoom'),{timeout:40000}).toMatch(/^[A-Z2-9]{8}$/);
-  await b.goto(await a.inputValue('#onlineInvite'));await readyPlayers(a,b);for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');}
+  await b.goto(await a.inputValue('#onlineInvite'));await readyPlayers(a,b);for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());}
   const ids=await simulation.evaluate(()=>__duel);
   for(const[p,side]of[[a,'france'],[b,'britain']]){
    await p.evaluate(({id,goal})=>{selectedUnits.clear();selectedBuilding=null;const u=units.find(u=>u.id===id);selectedUnits.add(u);camera.x=4000;camera.y=1800;camera.zoom=1.5;updateHud(true);window.__observedStrikes=0;function observe(){if(__ISO_VIEW_V1__.frameOf(id)?.[1].startsWith('slash_'))__observedStrikes++;requestAnimationFrame(observe);}requestAnimationFrame(observe);issueMoveWithFacingV06(goal,1800,goal>u.x?0:Math.PI);},{id:ids[side],goal:side==='france'?4080:3920});

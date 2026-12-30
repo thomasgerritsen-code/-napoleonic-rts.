@@ -38,7 +38,7 @@ test('both online players observe real rank shots and walking-wound treatment fr
     if(u.id===ids.patient){if(u.injuryLevel)__injuryObserved=true;if(Number.isFinite(u.bandagedAt)&&u.hp>25)__careObserved=true;}
    }requestAnimationFrame(observe);}requestAnimationFrame(observe);
   },ids);
-  await readyPlayers(a,b);for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');}
+  await readyPlayers(a,b);for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());}
   for(const p of[a,b])await expect.poll(()=>p.evaluate(()=>__rankObserved.length),{timeout:15000}).toBeGreaterThanOrEqual(12);
   for(const p of[a,b])await expect.poll(()=>p.evaluate(()=>__injuryObserved&&__careObserved),{timeout:15000}).toBe(true);
   const records=await Promise.all([a,b].map(p=>p.evaluate(()=>__rankObserved)));const same=records[0].find(x=>records[1].some(y=>x.id===y.id&&x.at===y.at));expect(same).toBeTruthy();

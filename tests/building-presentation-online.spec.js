@@ -18,7 +18,7 @@ test('both online players see real construction phases and builder work from ser
    if(!site)throw Error('No house site '+side);return[side,site];
   })));
   for(const[p,side]of[[a,'france'],[b,'britain']]){
-   await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');
+   await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());
    await p.evaluate(site=>{
     window.constructionSeen={phases:[],builders:0};
     const sample=()=>{const b=buildings.find(b=>b.type==='house'&&b.side==='france');if(b){const s=__BUILDING_PRESENTATION_V1__.inspect(b);if(!constructionSeen.phases.includes(s.stage))constructionSeen.phases.push(s.stage);constructionSeen.builders=Math.max(constructionSeen.builders,s.builders);}requestAnimationFrame(sample);};requestAnimationFrame(sample);
@@ -30,6 +30,6 @@ test('both online players see real construction phases and builder work from ser
   const seen=await Promise.all([a,b].map(p=>p.evaluate(()=>constructionSeen)));
   for(const s of seen){for(const phase of['foundation','frame','walls','roof','complete'])expect(s.phases).toContain(phase);expect(s.builders).toBe(1);}
   const authority=await simulation.evaluate(()=>({noRenderer:!window.__BUILDING_PRESENTATION_V1__,sides:['france','britain'].map(side=>({side,wood:economies[side].wood,house:livingBuildings(side).find(b=>b.type==='house')?.complete}))}));
-  expect(authority.noRenderer).toBe(true);for(const s of authority.sides){expect(s.wood).toBe(980);expect(s.house).toBe(true);}expect(errors).toEqual([]);console.log('CONSTRUCTION_ONLINE',JSON.stringify({seen,authority}));
+  expect(authority.noRenderer).toBe(true);for(const s of authority.sides){expect(s.wood).toBe(1010);expect(s.house).toBe(true);}expect(errors).toEqual([]);console.log('CONSTRUCTION_ONLINE',JSON.stringify({seen,authority}));
  }finally{await app?.close();await Promise.all(contexts.map(c=>c.close().catch(()=>{})));}
 });

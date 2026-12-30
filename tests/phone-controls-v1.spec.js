@@ -16,7 +16,7 @@ async function open(browser, size = { width: 844, height: 390 }) {
     window.pick = r => { selectedBuilding = null; selectedUnits.clear(); if (r) for (const u of regimentMembers(r)) selectedUnits.add(u); actionSignature = ''; updateHud(true); };
     window.spot = r => { const c = centroid(regimentMembers(r)), u = regimentMembers(r).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0], s = worldToScreen(u.x, u.y); return { x: s.x, y: s.y - 4 }; };
     window.goal = r => ({ x: Math.round(r.finalTarget?.x ?? r.targetX ?? 0), y: Math.round(r.finalTarget?.y ?? r.targetY ?? 0) });
-    camera.zoom = .8; camera.x = 3700; camera.y = 2420; clampCamera(); pick(null);
+    camera.zoom = .8; camera.x = 3700; camera.y = 2370; clampCamera(); pick(null);
   });
   const cdp = await context.newCDPSession(page), send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
   const drag = async (a, b, { hold = 0, steps = 6 } = {}) => {

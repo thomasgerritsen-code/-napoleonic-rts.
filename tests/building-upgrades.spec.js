@@ -13,7 +13,7 @@ test('a selected tower upgrades through three levels on mobile, charges once and
       const home=buildings.find(b=>b.side==='france'&&b.type==='towncenter');
       const t=createBuilding('france','tower',home.x+160,home.y+140,true);
       window.__towerTest=t;selectedUnits.clear();selectedBuilding=t;
-      economies.france.wood=1000;economies.france.iron=0;updateHud(true);
+      Object.assign(economies.france,{wood:1000,iron:0,stone:0,planks:200,steel:100});updateHud(true);
       camera.x=t.x;camera.y=t.y;camera.zoom=2;
       return {id:t.id,hp:t.maxHp,range:__WATCHTOWER_V1__.levelOf(t).range,unaffordable:__WATCHTOWER_V1__.upgradeTower(t)};
     });
@@ -31,7 +31,7 @@ test('a selected tower upgrades through three levels on mobile, charges once and
       updateHud(true);
       return {repeat,wood,iron,progress:t.towerUpgradeProgress,level:t.towerLevel||1,hp:t.maxHp};
     });
-    expect(halfway).toEqual({repeat:false,wood:820,iron:460,progress:expect.closeTo(.5,5),level:1,hp:1100});
+    expect(halfway).toEqual({repeat:false,wood:880,iron:460,progress:expect.closeTo(.5,5),level:1,hp:1100});
     await expect(button).toContainText('50%');
     await page.evaluate(()=>{for(let i=0;i<200;i++)updateBuildings(.05);updateHud(true);});
     const level2=await page.evaluate(()=>({level:__towerTest.towerLevel,hp:__towerTest.hp,maxHp:__towerTest.maxHp,vision:visionRadius(__towerTest),baseVision:visionRadius({...__towerTest,towerLevel:1})}));
@@ -54,7 +54,7 @@ test('a selected tower upgrades through three levels on mobile, charges once and
     });
     expect(firing.during).toEqual(Array(3).fill({damage:18,target:firing.enemy}));
     expect(firing.after).toEqual(Array(3).fill({damage:22,target:firing.enemy}));
-    expect(firing).toMatchObject({level:3,hp:1100,maxHp:2200,range:300,wood:560,iron:370,rejected:false});
+    expect(firing).toMatchObject({level:3,hp:1100,maxHp:2200,range:300,wood:720,iron:460,rejected:false});
     expect(firing.vision / firing.baseVision).toBeCloseTo(480/420,5);
     await expect(button).toContainText('maximaal');await expect(button).toBeDisabled();
     await page.screenshot({path:test.info().outputPath('tower-level-3-mobile.png')});
@@ -90,7 +90,7 @@ test('desktop and mobile upgrade only their own towers over real multiplayer tra
       for(const side of ['france','britain']){
         const home=buildings.find(b=>b.side===side&&b.type==='towncenter');
         createBuilding(side,'tower',home.x+(side==='france'?160:-160),home.y+140,true);
-        economies[side].wood=1000;economies[side].iron=500;
+        Object.assign(economies[side],{wood:1000,iron:500,stone:0,planks:200,steel:100});
       }
     });
     return {close:()=>context.close(),advance:(commands,running,snapshot,seconds,epochs)=>simulationPage.evaluate(
@@ -106,7 +106,7 @@ test('desktop and mobile upgrade only their own towers over real multiplayer tra
     await expect.poll(()=>a.inputValue('#onlineRoom'),{timeout:30000}).toMatch(/^[A-Z2-9]{8}$/);
     const invite=await a.inputValue('#onlineInvite');await b.goto(invite);
     await readyPlayers(a,b);
-    for(const p of [a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');}
+    for(const p of [a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());}
     const select=async p=>p.evaluate(()=>{selectedUnits.clear();selectedBuilding=buildings.find(b=>b.type==='tower'&&b.side==='france');updateHud(true);return selectedBuilding.id;});
     const ownA=await select(a),ownB=await select(b);
     await a.locator('[data-action="tower-upgrade"]').click();
@@ -116,7 +116,7 @@ test('desktop and mobile upgrade only their own towers over real multiplayer tra
     await expect(b.locator('#onlineStatus')).toContainText('geweigerd');
     await b.locator('[data-action="tower-upgrade"]').click();
     await expect.poll(()=>b.evaluate(()=>__ONLINE_MATCH_V1__.view.state.buildings.find(b=>b.id===selectedBuilding.id).towerUpgradeProgress)).toBeGreaterThan(0);
-    await b.reload();await b.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await b.click('#onlineClose');await select(b);
+    await b.reload();await b.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await b.evaluate(()=>document.getElementById('onlineLobby').close());await select(b);
     await expect(b.locator('[data-action="tower-upgrade"]')).toBeDisabled();await expect(b.locator('[data-action="tower-upgrade"]')).toContainText('Versterken');
     for(const p of [a,b])await expect.poll(()=>p.evaluate(()=>__ONLINE_MATCH_V1__.view.state.buildings.find(b=>b.type==='tower').towerLevel),{timeout:30000}).toBe(2);
     for(const p of [a,b]){await select(p);await p.locator('[data-action="tower-upgrade"]').click();}

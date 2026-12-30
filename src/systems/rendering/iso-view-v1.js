@@ -1655,11 +1655,11 @@
   }
 
   // ---- props for buildings and resources ----
-  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', hunt: 'lodge', fishery: 'fishery', harbour: 'harbour', ranch: 'ranch', quarry: 'quarry', goldmine: 'goldmine', market: 'markethall', mill: 'windmill0', smithy: 'smithy', church: 'church', tower: 'tower', hospital: 'hospital' };
-  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, harbour: 2.3, ranch: 1.8, quarry: 2.6, goldmine: 2.6, market: 2.1, mill: 2.6, smithy: 2.1, church: 2.3 };      // drawn width against the footprint: these stand in a yard of their own
-  const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'harbour', 'ranch', 'quarry', 'goldmine', 'market', 'mill', 'smithy', 'church']);      // in iso/trades, fetched with the first of them
+  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', hunt: 'lodge', fishery: 'fishery', harbour: 'harbour', ranch: 'ranch', quarry: 'quarry', goldmine: 'goldmine', market: 'markethall', mill: 'windmill0', smithy: 'smithy', sawmill: 'sawmill', church: 'church', tower: 'tower', hospital: 'hospital' };
+  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, harbour: 2.3, ranch: 1.8, quarry: 2.6, goldmine: 2.6, market: 2.1, mill: 2.6, smithy: 2.1, sawmill: 2.4, church: 2.3 };      // drawn width against the footprint: these stand in a yard of their own
+  const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'harbour', 'ranch', 'quarry', 'goldmine', 'market', 'mill', 'smithy', 'sawmill', 'church']);      // in iso/trades, fetched with the first of them
   const HOUSE_PROP = { 2: 'farmhouse', 3: 'farmhouse' };
-  const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store', 'camp']);
+  const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store', 'camp', 'sawmill']);
   // Two tiny cached overlays; upgraded towers still use the GPU sprite batch.
   const towerWorks = new Map();
   function towerWorksSprite(level) {

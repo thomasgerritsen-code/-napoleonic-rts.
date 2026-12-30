@@ -1,6 +1,26 @@
 # Online multiplayer
 
-## Spelen
+## Spelen met een vriend, zonder server
+
+Dit is de gewone weg op GitHub Pages: gratis, zonder account en zonder spelserver.
+
+1. Kies in het startmenu **Multiplayer** en dan **Spel hosten**.
+2. Stuur je vriend de uitnodigingslink (**Stuur naar je vriend** op de telefoon).
+3. Kies allebei **Gereed**. Het venster sluit vanzelf als de slag begint.
+
+De browser van de host draait de partij in een verborgen pagina, met dezelfde simulatie, kamers en controles als de
+server (`src/network/match-rooms.js`). De vriend heeft er een rechtstreekse WebRTC-lijn mee (`src/network/peer-match.js`,
+bibliotheek PeerJS in `vendor/peerjs`, MIT). De openbare PeerJS-dienst stelt de twee browsers alleen aan elkaar voor
+met de kamercode; namen en spelverkeer gaan er niet langs. Lukt een rechtstreekse lijn niet, dan probeert WebRTC de
+openbare doorgeefserver van PeerJS.
+
+- De host laat zijn tabblad open. Sluit of herlaadt hij het, dan is de slag voorbij en hoort de ander dat.
+- Valt de vriend weg, dan pauzeert de slag en heeft hij vijf minuten om via dezelfde pagina terug te komen.
+- Streng afgeschermde netwerken (bedrijf, school, sommige vpn's) kunnen de lijn blokkeren; het spel zegt dat dan.
+- `NRTS_MULTIPLAYER_URL='peer:'` in `src/network/endpoint.js` kiest deze weg. Een link met `?server=wss://…` of een
+  eigen spelserver (hieronder) blijft werken. Test: `tests/peer-match.spec.js`, met een eigen kennismakingsdienst.
+
+## Spelen via een spelserver
 
 De eerste online versie is een privéwedstrijd voor twee spelers. De host speelt
 Frankrijk, de deelnemer Groot-Brittannië. Op beide toestellen moet dezelfde versie
@@ -37,7 +57,7 @@ de uitnodiging geen toegang tot een al bezette partij.
 ## Gelijke start
 
 Op de speelbare kaart beginnen beide partijen met 1100 voedsel, 1100 hout,
-100 ijzer en 45 populatieruimte. Beide partijen beginnen met alleen 6 boeren:
+100 ijzer, 45 populatieruimte en de beginvoorraad van de ambachten (`docs/crafts-v1.md`). Beide partijen beginnen met alleen 6 boeren:
 geen soldaten, paarden, officieren, drummers of regimenten. Verzamel grondstoffen,
 bouw een kazerne of stal en train je leger zelf. Dit geldt ook voor een nieuwe
 singleplayerwedstrijd; de computer bouwt zijn leger via de normale productie op.
@@ -330,8 +350,7 @@ behoudt echte Britse uniformen via `nativeSide`. Voor Britse opdrachten gebruikt
 de legacyserver een synchrone invoerscope die de lokale-partijconventie tijdelijk
 omzet en altijd herstelt vóór de volgende simulatietik. Eigendom wordt buiten
 deze scope gecontroleerd op de echte partijen. Het is een migratieadapter om de
-huidige spelregels te behouden, geen tweede simulatie of browser die als host
-de andere speler bestuurt.
+huidige spelregels te behouden.
 
 ## Grenzen en volgende migratie
 

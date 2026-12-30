@@ -62,6 +62,12 @@ SPEAKER = shape("M3 12h5.500l8-7.500v23l-8-7.500H3z", GILT)
 SUN = line(rays(16, 16, 10.5, 14), GILT, 2) + shape(circle(16, 16, 7.5), "#ecc04e")
 
 GLYPHS = {
+    "🧱": shape("M2 17h13v11H2z", "#b9af98") + shape("M16 17h14v11H16z", "#a79d86") + shape("M8 5h15v11H8z", "#d0c6ad"),
+    "🥖": shape("M3 22C1 13 17 3 26 6c6 3 4 12-4 17-7 4-17 4-19-1z", "#d18f3f") + line("M9 12l4 7M15 8.500l4 7.500M21 6.500l3.500 7", "#f6d694", 1.6),
+    "🪚": shape("M2 25l21-6 7 3-21 6z", "#c08a50") + shape("M2 19l21-6 7 3-21 6z", "#d6a469") + shape("M2 13l21-6 7 3-21 6z", "#ebc88f"),
+    "🗡": shape("M8 21L24 4l5-2-2 5L11 24z", STEEL) + line("M5 17l10 10", GILT, 2.4) + line("M3 29l5-5", WOOD, 3),
+    "👞": shape("M8 3h11v14l9 5v6H8z", "#8a5530") + shape("M7 25h21.500v4H7z", "#4a2d18") + line("M9.500 7.500h8", GILT, 1.4),
+    "🪙": shape(circle(12, 20, 9), "#d9a83a") + shape(circle(20, 12, 9), "#f1cb62") + [("M20 7l1.500 3.500 3.500.2-2.700 2.300.9 3.500-3.200-1.900-3.200 1.900.9-3.500-2.700-2.300 3.500-.2z", "#a9772e", 0)],
     "🍞": line("M16 31V9", GILT, 1.4) + shape(grain(16, 25), "#e9c15c", 1.1) + shape("M16 11c-3-3-3-7 0-10 3 3 3 7 0 10z", "#e9c15c", 1.1),
     "🌾": line("M16 31V9", GILT, 1.4) + shape(grain(16, 25), "#e9c15c", 1.1) + shape("M16 11c-3-3-3-7 0-10 3 3 3 7 0 10z", "#e9c15c", 1.1),
     "🪵": shape("M5 20l18-8 5 8-18 9z", WOOD) + shape("M7 11l16-6.500 3.500 7L9 19z", "#b27d48") + shape(circle(7, 24, 4.4), "#e3bd84") + shape(circle(7.5, 14.5, 3.9), "#e3bd84") + [(circle(7, 24, 1.8), INK, .8), (circle(7.5, 14.5, 1.5), INK, .8)],

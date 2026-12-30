@@ -25,7 +25,7 @@ async function players(browser){
   await b.goto(`/?view=iso&test=net&gpu=off&server=${encodeURIComponent(endpoint)}&room=${room}`);
   await readyPlayers(a,b);
   await Promise.all([poll(a,()=>window.__ONLINE_MATCH_V1__.phase==='playing'),poll(b,()=>window.__ONLINE_MATCH_V1__.phase==='playing')]);
-  await Promise.all([a.click('#onlineClose'),b.click('#onlineClose')]);
+  await Promise.all([a.evaluate(()=>document.getElementById('onlineLobby').close()),b.evaluate(()=>document.getElementById('onlineLobby').close())]);
   return {a,b,room,errors,close:async()=>{await app.closeRoom(room);await Promise.all([france.close(),britain.close()]);}};
 }
 
@@ -78,14 +78,14 @@ test('a lost connection pauses both players, resumes the same side and refreshes
     await Promise.all([poll(a,()=>__ONLINE_MATCH_V1__.phase==='playing'),poll(b,()=>__ONLINE_MATCH_V1__.phase==='playing')]);
     expect(await b.evaluate(()=>__ONLINE_MATCH_V1__.view.state.units.map(u=>u.id))).toEqual(ids);
     await b.reload();await poll(b,()=>__ONLINE_MATCH_V1__.phase==='playing');expect(await b.evaluate(()=>__ONLINE_MATCH_V1__.side)).toBe('britain');
-    await b.click('#onlineClose');
+    await b.evaluate(()=>document.getElementById('onlineLobby').close());
     await b.evaluate(()=>{selectedUnits.clear();const u=units.find(u=>u.type==='worker');selectedUnits.add(u);issueMove(u.x-60,u.y);});
     await poll(b,()=>__ONLINE_MATCH_V1__.view.acknowledgements.some(a=>a.ok));
     await expect.poll(async()=>{const [ta,tb]=await Promise.all([a.evaluate(()=>__ONLINE_MATCH_V1__.stats().tick),b.evaluate(()=>__ONLINE_MATCH_V1__.stats().tick)]);return Math.abs(ta-tb);}).toBeLessThanOrEqual(2);
     await b.evaluate(()=>document.getElementById('resetBtn').click());
     await expect(b.locator('#onlineLobby')).toBeVisible();
     expect(await b.evaluate(()=>__ONLINE_MATCH_V1__.side)).toBe('britain');
-    await b.click('#onlineClose');await b.click('#mobileMenuBtn');await b.click('#phoneMenu [data-for="mainMenuButton"]');await expect(b.locator('#startMultiplayer')).toBeVisible();
+    await b.evaluate(()=>document.getElementById('onlineLobby').close());await b.click('#mobileMenuBtn');await b.click('#phoneMenu [data-for="mainMenuButton"]');await expect(b.locator('#startMultiplayer')).toBeVisible();
     expect(app.rooms.has(room)).toBe(false);
     expect(p.errors).toEqual([]);
   }finally{await p.close();}

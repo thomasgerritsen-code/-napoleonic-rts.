@@ -26,7 +26,7 @@ test('worker production exposes its cost and safely blocks a food shortage', asy
   const towncenterId = await createAndSelectBuilding(page, 'towncenter', 820, 760);
   const worker = page.locator('[data-action="train-worker"]');
 
-  await expect(worker).toContainText('50 🍞');
+  await expect(worker).toContainText('50 🌾');
   await expect(worker).toContainText('1 👥');
   await expect(worker).toHaveAttribute('data-cost-food', '50');
   await expect(worker).toBeEnabled();
@@ -34,7 +34,7 @@ test('worker production exposes its cost and safely blocks a food shortage', asy
   await page.evaluate(() => window.__RTS_DEBUG__.grantResources('france', -10000, 0));
   await expect(worker).toBeDisabled();
   await expect(worker).toHaveAttribute('data-shortage', 'food');
-  await expect(worker).toContainText('⚠ 50 🍞');
+  await expect(worker).toContainText('⚠ 50 🌾');
 
   const beforeBlocked = await page.evaluate(id => {
     const state = window.__RTS_DEBUG__.getState();
@@ -58,7 +58,7 @@ test('production buttons expose live food and wood shortages without charging bl
   const officer = page.locator('[data-action="train-officer"]');
   const drummer = page.locator('[data-action="train-drummer"]');
 
-  await expect(officer).toContainText('160 🍞');
+  await expect(officer).toContainText('160 🌾');
   await expect(officer).toContainText('60 🪵');
   await expect(officer).toContainText('1 👥');
   await expect(officer).toBeEnabled();
@@ -66,7 +66,7 @@ test('production buttons expose live food and wood shortages without charging bl
   await page.evaluate(() => window.__RTS_DEBUG__.grantResources('france', -1000, 0));
   await expect(officer).toBeDisabled();
   await expect(officer).toHaveAttribute('data-shortage', 'food');
-  await expect(officer).toContainText('⚠ 160 🍞');
+  await expect(officer).toContainText('⚠ 160 🌾');
   await expect(drummer).toBeEnabled();
 
   const beforeBlocked = await page.evaluate(id => {

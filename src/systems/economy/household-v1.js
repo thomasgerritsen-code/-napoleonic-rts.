@@ -169,9 +169,9 @@
   const NAMES = { food: ['Voedsel', 'bouw een graanakker'], wood: ['Hout', 'bouw een houthakkerskamp'], iron: ['IJzer', 'bouw een ijzermijn'], stone: ['Steen', ''], gold: ['Goud', ''] };
   const panel = document.createElement('section'); panel.id = 'householdPanel'; panel.hidden = true; panel.setAttribute('aria-label', 'Huishouding');
   panel.innerHTML = `<header><strong>Huishouding</strong><button type="button" data-do="close" aria-label="Sluiten">×</button></header>
-    <table><thead><tr><th></th><th>Voorraad</th><th>Per minuut</th><th>Boeren</th></tr></thead><tbody>${KINDS.map(k => `<tr data-kind="${k}"><th>${NAMES[k][0]}</th><td class="stock"></td><td class="rate"></td>
+    <button type="button" data-do="employ"></button><table><thead><tr><th></th><th>Voorraad</th><th>Per minuut</th><th>Boeren</th></tr></thead><tbody>${KINDS.map(k => `<tr data-kind="${k}"><th>${NAMES[k][0]}</th><td class="stock"></td><td class="rate"></td>
       <td class="hands"><button type="button" data-do="less" aria-label="Boer weg bij ${NAMES[k][0].toLowerCase()}">−</button><b></b><button type="button" data-do="more" aria-label="Boer erbij voor ${NAMES[k][0].toLowerCase()}">+</button></td></tr>`).join('')}</tbody></table>
-    <p class="note"></p><button type="button" data-do="employ"></button>`;
+    <p class="note"></p>`;
   const idleChip = document.createElement('button'); idleChip.id = 'idleWorkers'; idleChip.type = 'button'; idleChip.hidden = true;
   document.body.append(panel, idleChip);
   // Clear of the top bar, which takes two lines on a small laptop, and beside the help panel.

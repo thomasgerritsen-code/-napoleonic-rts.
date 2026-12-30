@@ -13,7 +13,7 @@
   `;document.head.appendChild(style);
   const button=document.createElement('button');button.id='multiplayerButton';button.type='button';button.textContent='Online';button.setAttribute('aria-haspopup','dialog');document.querySelector('.topbar').appendChild(button);
   const dialog=document.createElement('dialog');dialog.id='onlineLobby';dialog.setAttribute('aria-labelledby','onlineTitle');
-  dialog.innerHTML='<button id="onlineClose" type="button" aria-label="Sluiten">Sluiten</button><h2 id="onlineTitle">Online veldslag</h2><p>Frankrijk tegen Groot-Brittannië. Beide spelers kiezen Gereed om te beginnen.</p><label for="onlineName">Spelersnaam</label><input id="onlineName" maxlength="24" autocomplete="nickname" placeholder="Jouw naam"><div id="onlineConnect"><label for="onlineServer">Spelserver</label><input id="onlineServer" type="url" autocomplete="url"><button id="onlineHost" type="button">Spel hosten · 🇫🇷</button><label for="onlineRoom">Kamercode</label><input id="onlineRoom" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="onlineJoin" type="button">Meedoen · 🇬🇧</button></div><p id="onlineStatus" role="status" aria-live="polite">Maak een kamer of voer een kamercode in.</p><p id="onlineConnection" role="status" aria-live="polite"></p><div id="onlineShare" hidden><div id="onlinePlayers"></div><button id="onlineReady" type="button" hidden>Gereed</button><label for="onlineInvite">Uitnodigingslink</label><input id="onlineInvite" readonly><button id="onlineCopy" type="button">Kopieer uitnodiging</button></div><button id="onlineLeave" type="button" hidden>Online spel verlaten</button><p class="online-note" id="onlineHostingNote">Nog geen serveradres? Vul het adres van je spelserver in.</p>';
+  dialog.innerHTML='<button id="onlineClose" type="button" aria-label="Sluiten">Sluiten</button><h2 id="onlineTitle">Online veldslag</h2><p>Frankrijk tegen Groot-Brittannië. Beide spelers kiezen Gereed om te beginnen.</p><label for="onlineName">Spelersnaam</label><input id="onlineName" maxlength="24" autocomplete="nickname" placeholder="Jouw naam"><div id="onlineConnect"><label for="onlineServer">Spelserver</label><input id="onlineServer" type="url" autocomplete="url"><button id="onlineHost" type="button">Spel hosten · 🇫🇷</button><label for="onlineRoom">Kamercode</label><input id="onlineRoom" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="onlineJoin" type="button">Meedoen · 🇬🇧</button></div><p id="onlineStatus" role="status" aria-live="polite">Maak een kamer of voer een kamercode in.</p><p id="onlineConnection" role="status" aria-live="polite"></p><div id="onlineShare" hidden><div id="onlinePlayers"></div><button id="onlineReady" type="button" hidden>Gereed</button><label for="onlineInvite">Uitnodigingslink</label><input id="onlineInvite" readonly><button id="onlineSend" type="button" hidden>Stuur naar je vriend</button><button id="onlineCopy" type="button">Kopieer uitnodiging</button><p class="online-note" id="onlineKeepOpen" hidden>Laat dit tabblad open: de slag draait in jouw browser. Sluit je het, dan is de slag voorbij.</p></div><button id="onlineLeave" type="button" hidden>Online spel verlaten</button><p class="online-note" id="onlineHostingNote">Nog geen serveradres? Vul het adres van je spelserver in.</p>';
   document.body.appendChild(dialog);
   const el=id=>document.getElementById(id),status=text=>{el('onlineStatus').textContent=text;};
   el('onlineServer').value=endpointDefault;el('onlineRoom').value=params.get('room')||'';el('onlineName').value=storage.get('localStorage','nrts-player-name')||'';
@@ -24,11 +24,18 @@
   root.__ONLINE_MATCH_V1__=online;
   const live=()=>socket?.readyState===WebSocket.OPEN;
   button.onclick=()=>{pauseDialogOpened=false;dialog.showModal();};
+  // Without a server (endpoint.js) the match runs with the player who hosts; an address in the link still names a server.
+  const PEER='peer:',direct=()=>endpoint===PEER;let screenLock=null;
+  if(endpointDefault===PEER)for(const node of [el('onlineServer'),document.querySelector('label[for="onlineServer"]')])node.hidden=true;
+  if(endpointDefault===PEER)el('onlineHostingNote').textContent='Gratis, zonder account en zonder server: maak een kamer en stuur je vriend de link. Dat werkt ook op de telefoon.';
   const lobbyEntry=params.get('mode')==='multiplayer';
   el('onlineClose').onclick=()=>{pauseDialogOpened=false;if(lobbyEntry&&!online.active)location.assign(new URL('./',location.href).href);else dialog.close();};
   dialog.addEventListener('cancel',e=>{if(lobbyEntry&&!online.active){e.preventDefault();location.assign(new URL('./',location.href).href);}});
   for(const name of ['aiDevelop','aiMilitaryOrder','aiBuild','aiQueue']){const base=root[name];if(typeof base==='function')root[name]=function(...args){return online.active?false:base.apply(this,args);};}
   const reasons={
+    'no-line':'De verbinding met je vriend lukt niet. Probeer allebei gewoon wifi (geen vpn of gastnetwerk) en open de uitnodiging opnieuw.','broker':'Geen internet, of de kennismakingsdienst is even niet bereikbaar. Probeer het over een minuut opnieuw.',
+    'library':'Het onlinedeel kon niet laden. Controleer je internet en probeer het opnieuw.','simulation':'De slag kon op dit toestel niet starten. Sluit andere tabbladen en probeer het opnieuw.','browser':'Deze browser kan niet online spelen. Gebruik een recente Safari, Chrome, Edge of Firefox.',
+    'host-left':'De speler die de slag hield, is weggegaan. Maak samen een nieuwe kamer.','host-gone':'De slag draaide in dit tabblad en is gestopt. Maak een nieuwe kamer.',
     'server-full':'De server is vol. Probeer het later opnieuw.','room-full':'Deze kamer heeft al twee spelers.','room-not-found':'Deze kamer bestaat niet meer.',
     'invalid-session':'De sessie is verlopen. Maak een nieuwe kamer.','version-mismatch':'De spelversies verschillen. Vernieuw beide spellen.',
     'match-paused':'De strijd wacht tot beide spelers verbonden en gereed zijn.','rate-limit':'Te veel opdrachten tegelijk. Probeer het zo opnieuw.',
@@ -43,6 +50,7 @@
   function renderLobby(){
     const info=online.roomInfo,mine=info?.players.find(p=>p.side===side);myReady=!!mine?.ready;
     el('onlineConnect').hidden=online.active&&!!credentials;
+    const full=info?.players.every(p=>p.name);for(const node of [el('onlineInvite'),el('onlineCopy'),document.querySelector('label[for="onlineInvite"]')])node.hidden=!!full;el('onlineSend').hidden=!!full||!navigator.share;
     for(const faction of ['france','britain']){
       const p=info?.players.find(p=>p.side===faction),flag=faction==='france'?'🇫🇷 Frankrijk':'🇬🇧 Groot-Brittannië';
       const connected=p&&(faction===side?live():live()?p.connected:null);
@@ -60,7 +68,7 @@
     if(online.active){const flag=side==='britain'?'🇬🇧':'🇫🇷';button.textContent=!live()?'Verbinden…':`${flag} Online${online.ping===null?'':` · ${online.ping} ms`}`;button.title=room?`Kamer ${room} · slag ${online.round}`:'Verbinden';}
     root.__BATTLE__?.lobby(info);
   }
-  function resolveEndpoint(value){const u=new URL(value);if(!['ws:','wss:'].includes(u.protocol)||u.username||u.password||u.hash||u.search)throw Error('Gebruik een geldig ws:// of wss:// serveradres.');if(location.protocol==='https:'&&u.protocol!=='wss:')throw Error('Gebruik voor online spelen een beveiligd wss:// serveradres.');if(u.pathname==='/')u.pathname='/multiplayer';return u.href;}
+  function resolveEndpoint(value){if(value===PEER){if(!root.NRTS_PEER_MATCH?.available())throw Error(reasons.browser);return PEER;}const u=new URL(value);if(!['ws:','wss:'].includes(u.protocol)||u.username||u.password||u.hash||u.search)throw Error('Gebruik een geldig ws:// of wss:// serveradres.');if(location.protocol==='https:'&&u.protocol!=='wss:')throw Error('Gebruik voor online spelen een beveiligd wss:// serveradres.');if(u.pathname==='/')u.pathname='/multiplayer';return u.href;}
   function send(raw){
     if(!online.active||online.phase!=='playing'||!live()){status('Wacht tot beide spelers verbonden en gereed zijn.');return false;}
     const result=protocol.normalize({...raw,v:1,seq:++seq});if(!result.ok){message(result.reason);return false;}
@@ -75,7 +83,7 @@
   assignGather=function(r){return online.active?(r?send(selection('gather',{resourceId:r.id})):false):baseGather(r);};
   const baseRally=finishRallyPlacementV06;
   finishRallyPlacementV06=function(x,y,b=rallyPlacementBuilding){if(!online.active)return baseRally(x,y,b);const ok=send(selection('rally',{x,y},b));if(ok){rallyPlacementBuilding=null;buildHintEl.classList.add('hidden');}return ok;};
-  const remoteActions=new Set(['fort-man','fort-hold','burn-wood','larder-assign','stone-assign','gold-assign','quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment','defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','resume-construction','skirmish']);
+  const remoteActions=new Set(['fort-man','fort-hold','craft-pause','burn-wood','larder-assign','stone-assign','gold-assign','quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment','defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','resume-construction','skirmish']);
   actionsEl.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!online.active||!b||b.disabled||!(remoteActions.has(b.dataset.action)||b.dataset.action.startsWith('train-regiment')||b.dataset.action.startsWith('trade-')))return;e.preventDefault();e.stopImmediatePropagation();send(selection('action',{action:b.dataset.action}));},true);
   // Keyboard shortcuts belonging to closure-based tactical modules must also
   // use the command path rather than mutate the local read-only view.
@@ -116,7 +124,7 @@
   }
   function connect(mode){
     const mine=++generation;stopTimers();baseline=null;loadedSent=false;readyPending=false;online.ping=null;
-    const ws=new WebSocket(endpoint);socket=ws;
+    const ws=direct()?root.NRTS_PEER_MATCH.open(mode,room,side):new WebSocket(endpoint);socket=ws;
     ws.onopen=()=>{if(mine!==generation)return;status('Verbonden. Kamer wordt voorbereid…');ws.send(JSON.stringify({type:mode,protocol:1,...(room?{room}:{}),...(mode==='resume'?{token:credentials.token}:{name:el('onlineName').value})}));};
     ws.onmessage=e=>{
       if(mine!==generation)return;let msg;try{msg=JSON.parse(e.data);}catch(_){ws.close();return;}
@@ -125,9 +133,11 @@
         if((msg.round??1)!==online.round)newRound(msg.round??1);
         storage.set('sessionStorage',sessionKey(),JSON.stringify(credentials));el('onlineName').value=msg.name||el('onlineName').value;
         storage.set('localStorage','nrts-player-name',el('onlineName').value);el('onlineRoom').value=room;el('onlineShare').hidden=false;
-        const invite=new URL(location.href);invite.hash='';invite.search='';invite.searchParams.set('view','iso');invite.searchParams.set('mode','multiplayer');invite.searchParams.set('v','147lobby');invite.searchParams.set('server',endpoint);invite.searchParams.set('room',room);el('onlineInvite').value=invite.href;
-        const current=new URL(location.href);current.searchParams.set('server',endpoint);current.searchParams.set('room',room);history.replaceState(null,'',current.href);
-        const flag=document.querySelector('.resources > span');if(flag)flag.firstChild.textContent=side==='france'?'🇫🇷 🍞 ':'🇬🇧 🍞 ';
+        const invite=new URL(location.href);invite.hash='';invite.search='';invite.searchParams.set('view','iso');invite.searchParams.set('mode','multiplayer');invite.searchParams.set('v','147lobby');if(!direct())invite.searchParams.set('server',endpoint);invite.searchParams.set('room',room);el('onlineInvite').value=invite.href;
+        const current=new URL(location.href);if(!direct())current.searchParams.set('server',endpoint);
+        // (A host who reloads his page has lost the match: he comes back to the lobby, not to his own dead room.)
+        if(!direct()||side!=='france')current.searchParams.set('room',room);history.replaceState(null,'',current.href);el('onlineKeepOpen').hidden=!(direct()&&side==='france');awake();
+        const flag=document.querySelector('.resources > span');if(flag?.firstChild.nodeType===3&&flag.firstChild.textContent.trim())flag.firstChild.textContent=side==='france'?'🇫🇷 🍞 ':'🇬🇧 🍞 ';
         ping();pingTimer=setInterval(ping,5000);startLoading(mine);return;
       }
       if(msg.type==='pong'){
@@ -136,24 +146,24 @@
       if(msg.type==='new-round'){if(msg.round>online.round){newRound(msg.round);startLoading(mine);}return;}
       if(msg.type==='room'){
         if((msg.round??1)!==online.round)return;
-        online.roomInfo=msg;online.phase=msg.phase;readyPending=false;
+        const before=online.phase;online.roomInfo=msg;online.phase=msg.phase;readyPending=false;
         const own=msg.players.find(p=>p.side===side);if(own?.name){if(document.activeElement!==el('onlineName'))el('onlineName').value=own.name;storage.set('localStorage','nrts-player-name',own.name);}
         renderLobby();
         const other=msg.players.find(p=>p.side!==side),otherName=other?.name||'de andere speler';
-        status(msg.phase==='playing'?'De strijd is begonnen. Sluit dit venster om te spelen.':msg.phase==='finished'?'De veldslag is afgelopen. Kies Opnieuw spelen op het eindscherm.':msg.phase==='restarting'?'Beide spelers willen opnieuw spelen. Nieuwe slag laden…':msg.phase==='paused'?`Strijd gepauzeerd. Wachten op ${otherName}…`:myReady?`Je bent gereed. Wachten op ${otherName}.`:`Kamer ${room} · deel de uitnodiging en kies Gereed.`);
+        status(msg.phase==='playing'?'De strijd is begonnen. Veel succes!':msg.phase==='finished'?'De veldslag is afgelopen. Kies Opnieuw spelen op het eindscherm.':msg.phase==='restarting'?'Beide spelers willen opnieuw spelen. Nieuwe slag laden…':msg.phase==='paused'?`Strijd gepauzeerd. Wachten op ${otherName}…`:myReady?`Je bent gereed. Wachten op ${otherName}.`:other?.name?`${otherName} doet mee. Kies allebei Gereed om te beginnen.`:`Kamer ${room} · deel de uitnodiging en kies Gereed.`);
         if(msg.phase==='paused'&&!dialog.open){pauseDialogOpened=true;dialog.showModal();}
-        else if(msg.phase==='playing'&&pauseDialogOpened){pauseDialogOpened=false;dialog.close();}
+        else if(msg.phase==='playing'&&(pauseDialogOpened||before!=='playing'&&dialog.open)){pauseDialogOpened=false;dialog.close();}
         return;
       }
       if(msg.type==='snapshot'||msg.type==='delta'){apply(msg);return;}
       if(msg.type==='receipt'){if((msg.round??1)===online.round&&!msg.ok)message(msg.reason);return;}
       if(msg.type==='ended'){ended=true;stopTimers();online.phase='ended';message(msg.reason);renderLobby();button.textContent='Spel afgelopen';if(!dialog.open)dialog.showModal();return;}
-      if(msg.type==='error'){message(msg.reason);if(!credentials||['invalid-session','room-not-found','version-mismatch'].includes(msg.reason)){ended=true;stopTimers();if(!credentials)online.active=false;else online.phase='ended';ws.close();controls();renderLobby();}}
+      if(msg.type==='error'){message(msg.reason);if(!credentials||['invalid-session','room-not-found','version-mismatch','host-gone'].includes(msg.reason)){ended=true;stopTimers();if(!credentials)online.active=false;else online.phase='ended';ws.close();controls();renderLobby();}}
     };
-    ws.onerror=()=>status('Verbinding met de spelserver is niet gelukt. Controleer het serveradres.');
+    ws.onerror=()=>direct()||status('Verbinding met de spelserver is niet gelukt. Controleer het serveradres.');
     ws.onclose=()=>{
       if(mine!==generation||ended)return;stopTimers();online.ping=null;online.phase='reconnecting';renderLobby();
-      if(!credentials){online.active=false;controls();status('Geen verbinding. Controleer het serveradres en probeer opnieuw.');return;}
+      if(!credentials){online.active=false;controls();status(direct()?reasons['no-line']:'Geen verbinding. Controleer het serveradres en probeer opnieuw.');return;}
       status('Verbinding verbroken. De strijd pauzeert; opnieuw verbinden…');retry=setTimeout(()=>connect('resume'),retryDelay);retryDelay=Math.min(10000,retryDelay*2);
     };
   }
@@ -162,13 +172,17 @@
     room=mode==='join'?el('onlineRoom').value.trim().toUpperCase():'';
     if(mode==='join'&&!/^[A-HJ-NP-Z2-9]{8}$/.test(room)){status('Voer de kamercode van acht tekens in.');return;}
     credentials=null;try{const stored=storage.get('sessionStorage',sessionKey());if(stored)credentials=JSON.parse(stored);}catch(_){}
-    storage.set('localStorage','nrts-server',endpoint);online.active=true;online.phase='connecting';ended=false;lastTick=-1;lastErrorSeq=0;controls();status('Verbinding met de spelserver maken…');connect(credentials?'resume':mode);
+    if(!direct())storage.set('localStorage','nrts-server',endpoint);online.active=true;online.phase='connecting';ended=false;lastTick=-1;lastErrorSeq=0;controls();status(!direct()?'Verbinding met de spelserver maken…':mode==='create'?'Je slag klaarzetten… dit duurt even.':'Verbinding met je vriend maken…');connect(credentials?'resume':mode);
   }
   el('onlineName').onchange=()=>{if(online.active&&live())socket.send(JSON.stringify({type:'profile',round:online.round,name:el('onlineName').value}));else storage.set('localStorage','nrts-player-name',el('onlineName').value);};
   el('onlineReady').onclick=()=>{if(!live()||el('onlineReady').disabled)return;readyPending=true;socket.send(JSON.stringify({type:'ready',round:online.round,value:!myReady}));renderLobby();};
   el('onlineHost').onclick=()=>begin('create');el('onlineJoin').onclick=()=>begin('join');
   el('onlineCopy').onclick=async()=>{try{await navigator.clipboard.writeText(el('onlineInvite').value);status('Uitnodiging gekopieerd. Deel hem met de andere speler.');}catch(_){el('onlineInvite').focus();el('onlineInvite').select();status('Selecteer en kopieer de uitnodigingslink.');}};
-  function leave(){ended=true;generation++;stopTimers();if(live())socket.send(JSON.stringify({type:'leave'}));socket?.close();location.assign(new URL('./',location.href).href);}
+  // A phone that falls asleep drops the line.
+  async function awake(){if(!online.active||ended||document.hidden||screenLock)return;try{screenLock=await navigator.wakeLock?.request('screen')||null;screenLock?.addEventListener('release',()=>{screenLock=null;});}catch(_){}}
+  addEventListener('visibilitychange',awake);
+  if(navigator.share)el('onlineSend').onclick=()=>navigator.share({title:'Napoleonic RTS',text:'Speel een slag tegen mij:',url:el('onlineInvite').value}).catch(()=>{});
+  function leave(){ended=true;generation++;stopTimers();if(live())socket.send(JSON.stringify({type:'leave'}));if(!direct())socket?.close();setTimeout(()=>location.assign(new URL('./',location.href).href),direct()?250:0);}
   el('onlineLeave').onclick=leave;el('mainMenuButton')?.addEventListener('click',e=>{if(online.active){e.preventDefault();leave();}});
   addEventListener('pagehide',stopTimers,{once:true});controls();renderLobby();
   if(params.has('room')&&params.get('mode')!=='singleplayer'){dialog.showModal();begin('join');}else if(lobbyEntry)dialog.showModal();

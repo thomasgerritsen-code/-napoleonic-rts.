@@ -38,7 +38,7 @@ test('both online players see the formation break while the owner keeps control 
    }requestAnimationFrame(observe);
   },id);
   await readyPlayers(a,b);
-  for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');}
+  for(const p of[a,b]){await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());}
   for(const p of[a,b])await expect.poll(()=>p.evaluate(()=>__cohesionObserved.length),{timeout:15000}).toBeGreaterThan(0);
   const views=await Promise.all([a,b].map(p=>p.evaluate(()=>__cohesionObserved)));
   expect(views.every(v=>v.some(s=>s.label&&s.cohesion<50))).toBe(true);

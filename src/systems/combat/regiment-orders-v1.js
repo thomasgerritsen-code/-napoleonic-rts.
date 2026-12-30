@@ -163,7 +163,7 @@
   // ---- upgrading a trench for resources: level 2 revets the walls with
   // fascines, level 3 adds gabions and sandbags; each covers better. The
   // regiment in it does the work (shown digging) while it stands there. ----
-  const costText = c => [c.wood ? `${c.wood} 🪵` : '', c.iron ? `${c.iron} ⛏️` : '', c.food ? `${c.food} 🍞` : ''].filter(Boolean).join(' · ');
+  const costText = goodsText;
   const ownTrench = reg => { const t = reg && reg.trenchId ? trenches.find(q => q.id === reg.trenchId) : null; return t && t.progress >= 1 ? t : null; };
   function upgradeTrench(reg = selectedRegs()[0]) {
     const t = ownTrench(reg);

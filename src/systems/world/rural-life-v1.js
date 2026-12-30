@@ -129,7 +129,7 @@
 
   // The townsfolk of the player's own settlement and the enemy's (town-v1): the miller, the smith and the priest at their
   // work, and from the houses people who go to market, to church and to the well. Never through a building that stands between.
-  const TOWN = { market: 'innkeeper', mill: 'baker', smithy: 'smith', church: 'priest' }, FOLK = 26;
+  const TOWN = { market: 'innkeeper', mill: 'baker', smithy: 'smith', sawmill: 'woodcutter', church: 'priest' }, FOLK = 26;
   const front = (b, dx = 0) => ({ x: b.x + dx, y: b.y + b.h * .5 + 26 });
   function clear(a, b) {
     for (let i = 0; i <= 8; i++) {
@@ -151,7 +151,7 @@
       const near = goals.filter(q => q !== b && q.side === b.side && Math.hypot(q.x - b.x, q.y - b.y) < (q.type === 'house' ? 300 : 620));
       while (g.animals.length < want && count(b.side) < FOLK) {
         const n = g.animals.length, door = front(b, n * 16 - 8), bench = front(b, 26);
-        add(g, trade || ((b.id + n) % 2 ? 'townswoman' : 'craftsman'), door, { trade: trade || 'market', work: b.type === 'smithy' ? 'build' : 'idle', home: door, door, at: 0, state: 'idle', bench: trade ? bench : door });
+        add(g, trade || ((b.id + n) % 2 ? 'townswoman' : 'craftsman'), door, { trade: trade || 'market', work: b.type === 'smithy' || b.type === 'sawmill' ? 'build' : 'idle', home: door, door, at: 0, state: 'idle', bench: trade ? bench : door });
       }
       // Those with a trade stay mostly at it; the others are out and about.
       for (const a of g.animals) { const out = near.map(q => front(q, (a.id * 17) % 50 - 25)).filter(p => clear(a.door, p)); a.spots = trade ? [a.bench, a.bench, a.bench, a.door, a.bench] : [a.door, ...out, ...out]; if (!trade) a.back = true; }

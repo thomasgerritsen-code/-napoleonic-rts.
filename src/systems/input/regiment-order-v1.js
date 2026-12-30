@@ -88,7 +88,7 @@
     for (const kind of kindsFor(b)) {
       const t = kind && troops.kinds[kind], name = t ? troops.nameOf(kind, side())[1] : b.type === 'stable' ? 'ruiters' : 'musketiers';
       const total = {}; for (const [type, k, n] of crewOf(b, kind)) for (const [what, v] of Object.entries(priceOf(type, k))) total[what] = (total[what] || 0) + v * n;
-      const price = ['food', 'wood', 'iron'].filter(k => total[k]).map(k => `${total[k]} ${{ food: 'voedsel', wood: 'hout', iron: 'ijzer' }[k]}`).join(' · ');
+      const price = ALL_GOODS.filter(k => total[k]).map(k => `${total[k]} ${{ food: 'voedsel', wood: 'hout', iron: 'ijzer', stone: 'steen', bread: 'brood', planks: 'planken', steel: 'staal', leather: 'leer', gold: 'goud' }[k]}`).join(' · ');
       put('train-regiment' + (kind && '-' + kind), `Heel regiment<br><small>${name}</small>`, `Leidt in één keer ${sizeOf(b)} man op, met officier${b.type === 'stable' ? ' te paard' : ' en tamboer'}. Samen ${price}, betaald terwijl het vordert.`);
     }
   };

@@ -168,6 +168,34 @@
    },
    "w": 784
   },
+  "sawmill_br": {
+   "footprint": {
+    "d": 8.95,
+    "w": 9.71
+   },
+   "h": 302,
+   "heightM": 3.63,
+   "image": "sawmill_br.webp",
+   "pivot": {
+    "x": 225,
+    "y": 171
+   },
+   "w": 507
+  },
+  "sawmill_fr": {
+   "footprint": {
+    "d": 8.95,
+    "w": 9.71
+   },
+   "h": 302,
+   "heightM": 3.63,
+   "image": "sawmill_fr.webp",
+   "pivot": {
+    "x": 229,
+    "y": 171
+   },
+   "w": 507
+  },
   "smithy": {
    "footprint": {
     "d": 8.29,

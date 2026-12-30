@@ -17,7 +17,7 @@
     const typePart = Object.entries(typeCounts).sort().map(([k,v]) => `${k}:${v}`).join(',');
     const mountedPart = selected.filter(u => u.type === 'officer' && u.troop === 'mounted').map(u => u.id).sort().join(',');
     const regPart = [...new Set(selected.map(u => u.regimentId).filter(Boolean))].sort().join(',');
-    const economyPart = `${Math.floor(economies.france.food)}:${Math.floor(economies.france.wood)}:${Math.floor(economies.france.iron)}:${Math.floor(economies.france.stone || 0)}:${Math.floor(economies.france.gold || 0)}:${elapsed>=120?'guns-open':'guns-locked'}:${populationUsed('france')}:${economies.france.popCap}`;
+    const economyPart = `${Math.floor(economies.france.food)}:${Math.floor(economies.france.wood)}:${Math.floor(economies.france.iron)}:${Math.floor(economies.france.stone || 0)}:${MADE_GOODS.map(k => Math.floor(economies.france[k] || 0)).join(':')}:${elapsed>=120?'guns-open':'guns-locked'}:${populationUsed('france')}:${economies.france.popCap}`;
     return `${buildingPart}|${typePart}|mounted:${mountedPart}|${regPart}|economy:${economyPart}`;
   }
 
@@ -27,20 +27,24 @@
     return b;
   }
 
+  const GOODS_NAME = { stone: 'steen', gold: 'goud', bread: 'brood', planks: 'planken', steel: 'staal', leather: 'leer' };
   function trainingAvailability(type) {
     const info = TRAINING[type];
     const economy = economies.france;
     const popRequired = TYPES[type]?.pop || 0;
     const shortages = [];
-    if ((info.cost.food || 0) > economy.food) shortages.push('food');
+    const loaves = Math.max(0, (economy.bread || 0) - (info.cost.bread || 0)), made = MADE_GOODS.filter(k => (info.cost[k] || 0) > (economy[k] || 0));
+    if ((info.cost.food || 0) > economy.food + loaves) shortages.push('food');
     if ((info.cost.wood || 0) > economy.wood) shortages.push('wood');
     if ((info.cost.iron || 0) > economy.iron) shortages.push('iron');
+    shortages.push(...made);
     if(type==='artillery' && elapsed<120) shortages.push('technology');
     if (populationUsed('france') + popRequired > economy.popCap) shortages.push('population');
     const reasons = [];
-    if (shortages.includes('food')) reasons.push(`${Math.ceil((info.cost.food || 0) - economy.food)} eten`);
+    if (shortages.includes('food')) reasons.push(`${Math.ceil((info.cost.food || 0) - economy.food - loaves)} eten`);
     if (shortages.includes('wood')) reasons.push(`${Math.ceil((info.cost.wood || 0) - economy.wood)} hout`);
     if (shortages.includes('iron')) reasons.push(`${Math.ceil((info.cost.iron || 0) - economy.iron)} ijzer`);
+    for (const k of made) reasons.push(`${Math.ceil(info.cost[k] - (economy[k] || 0))} ${GOODS_NAME[k]}`);
     if (shortages.includes('technology')) reasons.push(`artillerie beschikbaar na 120 seconden`);
     if (shortages.includes('population')) reasons.push(`${popRequired} populatieruimte`);
     return { info, popRequired, shortages, reasons };
@@ -52,9 +56,10 @@
       ? `${availability.shortages.includes(key) ? '⚠ ' : ''}${amount} ${symbol}`
       : null;
     const costs = [
-      token(availability.info.cost.food, '🍞', 'food'),
+      token(availability.info.cost.food, GOODS_ICON.food, 'food'),
       token(availability.info.cost.wood, '🪵', 'wood'),
       token(availability.info.cost.iron, '⛏️', 'iron'),
+      ...MADE_GOODS.map(k => token(availability.info.cost[k], GOODS_ICON[k], k)),
       token(availability.popRequired, '👥', 'population')
     ].filter(Boolean).join(' · ');
     const button = makeDynamicButton(action, `${label}<br><small>${costs}</small>`, availability.shortages.length > 0);

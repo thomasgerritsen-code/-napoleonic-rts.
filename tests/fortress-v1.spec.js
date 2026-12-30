@@ -8,7 +8,7 @@ async function open(page) {
   await page.evaluate(() => {
     window.V = __FORTRESS_V1__; window.F = __FIELDWORKS_V1__; window.X = 4900; window.Y = 2350; window.tick = t => { for (let i = 0; i < t * 10; i++) __RTS_DEBUG__.tick(.1); };
     for (let i = resources.length - 1; i >= 0; i--) if (V.inward(resources[i].x - X, resources[i].y - Y) > -190) resources.splice(i, 1);
-    economies.france.wood = economies.france.iron = 5000; v05PeaceMode = true;
+    economies.france.wood = economies.france.iron = 5000; Object.assign(economies.france, { stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 }); v05PeaceMode = true;
   });
   return errors;
 }
@@ -34,7 +34,7 @@ test('peasants raise it where there is room, and it becomes one closed fort with
     const ends = made.flatMap(s => F.ends(s)), closed = made.every(s => F.ends(s).every(e => ends.filter(q => Math.hypot(q.x - e.x, q.y - e.y) < 3).length === 2));
     return { river, again, start, done, closed, decks: F.works().filter(s => s.type === 'fieldwalk').length, platforms: __FORT_POSTS_V1__.platforms().length, gates: made.filter(s => s.type === 'fieldgate').length };
   });
-  expect(r.river).toContain('rand'); expect(r.again).toContain('al een vesting'); expect(r.start).toEqual({ paid: 1200, pieces: 97, building: true, decks: 0 });
+  expect(r.river).toContain('rand'); expect(r.again).toContain('al een vesting'); expect(r.start).toEqual({ paid: 900, pieces: 97, building: true, decks: 0 });
   expect(r.done).toBeGreaterThan(0); expect(r).toMatchObject({ closed: true, decks: 78, platforms: 16, gates: 1 }); expect(errors).toEqual([]);
 });
 

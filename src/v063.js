@@ -112,7 +112,8 @@ aiDevelop = function aiDevelopV063() {
 
   if (aiStageBuildingV063('barracks', 'Barracks')) return;
   if (elapsed > 45 && aiStageBuildingV063('stable', 'Stable')) return;
-  if (elapsed > 95 && e.iron >= (BUILDINGS.foundry.cost?.iron || 0) &&
+  if (elapsed > 75 && BUILDINGS.sawmill && NRTS_CONFIG.crafts && aiStageBuildingV063('sawmill', 'Sawmill')) return;
+  if (elapsed > 95 && e.iron >= (BUILDINGS.foundry.cost?.iron || 0) && (e.planks || 0) >= (BUILDINGS.foundry.cost?.planks || 0) &&
       aiStageBuildingV063('foundry', 'Artillery Foundry')) return;
 
   const barracksCount = livingBuildings('britain').filter(b => b.type === 'barracks' && b.complete).length;

@@ -17,7 +17,7 @@ test('two connected players build logging camps through the UI and receive wood 
     await a.goto('/?view=iso&server='+encodeURIComponent(`ws://127.0.0.1:${app.address.port}/multiplayer`));await a.click('#startMultiplayer');await a.click('#onlineHost');await expect.poll(()=>a.inputValue('#onlineRoom'),{timeout:40000}).toMatch(/^[A-Z2-9]{8}$/);await b.goto(await a.inputValue('#onlineInvite'));await readyPlayers(a,b);
     const sites=await simulation.evaluate(()=>Object.fromEntries(['france','britain'].map(side=>[side,__LUMBER_V1__.findSite(side)])));
     for(const [p,side]of[[a,'france'],[b,'britain']]){
-      await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.click('#onlineClose');
+      await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await p.evaluate(()=>document.getElementById('onlineLobby').close());
       await p.evaluate(()=>{selectedUnits.clear();selectedBuilding=null;for(const u of livingUnits('france'))selectedUnits.add(u);updateHud(true);});
       await p.locator('[data-action="build-lumbercamp"]').click();
       await p.evaluate(d=>placeBuilding('lumbercamp',d.x,d.y),sites[side]);

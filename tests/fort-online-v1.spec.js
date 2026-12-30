@@ -18,11 +18,11 @@ test('two players build a fort, man it, and one lays his guns on the other\'s wa
     const ws = encodeURIComponent(`ws://127.0.0.1:${app.address.port}/multiplayer`);
     await a.goto('/?view=iso&server=' + ws); await a.click('#startMultiplayer'); await a.click('#onlineHost'); await expect.poll(() => a.inputValue('#onlineRoom'), { timeout: 40_000 }).toMatch(/^[A-Z2-9]{8}$/);
     await b.goto(await a.inputValue('#onlineInvite')); await readyPlayers(a, b);
-    for (const p of [a, b]) { await p.waitForFunction(() => __ONLINE_MATCH_V1__.phase === 'playing'); await p.click('#onlineClose'); }
+    for (const p of [a, b]) { await p.waitForFunction(() => __ONLINE_MATCH_V1__.phase === 'playing'); await p.evaluate(()=>document.getElementById('onlineLobby').close()); }
     // An open field in the east; both sides' peasants are there, and plenty of timber.
     await sim.evaluate(() => {
       const X = 3700, Y = 2300; for (const [side, dx] of [['france', -330], ['britain', 60]]) {
-        livingUnits(side).filter(u => u.type === 'worker').slice(0, 4).forEach((u, i) => { u.x = u.targetX = X + dx + i * 14; u.y = u.targetY = Y + 70; u.task = null; }); economies[side].wood = economies[side].iron = 5000; }
+        livingUnits(side).filter(u => u.type === 'worker').slice(0, 4).forEach((u, i) => { u.x = u.targetX = X + dx + i * 14; u.y = u.targetY = Y + 70; u.task = null; }); Object.assign(economies[side], { wood: 5000, iron: 5000, stone: 0, planks: 900, steel: 400 }); }
       makeInfantryRegimentScenarioV062('britain', X + 60, Y + 40, 14);
       const gun = makeBatteryScenarioV062('france', X - 225, Y); for (const u of regimentMembers(gun)) u.hp = u.maxHp = 1e6;
     });

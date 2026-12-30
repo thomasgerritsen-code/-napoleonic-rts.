@@ -19,7 +19,7 @@ test('cattle farm: the builders stay to work there, and it goes on in winter', a
   test.setTimeout(60_000);
   const errors = await open(page);
   const r = await page.evaluate(() => {
-    economies.france.wood = 1000; economies.france.food = 500;
+    economies.france.wood = 1000; economies.france.food = 500; Object.assign(economies.france, { stone: 0, planks: 200 });
     const p = near('ranch', hall.x, hall.y, 200), b = constructBuilding('france', 'ranch', p.x, p.y, hands.slice(0, 2)), paid = [1000 - economies.france.wood, 500 - economies.france.food];
     for (let i = 0; i < 900 && !b.complete; i++) run(.1); run(.3);
     const at = __LARDER_V1__.handsAt(b).length, before = __LARDER_V1__.stats().milk; run(60); const summer = __LARDER_V1__.stats().milk - before;
@@ -27,7 +27,7 @@ test('cattle farm: the builders stay to work there, and it goes on in winter', a
     selectedUnits.clear(); selectedUnits.add(hands[4]); selectedBuilding = null; updateHud(true); renderDynamicActions();
     return { built: b.complete, paid, at, summer, third, fourth, food: jobs.food, buttons: ['build-hunt', 'build-fishery', 'build-ranch', 'larder-assign'].map(a => !!document.querySelector(`[data-action="${a}"]`)), full: document.querySelector('[data-action="larder-assign"]').disabled };
   });
-  expect(r).toMatchObject({ built: true, paid: [150, 60], at: 2, third: true, fourth: false, buttons: [true, true, true, true], full: true });
+  expect(r).toMatchObject({ built: true, paid: [120, 0], at: 2, third: true, fourth: false, buttons: [true, true, true, true], full: true });
   expect(r.summer).toBeGreaterThan(60); expect(r.food).toBeGreaterThanOrEqual(3); expect(errors).toEqual([]);
 });
 

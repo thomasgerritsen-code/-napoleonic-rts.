@@ -450,7 +450,7 @@
   root.NRTS?.subsystems?.register?.('ships-v1', api, { phase: 'naval', legacyBridge: false, responsibility: 'ships, crossings, harbours and fighting at sea' });
 
   // ---- buttons and what they show ----
-  const price = c => [c.wood ? `${c.wood} 🪵` : '', c.food ? `${c.food} 🌾` : ''].filter(Boolean).join(' · ');
+  const price = goodsText;
   const button = (action, show, html, able, title) => {
     let el = actionsEl.querySelector(`[data-action="${action}"]`); if (!show) { el?.remove(); return; }
     if (!el) { el = makeDynamicButton(action, html); delete el.dataset.dynamic; el.title = title; actionsEl.appendChild(el); } el.disabled = !able;

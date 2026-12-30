@@ -38,7 +38,7 @@ test('both online players see powder smoke and hit dust from actual authoritativ
    await p.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');
    // The first authoritative snapshot centers each player on their own army.
    // Pan to the actual fight after that initial camera placement.
-   await p.evaluate(()=>{camera.x=3950;camera.y=1800;camera.zoom=1.7;});await p.click('#onlineClose');
+   await p.evaluate(()=>{camera.x=3950;camera.y=1800;camera.zoom=1.7;});await p.evaluate(()=>document.getElementById('onlineLobby').close());
   }
   try{
    for(const p of[a,b])await expect.poll(()=>p.evaluate(()=>__atmoSeen.smoke&&__atmoSeen.hit&&__atmoSeen.hp<10000),{timeout:20000}).toBe(true);

@@ -20,7 +20,7 @@
   //   'lying' | 'carried' | 'healing' | 'healed' | 'dead', team, until, healedAs }
   const wounded = [], byId = new Map();
   const hospitals = side => buildings.filter(b => !b.dead && b.type === 'hospital' && b.complete && (!side || b.side === side));
-  const costText = c => [c.food ? `${c.food} 🍞` : '', c.wood ? `${c.wood} 🪵` : ''].filter(Boolean).join(' · ');
+  const costText = goodsText;
 
   // ---- falling: killed or wounded ----
   const baseDamage = applyDamage;

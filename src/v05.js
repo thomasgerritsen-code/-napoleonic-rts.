@@ -16,13 +16,13 @@ function ensureV05BuildButtons() {
   if (!actionsEl.querySelector('[data-action="build-stable"]')) {
     const stable = document.createElement('button');
     stable.type = 'button'; stable.dataset.action = 'build-stable';
-    stable.innerHTML = 'Stal<br><small>360 🪵</small>';
+    stable.innerHTML = `Stal<br><small>${goodsText(BUILDINGS.stable.cost)}</small>`;
     actionsEl.appendChild(stable);
   }
   if (!actionsEl.querySelector('[data-action="build-foundry"]')) {
     const foundry = document.createElement('button');
     foundry.type = 'button'; foundry.dataset.action = 'build-foundry';
-    foundry.innerHTML = 'Geschutsgieterij<br><small>420 🪵 · 90 ⛏️</small>';
+    foundry.innerHTML = `Geschutsgieterij<br><small>${goodsText(BUILDINGS.foundry.cost)}</small>`;
     actionsEl.appendChild(foundry);
   }
 }
@@ -116,12 +116,12 @@ renderDynamicActions = function renderDynamicActionsV05(force = false) {
   };
 
   if (selectedBuilding?.complete && selectedBuilding.side === 'france') {
-    if (selectedBuilding.type === 'stable') add('train-cavalry', 'Cavalerie<br><small>150 🍞 · 50 🪵</small>');
+    if (selectedBuilding.type === 'stable') add('train-cavalry', `Cavalerie<br><small>${goodsText(TRAINING.cavalry.cost)}</small>`);
     if (selectedBuilding.type === 'foundry') {
       const ready=elapsed>=120 && canAfford('france',TRAINING.artillery.cost);
-      const caption=elapsed>=120?'120 🍞 · 140 🪵 · 160 ⛏️':'Vrij na 120 s · 160 ⛏️';
+      const caption=elapsed>=120?goodsText(TRAINING.artillery.cost):'Vrij na 120 s · '+goodsText(TRAINING.artillery.cost);
       const button=makeDynamicButton('train-artillery',`Artillerie<br><small>${caption}</small>`,!ready);
-      button.title=elapsed>=120?'IJzer, hout en voedsel nodig':'Artillerie is pas na 120 spel-seconden beschikbaar';
+      button.title=elapsed>=120?window.__CRAFTS_V1__?.short('france',TRAINING.artillery.cost)||'IJzer, hout en voedsel nodig':'Artillerie is pas na 120 spel-seconden beschikbaar';
       actionsEl.prepend(button);
     }
   }
@@ -192,7 +192,7 @@ aiDevelop = function aiDevelopV05() {
   if (regs.length >= 1 && !stable.length && e.wood >= BUILDINGS.stable.cost.wood) {
     if (aiBuild('stable')) return;
   }
-  if (regs.length >= 1 && completeStable && !foundry.length && e.wood >= BUILDINGS.foundry.cost.wood) {
+  if (regs.length >= 1 && completeStable && !foundry.length && canAfford('britain', BUILDINGS.foundry.cost)) {
     if (aiBuild('foundry')) return;
   }
 

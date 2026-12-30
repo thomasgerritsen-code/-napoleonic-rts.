@@ -196,7 +196,7 @@
     for(const u of [...selectedUnits])if(!units.includes(u)||u.dead)selectedUnits.delete(u);
     if(!buildings.includes(selectedBuilding))selectedBuilding=null;
     Object.assign(WORLD,s.world);Object.assign(economies.france,s.economy);
-    economies.britain={food:0,wood:0,iron:0,stone:0,gold:0,popCap:0};
+    economies.britain={food:0,wood:0,iron:0,stone:0,gold:0,bread:0,planks:0,steel:0,leather:0,popCap:0};
     root.__WEATHER_V1__?.receive(s.weather);
     root.__TERRITORIES__?.receive(s.territories);
     serverElapsed=s.elapsed;receivedAt=now;snapshotTime=Math.min(160,Math.max(50,now-(snapshotTime?root.__ONLINE_MATCH_V1__.lastReceivedAt:now-100)));

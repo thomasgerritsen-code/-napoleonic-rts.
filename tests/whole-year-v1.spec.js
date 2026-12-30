@@ -17,7 +17,7 @@ test('one tap at the barracks raises a whole regiment, paid as the stores allow'
     press();
     for (let i = 0; i < 700; i++) __RTS_DEBUG__.tick(.1);
     const waits = b.regimentWaits, early = regiments.filter(q => q.side === 'france').length;
-    e.food = 4000; e.wood = 2000;
+    Object.assign(e, { food: 4000, wood: 2000, stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 });
     for (let i = 0; i < 2200 && b.regimentOrder; i++) __RTS_DEBUG__.tick(.1);
     const reg = regiments.filter(q => q.side === 'france').pop(), men = reg ? regimentMembers(reg) : [];
     // A second order can be called off.
@@ -33,7 +33,7 @@ test('the stable raises a cavalry regiment in the same way', async ({ page }) =>
   await open(page);
   const r = await page.evaluate(() => {
     const b = createBuilding('france', 'stable', 900, 1300, true), e = economies.france;
-    Object.assign(e, { popCap: 200, food: 9000, wood: 9000, iron: 900 });
+    Object.assign(e, { popCap: 200, food: 9000, wood: 9000, iron: 900, stone: 0, planks: 3000, steel: 3000, leather: 3000, bread: 3000 });
     selectedUnits.clear(); selectedBuilding = b; actionSignature = ''; updateHud(true);
     document.querySelector('[data-action="train-regiment-hussar"]').click();
     for (let i = 0; i < 2200 && b.regimentOrder; i++) __RTS_DEBUG__.tick(.1);
@@ -69,11 +69,11 @@ test('soldiers eat from the store, and lose heart when it is empty', async ({ pa
     for (const u of units) if (u.type === 'worker') { u.task = null; u.preferredResourceType = null; u.resourceExhaustedStop = true; }
     const men = Array.from({ length: 30 }, (_, i) => createUnit('france', 'infantry', 1000 + i * 20, 1300)), e = economies.france;
     const go = n => { for (let i = 0; i < n * 4; i++) __RTS_DEBUG__.tick(.25); };
-    e.food = 500; go(60); const eaten = 500 - e.food, calm = men[0].morale;
+    e.food = 500; e.bread = 0; go(60); const eaten = 500 - e.food, calm = men[0].morale;
     e.food = 0; go(140); const low = men[0].morale; e.food = 500; go(5);
     return { eaten, rate: __RATIONS_V1__.perMinute('france'), calm, low, alive: men.every(u => !u.dead), hungry: __RATIONS_V1__.hungry('france') };
   });
-  expect(r.eaten).toBeGreaterThan(50); expect(r.eaten).toBeLessThan(70); expect(r.rate).toBe(60);
+  expect(r.eaten).toBeGreaterThan(100); expect(r.eaten).toBeLessThan(140); expect(r.rate).toBe(60);
   expect(r.low).toBeLessThan(r.calm - 10); expect(r.low).toBeGreaterThanOrEqual(60); expect(r.alive).toBe(true); expect(r.hungry).toBe(false);
 });
 
