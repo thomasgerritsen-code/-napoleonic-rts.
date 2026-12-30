@@ -9,7 +9,9 @@ const source = fs.readFileSync(renderPath, 'utf8');
 test('legacy HUD refresh is throttled instead of running every simulation tick', () => {
   assert.match(source, /const HUD_REFRESH_INTERVAL = 0\.10/);
   assert.match(source, /hudRefreshAccumulator \+= dt/);
-  assert.match(source, /if \(hudRefreshAccumulator >= HUD_REFRESH_INTERVAL\)/);
+  // Ten times a second, half as often while a big battle has the steps eased.
+  assert.match(source, /stats\(\)\.eased \? HUD_REFRESH_INTERVAL \* 2 : HUD_REFRESH_INTERVAL/);
+  assert.match(source, /if \(hudRefreshAccumulator >= hudInterval\)/);
   assert.doesNotMatch(source, /clampCamera\(\);\s*updateHud\(\);/);
 });
 

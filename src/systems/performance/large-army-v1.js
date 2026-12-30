@@ -111,13 +111,14 @@
   // regiment that had lost a man, and each call then walked all units. Now the
   // members are looked up by id and kept for the step until one of them falls
   // or memberIds changes; a unit created during the step falls back to the walk.
+  const allAlive = list => { for (let i = 0; i < list.length; i++) if (list[i].dead) return false; return true; };
   regimentMembers = function regimentMembersCached(reg) {
     if (!reg || reg.destroyed) return [];
     // Frame indexes are snapshots, never authoritative for a newly formed or
     // modified group. Fall back to live units until the next frame rebuild.
     if (regimentById.get(reg.id) !== reg) return regimentMembersBeforePerformanceV12(reg);
     const ids = reg.memberIds, memo = memberMemo.get(reg);
-    if (memo && memo.frame === frameNo && memo.ids === ids && memo.length === ids.length && memo.list.every(u => !u.dead)) return memo.list;
+    if (memo && memo.frame === frameNo && memo.ids === ids && memo.length === ids.length && allAlive(memo.list)) return memo.list;
     const slots = [];
     for (const id of ids) {
       const i = unitSlot.get(id);

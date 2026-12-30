@@ -47,12 +47,14 @@
     const key = exploredCells.size + ':' + minimap.width; if (key === seenKey) return seen;
     seenKey = key; const w = seen.width = minimap.width, h = seen.height = minimap.height, C = EXPLORE_CELL;
     seenCtx.beginPath(); for (const q of exploredCells) { const i = q.indexOf(','), p = miniPoint((+q.slice(0, i) + .5) * C, (+q.slice(i + 1) + .5) * C), r = C / WORLD.width * w * .85; seenCtx.moveTo(p.x + r, p.y); seenCtx.arc(p.x, p.y, r, 0, 7); }
-    seenCtx.fill(); seenCtx.globalCompositeOperation = 'source-in'; seenCtx.drawImage(land, 0, 0); seenCtx.globalCompositeOperation = 'source-over'; return seen;
+    seenCtx.fill(); seenCtx.globalCompositeOperation = 'source-in'; seenCtx.drawImage(land, 0, 0);
+    // The staff map under it: one finished picture until more is seen.
+    seenCtx.globalCompositeOperation = 'destination-over'; seenCtx.drawImage(base, 0, 0); seenCtx.globalCompositeOperation = 'source-over'; return seen;
   }
   function drawPeriodMinimap(before) {
     if (!sheets()) { before(); return; }
     const g = miniCtx, m = minimap.width / 264, mark = (x, y, r, fill) => { g.fillStyle = '#1b130b'; g.fillRect(x - r - .8 * m, y - r - .8 * m, 2 * r + 1.6 * m, 2 * r + 1.6 * m); g.fillStyle = fill; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
-    g.drawImage(base, 0, 0); g.drawImage(country(), 0, 0);
+    g.drawImage(country(), 0, 0);
     const shown = q => !q.dead && (q.side !== 'britain' || isVisibleToFrance(q));
     for (const u of units) if (shown(u)) { const p = miniPoint(u.x, u.y); g.fillStyle = u.side === 'france' ? '#1f4fc0' : '#d3281c'; g.fillRect(p.x - 1.2 * m, p.y - 1.2 * m, 2.4 * m, 2.4 * m); }
     for (const s of root.__SHIPS_V1__?.ships() || []) if (shown(s)) { const p = miniPoint(s.x, s.y); g.beginPath(); g.moveTo(p.x - 4 * m, p.y + 2 * m); g.lineTo(p.x + 4 * m, p.y + 2 * m); g.lineTo(p.x, p.y - 5 * m); g.closePath(); g.fillStyle = s.side === 'france' ? '#4f86f0' : '#ef5a48'; g.strokeStyle = '#1b130b'; g.lineWidth = m; g.fill(); g.stroke(); }
