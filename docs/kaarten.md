@@ -1,9 +1,13 @@
 # Kaarten
 
 Een slag wordt gespeeld op de kaart uit `?kaart=<id>` (keuze in het startmenu, wordt onthouden).
-Zonder `kaart`, bij de fortscenario's en online geldt **Het Rivierdal**, de eerste kaart. Die staat
+Zonder `kaart` en bij de fortscenario's geldt **Het Rivierdal**, de eerste kaart. Die staat
 nog in de bestanden waar hij ontstond (v06, v066, v067, map-expansion-v7, open-map-v1); voor die kaart is
 `__BATTLE_MAP__` `null` en verandert er niets.
+
+Online kan op de kaarten met `online: true` (en hun id in `MAPS` van `src/network/match-rooms.js`). De host kiest de
+kaart in de lobby; hij staat in de uitnodiging, en wie met alleen de kamercode op een andere kaart binnenkomt, laadt
+vanzelf de goede. De Eilanden kan nog niet online: de schepen gaan nog niet mee over de lijn.
 
 Alle andere kaarten staan in `src/maps/battle-maps.js`: wegen, rivier (van noord naar zuid, y loopt
 op), bruggen (op een punt van de rivier), dorpen, bossen, heuvels, bessen en de drie posten.

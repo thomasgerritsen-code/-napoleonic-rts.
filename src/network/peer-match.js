@@ -30,11 +30,11 @@
 
   // ---- the host's side ----
   // One hidden page with the simulation, without a picture or a sound (play.html sets __NRTS_SERVER__ in it).
-  function simulation(){
+  function simulation(map){
     return new Promise((ok,no)=>{
       const frame=document.createElement('iframe'),since=performance.now();frame.title='Simulatie';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;frame.dataset.nrtsAuthority='1';
       frame.style.cssText='position:fixed;left:-900px;top:0;width:800px;height:600px;border:0;visibility:hidden;pointer-events:none';
-      const url=new URL('play.html',location.href);url.search='?view=iso&test=net&gpu=off&authority=1';frame.src=url.href;document.body.appendChild(frame);
+      const url=new URL('play.html',location.href);url.search='?view=iso&test=net&gpu=off&authority=1';url.searchParams.set('kaart',map);frame.src=url.href;document.body.appendChild(frame);
       const look=setInterval(()=>{
         const w=frame.contentWindow,sim=w?.__ONLINE_SIM_V1__;
         if(!sim){if(performance.now()-since>90000){clearInterval(look);frame.remove();no(Error('simulation'));}return;}

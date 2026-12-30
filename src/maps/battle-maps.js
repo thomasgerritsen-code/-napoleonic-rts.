@@ -1,6 +1,6 @@
 'use strict';
 // ---------- Battle maps ----------
-// The map a battle is fought on, chosen with `?kaart=<id>` (iso view, single player). Everything
+// The map a battle is fought on, chosen with `?kaart=<id>` (iso view; online the maps with `online`). Everything
 // that lies in the land comes from here: roads, river and bridges, woods, hills, villages. The
 // first map ("rivierdal") is the one the game grew up with; it stays in the files that made it
 // (v06, v066, v067, map-expansion-v7, open-map-v1) and gives null here, so nothing changes for it.
@@ -12,7 +12,7 @@
   const road = (id, name, roadClass, width, points) => ({ id, name, roadClass, width, points });
   const MAPS = {
     bergpas: {
-      id: 'bergpas', name: 'De Bergpas', rocky: true,
+      id: 'bergpas', name: 'De Bergpas', rocky: true, online: true,
       river: 'La Combe',
       // From north to south; the bridges stand on points of the river itself.
       riverPoints: [[3500, 0], [3440, 380], [3560, 800], [3710, 1250], [3640, 1700], [3780, 2200], [4050, 2700], [4010, 3200], [4200, 3700], [4420, 4300], [4480, 5000]],
@@ -104,8 +104,9 @@
     }
   };
   const q = new URLSearchParams(root.location?.search || ''), id = q.get('kaart');
-  const chosen = q.get('view') === 'iso' && q.get('mode') !== 'multiplayer' && !q.has('scenario') && !root.__NRTS_SERVER__ && Object.hasOwn(MAPS, id || '') ? MAPS[id] : null;
+  const map = q.get('view') === 'iso' && !q.has('scenario') && Object.hasOwn(MAPS, id || '') ? MAPS[id] : null;
+  const chosen = map && (map.online || !(root.__NRTS_LOBBY_ONLY__ || root.__NRTS_SERVER__)) ? map : null;
   const freeze = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') freeze(v); return Object.freeze(o); };
   root.__BATTLE_MAP__ = chosen ? freeze(chosen) : null;
-  root.__BATTLE_MAPS__ = Object.freeze([{ id: 'rivierdal', name: 'Het Rivierdal' }, ...Object.values(MAPS).map(({ id, name }) => ({ id, name }))]);
+  root.__BATTLE_MAPS__ = Object.freeze([{ id: 'rivierdal', name: 'Het Rivierdal', online: true }, ...Object.values(MAPS).map(({ id, name, online }) => ({ id, name, online: !!online }))]);
 })(window);

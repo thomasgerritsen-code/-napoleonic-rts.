@@ -9,7 +9,7 @@ async function createSimulationHost({baseURL,executablePath=process.env.CHROMIUM
   const browser=await chromium.launch({headless:true,chromiumSandbox:process.env.CHROMIUM_NO_SANDBOX!=='1',...(executablePath?{executablePath}:process.env.CI_SYSTEM_CHROME==='1'?{channel:'chrome'}:{}),args:['--disable-gpu','--disable-dev-shm-usage',...(process.env.CHROMIUM_NO_SANDBOX==='1'?['--no-sandbox']:[])]});
   browser.on('disconnected',()=>{ if(!closing)console.error('Simulation browser disconnected'); });
   return {
-    async create(){
+    async create(map='rivierdal'){
       const context=await browser.newContext({viewport:{width:800,height:600}});
       await context.addInitScript(()=>{window.__NRTS_SERVER__=true;window.__NRTS_HUMAN_BRITAIN__=true;});
       await context.route('**/*',route=>{
@@ -21,7 +21,7 @@ async function createSimulationHost({baseURL,executablePath=process.env.CHROMIUM
       page.on('pageerror',e=>{bootErrors.push(e.message);console.error('Simulation error:',e.message);});
       page.on('response',r=>{if(r.request().resourceType()==='script'&&!r.ok())bootErrors.push(`Script ${new URL(r.url()).pathname}: ${r.status()}`);});
       try {
-        await page.goto(`${baseURL}/play.html?view=iso&test=net&gpu=off`,{waitUntil:'load',timeout:60000});
+        await page.goto(`${baseURL}/play.html?view=iso&test=net&gpu=off&kaart=${encodeURIComponent(map)}`,{waitUntil:'load',timeout:60000});
         await page.waitForFunction(()=>!!window.__ONLINE_SIM_V1__,null,{timeout:15000});
         if(bootErrors.length)throw Error(`Incomplete simulation boot: ${bootErrors.join('; ')}`);
         // Playwright's object bridge recursively wraps every snapshot property.

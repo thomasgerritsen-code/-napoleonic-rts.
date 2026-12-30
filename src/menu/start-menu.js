@@ -12,13 +12,13 @@
   // Someone who has never played sees the lesson stand out (tutorial-v1.js remembers it).
   let taught=true;try{taught=!!(localStorage.getItem('nrts-geleerd')||localStorage.getItem('nrts-kaart'));}catch{}
   document.getElementById('startLearn').classList.toggle('first',!taught);
-  // The map (src/maps/battle-maps.js), remembered on this device. The forts and the online game have their own ground.
+  // The map (src/maps/battle-maps.js), remembered on this device. The forts have their own ground; online plays the maps marked so.
   const maps=[...document.querySelectorAll('input[name="kaart"]')],KEY='nrts-kaart';
   const mapId=()=>maps.find(m=>m.checked)?.value||'rivierdal';
   function chooseMap(){
-    for(const id of ['startSingleplayer','startLab']){
+    for(const id of ['startSingleplayer','startLab','startMultiplayer']){
       const link=document.getElementById(id),url=new URL(link.href);
-      if(mapId()==='rivierdal')url.searchParams.delete('kaart');else url.searchParams.set('kaart',mapId());
+      if(mapId()==='rivierdal'||id==='startMultiplayer'&&!maps.find(m=>m.checked).hasAttribute('data-online'))url.searchParams.delete('kaart');else url.searchParams.set('kaart',mapId());
       link.href=url.href;
     }
   }
