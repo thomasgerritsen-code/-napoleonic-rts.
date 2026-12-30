@@ -70,6 +70,15 @@ test('tap a regiment, draw it to a place, two taps take them all, a long press d
   expect(t.errors).toEqual([]); await t.context.close();
 });
 
+test('the hint after a tap says what the tap did', async ({ browser }) => {
+  const t = await open(browser), chosen = () => t.page.evaluate(() => selectedRegiments().length), said = () => t.page.locator('#mobileGestureHint').textContent();
+  // Round about the regiment: the touch test and the choice do not reach equally far, the words must follow the choice.
+  const at = await t.page.evaluate(() => { camera.y = 2300; clampCamera(); const s = regimentMembers(R[0]).map(u => worldToScreen(u.x, u.y)), x = s.reduce((n, v) => n + v.x, 0) / s.length, right = Math.max(...s.map(v => v.x)), top = Math.min(...s.map(v => v.y)); return [6, 12, 18, 24, 30, 60].map(d => ({ x: right + d, y: s[0].y })).concat([10, 20, 30].map(d => ({ x, y: top - d }))).filter(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS'); });
+  let hits = 0; expect(at.length).toBeGreaterThan(5);
+  for (const p of at) { await t.page.evaluate(() => pick(null)); await t.page.waitForTimeout(350); await t.tap(p); const n = await chosen(), text = await said(); if (n) hits++; expect(/^Tik op een Franse eenheid/.test(text), JSON.stringify([p, n, text])).toBe(n === 0); }
+  expect(hits).toBeGreaterThan(0); expect(t.errors).toEqual([]); await t.context.close();
+});
+
 test('placing a building ends with a tap, and the rally flag is dragged with one finger', async ({ browser }) => {
   const t = await open(browser);
   const at = await t.page.evaluate(() => {

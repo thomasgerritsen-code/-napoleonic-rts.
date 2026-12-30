@@ -379,7 +379,8 @@
       hint('Marsorder gegeven');
     } else {
       selectPoint(endWorld.x, endWorld.y, false);
-      hint('Tik op een Franse eenheid om te selecteren');
+      // selectPoint reaches a little further than the touch test: say what happened, not what should.
+      hint(selectedUnits.size ? ([...selectedUnits][0].regimentId ? 'Regiment geselecteerd' : 'Selectie bijgewerkt') : selectedBuilding ? 'Selectie bijgewerkt' : 'Tik op een Franse eenheid om te selecteren');
     }
   }
   function onTouchPointerUp(e) {
