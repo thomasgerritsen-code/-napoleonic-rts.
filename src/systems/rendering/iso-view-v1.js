@@ -1505,7 +1505,9 @@
       const X = sx(a.x), Y = gy(a.x, a.y);
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 60) continue;
       if (typeof isVisibleToFrance === 'function' && !isVisibleToFrance({ side: 'wild', x: a.x, y: a.y })) continue;
-      const atlas = view.atlases[WILD_KEY[a.kind]]; if (!atlas) continue;
+      const key = WILD_KEY[a.kind], atlas = view.atlases[key];
+      // Lichte modus: fetched when the first one comes into view.
+      if (!atlas) { if (LIGHT && assetState.ready && !ruralAsked.has(key)) { ruralAsked.add(key); load(key, [a.kind]).catch(error => console.warn('iso: blad', key, error)); } continue; }
       const rabbit = a.kind === 'rabbit', d = DIRS[dirOf(a.facing)], ph = hash(a.id, 5) * 8;
       const anim = a.state === 'run' ? (rabbit ? 'hop' : 'run') : a.state === 'walk' ? (rabbit ? 'hop' : 'walk') : a.state;
       const frames = anim === 'walk' || anim === 'run' ? 6 : anim === 'hop' ? 4 : 2;
@@ -1515,6 +1517,13 @@
       n++;
     }
     st().wildlife = n;
+  }
+  // Fox, boar, pheasant, ducks and storks (wild-land-v1).
+  function wildLandDrawables(list, k) {
+    const L = global.__WILD_LAND_V1__; if (!L || !assetState.ready || z() < .45) return;
+    const w = innerWidth / 2 / z(), h = innerHeight / 2 / (z() * SQ);
+    st().wildLand = L.drawables(list, { sx, gy, z: z(), k, now: elapsed, draw: drawImage, load: loadImage, folder: ASSETS + 'iso/wild/', box: [camera.x - w, camera.y - h, camera.x + w, camera.y + h],
+      seen: (x, y) => typeof isVisibleToFrance !== 'function' || isVisibleToFrance({ side: 'wild', x, y }) });
   }
   // Flocks, herds and the folk on the fields (rural-life-v1).
   // A sheet is fetched when one of its kind first comes into view; in light mode one coat of cow and sheep does.
@@ -3111,7 +3120,8 @@
     st.corpses = view.corpses.length;
     medicsDrawables(list, t, k); supplyDrawables(list, t, k);
     ruralDrawables(list, t, k);
-    if (!LIGHT) { wildlifeDrawables(list, t, k); looseHorseDrawables(list, t, k); }
+    wildlifeDrawables(list, t, k); wildLandDrawables(list, k);
+    if (!LIGHT) looseHorseDrawables(list, t, k);
     for (const f of fields) list.push(...global.__FIELD_ART_V1__.parts(f, artView(), drawScenery));
     view.stats.fields = fields.length; view.stats.props += fields.length;
     for (const b of buildings) { const d = b.type === 'farm' ? null : buildingDrawable(b); if (d) list.push(d); }
