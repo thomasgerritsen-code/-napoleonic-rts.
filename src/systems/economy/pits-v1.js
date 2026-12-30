@@ -80,16 +80,23 @@
     }
     if (paid.france || paid.britain) for (const u of units) if (!u.dead && !u.routing && u.type !== 'worker' && u.morale < 100 && paid[u.side]) u.morale = Math.min(100, u.morale + cfg.pay.courage * dt);
   }
-  // The British commander opens a gold mine too, later on and only from what he can spare.
+  // The British commander opens a quarry and a gold mine too, one after the other and only from what he can spare.
   function steward() {
-    if (root.__NRTS_SERVER__ || root.__NRTS_HUMAN_BRITAIN__ || elapsed < cfg.aiFrom || elapsed < askedAt) return;
-    askedAt = elapsed + 40;
+    if (root.__NRTS_SERVER__ || root.__NRTS_HUMAN_BRITAIN__ || elapsed < Math.min(cfg.aiFrom, cfg.aiStone) || elapsed < askedAt) return;
+    askedAt = elapsed + 20;
+    if (elapsed >= cfg.aiStone && dig('stone', cfg.aiStoneReach) || elapsed < cfg.aiFrom) return;
+    dig('gold', cfg.aiReach);
+  }
+  // True while this one still asks for attention.
+  function dig(goods, reach) {
+    const type = typeOf(goods);
     const home = buildings.find(b => b.side === 'britain' && b.type === 'towncenter' && !b.dead); if (!home) return;
-    const mine = buildings.find(b => b.side === 'britain' && b.type === 'goldmine' && !b.dead), hands = livingUnits('britain').filter(u => u.type === 'worker' && u.task !== 'build' && !u.carry && !u.larderId);
-    if (mine && !mine.complete) { if (!units.some(u => !u.dead && u.task === 'build' && u.buildingTarget === mine)) for (const u of hands.slice(-2)) Object.assign(u, { task: 'build', buildingTarget: mine, targetX: mine.x, targetY: mine.y }); return; }
-    if (mine) { if (hands.length > 6 && root.__LARDER_V1__.handsAt(mine).length < 2) root.__LARDER_V1__.assign(hands[hands.length - 1], mine); return; }
-    const s = nearest('gold', home.x, home.y); if (!s || hands.length < 7 || Math.hypot(s.x - home.x, s.y - home.y) > cfg.aiReach || economies.britain.wood < KINDS.goldmine.cost.wood + 200) return;
-    if (constructBuilding('britain', 'goldmine', s.x, s.y, hands.slice(-2))) stats.ai++;
+    const mine = buildings.find(b => b.side === 'britain' && b.type === type && !b.dead), own = livingUnits('britain').filter(u => u.type === 'worker' && u.task !== 'build' && !u.larderId), hands = own.filter(u => !u.carry);
+    if (mine && !mine.complete) { if (!units.some(u => !u.dead && u.task === 'build' && u.buildingTarget === mine)) for (const u of hands.slice(-2)) Object.assign(u, { task: 'build', buildingTarget: mine, targetX: mine.x, targetY: mine.y }); return true; }
+    if (mine) return own.length > 5 && hands.length > 0 && root.__LARDER_V1__.handsAt(mine).length < 2 && root.__LARDER_V1__.assign(hands[hands.length - 1], mine);
+    const s = nearest(goods, home.x, home.y); if (!s || own.length < 7 || hands.length < 2 || Math.hypot(s.x - home.x, s.y - home.y) > reach || economies.britain.wood < KINDS[type].cost.wood + 200 || economies.britain.iron < (KINDS[type].cost.iron || 0)) return false;
+    if (constructBuilding('britain', type, s.x, s.y, hands.slice(-2))) { stats.ai++; return true; }
+    return false;
   }
   const baseUpdate = updateBuildings;
   updateBuildings = function updateBuildingsWithPits(dt) {

@@ -131,7 +131,9 @@
       // besides; most outposts; muskets to begin with and to stay; distance from home, detour from the road and wall places
       // of such a house; no Frenchman nearer than `clear`; rearguard: reach of a house, enemy between close and pursuit.
       outposts: OPEN_MAP ? Object.freeze({ after:200, keep:2, most:2, men:12, least:5, near:900, far:4300, round:900, room:18, clear:600, enter:420, alarm:700,
-        cover:480, close:200, pursuit:1100, small:12, quiet:700, stay:25, late:260, again:240, sound:.7, leave:.3 }) : null,
+        cover:480, close:200, pursuit:1100, small:12, quiet:700, stay:25, late:260, again:240, sound:.7, leave:.3,
+        // In a fight: regiments that go on besides, how far off the house is, and how near the enemy at least and at most.
+        fight:Object.freeze({ keep:2, reach:300, close:230, far:620, every:20 }) }) : null,
       // Open map: the siege of a walled enemy (src/systems/ai/siege-v1.js). Distances in game px from the
       // wall, seconds. Guns stand beyond the wall towers (250), the infantry beyond the muskets on the rampart (300).
       siege: OPEN_MAP ? Object.freeze({ begin:900, searchAlong:260, guns:275, gunDanger:150, wait:430, lane:230, muster:320, inside:110, standoff:100, sortie:300,
@@ -169,7 +171,7 @@
     // The settlement round the town hall (town-v1): `hall` people live there, a step wants people in houses and different works; what
     // it gives a minute and the share of the worth the market pays. grain: harvest with a mill; speed: training with a smithy, in `arms`.
     town: OPEN_MAP ? Object.freeze({ hall:30, lot:100, lots:Object.freeze({ stone:50, gold:20 }), worth:Object.freeze({ food:1, wood:1, iron:2, stone:2, gold:5 }), grain:1.25, speed:1.25, arms:Object.freeze(['barracks', 'stable', 'foundry']),
-      church:Object.freeze({ radius:420, rest:.8 }), ai:Object.freeze({ from:420, every:45, spare:220, low:60, much:600, order:Object.freeze(['mill', 'smithy', 'church', 'market']) }),
+      church:Object.freeze({ radius:420, rest:.8 }), ai:Object.freeze({ from:420, every:45, spare:220, low:60, much:600, stone:260, order:Object.freeze(['mill', 'smithy', 'church', 'market']) }),
       levels:Object.freeze([ { label:'gehucht', people:0, works:0, trade:.6, gift:{} }, { label:'dorp', people:75, works:2, trade:.65, gift:{ food:14, wood:10 } },
         { label:'marktstadje', people:135, works:4, trade:.75, gift:{ food:32, wood:24, iron:8 } } ].map(Object.freeze)),
       kinds:Object.freeze({
@@ -202,8 +204,8 @@
         quarry:Object.freeze({ label:'Steengroeve', folk:'steenhouwers', goods:'stone', site:true, w:96, h:76, hp:700, hands:4, load:20, seconds:9, winter:1, cost:Object.freeze({ wood:160 }), title:'Steen voor muren, torens en forten: 1 steen vervangt 2 hout.', hint:'Plaats de steengroeve op een plek met steengrond.' }),
         goldmine:Object.freeze({ label:'Goudmijn', folk:'goudgravers', goods:'gold', site:true, w:96, h:76, hp:700, hands:3, load:10, seconds:12, winter:1, cost:Object.freeze({ wood:240, iron:40 }), title:'Goud is geld: voor de markt en voor de soldij van je leger.', hint:'Plaats de goudmijn op een goudader.' }) }) }) : null,
     // Stone and gold (pits-v1). Where the places lie, px from the town hall; radius: how near one has to point. pay: gold a man a minute, and the
-    // courage a second a paid army finds back. The British commander digs from `aiFrom` on, no further than `aiReach` from home.
-    pits: OPEN_MAP ? Object.freeze({ radius:85, places:Object.freeze([{ goods:'stone', near:620, far:1500 }, { goods:'gold', near:900, far:1900 }].map(Object.freeze)), pay:Object.freeze({ each:.2, courage:.35 }), aiFrom:600, aiReach:2200 }) : null,
+    // courage a second a paid army finds back. The British commander digs gold from `aiFrom` on, no further than `aiReach` from home, and stone from `aiStone` on.
+    pits: OPEN_MAP ? Object.freeze({ radius:85, places:Object.freeze([{ goods:'stone', near:620, far:1500 }, { goods:'gold', near:900, far:1900 }].map(Object.freeze)), pay:Object.freeze({ each:.2, courage:.35 }), aiFrom:600, aiReach:2200, aiStone:440, aiStoneReach:1700 }) : null,
     // Tent camps (camp-v1): bread in stock and by the cart, how far men count as in camp and how near the enemy keeps them from
     // resting, courage and health a second (up to a share), the side of the redoubt round it and who digs it.
     camp: OPEN_MAP ? Object.freeze({ w:110, h:78, hp:260, pop:10, cost:Object.freeze({ wood:80 }), keep:120, load:40, speed:46, reach:75, radius:210, alarm:330, capture:46, guard:110, replaceSeconds:60,
@@ -454,13 +456,13 @@
     strongpoint: OPEN_MAP ? Object.freeze({ hp:480, scale:1.6, spacing:11, most:36, intruders:6, driven:90, danger:90, force:Object.freeze({ reach:46, least:6, work:600, steady:76, from:560, hurt:30, shock:30 }), enter:0.35, cutSeconds:20, shell:40, collapse:35, steady:2.6, middle:0.4, shockMost:3, burn:90,
       cover:Object.freeze({ damage:0.5, shock:0.5 }), loopholes:Object.freeze({ damage:0.32, shock:0.35 }) }) : null,
     // Buildable musketry tower (open map only): range and vision in game px.
-    towers: OPEN_MAP ? Object.freeze({ cost:Object.freeze({ wood:260 }), hp:1100, range:240, reload:2.6, shots:2, damage:18,
-      vision:420, aiAfter:300, aiMax:2,
+    towers: OPEN_MAP ? Object.freeze({ cost:Object.freeze({ wood:260, mason:true }), hp:1100, range:240, reload:2.6, shots:2, damage:18,
+      vision:420, aiAfter:300, aiMax:2, aiStone:1,
       levels:Object.freeze([null,
         Object.freeze({ label:'Basistoren', hp:1100, range:240, reload:2.6, shots:2, damage:18, vision:420 }),
-        Object.freeze({ label:'Versterkte toren', cost:Object.freeze({ wood:180, iron:40 }), seconds:20,
+        Object.freeze({ label:'Versterkte toren', cost:Object.freeze({ wood:180, iron:40, mason:true }), seconds:20,
           hp:1600, range:270, reload:2.4, shots:3, damage:18, vision:450 }),
-        Object.freeze({ label:'Zwaar versterkte toren', cost:Object.freeze({ wood:260, iron:90 }), seconds:30,
+        Object.freeze({ label:'Zwaar versterkte toren', cost:Object.freeze({ wood:260, iron:90, mason:true }), seconds:30,
           hp:2200, range:300, reload:2.2, shots:3, damage:22, vision:480 })]) }) : null,
     architecture: Object.freeze({
       version:'2.1', serviceGeneration:21, allowNewVersionPatchFiles:false, legacyBaseline:'0.7.1', legacyBaselineCommit:'29b038d3655d05be968bff6a80cb8f3162f1c8e8', migrationStrategy:'strangler-by-subsystem'

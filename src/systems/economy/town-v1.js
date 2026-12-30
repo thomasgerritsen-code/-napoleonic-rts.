@@ -69,7 +69,7 @@
     if (elapsed < cfg.ai.from || elapsed < aiAt) return;
     aiAt = elapsed + cfg.ai.every;
     const e = economies.britain;
-    if (have('britain', 'market')) { const low = GOODS.find(g => e[g] < cfg.ai.low), much = [...GOODS].sort((a, b) => e[b] - e[a])[0]; if (low && e.gold > 80) trade('britain', 'gold', low); else if (low && e[much] > cfg.ai.much) trade('britain', much, low); }
+    if (have('britain', 'market')) { const low = GOODS.find(g => e[g] < cfg.ai.low), much = [...GOODS].sort((a, b) => e[b] - e[a])[0]; if (low && e.gold > 80) trade('britain', 'gold', low); else if (MONEY.length && e.stone > cfg.ai.stone) trade('britain', 'stone', 'gold'); else if (low && e[much] > cfg.ai.much) trade('britain', much, low); }
     if (buildings.some(b => !b.dead && !b.complete && b.side === 'britain' && is(b))) return;
     const type = cfg.ai.order.find(t => !buildings.some(b => !b.dead && b.side === 'britain' && b.type === t)); if (!type) return;
     const c = KINDS[type].cost; if (e.wood < c.wood + cfg.ai.spare || e.iron < (c.iron || 0) + (c.iron ? 60 : 0)) return;

@@ -57,3 +57,21 @@ test('the button leads to the nearest place, and the commands reach the server',
   const cmd = (type, data, buildingId = null) => normalize({ v: VERSION, seq: 1, type, unitIds: [1], buildingId, data }).ok;
   expect([cmd('build', { buildingType: 'quarry', x: 1, y: 1 }), cmd('action', { action: 'gold-assign' }), cmd('action', { action: 'stone-assign' }), cmd('action', { action: 'trade-gold-wood' }, 4), cmd('action', { action: 'trade-gold-house' }, 4)]).toEqual([true, true, true, true, false]);
 });
+
+test('the British open a quarry and then a gold mine, and spend the stone on a third tower', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/play.html?view=iso&test=pits3&licht=1');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__PITS_V1__?.sites().length > 0, null, { timeout: 60_000 });
+  const r = await page.evaluate(() => {
+    const e = economies.britain, c = window.__PITS_V1__.config, own = type => buildings.filter(b => b.side === 'britain' && b.type === type && !b.dead), out = {};
+    aiMilitaryOrder = () => {}; const h = own('towncenter')[0]; for (let i = 0; i < 6; i++) createUnit('britain', 'worker', h.x - 60 + i * 20, h.y - 110);
+    const steps = (n, until) => { let t = 0; for (; t < n && !until?.(); t++) { e.wood = Math.max(e.wood, 900); e.iron = Math.max(e.iron, 200); RTS_SIM.step(.1); } return t; };
+    elapsed = c.aiStone - 5; steps(1500, () => own('quarry')[0]?.complete); out.quarry = own('quarry').filter(b => b.complete).length; out.goldYet = own('goldmine').length;
+    elapsed = Math.max(elapsed, c.aiFrom); steps(1500, () => own('goldmine')[0]?.complete && e.stone > 0); out.gold = own('goldmine').filter(b => b.complete).length; out.stone = e.stone > 0;
+    for (const b of own('tower')) b.dead = true; const spot = window.__PITS_V1__.nearest('gold', 4000, 2500); createBuilding('britain', 'tower', spot.x + 200, spot.y); createBuilding('britain', 'tower', spot.x + 300, spot.y);
+    e.stone = 0; for (const b of own('quarry')) b.dead = true; steps(80); out.two = own('tower').length; e.stone = 200; e.wood = 900; steps(80); out.three = own('tower').length; out.paid = e.stone < 200;
+    return out;
+  });
+  expect(r).toEqual({ quarry: 1, goldYet: 0, gold: 1, stone: true, two: 2, three: 3, paid: true }); expect(errors).toEqual([]);
+});

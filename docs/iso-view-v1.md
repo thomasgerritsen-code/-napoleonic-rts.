@@ -441,10 +441,15 @@ eigen commandant (verzamelen → opmars → aanval → flank) en voegt toe:
 - **Britse posten in dorpshuizen** (`outposts-v1.js`, `NRTS_CONFIG.ai.outposts`): met meer dan
   twee regimenten bezet de bevelhebber een stevig huis op de weg tussen beide basissen
   (hooguit twee); dat regiment doet niet mee aan de golven. Breekt een golf af, dan gaat een
-  regiment met een huis dichtbij als achterhoede naar binnen tot het rustig is. Ze komen
+  regiment met een huis dichtbij als achterhoede naar binnen tot het rustig is. Ook als er een
+  gevecht aankomt gaat één regiment een huis vlakbij in (`fight`), als er twee over blijven. Ze komen
   eruit als het huis bijna kapot is of hun hoofdgebouw in gevaar komt. Niet bij forten en
   niet in online partijen. Zo verdrijf je ze: tik op het huis met kanonnen (beschieten) of
   infanterie (de deur forceren).
+- **Britse groeven** (`pits-v1.js`, `aiStone`, `aiFrom`): met genoeg werklui opent de bevelhebber na
+  ruim zeven minuten een steengroeve en na tien minuten een goudmijn. Van het steen bouwt hij een
+  derde schiettoren; wat over is verkoopt hij op zijn markt. Steen telt nu bij iedereen ook mee
+  voor schiettorens en hun versterking (1 steen voor 2 hout).
 - `window.__AI_PRESSURE_V1__.stats()`: golven, volgende golf, stand van de commandant
   en een logboek (`aanvalsgolf 2: 4 regiment(en), 61 man`, `golf 1 afgebroken: …`).
 - **Graanakkers horen bij het landschap** (`field-sites-v1.js`, `field-art-v1.js`): er wordt

@@ -51,3 +51,14 @@ test('no outposts while the headquarters is in danger, against a fort, or for a 
   });
   expect(r).toEqual({ human: 0, danger: 0, calm: 1, fort: 0, reset: 0 }); expect(errors).toEqual([]);
 });
+
+test('with a fight coming on one regiment takes the house beside it, the others go on', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const h = P.houses.find(q => q.id === 'la-croix-v6-3'), regs = [0, 1].map(i => make('britain', 24, h.x + 150 + i * 160, h.y + 60 + i * 60)), fr = make('france', 24, h.x - 420, h.y); aiOrderReg = () => {};
+    command('ATTACK'); const two = O.posts().length; regs.push(make('britain', 24, h.x + 420, h.y + 200)); elapsed += 30; command('ATTACK'); const post = O.posts()[0], t = run(60, () => P.inside(post.house).filter(u => u.type === 'infantry').length > 6);
+    const out = { two, kind: post.kind, near: regs.includes(post.reg) && Math.hypot(post.house.x - h.x, post.house.y - h.y) < 400, t, others: aiRegs().length }; elapsed += 30; command('ATTACK'); out.one = O.posts().length;
+    for (const u of men(fr)) u.dead = true; out.gone = run(60, () => { AI_COMMANDER_V1.state = 'ATTACK'; return !O.posts().length; }); return out;
+  });
+  expect(r).toMatchObject({ two: 0, kind: 'fight', near: true, others: 2, one: 1 }); expect(r.t).toBeLessThan(58); expect(r.gone).toBeLessThan(58); expect(errors).toEqual([]);
+});
