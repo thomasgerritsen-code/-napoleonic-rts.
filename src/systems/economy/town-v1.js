@@ -10,12 +10,12 @@
 (function installTownV1(root) {
   const cfg = root.NRTS_CONFIG?.town;
   if (!cfg) return;
-  const KINDS = cfg.kinds, GOODS = ['food', 'wood', 'iron'], is = b => !!b && Object.hasOwn(KINDS, b.type);
+  const KINDS = cfg.kinds, GOODS = ['food', 'wood', 'iron'], MONEY = root.NRTS_CONFIG.pits ? ['stone', 'gold'] : [], lotOf = g => cfg.lots?.[g] || cfg.lot, is = b => !!b && Object.hasOwn(KINDS, b.type);
   for (const [type, k] of Object.entries(KINDS)) BUILDINGS[type] = { w: k.w, h: k.h, hp: k.hp, label: k.label, cost: { ...k.cost } };
   if (document.readyState !== 'complete') { addEventListener('load', () => installTownV1(root), { once: true }); return; }
   if (root.__TOWN_V1__) return;
   const stats = { trades: 0, gifts: 0, ai: 0 }, blank = () => ({ level: 0, has: {}, people: 0, short: [] });
-  const state = { france: blank(), britain: blank() }, NAMES = { food: 'voedsel', wood: 'hout', iron: 'ijzer' };
+  const state = { france: blank(), britain: blank() }, NAMES = { food: 'voedsel', wood: 'hout', iron: 'ijzer', stone: 'steen', gold: 'goud' };
   let clock = 0, aiAt = 0;
 
   // What stands, and what is still wanting for the next step.
@@ -37,10 +37,10 @@
   const have = (side, type) => !!state[side]?.has[type];
   const grain = side => have(side, 'mill') ? cfg.grain : 1;
   const rateOf = side => cfg.levels[state[side].level].trade;
-  const gets = (side, from, to) => Math.floor(cfg.lot * cfg.worth[from] / cfg.worth[to] * rateOf(side));
+  const gets = (side, from, to) => Math.floor(lotOf(from) * cfg.worth[from] / cfg.worth[to] * rateOf(side));
   function trade(side, from, to) {
-    if (from === to || !have(side, 'market') || !(economies[side][from] >= cfg.lot)) return false;
-    economies[side][from] -= cfg.lot; economies[side][to] += gets(side, from, to); stats.trades++; return true;
+    if (from === to || !have(side, 'market') || !(economies[side][from] >= lotOf(from))) return false;
+    economies[side][from] -= lotOf(from); economies[side][to] += gets(side, from, to); stats.trades++; return true;
   }
   const tell = text => { if (typeof statusEl !== 'undefined' && !root.__NRTS_SERVER__) statusEl.textContent = text; };
   function look() {
@@ -69,7 +69,7 @@
     if (elapsed < cfg.ai.from || elapsed < aiAt) return;
     aiAt = elapsed + cfg.ai.every;
     const e = economies.britain;
-    if (have('britain', 'market')) { const low = GOODS.find(g => e[g] < cfg.ai.low), much = [...GOODS].sort((a, b) => e[b] - e[a])[0]; if (low && e[much] > cfg.ai.much) trade('britain', much, low); }
+    if (have('britain', 'market')) { const low = GOODS.find(g => e[g] < cfg.ai.low), much = [...GOODS].sort((a, b) => e[b] - e[a])[0]; if (low && e.gold > 80) trade('britain', 'gold', low); else if (low && e[much] > cfg.ai.much) trade('britain', much, low); }
     if (buildings.some(b => !b.dead && !b.complete && b.side === 'britain' && is(b))) return;
     const type = cfg.ai.order.find(t => !buildings.some(b => !b.dead && b.side === 'britain' && b.type === t)); if (!type) return;
     const c = KINDS[type].cost; if (e.wood < c.wood + cfg.ai.spare || e.iron < (c.iron || 0) + (c.iron ? 60 : 0)) return;
@@ -90,7 +90,8 @@
   // ---- the buttons ----
   const cost = c => [c.wood ? `${c.wood} 🪵` : '', c.iron ? `${c.iron} ⛓️` : ''].filter(Boolean).join(' · ');
   const ownMarket = () => { const b = selectedBuilding; return b?.type === 'market' && !b.dead && b.complete && b.side === 'france' ? b : null; };
-  const PAIRS = GOODS.flatMap(a => GOODS.filter(b => b !== a).map(b => [a, b]));
+  // Everything can be sold for gold and bought with it; stone goes for gold only.
+  const PAIRS = [...GOODS.flatMap(a => GOODS.filter(b => b !== a).map(b => [a, b])), ...(MONEY.length ? [...GOODS, 'stone'].flatMap(g => [[g, 'gold'], ['gold', g]]) : [])];
   const baseActions = renderDynamicActions;
   renderDynamicActions = function renderActionsWithTown(...args) {
     const r = baseActions.apply(this, args), hands = [...selectedUnits].some(u => !u.dead && u.side === 'france' && u.type === 'worker');
@@ -103,10 +104,10 @@
     const market = ownMarket(); if (market) look();
     for (const [a, b] of PAIRS) {
       const action = `trade-${a}-${b}`; let el = actionsEl.querySelector(`[data-action="${action}"]`);
-      if (!market) { el?.remove(); continue; }
+      if (!market || (a === 'gold' || a === 'stone') && !(economies.france[a] >= 1)) { el?.remove(); continue; }
       if (!el) { el = makeDynamicButton(action, ''); delete el.dataset.dynamic; el.title = `Ruil ${NAMES[a]} voor ${NAMES[b]} op de markt.`; actionsEl.appendChild(el); }
-      const html = `${cfg.lot} ${NAMES[a]}<br><small>→ ${gets('france', a, b)} ${NAMES[b]}</small>`; if (el.innerHTML !== html) el.innerHTML = html;
-      el.disabled = !(economies.france[a] >= cfg.lot);
+      const html = `${lotOf(a)} ${NAMES[a]}<br><small>→ ${gets('france', a, b)} ${NAMES[b]}</small>`; if (el.innerHTML !== html) el.innerHTML = html;
+      el.disabled = !(economies.france[a] >= lotOf(a));
     }
     return r;
   };
@@ -115,7 +116,7 @@
     const swap = /^trade-(\w+)-(\w+)$/.exec(a);
     if (swap) {
       const market = ownMarket(); if (!market) return;
-      const run = () => { look(); const n = gets('france', swap[1], swap[2]), ok = trade('france', swap[1], swap[2]); if (ok) tell(`Geruild: ${cfg.lot} ${NAMES[swap[1]]} voor ${n} ${NAMES[swap[2]]}.`); updateHud(true); return ok; };
+      const run = () => { look(); const n = gets('france', swap[1], swap[2]), ok = trade('france', swap[1], swap[2]); if (ok) tell(`Geruild: ${lotOf(swap[1])} ${NAMES[swap[1]]} voor ${n} ${NAMES[swap[2]]}.`); updateHud(true); return ok; };
       if (root.__COMMAND_GATEWAY_V1__) root.__COMMAND_GATEWAY_V1__.run('action', { action: a }, run, market); else run(); return;
     }
     const type = a.startsWith('build-') && a.slice(6); if (!type || !Object.hasOwn(KINDS, type)) return;

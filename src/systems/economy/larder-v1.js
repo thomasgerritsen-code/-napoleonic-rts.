@@ -9,9 +9,10 @@
 (function installLarderV1(root) {
   const cfg = root.NRTS_CONFIG?.larder;
   if (!cfg || root.__LARDER_V1__ || !root.__WORK_SITE_NAV_V1__) return;
-  const KINDS = cfg.kinds, is = b => !!b && Object.hasOwn(KINDS, b.type), stats = { fish: 0, meat: 0, milk: 0, shots: 0, bagged: 0 };
+  const KINDS = cfg.kinds, is = b => !!b && Object.hasOwn(KINDS, b.type), stats = { fish: 0, meat: 0, milk: 0, stone: 0, gold: 0, shots: 0, bagged: 0 };
   for (const [type, k] of Object.entries(KINDS)) BUILDINGS[type] = { w: k.w, h: k.h, hp: k.hp, label: k.label, cost: { ...k.cost } };
   const { edgeDistance, approach, walk } = root.__WORK_SITE_NAV_V1__;
+  const goodsOf = type => KINDS[type].goods || 'food';
   const winter = () => !!root.__WINTER_LAND_V1__?.barren();
   const at = id => buildings.find(b => b.id === id && !b.dead && b.complete && is(b)) || null;
   const handsAt = b => units.filter(u => !u.dead && u.larderId === b.id && (u.task === 'larder' || u.task === 'larder-deliver'));
@@ -33,14 +34,14 @@
     const others = handsAt(b).filter(v => v !== u); if (others.length >= KINDS[b.type].hands) return false;
     const taken = new Set(others.map(v => v.larderSlot)); let slot = 0; while (taken.has(slot)) slot++;
     delete u.mineId; delete u.lumberCampId;
-    Object.assign(u, { larderId: b.id, larderSlot: slot, larderPrey: null, preferredResourceType: 'food', resourceTarget: null, returnResource: null, resourceExhaustedStop: false, buildingTarget: null, farmId: null, gatherClock: 0, task: u.carry > 0 ? 'larder-deliver' : 'larder' });
+    Object.assign(u, { larderId: b.id, larderSlot: slot, larderPrey: null, preferredResourceType: goodsOf(b.type), resourceTarget: null, returnResource: null, resourceExhaustedStop: false, buildingTarget: null, farmId: null, gatherClock: 0, task: u.carry > 0 ? 'larder-deliver' : 'larder' });
     return true;
   }
   // The nearest of them with work for one more, or null.
-  function placeFor(u) {
-    let best = null, bd = cfg.reach;
+  function placeFor(u, goods = 'food') {
+    let best = null, bd = goods === 'food' ? cfg.reach : Infinity;
     for (const b of buildings) {
-      if (!is(b) || b.dead || !b.complete || b.side !== u.side) continue;
+      if (!is(b) || b.dead || !b.complete || b.side !== u.side || goodsOf(b.type) !== goods) continue;
       const d = Math.hypot(b.x - u.x, b.y - u.y); if (d < bd && handsAt(b).filter(v => v !== u).length < KINDS[b.type].hands) { bd = d; best = b; }
     }
     return best;
@@ -92,7 +93,7 @@
     if (Math.hypot(u.x - p.x, u.y - p.y) > 14) { walk(u, p.x, p.y, dt); return; }
     u.targetX = u.x; u.targetY = u.y; u.gatherClock = (u.gatherClock || 0) + dt * (winter() ? k.winter : 1);
     if (u.gatherClock < k.seconds) return;
-    u.gatherClock = 0; u.carry = k.load; u.carryType = 'food'; stats[b.type === 'fishery' ? 'fish' : 'milk'] += k.load; u.task = 'larder-deliver';
+    u.gatherClock = 0; u.carry = k.load; u.carryType = goodsOf(b.type); stats[k.goods || (b.type === 'fishery' ? 'fish' : 'milk')] += k.load; u.task = 'larder-deliver';
   }
   function deliver(u, dt) {
     const store = nearestTownCenter(u.side, u.x, u.y); if (!store) { stop(u); return; }
@@ -121,13 +122,14 @@
     return baseAI(...args);
   };
 
-  function send(workers) { let n = 0; for (const u of workers) { const b = placeFor(u); if (b && assign(u, b)) n++; } return n; }
+  function send(workers, goods) { let n = 0; for (const u of workers) { const b = placeFor(u, goods); if (b && assign(u, b)) n++; } return n; }
   root.__LARDER_V1__ = Object.freeze({ version: '1.0', config: cfg, is, assign, placeFor, handsAt, bank, send, stats: () => ({ ...stats }) });
   if (root.__NRTS_SERVER__) return;
 
   // ---- the buttons, and what each shows ----
+  const ASSIGN = { 'larder-assign': ['food', 'Jacht, vis en vee', 'vlees, vis of melk'], 'stone-assign': ['stone', 'Steen hakken', 'steen'], 'gold-assign': ['gold', 'Goud delven', 'goud'] };
   const chosen = () => [...selectedUnits].filter(u => !u.dead && u.side === 'france' && u.type === 'worker');
-  const cost = c => [c.wood ? `${c.wood} 🪵` : '', c.food ? `${c.food} 🌾` : ''].filter(Boolean).join(' · ');
+  const cost = c => [c.wood ? `${c.wood} 🪵` : '', c.food ? `${c.food} 🌾` : '', c.iron ? `${c.iron} ⛏️` : ''].filter(Boolean).join(' · ');
   const baseActions = renderDynamicActions;
   renderDynamicActions = function renderActionsWithLarder(...args) {
     const r = baseActions.apply(this, args), hands = chosen();
@@ -137,18 +139,18 @@
       if (!el) { el = makeDynamicButton(action, `${k.label}<br><small>${cost(k.cost)}</small>`); delete el.dataset.dynamic; el.title = k.title; actionsEl.appendChild(el); }
       el.disabled = !canAfford('france', k.cost);
     }
-    let el = actionsEl.querySelector('[data-action="larder-assign"]');
-    if (!hands.length || !buildings.some(b => is(b) && !b.dead && b.complete && b.side === 'france')) el?.remove();
-    else {
-      if (!el) { el = makeDynamicButton('larder-assign', 'Jacht, vis en vee<br><small>boeren inzetten</small>'); delete el.dataset.dynamic; actionsEl.appendChild(el); }
-      el.disabled = !placeFor(hands[0]);
+    for (const [action, [goods, label]] of Object.entries(ASSIGN)) {
+      let el = actionsEl.querySelector(`[data-action="${action}"]`);
+      if (!hands.length || !buildings.some(b => is(b) && !b.dead && b.complete && b.side === 'france' && goodsOf(b.type) === goods)) { el?.remove(); continue; }
+      if (!el) { el = makeDynamicButton(action, `${label}<br><small>boeren inzetten</small>`); delete el.dataset.dynamic; actionsEl.appendChild(el); }
+      el.disabled = !placeFor(hands[0], goods);
     }
     return r;
   };
   actionsEl.addEventListener('click', e => {
     const el = e.target.closest('button'), a = el?.dataset.action; if (!a || el.disabled) return;
-    if (a === 'larder-assign') {
-      const run = () => { const n = send(chosen()); statusEl.textContent = n ? `${n} ${n === 1 ? 'boer zorgt' : 'boeren zorgen'} voor vlees, vis of melk.` : 'Er is geen plaats meer: bouw er een bij.'; updateHud(true); return n > 0; };
+    if (ASSIGN[a]) {
+      const run = () => { const n = send(chosen(), ASSIGN[a][0]); statusEl.textContent = n ? `${n} ${n === 1 ? 'boer zorgt' : 'boeren zorgen'} voor ${ASSIGN[a][2]}.` : 'Er is geen plaats meer: bouw er een bij.'; updateHud(true); return n > 0; };
       if (root.__COMMAND_GATEWAY_V1__) root.__COMMAND_GATEWAY_V1__.run('action', { action: a }, run); else run(); return;
     }
     const type = a.startsWith('build-') && a.slice(6); if (!type || !Object.hasOwn(KINDS, type)) return;
@@ -160,7 +162,7 @@
     const k = KINDS[b.type], n = handsAt(b).length;
     if (!b.complete) { setSelectionDetails(`${k.label} in aanbouw`); return r; }
     const game = b.type === 'hunt' ? (wild()?.animals() || []).filter(a => Math.hypot(a.x - b.x, a.y - b.y) < cfg.hunt.range).length : 0;
-    setSelectionDetails(`${n} van ${k.hands} ${k.folk}${b.type === 'hunt' ? ` · ${game ? `${game} stuks wild in de buurt` : 'geen wild in de buurt: het komt langzaam terug'}` : winter() ? ` · winter: ${k.cold}` : ''}`);
+    setSelectionDetails(`${n} van ${k.hands} ${k.folk}${b.type === 'hunt' ? ` · ${game ? `${game} stuks wild in de buurt` : 'geen wild in de buurt: het komt langzaam terug'}` : winter() && k.cold ? ` · winter: ${k.cold}` : ''}`);
     return r;
   };
 })(window);

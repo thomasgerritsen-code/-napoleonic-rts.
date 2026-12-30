@@ -1287,7 +1287,7 @@
       // hammer on a building going up.
       if (u.task && u.task !== 'idle' && u.task !== 'return') {
         const r = u.task === 'gather' || u.task === 'mine' ? u.resourceTarget : null, b = u.task === 'build' ? u.buildingTarget : null;
-        const job = b ? 'build' : u.task === 'farm' ? 'farm' : r?.type === 'iron' ? 'mine' : r?.type === 'food' ? 'farm' : 'work';
+        const job = b ? 'build' : u.task === 'farm' ? 'farm' : r?.type === 'iron' || u.task === 'larder' && (u.preferredResourceType === 'stone' || u.preferredResourceType === 'gold') ? 'mine' : r?.type === 'food' ? 'farm' : 'work';
         const at = r || b, wd = at ? DIRS[dirOf(Math.atan2(at.y - u.y, at.x - u.x))] : d;
         const anim = view.atlases[key]?.byAnim.has(job + '_e') ? job : 'work';
         return [key, anim + '_' + wd, anim==='build'&&builder?builder.frame:Math.floor(now / (anim === 'build' ? 0.22 : 0.3) + hash(u.id, 3) * 4) % 4];
@@ -1655,9 +1655,9 @@
   }
 
   // ---- props for buildings and resources ----
-  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', hunt: 'lodge', fishery: 'fishery', harbour: 'harbour', ranch: 'ranch', market: 'markethall', mill: 'windmill0', smithy: 'smithy', church: 'church', tower: 'tower', hospital: 'hospital' };
-  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, harbour: 2.3, ranch: 1.8, market: 2.1, mill: 2.6, smithy: 2.1, church: 2.3 };      // drawn width against the footprint: these stand in a yard of their own
-  const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'harbour', 'ranch', 'market', 'mill', 'smithy', 'church']);      // in iso/trades, fetched with the first of them
+  const BUILDING_PROP = { towncenter: 'townhall', barracks: 'barracks', house: 'cottage', stable:'barn', foundry:'foundry', mine: 'mine', lumbercamp: 'woodyard', storehouse: 'store', camp: 'camp', hunt: 'lodge', fishery: 'fishery', harbour: 'harbour', ranch: 'ranch', quarry: 'quarry', goldmine: 'goldmine', market: 'markethall', mill: 'windmill0', smithy: 'smithy', church: 'church', tower: 'tower', hospital: 'hospital' };
+  const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, harbour: 2.3, ranch: 1.8, quarry: 2.6, goldmine: 2.6, market: 2.1, mill: 2.6, smithy: 2.1, church: 2.3 };      // drawn width against the footprint: these stand in a yard of their own
+  const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'harbour', 'ranch', 'quarry', 'goldmine', 'market', 'mill', 'smithy', 'church']);      // in iso/trades, fetched with the first of them
   const HOUSE_PROP = { 2: 'farmhouse', 3: 'farmhouse' };
   const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store', 'camp']);
   // Two tiny cached overlays; upgraded towers still use the GPU sprite batch.
@@ -3152,6 +3152,7 @@
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing().concat(global.__RURAL_LIFE_V1__?.items() || []);
     const own = global.__FORT_RING_V1__, ringed = own && global.__FIELDWORKS_V1__.works().length && own.lines().some(own.yard);
     const cleared = forts.length || ringed ? (x, y) => forts.length && global.__FORTRESS_V1__.covers(x, y) || ringed && own.covers(x, y) : null;
+    for (const it of global.__PITS_V1__?.items() || []) { const d = dressingDrawable(it); if (d) list.push(d); }
     for (const it of view.dressing || []) { const d = cleared?.(it.x, it.y) || it.site && global.__RURAL_LIFE_V1__.taken(it.site) ? null : dressingDrawable(it); if (d) list.push(d); }
     if (view.props.oak && !view.woodTrees) view.woodTrees = buildWoodTrees();
     linkWoodTrees();
@@ -3227,6 +3228,7 @@
     drawFallingLeaves(t);
     drawBuildingDamage(t);
     if (z() > .4) view.stats.rubble = global.__CRUMBLE_V1__?.draw(ctx, { sx, gy, zoom: z(), ppm: PPM, lift: LIFT, dust: puff('dust') }) || 0;
+    global.__PITS_V1__?.draw(ctx, { sx, gy, zoom: z() }, false);
     drawFires(t);
     drawHoofDust(t);
     drawBirds(t);
@@ -3242,7 +3244,8 @@
     // What the player is laying out, over the fog too: a whole fort reaches past what his peasants see.
     const laying = global.__FIELDWORKS_V1__?.preview();
     if (laying) global.__FIELDWORKS_ART_V1__?.preview(top, laying, artView());
-    topLayer.end(choosing || !!laying || view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
+    const pits = global.__PITS_V1__?.draw(top, { sx, gy, zoom: z() }, true);
+    topLayer.end(choosing || !!laying || pits || view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
     drawDragBox();
     drawFacingArrow();
     soundTick(t);

@@ -11,13 +11,13 @@
   if (document.readyState !== 'complete') { addEventListener('load', () => installHousehold(root), { once: true }); return; }
   const farms = root.__FARMING_V314__, wood = root.__LUMBER_V1__, mines = root.__MINES_V1__;
   if (root.__HOUSEHOLD_V1__ || !farms || !wood || !mines) return;
-  const KINDS = ['food', 'wood', 'iron'], stats = { sent: 0, returned: 0, steward: 0 };
+  const KINDS = ['food', 'wood', 'iron', ...(root.__PITS_V1__ ? ['stone', 'gold'] : [])], stats = { sent: 0, returned: 0, steward: 0 };
   const human = side => side === 'france' || !!root.__NRTS_HUMAN_BRITAIN__;
   const workersOf = side => units.filter(u => !u.dead && u.type === 'worker' && u.side === side);
   // What a peasant is doing: food, wood, iron, build or idle.
   const jobOf = u => !u.task ? 'idle' : u.task === 'build' ? 'build' : KINDS.includes(u.preferredResourceType) ? u.preferredResourceType : 'idle';
   function count(side) {
-    const n = { food: 0, wood: 0, iron: 0, build: 0, idle: 0 };
+    const n = { build: 0, idle: 0 }; for (const k of KINDS) n[k] = 0;
     for (const u of workersOf(side)) n[jobOf(u)]++;
     return n;
   }
@@ -37,7 +37,8 @@
     if (bush && Math.hypot(bush.x - home.x, bush.y - home.y) < cfg.bushes) return { bush };
     return fields.length ? { field: fields[0] } : null;
   }
-  const placeFor = (u, kind) => kind === 'food' ? foodFor(u) : kind === 'wood' ? wood.nearestTree(u.side, u.x, u.y) : mines.nearestMine(u.side, u.x, u.y);
+  const pitFor = (u, kind) => { const b = root.__LARDER_V1__?.placeFor(u, kind); return b ? { larder: b } : null; };
+  const placeFor = (u, kind) => kind === 'food' ? foodFor(u) : kind === 'wood' ? wood.nearestTree(u.side, u.x, u.y) : kind !== 'iron' ? pitFor(u, kind) : mines.nearestMine(u.side, u.x, u.y);
   function sendToWork(u, kind) {
     const place = placeFor(u, kind); if (!place) return false;
     if (place.larder) return root.__LARDER_V1__.assign(u, place.larder);
@@ -123,7 +124,7 @@
     while (brought.length && elapsed - brought[0].at > 60) brought.shift();
   }
   function income() {
-    const span = Math.max(15, Math.min(60, elapsed - since)), sum = { food: 0, wood: 0, iron: 0 };
+    const span = Math.max(15, Math.min(60, elapsed - since)), sum = Object.fromEntries(KINDS.map(k => [k, 0]));
     for (const b of brought) if (b.kind in sum) sum[b.kind] += b.n * 60 / span;
     for (const p of root.__TERRITORIES__?.state()?.points || []) if (p.owner === 'france' && p.incomeActive) sum[p.resource] += p.rate * 60;
     for (const [k, n] of Object.entries(root.__TOWN_V1__?.gift('france') || {})) sum[k] += n;
@@ -140,7 +141,7 @@
     try {
       if (!place.field && !place.larder) return assignGather(place.bush || place) !== false;
       actionSignature = ''; updateHud(true);
-      const button = actionsEl.querySelector(`[data-action="${place.larder ? 'larder' : 'farm'}-assign"]`); if (!button || button.disabled) return false;
+      const button = actionsEl.querySelector(`[data-action="${place.larder ? kind === 'food' ? 'larder' : kind : 'farm'}-assign"]`); if (!button || button.disabled) return false;
       button.click(); return true;
     } finally { selectedUnits.clear(); kept.forEach(u => { if (!u.dead) selectedUnits.add(u); }); selectedBuilding = keptBuilding; actionSignature = ''; updateHud(true); }
   }
@@ -165,7 +166,7 @@
 
   // ---- the panel ----
   const bar = document.querySelector('.topbar .resources'); if (!bar) return;
-  const NAMES = { food: ['Voedsel', 'bouw een graanakker'], wood: ['Hout', 'bouw een houthakkerskamp'], iron: ['IJzer', 'bouw een ijzermijn'] };
+  const NAMES = { food: ['Voedsel', 'bouw een graanakker'], wood: ['Hout', 'bouw een houthakkerskamp'], iron: ['IJzer', 'bouw een ijzermijn'], stone: ['Steen', ''], gold: ['Goud', ''] };
   const panel = document.createElement('section'); panel.id = 'householdPanel'; panel.hidden = true; panel.setAttribute('aria-label', 'Huishouding');
   panel.innerHTML = `<header><strong>Huishouding</strong><button type="button" data-do="close" aria-label="Sluiten">×</button></header>
     <table><thead><tr><th></th><th>Voorraad</th><th>Per minuut</th><th>Boeren</th></tr></thead><tbody>${KINDS.map(k => `<tr data-kind="${k}"><th>${NAMES[k][0]}</th><td class="stock"></td><td class="rate"></td>
@@ -203,12 +204,12 @@
     const come = income(), any = workersOf('france')[0], missing = [];
     for (const k of KINDS) {
       const row = panel.querySelector(`tr[data-kind="${k}"]`), open = !!any && !!placeFor(any, k);
-      if (!open && !(k === 'food' && root.__WINTER_LAND_V1__?.barren())) missing.push(NAMES[k][1]);
+      if (!open && NAMES[k][1] && !(k === 'food' && root.__WINTER_LAND_V1__?.barren())) missing.push(NAMES[k][1]);
       set(row.querySelector('.stock'), String(Math.floor(economies.france[k]))); set(row.querySelector('.rate'), `+${Math.round(come[k])}`); set(row.querySelector('b'), String(n[k]));
-      row.querySelector('[data-do="more"]').disabled = !open || n.food + n.wood + n.iron + n.idle - n[k] < 1; row.querySelector('[data-do="less"]').disabled = !n[k];
+      row.querySelector('[data-do="more"]').disabled = !open || KINDS.reduce((s, q) => s + n[q], n.idle) - n[k] < 1; row.querySelector('[data-do="less"]').disabled = !n[k];
     }
-    const eats = root.__RATIONS_V1__?.perMinute('france') || 0;
-    set(panel.querySelector('.note'), [eats ? `Het leger eet ${Math.round(eats)} voedsel per minuut` : '', root.__WINTER_LAND_V1__?.barren() ? 'Winter: geen graan en geen bessen' : '', n.build ? `${n.build} aan het bouwen` : '', missing.length ? `Meer werk? Laat boeren ${missing.map(m => m.replace('bouw ', '')).join(' of ')} bouwen.` : ''].filter(Boolean).join(' · '));
+    const eats = root.__RATIONS_V1__?.perMinute('france') || 0, pay = economies.france.gold > 0 ? root.__PITS_V1__?.perMinute('france') || 0 : 0;
+    set(panel.querySelector('.note'), [eats ? `Het leger eet ${Math.round(eats)} voedsel per minuut` : '', pay ? `De soldij kost ${Math.max(1, Math.round(pay))} goud per minuut: betaalde troepen vinden sneller hun moed terug` : '', root.__WINTER_LAND_V1__?.barren() ? 'Winter: geen graan en geen bessen' : '', n.build ? `${n.build} aan het bouwen` : '', missing.length ? `Meer werk? Laat boeren ${missing.map(m => m.replace('bouw ', '')).join(' of ')} bouwen.` : ''].filter(Boolean).join(' · '));
     const go = panel.querySelector('[data-do="employ"]'); go.hidden = !n.idle; set(go, `Zet ${n.idle} ${n.idle === 1 ? 'boer' : 'boeren'} aan het werk`);
   }
   setInterval(() => { watch(); draw(); }, 400);

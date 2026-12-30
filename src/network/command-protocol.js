@@ -18,7 +18,7 @@
     train: d => ['worker','infantry','officer','drummer','cavalry','artillery'].includes(d.unitType) ? {unitType:d.unitType} : null,
     'train-troop': d => ['grenadier','voltigeur','guard','sapper','rifle','sharpshooter','cuirassier','lancer','hussar','greys','heavy12','howitzer','horseart','mounted'].includes(d.troop) ? {troop:d.troop} : null,
     'assign-officer': empty,
-    build: d => ['barracks','house','farm','stable','foundry','tower','hospital','mine','lumbercamp','storehouse','camp','hunt','fishery','ranch','market','mill','smithy','church', ...(globalThis.__SEA_V1__ ? ['harbour'] : [])].includes(d.buildingType) && finite(d.x) && finite(d.y)
+    build: d => ['barracks','house','farm','stable','foundry','tower','hospital','mine','lumbercamp','storehouse','camp','hunt','fishery','ranch','quarry','goldmine','market','mill','smithy','church', ...(globalThis.__SEA_V1__ ? ['harbour'] : [])].includes(d.buildingType) && finite(d.x) && finite(d.y)
       ? {buildingType:d.buildingType, x:d.x, y:d.y} : null,
     'create-regiment': d => ['infantry','cavalry','artillery'].includes(d.kind) ? {kind:d.kind} : null,
     bayonet: empty, charge: empty, 'artillery-mode': empty,
@@ -28,7 +28,7 @@
     fieldwork: d => ['wall','gate','repair','resume','palisade','earthwork','redoubt','fleche','walk','battery','forttower','bastion','fort','starfort','ditch','abatis','cheval','barricade','fieldmagazine','fieldpost','lookout','guerite','strengthen'].includes(d.tool) &&
       [d.ax,d.ay,d.bx,d.by].every(finite) ? {tool:d.tool, ax:d.ax, ay:d.ay, bx:d.bx, by:d.by} : null,
     action: d => ['quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment',
-      'defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','larder-assign','resume-construction','skirmish','fort-man','burn-wood'].includes(d.action) || /^train-regiment(-(grenadier|voltigeur|sapper|rifle|cuirassier|lancer|hussar|greys))?$/.test(d.action) || /^trade-(food|wood|iron)-(food|wood|iron)$/.test(d.action) ? {action:d.action} : null
+      'defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','larder-assign','stone-assign','gold-assign','resume-construction','skirmish','fort-man','burn-wood'].includes(d.action) || /^train-regiment(-(grenadier|voltigeur|sapper|rifle|cuirassier|lancer|hussar|greys))?$/.test(d.action) || /^trade-(food|wood|iron|stone|gold)-(food|wood|iron|stone|gold)$/.test(d.action) ? {action:d.action} : null
   };
   function normalize(raw) {
     if (!raw || raw.v !== VERSION || !id(raw.seq) || typeof raw.type !== 'string' || !Object.hasOwn(schemas, raw.type)) return {ok:false, reason:'invalid-command'};

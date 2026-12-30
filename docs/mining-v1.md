@@ -1,10 +1,10 @@
 # IJzermijnen
 
 In de open, isometrische wereld zijn de losse ijzerbrokken vervangen door
-steenrijke afzettingen. Iedere afzetting heeft een eindige ijzerreserve.
+ijzerrijke afzettingen. Iedere afzetting heeft een eindige ijzerreserve.
 
 1. Selecteer een of meer boeren en kies **Bouwen → IJzermijn** (250 hout).
-2. Plaats de mijn op een vrij steenrijk gebied. De mijn sluit op de afzetting aan.
+2. Plaats de mijn op een vrij ijzerrijk gebied. De mijn sluit op de afzetting aan.
    Je kunt geen mijn op willekeurige grond of op een bezette/uitgeputte afzetting bouwen.
 3. Laat de boeren de bouw voltooien. De bouwers gaan daarna vanzelf aan het werk.
    Met **Werk → Werk in mijn** kun je extra geselecteerde boeren inzetten in de

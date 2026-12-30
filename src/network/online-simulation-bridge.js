@@ -130,7 +130,7 @@
       let winner=battle?.result?.winner||null;
       if(gameOver&&!winner){const alive=s=>buildings.some(b=>!b.dead&&b.side===s&&b.type==='towncenter')||units.some(u=>!u.dead&&u.side===s&&u.type!=='worker');winner=alive('france')?'france':alive('britain')?'britain':'draw';}
       return {elapsed,world:{...WORLD},economy:{...economies[side]},units:unitViews,buildings:buildingViews,groups,
-        resources:resourceViews,projectiles:shots,trenches,works,wounded,teams,carts,villages:root.__VILLAGE_TRADES_V1__?.view(side,canSee)||[],camps:root.__CAMP_V1__?.view(side,canSee)||[],animals,grenades,deaths:[...deaths.values()].filter(d=>canSee(d.u)).map(d=>d.u.id),weather:root.__WEATHER_V1__?.state(),territories:root.__TERRITORIES__?.state(),battle,gameOver,winner};
+        resources:resourceViews,projectiles:shots,trenches,works,wounded,teams,carts,villages:root.__VILLAGE_TRADES_V1__?.view(side,canSee)||[],camps:root.__CAMP_V1__?.view(side,canSee)||[],pits:root.__PITS_V1__?.view()||[],animals,grenades,deaths:[...deaths.values()].filter(d=>canSee(d.u)).map(d=>d.u.id),weather:root.__WEATHER_V1__?.state(),territories:root.__TERRITORIES__?.state(),battle,gameOver,winner};
     }
     const authority=root.NRTS_MATCH_AUTHORITY.create({unit:id=>units.find(u=>u.id===id),building:id=>buildings.find(b=>b.id===id),world:()=>WORLD,
       apply,step:dt=>{for(let i=0;i<3&&!gameOver;i++)update(dt/3);},snapshotFor},{hz:20});
@@ -184,7 +184,7 @@
     const trenches=root.__REGIMENT_ORDERS_V1__?.trenches();if(trenches)trenches.splice(0,trenches.length,...s.trenches);
     const animals=root.__WILDLIFE_V1__?.animals();if(animals)animals.splice(0,animals.length,...s.animals);
     for(const key of ['flying','bursts','scorches']){const list=root.__GRENADES_V1__?.[key]();if(list)list.splice(0,list.length,...s.grenades[key]);}
-    root.__ARMY_SUPPLY_V1__?.receive(s.carts||[]);root.__VILLAGE_TRADES_V1__?.receive(s.villages);root.__CAMP_V1__?.receive(s.camps);
+    root.__ARMY_SUPPLY_V1__?.receive(s.carts||[]);root.__VILLAGE_TRADES_V1__?.receive(s.villages);root.__CAMP_V1__?.receive(s.camps);root.__PITS_V1__?.receive(s.pits);
     const M=root.__MEDICS_V1__;
     if(M){
       for(const w of s.wounded){const old=remoteWoundById.get(w.id)||{};Object.assign(old,w);remoteWoundById.set(w.id,old);}
@@ -196,7 +196,7 @@
     for(const u of [...selectedUnits])if(!units.includes(u)||u.dead)selectedUnits.delete(u);
     if(!buildings.includes(selectedBuilding))selectedBuilding=null;
     Object.assign(WORLD,s.world);Object.assign(economies.france,s.economy);
-    economies.britain={food:0,wood:0,iron:0,popCap:0};
+    economies.britain={food:0,wood:0,iron:0,stone:0,gold:0,popCap:0};
     root.__WEATHER_V1__?.receive(s.weather);
     root.__TERRITORIES__?.receive(s.territories);
     serverElapsed=s.elapsed;receivedAt=now;snapshotTime=Math.min(160,Math.max(50,now-(snapshotTime?root.__ONLINE_MATCH_V1__.lastReceivedAt:now-100)));

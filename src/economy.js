@@ -1,13 +1,15 @@
 'use strict';
 // ---------- Economy ----------
+  // Masonry (cost.mason): one stone stands for two wood, as far as there is stone (pits-v1).
+  const stoneFor = (e, cost) => cost.mason ? Math.min(Math.floor(e.stone || 0), Math.ceil(cost.wood / 2)) : 0;
   function canAfford(side, cost) {
     const e = economies[side];
-    return (!cost.food || e.food >= cost.food) && (!cost.wood || e.wood >= cost.wood) && (!cost.iron || e.iron >= cost.iron);
+    return (!cost.food || e.food >= cost.food) && (!cost.wood || e.wood >= cost.wood - stoneFor(e, cost) * 2) && (!cost.iron || e.iron >= cost.iron);
   }
   function pay(side, cost) {
     const e = economies[side];
     if (cost.food) e.food -= cost.food;
-    if (cost.wood) e.wood -= cost.wood;
+    if (cost.wood) { const stone = stoneFor(e, cost); if (stone) e.stone -= stone; e.wood -= Math.max(0, cost.wood - stone * 2); }
     if (cost.iron) e.iron -= cost.iron;
   }
 

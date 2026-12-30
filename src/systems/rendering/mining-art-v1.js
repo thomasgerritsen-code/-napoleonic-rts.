@@ -7,7 +7,7 @@
   // Readable labels are baked into the texture, never redrawn each frame.
   function label(g,c,key,kind){
     g.font='bold 12px Georgia';g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(25,29,20,.85)';g.fillStyle='#f0e5c9';
-    const text=kind==='mine'?'IJzermijn':kind==='empty'?'Uitgeputte afzetting':'Steenrijk gebied';g.strokeText(text,128,205);g.fillText(text,128,205);
+    const text=kind==='mine'?'IJzermijn':kind==='empty'?'Uitgeputte afzetting':'IJzerrijk gebied';g.strokeText(text,128,205);g.fillText(text,128,205);
     cache.set(key,c);return c;
   }
   // rocks: the rendered outcrop (props deposit_fr / deposit_br) once it is loaded; before that, or without it, the drawn one.
