@@ -2594,6 +2594,18 @@
     if (u.type === 'artillery') return u.artilleryMode === 'grape' ? 145 : (TYPES.artillery?.range || 0) * up;
     return u.type === 'infantry' ? (TYPES.infantry?.range || 0) * up * (global.__TROOPS_V1__?.kinds[u.troop]?.range || 1) : 0;
   }
+  // What is written over the regiments in this frame (screen boxes), and the places that give way to it.
+  const takenBoxes = [], placeBelow = new Map();
+  const taken = (x0, y0, x1, y1) => takenBoxes.some(b => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
+  // A place's name stands over its flag, or under the ring of its ground while regiments are
+  // fighting at the flag; if they fill both it fades. It stays below for a moment after, so it does not hop to and fro.
+  function placeName(g, p, X, Y, h, r) {
+    const half = g.measureText(p.label).width / 2 + 3, up = Y - h - 6, down = Y + r * SQ + 16, now = performance.now();
+    const over = taken(X - half, up - 13, X + half, up + 4), under = taken(X - half, down - 13, X + half, down + 4);
+    if (over && !under) placeBelow.set(p.label, now); const below = !under && now - (placeBelow.get(p.label) ?? -1e9) < 1200;
+    g.globalAlpha = over && under ? 0.3 : 1; view.stats.placeNames = { ...view.stats.placeNames, [p.label]: over && under ? 'faded' : below ? 'below' : 'above' };
+    return below ? down : up;
+  }
   function drawTerritories(g = ctx) {
     view.stats.territories = 0;
     const s = global.__TERRITORIES__?.state();
@@ -2607,7 +2619,7 @@
       if(p.claim){g.globalAlpha=.9;g.strokeStyle='#efb24f';g.lineWidth=3;g.beginPath();g.ellipse(X,Y,r,r*SQ,0,-Math.PI/2,-Math.PI/2+Math.PI*2*p.progress);g.stroke();}
       g.globalAlpha=1;g.strokeStyle='#ddd3b8';g.lineWidth=2;g.beginPath();g.moveTo(X,Y);g.lineTo(X,Y-h);g.stroke();
       g.fillStyle=color;g.beginPath();g.moveTo(X,Y-h);g.lineTo(X+15,Y-h+3);g.lineTo(X+13,Y-h+12);g.lineTo(X,Y-h+9);g.closePath();g.fill();
-      g.font='600 13px "NRTS Icons","Palatino Linotype",Palatino,Georgia,serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#172019';g.strokeText(p.label,X,Y-h-6);g.fillStyle='#f7edcf';g.fillText(p.label,X,Y-h-6);g.restore();
+      g.font='600 13px "NRTS Icons","Palatino Linotype",Palatino,Georgia,serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#172019';const at=placeName(g,p,X,Y,h,r);g.strokeText(p.label,X,at);g.fillStyle='#f7edcf';g.fillText(p.label,X,at);g.restore();
       view.stats.territories++;
     }
   }
@@ -3617,8 +3629,8 @@
   // red, a red "!" when it wavers, a white flag when most of it runs; a small
   // drum and sword show the drummer and officer who hold it together.
   function drawMorale() {
-    const D = global.__BATTLE_DEPTH_V1__; if (!D) return;
-    let n = 0;
+    takenBoxes.length = 0; const D = global.__BATTLE_DEPTH_V1__; if (!D) return;
+    let n = 0; const words = [];
     for (const reg of regiments) {
       if (reg.destroyed) continue;
       const m = regimentMembers(reg).filter(u => !u.dead); if (!m.length) continue;
@@ -3627,14 +3639,13 @@
       const c = centroid(m), X = sx(c.x), Y = gy(c.x, c.y) - 2.4 * LIFT * PPM * z() - (reg.defend ? 46 : 14);
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 40) continue;
       const w = 34 + 6 * Math.min(2, z()), h = 6, f = Math.max(0, Math.min(1, info.morale / 100));
-      marks.plaque(ctx, X, Y, w, h, f, reg.side);
+      marks.plaque(ctx, X, Y, w, h, f, reg.side); takenBoxes.push([X - w / 2 - 6, Y - 4, X + w / 2 + 18, Y + h + 6]);
       ctx.font = '600 13px "NRTS Icons",Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       if (info.routing >= 0.5) { ctx.fillStyle = '#fff'; ctx.fillText('🏳', X, Y - 2); }
       else if (info.wavering) { ctx.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ff5a45' : '#ffd0c8'; ctx.font = '700 14px Georgia,serif'; ctx.fillText('!', X, Y - 1); }
       const cohesionLabel = global.__BATTLE_COHESION_V1__?.label(reg);
       if (cohesionLabel) {
-        ctx.font = '600 11px "Palatino Linotype",Palatino,Georgia,serif';ctx.fillStyle = reg.cohesionPhase === 'ready' ? '#b8e4a7' : '#ffe0a1';
-        ctx.fillText(cohesionLabel, X, Y - 15);
+        words.push([cohesionLabel, X, Y - 15, reg.cohesionPhase === 'ready' ? '#b8e4a7' : '#ffe0a1']);
         ctx.fillStyle = 'rgba(15,13,10,.75)';ctx.fillRect(X - w / 2, Y + h + 3, w, 3);
         ctx.fillStyle = '#d7ad64';ctx.fillRect(X - w / 2, Y + h + 3, w * Math.max(0,Math.min(1,(reg.cohesion ?? 100)/100)), 3);
       }
@@ -3655,7 +3666,19 @@
       ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
       n++;
     }
-    view.stats.moraleBars = n;
+    writeWords(words); view.stats.moraleBars = n;
+  }
+  // What a regiment is doing, over its bar. In the thick of a fight the bars lie close together:
+  // a word moves up until it stands clear of the others, edged so that it reads over smoke too.
+  function writeWords(words) {
+    if (!words.length) return;
+    ctx.save(); ctx.globalAlpha = 1; ctx.font = '600 11px "Palatino Linotype",Palatino,Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,16,10,.8)';
+    for (const [text, X, Y, colour] of words.sort((a, b) => b[2] - a[2])) {
+      const half = ctx.measureText(text).width / 2 + 3; let y = Y;
+      for (let i = 0; i < 5 && taken(X - half, y - 12, X + half, y); i++) y -= 13;
+      takenBoxes.push([X - half, y - 12, X + half, y]); ctx.strokeText(text, X, y); ctx.fillStyle = colour; ctx.fillText(text, X, y);
+    }
+    ctx.restore();
   }
   function drawStances() {
     drawMorale();
