@@ -2982,7 +2982,7 @@
     const w = weather(), season = seasonState(), snow = season?.snow || 0, surfaceWet = w ? w.wetness * (1 - snow) : 0;
     const wet = surfaceWet > 0.02 ? Math.round(surfaceWet * 60) / 60 : 0;
     return [dpr, innerWidth, innerHeight, idOf(view.ground), idOf(view.relief), view.village ? 1 : 0, detailed() ? 1 : 0,
-      assetState.ready ? 1 : 0, season?.groundTint ? grade.round(season.groundTint) : '', Math.round(snow * 50), wet, global.__SCRUB_V1__?.key() || 0, global.__CROP_DETAIL_V1__?.key() || 0].join('|');
+      assetState.ready ? 1 : 0, season?.groundTint ? grade.round(season.groundTint) : '', Math.round(snow * 50), wet, global.__SCRUB_V1__?.key() || 0, global.__CROP_DETAIL_V1__?.key() || 0, view.mapData?.roads ? 1 : 0].join('|');
   }
   // The ground in one part of the picture (device pixels). True when it is whole.
   function paintGround(dpr, W, H, part) {
@@ -3001,6 +3001,7 @@
       const at = [part.x / dpr, part.y / dpr, (part.x + part.w) / dpr, (part.y + part.h) / dpr], wx = X => camera.x + (X - W / 2) / z(), wy = Y => camera.y + (Y - H / 2) / (z() * SQ);
       const v = { sx, gy, dpr, part: at, left: wx(at[0]), right: wx(at[2]), top: wy(at[1]) - 120, bottom: wy(at[3]) + 700 };
       if (crops && z() > .5) { crops.load(view.ground.dir + 'crops.png'); view.stats.crops = crops.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }); }
+      if (ready) view.stats.roadDetail = global.__ROAD_DETAIL_V1__?.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }, view.mapData?.roads) || 0;
       drawSeasonGround(groundG); drawWetTint(groundG);
       if (scrub && z() > .6) { scrub.load(view.ground.dir + 'scrub.bin'); view.stats.scrub = scrub.draw(groundG, z(), { ...v, k: spriteK(), image: plantImage, props: view.props }); }
       else view.stats.scrub = 0;
