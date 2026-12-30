@@ -1711,11 +1711,11 @@
   }
   // What is left of a building that fell (crumble-v1): it sinks into its own dust, then the broken walls stay.
   function ruinDrawable(r) {
-    const { b, prop } = r, X = sx(b.x), Y = gy(b.x, b.y), k = r.k * z(), left = X - prop.pivot.x * k, top = Y - prop.pivot.y * k, w = prop.w * k, h = prop.h * k;
+    const { b, prop, low = 1 } = r, X = sx(b.x), Y = gy(b.x, b.y), k = r.k * z(), left = X - prop.pivot.x * k, top = Y - prop.pivot.y * k * low, w = prop.w * k, h = prop.h * k * low;
     if (left > innerWidth || left + w < 0 || top > innerHeight || top + h < 0 || typeof isExploredV06 === 'function' && !isExploredV06(b.x, b.y)) return null;
     return { gpu: r.fall >= 1 && !r.old, y: b.y + b.h * .3, box: box(X, Y, prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
       const alpha = ctx.globalAlpha; ctx.globalAlpha = alpha * (1 - r.old); drawScenery(r.image, left, top, w, h); ctx.globalAlpha = alpha; view.stats.ruins = (view.stats.ruins || 0) + 1;
-      if (r.fall < 1) { const f = r.fall * r.fall, foot = Y + b.h * z() * .25; ctx.save(); ctx.beginPath(); ctx.rect(left, top - 9, w, foot - top + 9); ctx.clip(); ctx.globalAlpha = alpha * (1 - f * .7); ctx.drawImage(r.whole, left, top + h * .6 * f, w, h); ctx.restore(); }
+      if (r.whole && r.fall < 1) { const f = r.fall * r.fall, foot = Y + b.h * z() * .25; ctx.save(); ctx.beginPath(); ctx.rect(left, top - 9, w, foot - top + 9); ctx.clip(); ctx.globalAlpha = alpha * (1 - f * .7); ctx.drawImage(r.whole, left, top + h * .6 * f, w, h); ctx.restore(); }
     } };
   }
   // A building going up, in stages: first the plot pegged out with timber and
