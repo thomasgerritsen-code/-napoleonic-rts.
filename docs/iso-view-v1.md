@@ -195,6 +195,11 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
 - **Verover het fort** (`fort-assault-v1.js`, `play.html?scenario=verover`, `fortScenario.assault`): het
   omgekeerde. Een Britse vesting met garnizoen; de speler heeft infanterie,
   ruiters en vijf 12-ponders. De reserve in het fort sluit de bres. Na negen minuten komt er ontzet.
+- **De bezetting verspert de bres** (`fort-assault-v1.js`, `assault.bars` en `barMen`): is de muur van
+  het Britse fort open en komt er niemand door, dan brengt een regiment van de reserve balken en
+  karren in het gat (dezelfde versperring als `fort-hold-v1`) en gaat daarna weer uit de vuurlijn. Het
+  stopt zodra er Fransen binnen zijn, en doet het hoogstens vier keer. Tik met kanonnen op de
+  versperring om haar weg te schieten.
 - **Een muur beschieten** (`fort-breach-v1.js`): met een bemand kanon geselecteerd wijst een tik een
   vijandelijke muur, poort of toren aan. Het kanon rijdt tot binnen bereik en neemt daarna het stuk
   ernaast. Eigen infanterie die het fort in moet, loopt door de bres (`fort-gates-v1.js`, `foe`).
