@@ -94,6 +94,13 @@ body.period .message { font-family: var(--serif); }
   body.period .topbar { gap: 6px !important; } body.period .topbar button, body.period .topbar #territoriesButton { padding: 5px 8px; }
   body.period .topbar #status { flex-basis: 0; }
 }
+/* Narrower still: the wind and the words of the sound button make room, so that it stays one line. */
+@media (min-width: 861px) and (max-width: 1239px) and (min-height: 481px) and (pointer: fine) {
+  body.period .topbar #topdown-wind-direction-v267 { display: none !important; }
+  body.period .topbar #topdown-audio-toggle { width: 32px; padding: 5px 0 5px 8px; overflow: hidden; white-space: nowrap; text-align: left; }
+}
+/* (A new battle is in the main menu as well.) */
+@media (min-width: 861px) and (max-width: 1099px) and (min-height: 481px) and (pointer: fine) { body.period .topbar:not(:has(#multiplayerButton)) #resetBtn { display: none; } }
 /* When the bar does take two lines, what hangs under it goes down with it. */
 @media (min-width: 861px) and (min-height: 481px) and (pointer: fine) {
   body.period .hud.help, body.period .hud.objective { top: var(--topbar-end, 50px) !important; }

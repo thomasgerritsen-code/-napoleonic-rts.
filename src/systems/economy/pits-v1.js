@@ -115,6 +115,8 @@
 
   // ---- what is seen of it ----
   let items = [];
+  // The iron on the map does not move and does not grow: looked up again only when the list changes.
+  let oreOf = null, oreCount = -1, ores = []; const ore = () => { if (oreOf !== resources || oreCount !== resources.length) { oreOf = resources; oreCount = resources.length; ores = resources.filter(r => r.deposit); } return ores; };
   root.__PITS_V1__ = Object.freeze({ version: '1.0', config: cfg, sites: () => sites, siteAt, nearest, taken, goodsOf, perMinute, paid: side => paid[side],
     view: () => sites.map(s => ({ ...s })), receive(list) { if (Array.isArray(list)) sites.splice(0, sites.length, ...list); },
     // The bare rock, for the view: gone while something stands on it.
@@ -131,6 +133,11 @@
         if (wanted === s.goods) { ctx.strokeStyle = '#f0cf6a'; ctx.beginPath(); ctx.ellipse(x, y, cfg.radius * zoom, cfg.radius * zoom * .55, 0, 0, Math.PI * 2); ctx.stroke(); }
         ctx.strokeStyle = 'rgba(20,16,10,.8)'; ctx.fillStyle = s.goods === 'gold' ? '#ffdf83' : '#f1e9d3'; const t = s.goods === 'gold' ? 'Goudader' : 'Steengrond';
         ctx.strokeText(t, x, y + 34 * zoom + 12); ctx.fillText(t, x, y + 34 * zoom + 12);
+      }
+      // Iron ground (mining-v1) in the same hand.
+      if (!over) for (const r of ore()) {
+        if (r.dead) continue; const x = sx(r.x), y = gy(r.x, r.y); if (x < -120 || y < -80 || x > innerWidth + 120 || y > innerHeight + 80 || typeof isExploredV06 === 'function' && !isExploredV06(r.x, r.y) || buildings.some(b => b.type === 'mine' && !b.dead && Math.hypot(b.x - r.x, b.y - r.y) < 90)) continue;
+        const t = r.amount > 0 ? 'IJzergrond' : 'Uitgeput'; ctx.strokeStyle = 'rgba(20,16,10,.8)'; ctx.fillStyle = '#eec0a2'; ctx.strokeText(t, x, y + 34 * zoom + 12); ctx.fillText(t, x, y + 34 * zoom + 12);
       }
       ctx.restore(); return true;
     },

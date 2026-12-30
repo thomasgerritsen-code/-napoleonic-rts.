@@ -3588,7 +3588,7 @@
   // CREST_OVERHANG: how far (m, on screen) below the crest a man leaning over it still
   // shows: his forearms and musket lie on the far side of the bank.
   const DITCH_FROM = 34, DITCH_TO = 50, GABION_GAP = 1.25;
-  const TRENCH_SINK = 1.1, FIRE_STEP = 0.5, FIRE_STEP_NEAR = 0.9, PARAPET_H = 0.5, TRENCH_LEAN_GAP = 3, CREST_OVERHANG = 0.12;
+  const TRENCH_SINK = 1.1, FIRE_STEP = 0.5, FIRE_STEP_NEAR = 0.9, PARAPET_H = 0.7, TRENCH_LEAN_GAP = 3, CREST_OVERHANG = 0.12;
   // What the enemy dug or built shows only on ground one has seen.
   const found = o => o.side !== 'britain' || typeof isExploredV06 !== 'function' || isExploredV06(o.x, o.y);
   const trenchList = () => (global.__REGIMENT_ORDERS_V1__?.trenches?.() || []).filter(found);
@@ -3652,7 +3652,7 @@
     for (const t of trenchList()) {
       const X = sx(t.x), Y = gy(t.x, t.y);
       if (X < -400 || X > innerWidth + 400 || Y < -200 || Y > innerHeight + 200) continue;
-      const f = trenchFrame(t), { half, w, at } = f, p = Math.min(1, t.progress), depth = TRENCH_SINK * p;
+      const earth = global.__TRENCH_ART_V1__?.ready(ASSETS + 'iso/earth/', loadImage), f = trenchFrame(t), { half, w, at } = f, p = Math.min(1, t.progress), depth = TRENCH_SINK * p;
       const lip = trenchOutline(t, f);
       view.trenchLips.set(t.id, lip);
       const ps = parapetShape(t, f);
@@ -3662,15 +3662,15 @@
       if (p >= 0.5) {
         const dn = ps.us.map(u => u * 1.04), inner = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_FROM)), outer = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_TO));
         const [gx0, gy0] = at(0, w + DITCH_FROM), [gx1, gy1] = at(0, w + DITCH_TO), dg = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
-        dg.addColorStop(0, 'rgba(78,64,42,.85)'); dg.addColorStop(0.45, 'rgba(46,37,25,.95)'); dg.addColorStop(0.8, 'rgba(70,58,38,.9)'); dg.addColorStop(1, 'rgba(120,104,70,.55)');
-        ctx.globalAlpha = Math.min(1, (p - 0.5) * 2);
-        smoothFill([...inner, ...outer.slice().reverse()], dg);
+        dg.addColorStop(0, 'rgba(58,45,29,.25)'); dg.addColorStop(0.4, 'rgba(38,29,18,.6)'); dg.addColorStop(0.75, 'rgba(58,45,29,.35)'); dg.addColorStop(1, 'rgba(120,104,70,.1)');
+        ctx.globalAlpha = Math.min(1, (p - 0.5) * 2); const band = [...inner, ...outer.slice().reverse()];
+        if (earth?.fill(ctx, smoothFill, band, X, Y, z())) { smoothFill(band, dg); earth.edge(ctx, outer, z(), t.id + 3, 0, p); } else smoothFill(band, dg);
         ctx.globalAlpha = 1;
       }
       // Trodden, spoil-strewn ground round the cut.
       ctx.globalAlpha = 0.5 + 0.5 * p;
-      smoothFill(trenchOutline(t, f, 0, 0, 7), 'rgba(104,86,58,.55)');
-      smoothFill(trenchOutline(t, f, 0, 0, 3), 'rgba(92,74,50,.8)');
+      smoothFill(trenchOutline(t, f, 0, 0, 7), earth ? 'rgba(104,86,58,.3)' : 'rgba(104,86,58,.55)');
+      if (earth) earth.edge(ctx, trenchOutline(t, f, 0, 0, 4), z(), t.id, .35, p); else smoothFill(trenchOutline(t, f, 0, 0, 3), 'rgba(92,74,50,.8)');
       ctx.globalAlpha = 1;
       // The cut: inside the lip the far wall runs down to the bed; the bed is
       // narrower (sloped walls) and lies the depth lower on screen.
@@ -3678,7 +3678,7 @@
       const dpx = depth * PPM * LIFT * z(), ys = lip.map(q => q[1]), top = Math.min(...ys), bottom = Math.max(...ys) + dpx;
       const g = ctx.createLinearGradient(0, top, 0, bottom);
       g.addColorStop(0, '#7a6242'); g.addColorStop(0.45, '#4d3c28'); g.addColorStop(1, '#2a2016');
-      ctx.fillStyle = g; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4);
+      if (earth) earth.wall(ctx, smoothFill, lip, X, Y, z(), top, bottom); else { ctx.fillStyle = g; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4); }
       // Once dug, the walls are revetted with fascines (Blender brushwood
       // bundles), darker towards the bottom.
       const tile = view.props.fascine_wall;
@@ -3696,27 +3696,27 @@
       }
       // Layers of soil showing in the far wall.
       ctx.strokeStyle = 'rgba(30,22,14,.28)'; ctx.lineWidth = Math.max(0.6, 0.8 * z());
-      for (const k of [0.3, 0.62]) { smoothFill(trenchOutline(t, f, w * 0.12 * k, -depth * k)); ctx.stroke(); }
-      smoothFill(trenchOutline(t, f, w * 0.18, -depth), '#3b2e20');
+      if (!earth) for (const k of [0.3, 0.62]) { smoothFill(trenchOutline(t, f, w * 0.12 * k, -depth * k)); ctx.stroke(); }
+      if (earth) earth.bed(ctx, smoothFill, trenchOutline(t, f, w * 0.18, -depth), X, Y, z(), t.id); else smoothFill(trenchOutline(t, f, w * 0.18, -depth), '#3b2e20');
       // The fire-step along the parapet wall: a ledge the front rank stands on.
       if (p > 0.5) {
         const n = Math.max(8, Math.round(half / 6)), us = [];
         for (let i = 0; i <= n; i++) us.push(-(half - w * 0.4) * Math.cos(Math.PI * i / n));
         const step = FIRE_STEP * p, edge = us.map(u => at(u, f.across(u) * 0.5, -step)), back = us.map(u => at(u, f.across(u) * 0.97, -step));
         const riser = us.map(u => at(u, f.across(u) * 0.5, -depth));
-        smoothFill([...riser, ...edge.slice().reverse()], '#2f2419');
-        smoothFill([...edge, ...back.slice().reverse()], '#6a5536');
-        ctx.strokeStyle = 'rgba(160,134,92,.6)'; ctx.lineWidth = Math.max(0.8, 1.2 * z());
+        smoothFill([...riser, ...edge.slice().reverse()], earth ? 'rgba(46,34,22,.55)' : '#2f2419');
+        if (earth) earth.fill(ctx, smoothFill, [...edge, ...back.slice().reverse()], X, Y, z()); else smoothFill([...edge, ...back.slice().reverse()], '#6a5536');
+        ctx.strokeStyle = earth ? 'rgba(160,134,92,.25)' : 'rgba(160,134,92,.6)'; ctx.lineWidth = Math.max(0.8, 1.2 * z());
         ctx.beginPath(); ctx.moveTo(edge[0][0], edge[0][1]); for (const q of edge.slice(1)) ctx.lineTo(q[0], q[1]); ctx.stroke();
       }
       // Trodden duckboard line down the middle of the bed.
-      if (p >= 1) {
+      if (p >= 1 && !earth) {
         ctx.strokeStyle = 'rgba(110,86,56,.55)'; ctx.lineWidth = Math.max(1, 2.2 * z());
         ctx.beginPath(); const a0 = at(-half + w, 0, -depth), a1 = at(half - w, 0, -depth); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
       }
       ctx.restore();
       // A crumbly light lip.
-      ctx.strokeStyle = 'rgba(168,142,100,.6)'; ctx.lineWidth = Math.max(0.8, 1.1 * z()); smoothFill(lip); ctx.stroke();
+      if (!earth) { ctx.strokeStyle = 'rgba(168,142,100,.6)'; ctx.lineWidth = Math.max(0.8, 1.1 * z()); smoothFill(lip); ctx.stroke(); }
       if ((t.progress < 1 || t.upgrade) && elapsed - (t.dugAt ?? -99) < 2) {
         // Earth flying from the spades towards the parapet.
         ctx.fillStyle = 'rgba(120,96,62,.9)';
@@ -3751,6 +3751,8 @@
       const { n, us, lift, lipV } = parapetShape(t, f);
       const inner = us.map(u => at(u, lipV(u))), ridge = us.map(u => at(u, lipV(u) + 7, lift(u)));
       const outer = us.map((u, i) => at(u * 1.05, lipV(u) + 30 + 8 * hash(t.id + i, 4)));
+      const earth = global.__TRENCH_ART_V1__?.ready(ASSETS + 'iso/earth/', loadImage);
+      if (earth) { earth.bank(ctx, smoothFill, { inner, ridge, outer }, at(0, w + 7, h), at(0, w + 36), X, Y, z(), t.id, Math.sin(t.facing), Math.min(1, t.progress)); return; }
       // Steep inner face, darker.
       smoothFill([...inner, ...ridge.slice().reverse()], '#4a3a27');
       const [x0, y0] = at(0, w + 7, h), [x1, y1] = at(0, w + 36), g = ctx.createLinearGradient(x0, y0, x1, y1);
