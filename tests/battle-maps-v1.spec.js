@@ -95,3 +95,11 @@ test('the start menu offers the maps and remembers the choice', async ({ page })
   expect(await page.locator('#startFort').getAttribute('href')).not.toContain('kaart=');
   expect(await page.locator('#startMultiplayer').getAttribute('href')).toContain('kaart=bergpas');
 });
+
+test('the flocks graze on the pastures of their own map, not in the sea', async ({ page }) => {
+  for (const map of ['eilanden', 'bergpas']) {
+    await open(page, `&kaart=${map}`);
+    expect(await page.evaluate(() => { const own = window.__PASTURES__.pastures, g = window.__RURAL_LIFE_V1__.groups, herds = (typeof g === 'function' ? g() : g).filter(q => (q.kind === 'flock' || q.kind === 'herd') && !q.farm);
+      return { flocks: herds.length === own.length, own: herds.every(q => own.some(p => p[0] === q.x && p[1] === q.y)), wet: herds.flatMap(q => q.animals).filter(a => waterAtV067(a.x, a.y)).length }; })).toEqual({ flocks: true, own: true, wet: 0 });
+  }
+});

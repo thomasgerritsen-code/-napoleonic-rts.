@@ -7,7 +7,7 @@
 // without. They do look out for themselves: cattle drift away from troops, and
 // the people run home at the sight of them and come back when it is quiet.
 (function installRuralLife(root) {
-  const land = root.__PASTURES__;
+  let land = root.__PASTURES__;
   if (root.__RURAL_LIFE_V1__ || !land || !root.NRTS_CONFIG?.wildlife) return;
   const SHY = 110, FIRE = 260, CALM = 45, LOOK = 0.5;            // px at which troops and gunfire scare; s until they come back
   const WALK = { cow: 9, sheep: 11, man: 24 }, HURRY = { cow: 34, sheep: 44, man: 62 };
@@ -37,6 +37,7 @@
     return best && { x: best.x, y: best.y + (best.h || 30) * 0.8 };
   }
   function build() {
+    land = root.__PASTURES__;      // of this map: its own land comes in after this script (battle-maps.js)
     built = true; groups.length = items.length = 0; town.sign = null; seed = 1809;
     land.pastures.forEach(([x, y, wide], n) => {
       const sea = root.__SEA_V1__, r = sea ? Math.min(wide, sea.inland(x, y)) : wide;      // on an island the flock keeps off the beach
