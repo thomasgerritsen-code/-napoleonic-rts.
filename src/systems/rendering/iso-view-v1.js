@@ -235,6 +235,17 @@
     clampCamera();
   }
   const topDown = { s2w: screenToWorld, w2s: worldToScreen };
+  // The field is seen at a slant, so a screen reaches twice as far north and south as the game's own clamp
+  // reckons with, and beside the map lay a wide strip of bare paper. Here its edge comes no further in than
+  // the bars over it: far enough to bring everything on the map clear of them.
+  const EDGE_TOP = 64, EDGE_FOOT = 120, flatClamp = clampCamera;
+  let clampW = innerWidth, clampH = innerHeight; addEventListener('resize', () => { clampW = innerWidth; clampH = innerHeight; });
+  global.clampCamera = function clampCameraIso() {
+    if (!view.on) return flatClamp();
+    const zy = camera.zoom * SQ, halfW = clampW / (2 * camera.zoom), low = (clampH / 2 - EDGE_TOP) / zy, high = WORLD.height - (clampH / 2 - EDGE_FOOT) / zy;
+    camera.x = Math.max(halfW, Math.min(WORLD.width - halfW, camera.x));
+    camera.y = low > high ? (low + high) / 2 : Math.max(low, Math.min(high, camera.y));
+  };
 
   // ---- atlases (the lab's, half resolution unless ?hd=1) ----
   const loadImage = src => new Promise((res, rej) => { const im = new Image(); im.onload = async () => { try { await im.decode(); res(im); } catch (error) { rej(error); } };
@@ -2989,7 +3000,7 @@
       const ready = view.ground?.dir && assetState.ready, scrub = ready && global.__SCRUB_V1__, crops = ready && global.__CROP_DETAIL_V1__;
       const at = [part.x / dpr, part.y / dpr, (part.x + part.w) / dpr, (part.y + part.h) / dpr], wx = X => camera.x + (X - W / 2) / z(), wy = Y => camera.y + (Y - H / 2) / (z() * SQ);
       const v = { sx, gy, dpr, part: at, left: wx(at[0]), right: wx(at[2]), top: wy(at[1]) - 120, bottom: wy(at[3]) + 700 };
-      if (crops && z() > .8) { crops.load(view.ground.dir + 'crops.png'); view.stats.crops = crops.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }); }
+      if (crops && z() > .5) { crops.load(view.ground.dir + 'crops.png'); view.stats.crops = crops.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }); }
       drawSeasonGround(groundG); drawWetTint(groundG);
       if (scrub && z() > .6) { scrub.load(view.ground.dir + 'scrub.bin'); view.stats.scrub = scrub.draw(groundG, z(), { ...v, k: spriteK(), image: plantImage, props: view.props }); }
       else view.stats.scrub = 0;

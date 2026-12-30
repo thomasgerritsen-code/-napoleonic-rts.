@@ -1,0 +1,19 @@
+const { test, expect } = require('@playwright/test');
+// The map fills the screen up to its own edge: no wide strip of bare paper, and all that lies on it can be brought clear of the bars.
+for (const [name, viewport] of [['desktop', { width: 1920, height: 1080 }], ['phone', { width: 390, height: 844 }], ['phone on its side', { width: 844, height: 390 }]])
+  test(`the camera stops at the edge of the map (${name})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/play.html?view=iso&test=rand&licht=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+    const r = await page.evaluate(() => {
+      window.requestAnimationFrame = () => 0; const out = [], hq = [];
+      for (const zoom of [.42, .72, 1, 1.6]) {
+        camera.zoom = zoom; camera.x = 4000; camera.y = -9e3; clampCamera(); const top = innerHeight / 2 - camera.y * zoom / 2; camera.y = 9e4; clampCamera(); const foot = innerHeight / 2 - (WORLD.height - camera.y) * zoom / 2;
+        out.push([top, foot, WORLD.height * zoom / 2 > innerHeight]); camera.y = 2500; clampCamera(); out.push(camera.y === 2500);
+      }
+      for (const b of buildings.filter(b => b.type === 'towncenter')) { camera.zoom = .72; camera.x = b.x; camera.y = b.y; clampCamera(); const p = worldToScreen(b.x, b.y); hq.push(p.y > 90 && p.y < innerHeight - 130); }
+      return { out, hq };
+    });
+    for (const q of r.out) if (Array.isArray(q)) { if (q[2]) { expect(q[0]).toBeCloseTo(64, 0); expect(q[1]).toBeCloseTo(120, 0); } } else expect(q).toBe(true);
+    expect(r.hq).toEqual([true, true]);
+  });
