@@ -48,3 +48,23 @@ test('a wrong code is told as such, and without the broker the player hears why'
   const context = await browser.newContext(), page = await context.newPage(); await page.addInitScript(() => { window.NRTS_PEER_OPTIONS = { host: '127.0.0.1', port: 1, path: '/', secure: false }; });
   await page.goto('/play.html?view=iso&mode=multiplayer'); await page.click('#onlineHost'); await expect(page.locator('#onlineStatus')).toContainText('internet', { timeout: 60000 }); await context.close();
 });
+
+test('the host picks the mountain pass, and a friend with only the code gets the right ground by itself', async ({ browser }) => {
+  test.setTimeout(240000);
+  const a = await player(browser), b = await player(browser);
+  await a.page.goto('/play.html?view=iso&mode=multiplayer');
+  await a.page.selectOption('#onlineMap', 'bergpas'); await a.page.click('#onlineHost');
+  await expect(a.page.locator('#onlineInvite')).toHaveValue(/kaart=bergpas&room=[A-Z2-9]{8}/, { timeout: 90000 });
+  expect(a.page.url()).not.toContain('host=');
+  const code = new URL(await a.page.inputValue('#onlineInvite')).searchParams.get('room');
+  await b.page.goto('/play.html?view=iso&mode=multiplayer'); await b.page.fill('#onlineName', 'Vriend'); await b.page.fill('#onlineRoom', code); await b.page.click('#onlineJoin');
+  await b.page.waitForURL(/kaart=bergpas/, { timeout: 60000 });
+  for (const p of [a, b]) { await expect(p.page.locator('#onlineReady')).toBeEnabled({ timeout: 90000 }); await expect(p.page.locator('#onlineGround')).toHaveText('Kaart: De Bergpas'); }
+  await a.page.click('#onlineReady'); await b.page.click('#onlineReady');
+  await phase(a.page, 'playing'); await phase(b.page, 'playing');
+  // What the match says lies in the land lies there on the friend's page too: the simulation has the same ground.
+  const seen = await b.page.evaluate(() => ({ side: window.__ONLINE_MATCH_V1__.side, name: window.__ONLINE_MATCH_V1__.roomInfo.players[1].name, map: window.__BATTLE_MAP__.id, posts: window.__TERRITORIES__.state().points.every(p => Math.hypot(p.x - window.__BATTLE_MAP__.posts[p.id][0], p.y - window.__BATTLE_MAP__.posts[p.id][1]) < 40),
+    wet: [...units, ...buildings, ...resources].filter(o => waterAtV067(o.x, o.y) && !crossingAtV067(o.x, o.y)).length, steep: units.filter(u => window.__MOUNTAIN_PACE_V1__.steep(u.x, u.y)).length }));
+  expect(seen).toEqual({ side: 'britain', name: 'Vriend', map: 'bergpas', posts: true, wet: 0, steep: 0 });
+  expect(a.errors).toEqual([]); expect(b.errors).toEqual([]); await a.context.close(); await b.context.close();
+});

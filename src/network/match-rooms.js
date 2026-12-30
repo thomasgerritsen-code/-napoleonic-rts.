@@ -7,6 +7,8 @@
   if(typeof module==='object'&&module.exports)module.exports=factory(require('./command-protocol.js'),require('./state-delta.js'),require('./match-clock.js'),require('./player-name.js'));
   else root.NRTS_MATCH_ROOMS=factory(root.NRTS_COMMAND_PROTOCOL,root.NRTS_STATE_DELTA,root.NRTS_MATCH_CLOCK,root.NRTS_PLAYER_NAME);
 })(typeof globalThis!=='undefined'?globalThis:this,function createRoomsModule(protocol,{createEncoder},{createClock},{playerName}){
+// The maps two players can fight on (battle-maps.js marks the same ones `online`).
+const MAPS=['rivierdal','bergpas'];
 const OPEN=1,alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // 256 is a whole number of times 32 letters: every letter is as likely as the next.
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>alphabet[n%alphabet.length]).join('');
@@ -43,7 +45,7 @@ function createRooms({host,maxRooms=2,joinTimeoutMs=30000,lobbyMs=600000,awayMs=
       await room.inFlight?.catch(()=>{});
       await previous.close();
       if(room.closed)return;
-      const next=await host().create();
+      const next=await host().create(room.map);
       if(room.closed){await next.close();return;}
       room.sim=next;room.round++;room.finished=false;room.finishedAt=null;room.started=false;room.createdAt=Date.now();room.lastSnapshotAt=0;
       for(const p of Object.values(room.players)){p.ready=false;p.loaded=false;p.confirmed=false;p.rematch=false;p.epoch++;p.ws&&(p.ws.encoder=createEncoder());}
@@ -62,7 +64,7 @@ function createRooms({host,maxRooms=2,joinTimeoutMs=30000,lobbyMs=600000,awayMs=
     clearTimeout(ws.joinTimer);
     if(player.ws&&player.ws!==ws){const old=player.ws;old.session=null;old.close(4001,'Connected elsewhere');}
     ws.session={room,side,player};player.ws=ws;player.disconnectedAt=null;player.ready=false;player.loaded=false;player.epoch=(player.epoch||0)+1;ws.encoder=createEncoder();
-    send(ws,{type:'welcome',room:room.code,side,token:player.token,seq:player.seq,protocol:1,round:room.round,name:player.name,confirmed:!!player.confirmed,started:!!room.started});phase(room);
+    send(ws,{type:'welcome',room:room.code,side,map:room.map,token:player.token,seq:player.seq,protocol:1,round:room.round,name:player.name,confirmed:!!player.confirmed,started:!!room.started});phase(room);
   }
   function connect(ws,ip){
     connections.add(ws);ws.alive=true;
@@ -79,17 +81,18 @@ function createRooms({host,maxRooms=2,joinTimeoutMs=30000,lobbyMs=600000,awayMs=
         if(!['create','join','resume'].includes(msg.type)){fail(ws,'join-required');return;}
         if(msg.protocol!==1){fail(ws,'version-mismatch');return;}
         if(msg.type==='create'){
+          const map=msg.map??MAPS[0];if(!MAPS.includes(map)){fail(ws,'version-mismatch');return;}
           if(!rate(ip,'create',5)||rooms.size>=maxRooms){fail(ws,'server-full');return;}
           // This client has joined the protocol. A cold simulation can take
           // longer than the idle handshake deadline on a small free server;
           // its bounded browser startup timeout now governs this request.
           clearTimeout(ws.joinTimer);
           pending=true;
-          const room={code:code(),round:1,createdAt:Date.now(),players:{},commands:[],busy:false,phase:'waiting',steps:0,clock:createClock(performance.now())};
+          const room={code:code(),map,round:1,createdAt:Date.now(),players:{},commands:[],busy:false,phase:'waiting',steps:0,clock:createClock(performance.now())};
           while(rooms.has(room.code))room.code=code();
           rooms.set(room.code,room);
           try{
-            room.sim=await host().create();
+            room.sim=await host().create(room.map);
             if(ws.readyState!==OPEN){await closeRoom(room,'host-left');return;}
             const player={token:newToken(),name:playerName(msg.name,'france'),seq:0,ready:false,confirmed:false,loaded:false};room.players.france=player;attach(ws,room,'france',player);
           }catch(e){console.error('Could not create match:',e.message);await closeRoom(room,'server-error');fail(ws,'server-error');}
@@ -188,5 +191,5 @@ function createRooms({host,maxRooms=2,joinTimeoutMs=30000,lobbyMs=600000,awayMs=
   function prune(){for(const [ip,entry]of limits)if(Date.now()-entry.since>120000)limits.delete(ip);}
   return {rooms,connections,connect,tick,prune,closeRoom};
 }
-return {createRooms,newCode};
+return {createRooms,newCode,MAPS};
 });
