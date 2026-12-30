@@ -53,6 +53,7 @@ test('tap a regiment, draw it to a place, two taps take them all, a long press d
   const cam = await t.cam(); await t.drag(p, { x: p.x + 180, y: p.y - 30 });
   const r = await t.page.evaluate(([x, y]) => { const w = screenToWorld(x, y), g = goal(R[0]); return Math.hypot(g.x - w.x, g.y - w.y); }, [p.x + 180, p.y - 30]);
   expect(r).toBeLessThan(90); expect(await t.cam()).toEqual(cam);
+  await expect(t.page.locator('#phone-hand-layer')).toBeHidden();   // the arrow goes with the finger
   // Let go where it began: nothing is ordered.
   const goal = await t.page.evaluate(() => goal(R[0])); await t.send('touchStart', [p]); for (const d of [20, 40, 20, 5]) await t.send('touchMove', [{ x: p.x + d, y: p.y }]); await t.send('touchEnd', []);
   expect(await t.page.evaluate(() => goal(R[0]))).toEqual(goal);
