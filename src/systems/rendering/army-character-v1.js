@@ -54,7 +54,7 @@
     bearers.set(reg.id, { id: best.id, x: best.x, y: best.y }); return best;
   }
   const FRAMES = 8, W = 96, H = 128, POLE = 26;                                     // one picture: the pole's foot at (POLE, H - 4)
-  const stats = { flags: 0, takenUp: 0 };
+  const stats = { flags: 0, takenUp: 0 }, shown = new Set();
   let sheets = null;
   function cloth(side) {
     const c = document.createElement('canvas'); c.width = 60; c.height = 48; const g = c.getContext('2d');
@@ -91,8 +91,8 @@
     if (!sheets) build();
     const f = Math.floor(now * 7 + hash(u.regimentId?.length || 0, 3) * FRAMES + u.id % FRAMES) % FRAMES, k = s * 3.1 / H;
     draw(sheets[u.nativeSide || u.side] || sheets.britain, f * W, 0, W, H, X - POLE * k, Y - (H - 4) * k - s * .25, W * k, H * k);
-    stats.flags++;
+    shown.add(u.id); stats.flags = shown.size;                                      // a bearer behind a tree is drawn once more over it
   }
-  root.__ARMY_CHARACTER_V1__ = Object.freeze({ traits, drift, bearerOf, flag, begin() { stats.flags = 0; }, reset() { men.clear(); bearers.clear(); }, stats: () => ({ ...stats, bearers: bearers.size }) });
+  root.__ARMY_CHARACTER_V1__ = Object.freeze({ traits, drift, bearerOf, flag, begin() { shown.clear(); stats.flags = 0; }, reset() { men.clear(); bearers.clear(); }, stats: () => ({ ...stats, bearers: bearers.size }) });
   root.NRTS?.events?.on?.('game:reset', () => { men.clear(); bearers.clear(); stats.takenUp = 0; });
 })(window);
