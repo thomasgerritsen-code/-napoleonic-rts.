@@ -2074,7 +2074,7 @@
     const pw = Math.ceil(W * CLOUD_S), ph = Math.ceil(H * CLOUD_S);
     if (sky.width !== pw || sky.height !== ph) { sky.width = pw; sky.height = ph; sky.style.width = `${pw / CLOUD_S}px`; sky.style.height = `${ph / CLOUD_S}px`; }
     skyCtx.setTransform(1, 0, 0, 1, 0, 0); skyCtx.globalAlpha = 1; skyCtx.clearRect(0, 0, pw, ph);
-    skyCtx.setTransform(CLOUD_S, 0, 0, CLOUD_S, 0, 0); skyCtx.globalAlpha = .45 * strength;
+    skyCtx.setTransform(CLOUD_S, 0, 0, CLOUD_S, 0, 0); skyCtx.globalAlpha = .34 * strength;
     for (const [u, v, k] of CLOUDS) {
       const R = 620 * k;
       const cx0 = u * CLOUD_TILE + ox, cy0 = v * CLOUD_TILE + oy;
@@ -2358,9 +2358,10 @@
     ctx.globalAlpha = 1;
   }
   // ---- fog of war, in three shades as in the classic RTS games ----
-  // Never seen: the staff map (campaign-map-v1), its road and river running on
-  // into the country. Seen before (the game's explored cells): the country in
-  // shade - ground, roads and villages show, men do not. In sight: clear.
+  // Never seen: the country in morning mist; from far off (zoomed out) the staff
+  // map (campaign-map-v1) comes over it. Seen before (the game's explored cells):
+  // the country in a light shade - ground, roads and villages show, men do not.
+  // In sight: clear. Beyond the edge of the map there is always the staff map.
   // Edges are round (explored cells as overlapping discs, blurred; the paper's
   // edge is torn by noise) and every shape lies on the relief.
   // Both are pictures of the whole map, kept in the lifted ground plane (game x
@@ -2370,7 +2371,11 @@
   // round the view. They are page layers straight above the canvas: following
   // the camera and the zoom is a CSS transform the browser applies on the
   // graphics chip, so panning and zooming cost nothing.
-  const VEIL = 'rgba(34,38,40,.34)';   // over ground seen before
+  const VEIL = 'rgba(44,56,84,.2)';    // over ground seen before: the blue of a passing cloud
+  const MIST = '#d9d6c6', MIST_THICK = .37;   // over ground never seen
+  // How much of the staff map lies over unseen ground: all of it from far off, none near by.
+  const PAPER_FAR = .34, PAPER_NEAR = .46;
+  const paperShare = () => Math.round(Math.max(0, Math.min(1, (PAPER_NEAR - z()) / (PAPER_NEAR - PAPER_FAR))) * 4) / 4;
   const FOG_K = MOBILE_RENDER ? 8 : 6, FOG_PAD = MOBILE_RENDER ? 34 : 45;   // game px per fog px; fog px of paper beyond the map
   const MAP_S = MOBILE_RENDER ? 2 : 2.4;                      // map px per fog px
   const FOG_REBUILD = MOBILE_RENDER ? 330 : 220;              // ms between rebuilds
@@ -2384,6 +2389,7 @@
   mapEl.style.cssText = fogEl.style.cssText + ';box-shadow:0 0 90px 30px rgba(0,0,0,.55)';
   fogEl.insertAdjacentElement('afterend', mapEl);
   const maskCv = document.createElement('canvas'), maskCtx = maskCv.getContext('2d');
+  const paperCv = document.createElement('canvas'), paperCtx = paperCv.getContext('2d');
   const cloudCv = document.createElement('canvas'), cloudCtx = cloudCv.getContext('2d');
   const seenLayer = document.createElement('canvas'), seenCtx = seenLayer.getContext('2d');
   const sightLayer = document.createElement('canvas'), sightCtx = sightLayer.getContext('2d');
@@ -2404,6 +2410,14 @@
       E[y * N + x] = n / 0.9;
     }
     return E;
+  }
+  // The mist as a tile of the same noise, thick and thin.
+  function mistBanks() {
+    if (view.mistBanks) return view.mistBanks;
+    const N = 256, F = tornField(), c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, rgb = [1, 3, 5].map(i => parseInt(MIST.slice(i, i + 2), 16));
+    for (let i = 0; i < N * N; i++) { d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255 * Math.max(0, Math.min(1, MIST_THICK + (F[i] - .5) * .75)); }
+    g.putImageData(img, 0, 0); return view.mistBanks = fogCtx2.createPattern(c, 'repeat');
   }
   // Phone: a soft edge without a blur filter (which a phone runs on the main
   // processor): the layer halved step by step (each step averages, so the shape
@@ -2428,7 +2442,7 @@
     const w = Math.ceil(WORLD.width / FOG_K) + 2 * FOG_PAD, h = Math.ceil((WORLD.height * SQ + lift) / FOG_K) + 2 * FOG_PAD;
     if (fogField.w !== w || fogField.h !== h || fogField.relief !== view.relief) {
       Object.assign(fogField, { x0: 0, y0: -lift, w, h, relief: view.relief });
-      for (const c of [fogEl, maskCv, cloudCv, seenLayer, sightLayer]) { c.width = w; c.height = h; }
+      for (const c of [fogEl, maskCv, paperCv, cloudCv, seenLayer, sightLayer]) { c.width = w; c.height = h; }
       mapEl.width = Math.round(w * MAP_S); mapEl.height = Math.round(h * MAP_S); view.mapSheet = null;
       // One CSS px per fog px before the transform (page styles size canvases to the screen).
       for (const el of [fogEl, mapEl]) Object.assign(el.style, { width: `${w}px`, height: `${h}px`, maxWidth: 'none', maxHeight: 'none' });
@@ -2518,29 +2532,35 @@
   const PAPER_EVERY = 900;
   // Is all ground of a window (and the reach of the soft, torn edge round it) seen before? Then no
   // paper lies in it: no mask, no edge, no map, and the map's layer stays off the screen.
+  function insideMap(win) {
+    const m = 30, lift = view.relief ? view.relief.maxM * PPM * LIFT : 0, X = f => (f - FOG_PAD) * FOG_K + fogField.x0, Y = f => (f - FOG_PAD) * FOG_K + fogField.y0;
+    return X(win.x - m) >= 0 && Y(win.y - m) >= 0 && X(win.x + win.w + m) <= WORLD.width && Y(win.y + win.h + m) / SQ <= WORLD.height;
+  }
   function knownGround(win) {
     if (typeof exploredCells === 'undefined' || typeof EXPLORE_CELL !== 'number') return false;
     const m = 30, C = EXPLORE_CELL, lift = view.relief ? view.relief.maxM * PPM * LIFT : 0, X = f => (f - FOG_PAD) * FOG_K + fogField.x0, Y = f => (f - FOG_PAD) * FOG_K + fogField.y0;
     const x0 = X(win.x - m), x1 = X(win.x + win.w + m), y0 = Y(win.y - m) / SQ, y1 = (Y(win.y + win.h + m) + lift) / SQ;
-    if (x0 < 0 || y0 < 0 || x1 > WORLD.width || y1 > WORLD.height + lift / SQ) return false;
+    if (!insideMap(win)) return false;
     for (let cy = Math.floor(y0 / C); cy * C < Math.min(y1, WORLD.height); cy++) for (let cx = Math.floor(x0 / C); cx * C < x1; cx++) if (!exploredCells.has(`${cx},${cy}`)) return false;
     return true;
   }
   function rebuildFog(win, still = false, spread = false) {
     const seen = updateSeen(), changed = updateSight() | seen, sheet = mapSheet(), now = performance.now();
-    const moved = view.fogMaskWin !== win || view.fogSheet !== sheet; if (changed) view.paperOld = true;
+    const share = paperShare(), moved = view.fogMaskWin !== win || view.fogSheet !== sheet || view.fogShare !== share; if (changed) view.paperOld = true;
     const late = view.paperOld && now - (view.paperAt || 0) >= PAPER_EVERY;
     if (!changed && !moved && !late) return false;
     // While the view stands still and only the men move, no room is kept for panning.
     if (changed && still && view.fogMaskWin && view.fogSheet === sheet) win = view.fogWin = fogWindow(viewInFog(), 0.12);
     const paper = moved || seen || late;       // (a smaller window lies in the old one: its paper holds)
-    const known = knownGround(win), returns = view.fogKnown && !known; view.fogKnown = known; view.stats.paperFree = known;
+    // Nothing unknown in view: no mist. No paper either, or near by over the map's own ground: its layer stays off the screen.
+    const known = knownGround(win), bare = known || !share && insideMap(win), returns = view.fogKnown && !known || view.fogBare && !bare;
+    view.fogKnown = known; view.fogBare = view.stats.paperFree = bare; view.fogShare = share;
     if (paper && !known) { view.paperAt = now; view.paperOld = false; view.stats.paperBuilds = (view.stats.paperBuilds || 0) + 1; }
     view.fogMaskWin = win; view.fogSheet = sheet;
     view.stats.cloudBuilds = (view.stats.cloudBuilds || 0) + 1;
     view.stats.fogCells = fogGeometry.seen ? fogGeometry.seen.cells.size : 0;
     view.stats.fogSources = fogGeometry.sight ? fogGeometry.sight.points.length / 3 : 0;
-    view.fogWork = !known && (paper || returns) ? ['mask', 'edge', 'shade', 'map'] : ['shade'];
+    view.fogWork = !known && (paper || returns) ? ['mask', 'edge', 'shade', ...bare ? [] : ['map']] : ['shade'];
     if (!spread || returns) while (view.fogWork.length) fogPiece();
     return true;
   }
@@ -2548,7 +2568,7 @@
     const piece = view.fogWork.shift(), win = view.fogMaskWin, sheet = view.fogSheet;
     const { x, y, w, h } = win, soft = Math.max(2, 78 / FOG_K), S = MAP_S;
     // 'copy' and 'destination-in' reach over a whole sheet: held to the window they cost a part of it.
-    const held = [[maskCtx, 1], [cloudCtx, 1], [fogCtx2, 1], [billowCtx, 1], [mapCtx, S]];
+    const held = [[maskCtx, 1], [cloudCtx, 1], [paperCtx, 1], [fogCtx2, 1], [billowCtx, 1], [mapCtx, S]];
     if (!MOBILE_RENDER) fitBillow();
     for (const [c, k] of held) { c.save(); c.beginPath(); c.rect(Math.floor(x * k), Math.floor(y * k), Math.ceil(w * k), Math.ceil(h * k)); c.clip(); }
     const cover = (f, ...layers) => {
@@ -2563,23 +2583,33 @@
     };
     if (piece === 'mask') {
     cover(maskCtx, seenLayer, sightLayer);
-    // Beyond the edge of the map there is only paper.
-    const f = maskCtx, r = fogX(WORLD.width), b = fogField.h - FOG_PAD; f.fillStyle = '#fff';
-    f.fillRect(0, 0, FOG_PAD, fogField.h); f.fillRect(r, 0, fogField.w - r, fogField.h); f.fillRect(0, b, fogField.w, FOG_PAD);
-    f.beginPath(); f.moveTo(0, 0); f.lineTo(0, fogY(0, 0)); for (let X = 0; X <= WORLD.width; X += 100) f.lineTo(fogX(X), fogY(X, 0) + 0.5); f.lineTo(fogField.w, fogY(WORLD.width, 0)); f.lineTo(fogField.w, 0); f.fill();
     // The torn edge reads the mask back from the graphics chip: on a phone that
     // stalls the frame, so there the edge stays soft.
-    } else if (piece === 'edge') view.fogEdge = !MOBILE_RENDER && tornEdges(win) || maskCv;
-    const mask = view.fogEdge || maskCv;
+    } else if (piece === 'edge') {
+    const share = view.fogShare, torn = share > 0 && !MOBILE_RENDER && tornEdges(win) || maskCv, f = paperCtx;
+    f.globalCompositeOperation = 'copy'; f.globalAlpha = share; f.drawImage(torn, x, y, w, h, x, y, w, h); f.globalAlpha = 1; f.globalCompositeOperation = 'source-over';
+    if (view.fogBare) { for (const [c] of held) c.restore(); return; }
+    // Beyond the edge of the map there is only paper.
+    const r = fogX(WORLD.width), b = fogField.h - FOG_PAD; f.fillStyle = '#fff';
+    f.fillRect(0, 0, FOG_PAD, fogField.h); f.fillRect(r, 0, fogField.w - r, fogField.h); f.fillRect(0, b, fogField.w, FOG_PAD);
+    f.beginPath(); f.moveTo(0, 0); f.lineTo(0, fogY(0, 0)); for (let X = 0; X <= WORLD.width; X += 100) f.lineTo(fogX(X), fogY(X, 0) + 0.5); f.lineTo(fogField.w, fogY(WORLD.width, 0)); f.lineTo(fogField.w, 0); f.fill();
+    }
+    const mask = paperCv;
     if (piece === 'shade') {
     cover(cloudCtx, sightLayer);
     const g = fogCtx2; g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(x, y, w, h);
     g.fillStyle = VEIL; g.fillRect(x, y, w, h);
     g.globalCompositeOperation = 'destination-in'; g.drawImage(cloudCv, x, y, w, h, x, y, w, h);
-    // The paper lies on the land: its shadow falls to the lower right.
     g.globalCompositeOperation = 'source-over';
+    if (!view.fogKnown) {
+      // The mist, in banks: thicker here, thinner there, fixed to the ground.
+      cloudCtx.globalCompositeOperation = 'copy'; cloudCtx.fillStyle = mistBanks(); cloudCtx.fillRect(x, y, w, h);
+      cloudCtx.globalCompositeOperation = 'destination-in'; cloudCtx.drawImage(maskCv, x, y, w, h, x, y, w, h);
+      g.drawImage(cloudCv, x, y, w, h, x, y, w, h);
+    }
+    // The paper lies on the land: its shadow falls to the lower right.
     const so = 12 / FOG_K; g.globalAlpha = 0.3;
-    if (!view.fogKnown) for (const o of [so * 0.5, so]) { cloudCtx.globalCompositeOperation = 'copy'; cloudCtx.fillStyle = '#1a120a'; cloudCtx.fillRect(x, y, w, h); cloudCtx.globalCompositeOperation = 'destination-in'; cloudCtx.drawImage(mask, x, y, w, h, x, y, w, h); g.drawImage(cloudCv, x, y, w, h, x + o, y + o * 1.4, w, h); }
+    if (!view.fogBare) for (const o of [so * 0.5, so]) { cloudCtx.globalCompositeOperation = 'copy'; cloudCtx.fillStyle = '#1a120a'; cloudCtx.fillRect(x, y, w, h); cloudCtx.globalCompositeOperation = 'destination-in'; cloudCtx.drawImage(mask, x, y, w, h, x, y, w, h); g.drawImage(cloudCv, x, y, w, h, x + o, y + o * 1.4, w, h); }
     g.globalAlpha = 1;
     } else if (piece === 'map') {
     const m = mapCtx, X = Math.floor(x * MAP_S), Y = Math.floor(y * MAP_S), W = Math.ceil(w * MAP_S), H = Math.ceil(h * MAP_S);
@@ -2594,7 +2624,7 @@
     const k = FOG_K * z(), W = frameWidth || innerWidth, H = frameHeight || innerHeight;
     const tx = (fogField.x0 - FOG_PAD * FOG_K - camera.x) * z() + W / 2, ty = (fogField.y0 - FOG_PAD * FOG_K - camera.y * SQ) * z() + H / 2;
     const t = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${k.toFixed(5)})`;
-    for (const el of [fogEl, mapEl]) { const d = el === mapEl && view.fogKnown ? 'none' : 'block'; if (el.style.display !== d) el.style.display = d; if (d === 'block' && el.style.transform !== t) el.style.transform = t; }
+    for (const el of [fogEl, mapEl]) { const d = el === mapEl && view.fogBare ? 'none' : 'block'; if (el.style.display !== d) el.style.display = d; if (d === 'block' && el.style.transform !== t) el.style.transform = t; }
   }
   function hideFog() { for (const el of [fogEl, mapEl]) if (el.style.display !== 'none') el.style.display = 'none'; }
   // The view in fog px, clamped to the field.
@@ -2618,7 +2648,7 @@
     if (at !== view.fogView) { view.fogView = at; view.fogPanned = now; }
     // Nearing the edge of what is ready, the next window is made in good time, piece by piece.
     const mx = (v.x1 - v.x0) * 0.1, my = (v.y1 - v.y0) * 0.1, on = (a, size) => Math.max(0, Math.min(size, a));
-    const near = !away && !view.fogWork?.length && now - view.fogPanned < 100 && !fogCovers(view.fogWin, { x0: on(v.x0 - mx, fogField.w), x1: on(v.x1 + mx, fogField.w), y0: on(v.y0 - my, fogField.h), y1: on(v.y1 + my, fogField.h) });
+    const near = !away && !view.fogWork?.length && (view.fogMaskWin && paperShare() !== view.fogShare || now - view.fogPanned < 100) && !(paperShare() === view.fogShare && fogCovers(view.fogWin, { x0: on(v.x0 - mx, fogField.w), x1: on(v.x1 + mx, fogField.w), y0: on(v.y0 - my, fogField.h), y1: on(v.y1 + my, fogField.h) }));
     // Work under way is only for ground the view does not show yet, or for a small change in it.
     if (!away && view.fogWork?.length) fogPiece();
     else if (away || near || !view.fogAt || now - view.fogAt >= FOG_REBUILD) {
@@ -2999,7 +3029,7 @@
     if (global.__ARSON_V1__ && global.__FIELD_ART_V1__) for (const f of global.__ARSON_V1__.black()) global.__FIELD_ART_V1__.ground(ctx, f, artView());
     if (choosing || fields.length) global.__FIELD_ART_V1__?.load(ASSETS + 'iso/field/', loadImage);
     for (const f of fields) global.__FIELD_ART_V1__.ground(ctx, f, artView());
-    const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts() || [];
+    const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts().filter(found) || [];
     if (forts.length) global.__FORTRESS_ART_V1__.load(ASSETS + 'iso/fortress/', loadImage);
     for (const f of forts) global.__FORTRESS_ART_V1__.ground(ctx, f, artView(), innerWidth, innerHeight);
     if (global.__FIELDWORKS_V1__?.works().length) { global.__FORT_RING_ART_V1__?.load(ASSETS + 'iso/fieldworks/', loadImage); global.__FORT_RING_ART_V1__?.ground(ctx, artView(), innerWidth, innerHeight); }
@@ -3260,7 +3290,7 @@
     const laying = global.__FIELDWORKS_V1__?.preview();
     if (laying) global.__FIELDWORKS_ART_V1__?.preview(top, laying, artView());
     const pits = global.__PITS_V1__?.draw(top, { sx, gy, zoom: z() }, true);
-    topLayer.end(choosing || !!laying || pits || view.stats.territories > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
+    topLayer.end(choosing || !!laying || pits || view.stats.territories > 0 || view.stats.villages > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
     drawDragBox();
     drawFacingArrow();
     soundTick(t);
@@ -3465,6 +3495,8 @@
     ctx.globalAlpha = 1; view.stats.tracks = n; view.stats.trackDrawCalls = draws;
   }
 
+  // How low the sun stands by day: 0 at noon, near 1 in the early morning and at the end of the afternoon.
+  const lowSun = light => Math.max(0, 1 - Math.sin(Math.max(0, Math.min(1, (light.hour - 6) / 12)) * Math.PI)) * light.daylight;
   function drawDayNight(top = ctx) {
     const light = global.__DAY_NIGHT_V1__?.state();
     view.stats.dayNight = light || null; view.stats.dayNightDraws = 0; view.stats.nightLayer = false;
@@ -3480,7 +3512,10 @@
     }
     // Grade the battlefield, fog and weather together: one colour layer over the
     // canvas. The DOM HUD and the drag/facing feedback above it keep their brightness.
-    grade.set(grade.layers.night, light?.tint ? grade.round(light.tint) : '');
+    // On a phone the sun's side of the field is a little golden and the far side a little blue, most when the sun is low.
+    const gold = light && MOBILE_RENDER ? Math.round(lowSun(light) * 25) / 25 : 0, east = light?.hour < 12;
+    const sun = gold > .03 ? `linear-gradient(${east ? 250 : 110}deg, rgba(255,206,128,${.17 * gold}), rgba(255,226,180,${.03 * gold}) 55%, rgba(66,88,150,${.12 * gold}))` : '';
+    grade.set(grade.layers.night, light?.tint || sun ? grade.round([sun, light.tint].filter(Boolean).join(', ')) : '');
     view.stats.dayNightDraws = light?.tint ? 1 : 0;
   }
   function drawWeather(now, g = ctx) {
@@ -3521,7 +3556,9 @@
   // shows: his forearms and musket lie on the far side of the bank.
   const DITCH_FROM = 34, DITCH_TO = 50, GABION_GAP = 1.25;
   const TRENCH_SINK = 1.1, FIRE_STEP = 0.5, FIRE_STEP_NEAR = 0.9, PARAPET_H = 0.5, TRENCH_LEAN_GAP = 3, CREST_OVERHANG = 0.12;
-  const trenchList = () => global.__REGIMENT_ORDERS_V1__?.trenches?.() || [];
+  // What the enemy dug or built shows only on ground one has seen.
+  const found = o => o.side !== 'britain' || typeof isExploredV06 !== 'function' || isExploredV06(o.x, o.y);
+  const trenchList = () => (global.__REGIMENT_ORDERS_V1__?.trenches?.() || []).filter(found);
   function trenchFrame(t) {
     const ax = Math.cos(t.facing + Math.PI / 2), ay = Math.sin(t.facing + Math.PI / 2), nx = Math.cos(t.facing), ny = Math.sin(t.facing);
     const half = t.length / 2, w = t.width / 2;
