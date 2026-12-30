@@ -50,14 +50,14 @@ test('mobile players can find supply flags, capture them and inspect their resou
  try{
   await page.goto('/play.html?view=iso&test=territories-ui&gpu=off');await page.waitForFunction(()=>window.__TERRITORIES__&&window.__BALANCED_START__&&window.__ISO_ASSETS_READY__===true);
   expect(await page.evaluate(()=>aiStrategicTarget().kind)).toBe('control-point');
-  const button=page.locator('#territoriesButton');await expect(button).toBeVisible();await button.click();await expect(page.locator('#territoriesPanel')).toBeVisible();
+  const button=page.locator('#territoriesButton'),open=async()=>{await page.locator('#mobileMenuBtn').tap();await page.locator('#phoneMenu [data-for="territoriesButton"]').tap();};await open();await expect(page.locator('#territoriesPanel')).toBeVisible();
   await expect(page.locator('#territoriesPanel article')).toHaveCount(3);await page.click('[data-territory="estate"]');await expect(page.locator('#territoriesPanel')).not.toBeVisible();
   await expect.poll(()=>page.evaluate(()=>__ISO_VIEW_V1__.stats().territories)).toBeGreaterThan(0);
   const captured=await page.evaluate(()=>{
    const p=__TERRITORIES__.state().points[0],u=createUnit('france','infantry',p.x,p.y);
    Object.assign(u,{x:p.x,y:p.y,targetX:p.x,targetY:p.y,reload:99999});__RTS_DEBUG__.tick(15);
    return __TERRITORIES__.state().points[0].owner;
-  });expect(captured).toBe('france');await expect(button).toContainText('1–0');await button.click();
+  });expect(captured).toBe('france');await expect(button).toContainText('1–0');await open();
   await expect(page.locator('#territoriesPanel article').first()).toContainText('Frankrijk');await expect(page.locator('#territoriesPanel article').first()).toContainText('+3');
   await page.screenshot({path:test.info().outputPath('territories-mobile-panel.png')});await page.click('#territoriesClose');
   await page.screenshot({path:test.info().outputPath('territory-mobile-flag.png')});expect(errors).toEqual([]);
@@ -106,7 +106,7 @@ test('two real online players capture supplies by movement orders, see canonical
   await b.reload();await b.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await b.click('#onlineClose');
   const views=await Promise.all([a,b].map(p=>p.evaluate(()=>__ONLINE_MATCH_V1__.view.state.territories)));
   expect(views[0]).toEqual(views[1]);expect(views[1].points.map(p=>p.owner)).toEqual(['france',null,'britain']);
-  await b.click('#territoriesButton');await expect(b.locator('#territoriesPanel article').last()).toContainText('Groot-Brittannië');
+  await b.click('#mobileMenuBtn');await b.click('#phoneMenu [data-for="territoriesButton"]');await expect(b.locator('#territoriesPanel article').last()).toContainText('Groot-Brittannië');
   await b.screenshot({path:test.info().outputPath('territories-online-mobile.png')});
   expect(await b.evaluate(()=>NRTS_COMMAND_PROTOCOL.normalize({v:1,seq:999,type:'capture-territory',unitIds:[1],buildingId:null,data:{owner:'britain'}}).ok)).toBe(false);
   expect(errors).toEqual([]);

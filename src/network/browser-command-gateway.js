@@ -23,7 +23,12 @@
     toggleArtillery: {type:'artillery-mode', data:() => ({})}
   };
   function accept(raw, execute) {
-    if (!executing && root.__ONLINE_MATCH_V1__?.active) return {ok:true,value:root.__ONLINE_MATCH_V1__.send(raw)};
+    if (!executing && root.__ONLINE_MATCH_V1__?.active) {
+      const sent = root.__ONLINE_MATCH_V1__.send(raw);
+      // The place is chosen: the server builds it, so the next tap is an ordinary one again.
+      if (sent && raw.type === 'build') { buildMode = null; buildHintEl.classList.add('hidden'); updateActionVisuals(); }
+      return {ok:true,value:sent};
+    }
     const normalized = protocol.normalize(raw);
     if (!normalized.ok) return {ok:false, reason:normalized.reason};
     const command = normalized.command;

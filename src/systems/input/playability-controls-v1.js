@@ -429,7 +429,7 @@
   canvas.addEventListener('pointerup', onTouchPointerUp, true);
   canvas.addEventListener('pointercancel', onTouchPointerCancel, true);
 
-  const api = {
+  const api = { rallyAt: draggableRallyAt,
     contract: CONTRACT,
     focusCurrentSelection,
     cyclePlayerRegiment,

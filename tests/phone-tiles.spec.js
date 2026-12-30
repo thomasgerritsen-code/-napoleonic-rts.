@@ -18,24 +18,29 @@ for (const [name, width, height] of [['upright', 390, 664], ['on its side', 750,
         };
         window.look = () => {
           const area = actionsEl.getBoundingClientRect(), shown = [...actionsEl.querySelectorAll('button')].filter(b => b.offsetParent);
-          return { tabs: [...actionsEl.querySelectorAll('.menu-tab')].filter(t => t.offsetParent).map(t => t.dataset.tab), names: shown.map(b => b.dataset.action || b.dataset.formation),
+          return { tabs: [...actionsEl.querySelectorAll('.menu-tab')].filter(t => t.offsetParent).map(t => t.dataset.tab), names: shown.map(b => b.dataset.action || b.dataset.formation || b.dataset.phonePage),
             all: shown.every(b => { const r = b.getBoundingClientRect(); return r.left >= area.left - 1 && r.right <= area.right + 1 && r.bottom <= innerHeight; }),
-            small: shown.filter(b => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).length, free: document.querySelector('.bottombar').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom };
+            small: shown.filter(b => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).length, inView: shown.filter(b => { const r = b.getBoundingClientRect(); return r.left >= area.left - 1 && r.right <= area.right + 1 && r.bottom <= innerHeight; }).map(b => b.dataset.action || b.dataset.phonePage), free: document.querySelector('.bottombar').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom };
         };
       });
       const look = what => page.evaluate(w => { pick(w); return look(); }, what);
       const men = await look('men');
-      expect(men.tabs).toEqual([]); expect(men.names).toEqual(expect.arrayContaining(['halt', 'line', 'column', 'square'])); expect(men.all).toBe(true); expect(men.small).toBe(0);
+      expect(men.tabs).toEqual([]); expect(men.names).toEqual(expect.arrayContaining(['halt', 'bayonet', 'formatie', 'meer'])); expect(men.all).toBe(true); expect(men.small).toBe(0);
+      await page.locator('[data-phone-page="formatie"]').tap(); const forms = await page.evaluate(() => look());
+      expect(forms.names).toEqual(expect.arrayContaining(['line', 'column', 'square'])); expect(forms.all).toBe(true); expect(forms.small).toBe(0);
       const home = await page.evaluate(() => { pick('men'); selectedUnits.clear(); selectedBuilding = buildings.find(b => b.side === 'france' && b.type === 'towncenter'); updateHud(true); return look(); });
       expect(home.tabs).toEqual([]); expect(home.names).toEqual(expect.arrayContaining(['train-worker', 'set-rally']));
       const workers = await look('workers');
       expect(workers.tabs).toEqual(['bouwen', 'forten', 'vesting', 'werk']); expect(workers.names).toContain('build-house'); expect(workers.names).not.toContain('build-fieldwall');
-      expect(workers.all).toBe(true); expect(workers.small).toBe(0); expect(workers.free).toBeGreaterThan(height * .5);
+      // More buildings than fit: what every player needs first stands first.
+      expect(workers.inView).toEqual(expect.arrayContaining(['work', 'build-house', 'build-farm', 'build-barracks'])); expect(workers.small).toBe(0); expect(workers.free).toBeGreaterThan(height * .5);
       await page.locator('.menu-tab[data-tab="vesting"]').tap();
       expect((await page.evaluate(() => look())).names).toContain('build-fieldwall');
       // The last of the many is a swipe away, and the choice of tab stays.
       await page.locator('[data-action="build-palisade"]').scrollIntoViewIfNeeded(); await page.locator('[data-action="build-palisade"]').tap();
       expect(await page.evaluate(() => __ACTION_MENU_V1__.tab())).toBe('vesting');
+      // While a wall is being drawn the field is free of tiles; the button calls it off.
+      await expect(page.locator('.hud.bottombar')).toBeHidden(); await page.locator('#phoneStop').tap(); await expect(page.locator('.hud.bottombar')).toBeVisible();
       const barracks = await look('barracks');
       expect(barracks.tabs).toEqual(['aanvullen', 'opleiden']); expect(barracks.names).toEqual(expect.arrayContaining(['train-regiment', 'set-rally'])); expect(barracks.names).not.toContain('train-infantry'); expect(barracks.all).toBe(true);
       await page.evaluate(() => { economies.france.food = economies.france.wood = 900; actionSignature = ''; updateHud(true); });

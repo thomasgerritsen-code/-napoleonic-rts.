@@ -31,7 +31,7 @@ test('mobile singleplayer result is readable, reflects actual losses and trainin
  const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),page=await c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{
   await page.goto('/play.html?view=iso&test=battle-ui&gpu=off');await page.waitForFunction(()=>window.__BATTLE__&&window.__TERRITORIES__&&window.__ISO_ASSETS_READY__);
-  await page.click('#territoriesButton');await expect(page.locator('#battleRules')).toContainText('alle vijandelijke gebouwen');await expect(page.locator('#battleProgress')).toContainText('hoofdkwartier');await page.click('#territoriesClose');
+  await page.click('#mobileMenuBtn');await page.click('#phoneMenu [data-for="territoriesButton"]');await expect(page.locator('#battleRules')).toContainText('alle vijandelijke gebouwen');await expect(page.locator('#battleProgress')).toContainText('hoofdkwartier');await page.click('#territoriesClose');
   await page.evaluate(()=>{
    const p=units.find(u=>u.side==='france'&&u.type==='worker');createUnit('france','worker',p.x+20,p.y);checkVictory();p.dead=true;p.hp=0;
    for(const u of units)if(u.side==='britain'&&u.type!=='worker'){u.dead=true;u.hp=0;}
