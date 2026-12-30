@@ -40,7 +40,8 @@ test('men walking over known ground renew the shade, not the paper; with nothing
 test('the order buttons are not built anew for every number that changes, but at once for another choice', async ({ page }) => {
   await open(page);
   const r = await page.evaluate(() => {
-    selectedUnits.clear(); selectedUnits.add(man); actionSignature = ''; updateHud(true); const first = actionsEl.querySelector('[data-action="bayonet"]');
+    const men = []; for (let i = 0; i < 12; i++) men.push(createUnit('france', 'infantry', 3000 + i * 12, 2450)); men.push(createUnit('france', 'officer', 3000, 2470), createUnit('france', 'drummer', 3020, 2470)); createRegiment('france', men);
+    selectedUnits.clear(); men.forEach(u => selectedUnits.add(u)); actionSignature = ''; updateHud(true); const first = actionsEl.querySelector('[data-action="bayonet"]');
     economies.france.food += 5; updateHud(); const same = actionsEl.querySelector('[data-action="bayonet"]') === first;
     selectedUnits.clear(); updateHud(); return { same, gone: !actionsEl.querySelector('[data-action="bayonet"]') };
   });
