@@ -119,10 +119,10 @@
   function say(text) { const el = document.getElementById('mobileGestureHint'); if (!el) return; el.textContent = text; el.classList.add('visible'); clearTimeout(sayTimer); sayTimer = setTimeout(() => el.classList.remove('visible'), 1800); }
 
   // While troops are drawn along: a line from them to the finger, and where they will come.
-  const layer = document.createElement('canvas'); layer.id = 'phone-hand-layer'; layer.dataset.overlay = 'phone-hand'; layer.hidden = true;
-  layer.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:5'; body.append(layer);
+  const layer = document.createElement('canvas'); layer.id = 'phone-hand-layer'; layer.dataset.overlay = 'phone-hand';
+  layer.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:5;display:none'; body.append(layer);
   function ring(c) {
-    layer.hidden = !c; if (!c) return;
+    layer.style.display = c ? 'block' : 'none'; if (!c) return;   // style.css shows every canvas, hidden or not
     const g = layer.getContext('2d'), r = devicePixelRatio || 1, w = innerWidth, h = innerHeight;
     if (layer.width !== Math.round(w * r) || layer.height !== Math.round(h * r)) { layer.width = Math.round(w * r); layer.height = Math.round(h * r); layer.style.width = w + 'px'; layer.style.height = h + 'px'; }
     g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
