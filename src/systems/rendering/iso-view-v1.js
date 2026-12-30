@@ -104,8 +104,16 @@
   // Into the game canvas (through the GPU sprite path when it runs), or plainly into another canvas.
   function paint(g, image, ...args) { if (g === ctx) drawImage(image, ...args); else g.drawImage(image, ...args); }
   // Buildings, fences, hay: the picture and, in winter, the snow lying on it (snow-cover-v1).
+  // How bright the windows of the building being drawn burn (lit-windows-v1); 0 for all else.
+  let lamps = 0;
   function drawScenery(image, ...args) {
-    layScenery(image, ...args);
+    layScenery(image, ...args); coverScenery(image, args);
+    if (lamps <= .02) return;
+    const C = global.__SNOW_COVER_V1__, lit = global.__LIT_WINDOWS_V1__.over(image, C?.source(image)); if (!lit) return;
+    const alpha = ctx.globalAlpha; const at = C.args(lit, image, args);
+    ctx.globalAlpha = alpha * lamps; layScenery(lit, ...at); ctx.globalAlpha = alpha; global.__LIT_WINDOWS_V1__.add(lit, at, lamps);
+  }
+  function coverScenery(image, args) {
     const snow = seasonState()?.snow || 0, C = snow > .02 && global.__SNOW_COVER_V1__, over = C && C.over(image);
     if (!over) return;
     const alpha = ctx.globalAlpha; ctx.globalAlpha = alpha * C.depth(image, snow);
@@ -483,7 +491,8 @@
     const held = inHouses.has(house.id);
     return { gpu: !held, held, solid: !held, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
       const hold = global.__STRONGPOINT_V1__?.state(house), ruin = hold?.ruin ? ruinOf(house, meta, f, heading) : hold?.hp > 0 ? global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, meta.image, [f.x, f.y, f.w, f.h], 1 - hold.hp / (house.hp || NRTS_CONFIG.strongpoint?.hp || hold.hp)) : null;
-      drawScenery(ruin || meta.image, ruin ? 0 : f.x, ruin ? 0 : f.y, f.w, f.h, X - f.px * k, Y - f.py * k, f.w * k, f.h * k);
+      lamps = ruin ? 0 : global.__LIT_WINDOWS_V1__?.strength(strHash(house.id + 'l'), house.type === 'inn' || kind === 'inn' || !!(hold?.hp > 0)) || 0;
+      drawScenery(ruin || meta.image, ruin ? 0 : f.x, ruin ? 0 : f.y, f.w, f.h, X - f.px * k, Y - f.py * k, f.w * k, f.h * k); lamps = 0;
       view.stats.houses++; heldHouse(house, 1.3 * houseScale(house, meta) * LIFT * z());
     } };
   }
@@ -1737,7 +1746,8 @@
     // A site whose walls are still low hides no one behind it: no see-through yet.
     return { gpu: b.complete !== false, solid: true, y: b.y + b.h * 0.3, cover: b.complete !== false || (b.construction || 0) >= 0.6, box: box(sx(b.x), gy(b.x, b.y), prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
       if (b.complete === false) { drawConstruction(b, prop, k); view.stats.props++; return; }
-      drawScenery(prop.image, sx(b.x) - prop.pivot.x * k, gy(b.x, b.y) - prop.pivot.y * k, prop.w * k, prop.h * k);
+      lamps = b.dead ? 0 : global.__LIT_WINDOWS_V1__?.strength(hash(b.id, 31), b.type !== 'house' && b.type !== 'mill' && b.type !== 'church') || 0;
+      drawScenery(prop.image, sx(b.x) - prop.pivot.x * k, gy(b.x, b.y) - prop.pivot.y * k, prop.w * k, prop.h * k); lamps = 0;
       if (b.type === 'tower' && b.towerLevel >= 2) {
         const w = b.w * z() * 1.8;
         drawScenery(towerWorksSprite(b.towerLevel), sx(b.x) - w / 2, gy(b.x, b.y) - w * 30 / 160, w, w * 84 / 160);
@@ -3319,7 +3329,7 @@
     if (choosing) global.__FIELD_ART_V1__?.choose(top, artView(), t);
     drawTerritories(top); view.stats.villages = global.__VILLAGE_SIGNS_V1__?.draw(top, { sx, gy, z: z() }) || 0;
     drawWeather(t, top);
-    drawDayNight(top);
+    drawDayNight(top); view.stats.lamps = global.__LIT_WINDOWS_V1__?.glow(frameWidth || innerWidth, frameHeight || innerHeight, grade.layers.night) || 0;
     // What the player is laying out, over the fog too: a whole fort reaches past what his peasants see.
     const laying = global.__FIELDWORKS_V1__?.preview();
     if (laying) global.__FIELDWORKS_ART_V1__?.preview(top, laying, artView());
@@ -3335,7 +3345,7 @@
   let inner = global.renderStableFrameV1;
   function stableFrame(drawGame, now) {
     if (!assetState.ready) return;
-    if (!view.on) { grade.hide(); hideFog(); sky.style.display = 'none'; topLayer.hide(); global.__ISO_GL_SCENE_V1__?.show(false); return typeof inner === 'function' ? inner(drawGame, now) : drawGame(); }
+    if (!view.on) { grade.hide(); global.__LIT_WINDOWS_V1__?.hide(); hideFog(); sky.style.display = 'none'; topLayer.hide(); global.__ISO_GL_SCENE_V1__?.show(false); return typeof inner === 'function' ? inner(drawGame, now) : drawGame(); }
     // The game is drawn in the iso view only: the 2D renderer does not run at all
     // (its effect lists are capped where they are filled; exploring is simulation).
     if (global.__FRAME_WARP_V1__?.hold()) return;
@@ -3556,7 +3566,10 @@
     // On a phone the sun's side of the field is a little golden and the far side a little blue, most when the sun is low.
     const gold = light && MOBILE_RENDER ? Math.round(lowSun(light) * 25) / 25 : 0, east = light?.hour < 12;
     const sun = gold > .03 ? `linear-gradient(${east ? 250 : 110}deg, rgba(255,206,128,${.17 * gold}), rgba(255,226,180,${.03 * gold}) 55%, rgba(66,88,150,${.12 * gold}))` : '';
-    grade.set(grade.layers.night, light?.tint || sun ? grade.round([sun, light.tint].filter(Boolean).join(', ')) : '');
+    // With the lamps lit the night may be a night: a deeper blue, thicker towards the edges of the view than in the middle.
+    const deep = light?.night > .3 && global.__LIT_WINDOWS_V1__ ? (light.night - .3) / .7 : 0;
+    const moon = deep > .02 ? `radial-gradient(ellipse at 50% 45%, rgba(6,14,52,${.10 * deep}) 35%, rgba(4,9,38,${.34 * deep}) 100%)` : '';
+    grade.set(grade.layers.night, light?.tint || sun ? grade.round([sun, moon, light.tint].filter(Boolean).join(', ')) : '');
     view.stats.dayNightDraws = light?.tint ? 1 : 0;
   }
   function drawWeather(now, g = ctx) {

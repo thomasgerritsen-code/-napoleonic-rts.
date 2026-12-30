@@ -136,6 +136,6 @@
     }
     g.restore(); return row.length;
   }
-  root.__SNOW_COVER_V1__ = Object.freeze({ version: '1.0', register, link, mask, frost, lay, depth, over, args, ice,
+  root.__SNOW_COVER_V1__ = Object.freeze({ version: '1.0', register, link, mask, source: image => known.get(image) || null, frost, lay, depth, over, args, ice,
     stats: () => ({ loads, draws, frosted, waiting: jobs.length, ready: [...files.values()].filter(f => f.image).length, failed: [...files].filter(([, f]) => f.failed).map(([n]) => n) }) });
 })(window);
