@@ -25,7 +25,7 @@ test('a ship lies in the water at every heading', async ({ page }) => {
   await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && ['frigate_fr_sail', 'transport_br_furled', 'boat_fr'].map(n => __SHIP_ART_V1__.afloat(n, 0)).every(Boolean), null, { timeout: 60_000 });
   const bad = await page.evaluate(() => ['frigate_fr_sail', 'transport_br_furled', 'boat_fr'].flatMap(name => Array.from({ length: 16 }, (_, d) => {
     const { image, line } = __SHIP_ART_V1__.afloat(name, d), g = image.getContext('2d'), solid = (x, y) => g.getImageData(Math.round(x), Math.round(y), 1, 1).data[3];
-    return line.length > 3 && line.every(([x, y]) => y > 0 && solid(x, y + 6) === 0) && line.some(([x, y]) => solid(x, y - 4) > 200) ? null : name + d;
+    return line.length > 3 && line.every(([x, y]) => y > 0 && (name === 'boat_fr' || solid(x, y + 6) === 0)) && line.some(([x, y]) => solid(x, y - 4) > 200) ? null : name + d;
   }).filter(Boolean)));
   expect(bad).toEqual([]);
 });

@@ -5,7 +5,7 @@
 // The sheets (scripts/render-iso-ships.py) are fetched with the first ship or harbour. Drawing only.
 (function installShipArt(root) {
   const S = root.__SEA_V1__; if (!S || root.__SHIP_ART_V1__) return;
-  const PPM = 128 / 3.1 * .75, REV = '?v=1', sheets = new Map(), LIFT = .866, SQ = .5, JETTY = .62;
+  const PPM = 128 / 3.1 * .75, REV = '?v=2', sheets = new Map(), LIFT = .866, SQ = .5, JETTY = .62;
   let from = '', get = null;
   const load = (folder, loadImage) => { from = folder; get = loadImage; };
   // A sheet of sixteen pictures, cut apart once so that each is drawn like any other piece of scenery.
@@ -34,10 +34,15 @@
   // ---- a hull lying in the water, not on it ----
   // Along the foot of the hull, column by column, runs her waterline: bowsprit and boom hang clear of it. Below it
   // the picture dissolves in the sea; over it lap() lays the waves and the foam that come and go against her side.
-  const DRAUGHT = { frigate: 9, transport: 8, boat: 3 };
+  const DRAUGHT = { frigate: 9, transport: 8 };
   function afloat(s, d, name) {
     const kept = (s.afloat ||= [])[d]; if (kept) return kept;
-    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), w = c.width = s.w, h = c.height = s.h, deep = DRAUGHT[name.split('_')[0]] || 4;
+    if (name.startsWith('boat')) {      // she was drawn in the water, and her oars hang over it: her line as she was built
+      const line = [], a = d * Math.PI / 8, c = Math.cos(a), n = Math.sin(a), m = PPM;
+      for (const e of [-1, 1]) for (let i = 0; i <= 20; i++) { const u = i / 20, b = e * .52 * Math.sin(Math.PI * Math.min(1, u * .85 + .12)) ** .6, l = -2.1 + 4.2 * u; if (e * c - (u - .5) * 1.2 * -n > .05) line.push([s.x + (l * c - b * n) * m, s.y + (l * n + b * c) * m * SQ]); }
+      return s.afloat[d] = { image: s.frames[d], line };
+    }
+    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), w = c.width = s.w, h = c.height = s.h, deep = DRAUGHT[name.split('_')[0]];
     g.drawImage(s.frames[d], 0, 0); const data = g.getImageData(0, 0, w, h), a = data.data, foot = new Int16Array(w).fill(-1); let low = 0;
     for (let x = 0; x < w; x++) { for (let y = h - 1; y >= 0; y--) if (a[(y * w + x) * 4 + 3] > 170) { foot[x] = y; break; } if (foot[x] > foot[low]) low = x; }
     let from = low, to = low; while (from > 0 && Math.abs(foot[from - 1] - foot[from]) < 2) from--; while (to < w - 1 && Math.abs(foot[to + 1] - foot[to]) < 2) to++;
@@ -70,7 +75,7 @@
     });
   }
   function lap(V, s, p, line, m, t, small, lay) {
-    if (V.zoom < .3 || !line.length) return; const r = root.NRTS?.reduceMotion ? 0 : wild(), k = p.k, z = V.zoom, c = Math.cos(m.heel), n = Math.sin(m.heel), step = small ? 3 : V.light ? 8 : 5, size = small ? .4 : 1;
+    if (V.zoom < .3 || !line.length) return; const r = root.NRTS?.reduceMotion ? 0 : wild(), k = p.k, z = V.zoom, c = Math.cos(m.heel), n = Math.sin(m.heel), step = small ? 2 : V.light ? 8 : 5, size = small ? .4 : 1;
     // Lower in the water, higher the sea against her side.
     const deep = (1 - m.bob / (1.6 * (1 + 7 * r * r))) * .5, seed = s.x * .01;
     for (const foam of [false, true]) for (let i = 0; i < line.length; i += step) {

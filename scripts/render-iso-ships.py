@@ -202,16 +202,31 @@ def ship(root, kind, side, sailing):
 def boat(root, side):
     """A longboat with six at the oars."""
     wood = M("#8a5a38" if side == "fr" else "#6f6a5c", "planks", .8)
-    n, v, f = 12, [], []
-    for i in range(n + 1):
-        t = i / n
-        w = .72 * max(.04, math.sin(math.pi * min(1, t * .85 + .12))) ** .6
-        x = -2.1 + 4.2 * t
-        v += [(x, -w * .7, 0), (x, -w, .5 + .2 * abs(t - .5)), (x, w, .5 + .2 * abs(t - .5)), (x, w * .7, 0)]
-    for i in range(n):
-        a, b = 4 * i, 4 * i + 4
-        f += [(a, b, b + 1, a + 1), (b + 3, a + 3, a + 2, b + 2), (a, a + 3, b + 3, b)]
-    mesh("hull", v, f, [wood], root)
+    # Two skins, so that she is solid seen from either side: planking outside, and inside a floor above the keel.
+    n, dark = 14, M("#5f3f28" if side == "fr" else "#4d4a42", "planks", .8)
+    for skin, inset, floor, m in (("hull", 0, 0, wood), ("lining", .09, .2, dark)):
+        v, f = [], []
+        for i in range(n + 1):
+            t = i / n
+            w = .74 * max(.04, math.sin(math.pi * min(1, t * .85 + .12))) ** .6 - inset
+            x, rim = (-2.1 + 4.2 * t) * (1 - inset / 2.1), .52 + .5 * abs(t - .5) ** 2
+            v += [(x, -max(.02, w * .7), floor), (x, -max(.03, w), rim), (x, max(.03, w), rim), (x, max(.02, w * .7), floor)]
+        for i in range(n):
+            a, b = 4 * i, 4 * i + 4
+            f += [(a, b, b + 1, a + 1), (b + 3, a + 3, a + 2, b + 2), (a, a + 3, b + 3, b)]
+        f += [(0, 1, 2, 3), (4 * n + 3, 4 * n + 2, 4 * n + 1, 4 * n)]
+        if inset: f = [tuple(reversed(q)) for q in f]
+        mesh(skin, v, f, [m], root)
+    rim = M("#a87a50" if side == "fr" else "#8c8674", "planks", .8)
+    for s in (-1, 1):
+        for i in range(n):
+            p = []
+            for t in (i / n, (i + 1) / n):
+                w = .74 * max(.04, math.sin(math.pi * min(1, t * .85 + .12))) ** .6
+                p.append((-2.1 + 4.2 * t, s * w, .54 + .5 * abs(t - .5) ** 2))
+            rod(root, p[0], p[1], .045, rim)
+    for x in (-1.25, -.25, .75):
+        part("box", (.24, 1.3, .06), (x, 0, .42), rim, root, name="thwart")
     coat = "#2c3f6e" if side == "fr" else "#a5322c"
     for i in range(3):
         for s in (-1, 1):
