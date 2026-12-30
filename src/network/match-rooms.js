@@ -8,7 +8,7 @@
   else root.NRTS_MATCH_ROOMS=factory(root.NRTS_COMMAND_PROTOCOL,root.NRTS_STATE_DELTA,root.NRTS_MATCH_CLOCK,root.NRTS_PLAYER_NAME);
 })(typeof globalThis!=='undefined'?globalThis:this,function createRoomsModule(protocol,{createEncoder},{createClock},{playerName}){
 // The maps two players can fight on (battle-maps.js marks the same ones `online`).
-const MAPS=['rivierdal','bergpas'];
+const MAPS=['rivierdal','bergpas','eilanden'];
 const OPEN=1,alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // 256 is a whole number of times 32 letters: every letter is as likely as the next.
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>alphabet[n%alphabet.length]).join('');

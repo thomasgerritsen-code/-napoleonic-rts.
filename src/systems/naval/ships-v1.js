@@ -218,6 +218,31 @@
   function enemyShip(side, p, range) { let best = null, bd = range; for (const s of ships) if (!s.dead && s.side !== side) { const d = dist(s, p); if (d < bd) { bd = d; best = s; } } return best; }
   const nearest = nearestEnemyEntity;
   nearestEnemyEntity = function nearestEnemyOrShip(unit, range, ...rest) { return nearest(unit, range, ...rest) || (ships.length && unit && (unit.type === 'artillery' || unit.type === 'infantry') ? enemyShip(unit.side, unit, range) : null); };
+  // ---- online (online-simulation-bridge.js): the authority has the ships, the players see them and send their orders ----
+  const online = () => !!root.__ONLINE_MATCH_V1__?.active;
+  const send = (s, order, more = {}, men = []) => { root.__ONLINE_MATCH_V1__.send({ type: 'ship', unitIds: men.map(u => u.id), buildingId: null, data: { order, ship: s.id, ...more } }); say('france', 'Bevel aan het schip gegeven.'); return true; };
+  // An order come in from the player whose turn it is; his things are the French ones for as long as it lasts.
+  function obey({ order, ship, x, y }) {
+    const s = ships.find(q => q.id === ship); if (!s || s.dead || s.side !== 'france') return false;
+    if (order === 'sail') return command(s, x, y); if (order === 'board') return board(s); if (order === 'land') return land(s); return halt(s);
+  }
+  const KEYS = ['id', 'kind', 'side', 'type', 'x', 'y', 'facing', 'hp', 'maxHp', 'pace', 'dead', 'sunkAt', 'recentHit'];
+  // What a player may know of a ship: of the enemy's what is to be seen of her.
+  const view = side => ships.map(s => {
+    const v = {}; for (const k of KEYS) if (s[k] !== undefined) v[k] = s[k]; const c = s.cargo, own = s.side === side; v.way = [];
+    if (own) { v.job = s.job; v.way = s.way.map(p => ({ x: p.x, y: p.y })); } else { v.job = s.job === 'load' || s.job === 'unload' ? s.job : 'idle'; if (s.way.length) v.way = [{ x: s.x, y: s.y }]; }
+    if (c && (own || v.job !== 'idle')) { v.cargo = own ? { reg: c.reg ? { name: c.reg.name } : null, men: c.men.map(u => ({ type: u.type, side: 'france' })) } : { reg: null, men: [] }; if (s.beach) v.beach = { edge: s.beach.edge, in: s.beach.in }; }
+    return v;
+  });
+  function receive(rows) {
+    const old = new Map(ships.map(s => [s.id, s]));
+    ships = rows.map(r => { const s = old.get(r.id) || { x: r.x, y: r.y, facing: r.facing }, from = { x: s.x, y: s.y, facing: s.facing }; for (const k of Object.keys(s)) delete s[k]; return Object.assign(s, r, { from, seen: { x: r.x, y: r.y, facing: r.facing } }); });
+    if (chosen && (chosen.dead || !ships.includes(chosen))) chosen = null;
+  }
+  // Between two views she glides from the one place to the other.
+  function glide(t) { for (const s of ships) if (s.from && s.seen) { const a = s.from, b = s.seen; s.x = a.x + (b.x - a.x) * t; s.y = a.y + (b.y - a.y) * t; s.facing = a.facing + angleTo(a.facing, b.facing) * t; } }
+  const owned = () => [...ships, ...passages, ...ships.flatMap(s => s.cargo ? [s.cargo] : [])];
+
   function shoreTarget(s, range) {
     let best = null, bd = range;
     for (const u of units) { if (u.dead || u.side === s.side || u.routing) continue; const d = dist(u, s) + (u.type === 'worker' ? 90 : 0); if (d < bd) { bd = d; best = u; } }
@@ -321,6 +346,7 @@
   const shipAt = (x, y, side) => { let best = null, bd = 1; for (const s of ships) { if (s.dead || side && s.side !== side || s.side !== 'france' && !isVisibleToFrance(s)) continue; const dx = x - s.x, dy = y - s.y, c = Math.cos(s.facing), n = Math.sin(s.facing), a = (dx * c + dy * n) / KINDS[s.type].half, b = (-dx * n + dy * c) / 62, up = Math.hypot(dx / 70, (dy + 110) / 130), d = Math.min(Math.hypot(a, b), up); if (d < bd) { bd = d; best = s; } } return best; };
   function choose(s) { chosen = s; selectedUnits.clear(); selectedBuilding = null; actionSignature = ''; updateHud(true); }
   function command(s, x, y) {
+    if (online()) return send(s, 'sail', { x: Math.max(0, Math.min(WORLD.width, x)), y: Math.max(0, Math.min(WORLD.height, y)) });
     const foe = shipAt(x, y, 'britain');
     if (foe && KINDS[s.type].guns) { s.prey = foe; s.job = 'attack'; s.way = []; s.turned = 0; say('france', 'Het fregat zet de achtervolging in.'); return true; }
     if (s.job === 'load' || s.job === 'unload') { say('france', 'Het schip is nog bezig met de sloepen.'); return true; }
@@ -333,11 +359,17 @@
   function board(s) {
     if (s.type !== 'transport' || s.cargo || s.dead) { say('france', s.cargo ? 'Dit schip is al vol.' : 'Een fregat neemt geen troepen mee.'); return false; }
     const reg = selectedRegiments().find(r => r.side === 'france'), men = [...selectedUnits].filter(u => !u.dead && u.side === 'france' && !u.regimentId); if (!reg && !men.length) return false;
+    if (online()) return send(s, 'board', {}, reg ? regimentMembers(reg) : men);
     const own = reg ? regimentMembers(reg) : men, c = centroid(own), isle = nearestIsle(c.x, c.y), old = passageOf(reg, own); if (old) cancel(old);
     drop(s); const beach = beachNear(isle, c, s), p = { side: 'france', reg: reg || null, men: reg ? null : men.slice(0, KINDS.transport.hold), to: null, toIsle: 0, beach, ship: s, since: elapsed };
     passages.push(p); if (reg) order(reg, beach.x, beach.y, 'column', null); else loose(men, beach.x, beach.y, 'column');
     sail(s, beach.anchor, 'fetch'); say('france', 'Het schip komt naar het strand om ze aan boord te nemen.'); return true;
   }
+  function land(s) {
+    if (!s.cargo || s.job === 'load' || s.job === 'unload') return false; if (online()) return send(s, 'land');
+    const b = beachNear(nearestIsle(s.x, s.y), s); return !!b && command(s, b.x, b.y);
+  }
+  function halt(s) { if (!s.way.length || s.job === 'fetch') return false; if (online()) return send(s, 'halt'); s.way = []; s.prey = null; s.job = 'idle'; return true; }
   let touch = false; addEventListener('pointerdown', e => { touch = e.pointerType === 'touch'; }, true);
   const pick = selectPoint;
   selectPoint = function selectPointAtSea(x, y, add) {
@@ -445,7 +477,7 @@
     const home = aiBritishTC(), t = aiStrategicTarget(); return home && t && nearestIsle(home.x, home.y) !== nearestIsle(t.x, t.y) && !afloat('britain').some(s => s.type === 'transport') ? 'DEFEND' : next;
   };
 
-  const api = Object.freeze({ version: '1.0', kinds: KINDS, config: cfg, HARBOUR, ships: () => ships, passages: () => passages, aboard, drowned: () => drowned, chosen: () => chosen, choose, launch, command, board, lay, course, beachNear, nearestIsle, berth, hurt, site, shipAt, stats: () => ({ ...stats }) });
+  const api = Object.freeze({ version: '1.0', kinds: KINDS, config: cfg, HARBOUR, ships: () => ships, passages: () => passages, aboard, drowned: () => drowned, chosen: () => chosen, choose, launch, command, board, lay, course, beachNear, nearestIsle, berth, hurt, site, shipAt, obey, view, receive, glide, owned, stats: () => ({ ...stats }) });
   root.__SHIPS_V1__ = api;
   root.NRTS?.subsystems?.register?.('ships-v1', api, { phase: 'naval', legacyBridge: false, responsibility: 'ships, crossings, harbours and fighting at sea' });
 
@@ -468,8 +500,8 @@
     const el = e.target.closest('button'), a = el?.dataset.action; if (!a || el.disabled) return;
     if (a === 'build-' + HARBOUR) { startBuild(HARBOUR); if (buildMode === HARBOUR) say('france', 'Tik de kust aan: de haven komt aan het water.'); }
     else if (a.startsWith('train-') && KINDS[a.slice(6)]) { if (lay(selectedBuilding, a.slice(6))) say('france', `${KINDS[a.slice(6)].label} op stapel gezet.`); updateHud(true); }
-    else if (a === 'ship-land' && chosen?.cargo) { const isle = nearestIsle(chosen.x, chosen.y), b = beachNear(isle, chosen); command(chosen, b.x, b.y); updateHud(true); }
-    else if (a === 'ship-halt' && chosen) { chosen.way = []; chosen.prey = null; chosen.job = 'idle'; updateHud(true); }
+    else if (a === 'ship-land' && chosen) { land(chosen); updateHud(true); }
+    else if (a === 'ship-halt' && chosen) { halt(chosen); updateHud(true); }
   });
   const JOBS = { idle: 'ligt voor anker', sail: 'onder zeil', fetch: 'gaat troepen halen', load: 'neemt troepen aan boord', carry: 'brengt troepen over', unload: 'zet troepen aan land', attack: 'valt aan' };
   const hud = updateHud;

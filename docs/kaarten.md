@@ -7,7 +7,9 @@ nog in de bestanden waar hij ontstond (v06, v066, v067, map-expansion-v7, open-m
 
 Online kan op de kaarten met `online: true` (en hun id in `MAPS` van `src/network/match-rooms.js`). De host kiest de
 kaart in de lobby; hij staat in de uitnodiging, en wie met alleen de kamercode op een andere kaart binnenkomt, laadt
-vanzelf de goede. De Eilanden kan nog niet online: de schepen gaan nog niet mee over de lijn.
+vanzelf de goede. Op De Eilanden gaan de schepen mee over de lijn: de
+simulatie vaart ze, spelers sturen het bevel `ship` (`ships-v1.js`, `obey`), en van een vijandelijk schip komt alleen
+mee wat er aan te zien is.
 
 Alle andere kaarten staan in `src/maps/battle-maps.js`: wegen, rivier (van noord naar zuid, y loopt
 op), bruggen (op een punt van de rivier), dorpen, bossen, heuvels, bessen en de drie posten.
