@@ -2623,6 +2623,63 @@
       view.stats.territories++;
     }
   }
+  // Men stand close and reach far: only the outermost of those with the same reach shape the edge,
+  // the circles of the rest lie inside theirs (to within 2 px).
+  function outline(circles) {
+    const groups = new Map(), keep = new Set();
+    for (const c of circles) { const k = c[2]; if (!groups.has(k)) groups.set(k, new Map()); const cells = groups.get(k), at = Math.floor(c[0] / 200) * 4096 + Math.floor(c[1] / 200); if (!cells.has(at)) cells.set(at, []); cells.get(at).push(c); }
+    for (const cells of groups.values()) for (const men of cells.values()) {
+      // The outermost man on every side of each strip of 32 px, across and along.
+      for (const [i, j] of [[0, 1], [1, 0]]) {
+        const strips = new Map();
+        for (const c of men) { const at = Math.floor(c[j] / 32), e = strips.get(at); if (!e) strips.set(at, [c, c]); else { if (c[i] < e[0][i]) e[0] = c; if (c[i] > e[1][i]) e[1] = c; } }
+        for (const [l, h] of strips.values()) { keep.add(l); keep.add(h); }
+      }
+    }
+    return [...keep];
+  }
+  // The merged field as one shape and its outer edge as arcs: of every circle only what lies in none
+  // of the others. Worked out when the zoom changes or the men have moved (12 times a second at
+  // most) and moved along while the camera pans; drawn straight onto the ground, no pictures between.
+  function rangeField(circles, foe) {
+    const zz = z(), now = performance.now(), L = view.rangeShape ||= { sum: NaN, at: 0 };
+    let sum = circles.length; for (const [x, y, r] of circles) sum = (sum * 31 + Math.round(x / 2) * 7 + Math.round(y / 2) * 13 + r) % 1e12;
+    if (L.zoom !== zz || L.relief !== view.relief || L.w !== innerWidth || L.h !== innerHeight || L.count !== circles.length || L.sum !== sum && !(now - L.at < 80)) {
+      Object.assign(L, { x: camera.x, y: camera.y, w: innerWidth, h: innerHeight, zoom: zz, relief: view.relief, count: circles.length, sum, at: now, field: new Path2D(), rim: new Path2D(), edge: Math.max(2, 1.6 * zz) });
+      const men = outline(circles).map(([x, y, r]) => [sx(x), gy(x, y) / SQ, r * zz]), full = Math.PI * 2; let arcs = 0;
+      for (let i = 0; i < men.length; i++) {
+        const [X, Y, r] = men[i], hid = []; let gone = false;
+        for (let j = 0; j < men.length && !gone; j++) {
+          if (j === i) continue; const dx = men[j][0] - X, dy = men[j][1] - Y, d = Math.hypot(dx, dy), q = men[j][2];
+          if (d + r <= q + 1e-6 && (d + q > r + 1e-6 || j < i)) gone = true;
+          else if (d < r + q && d + q > r) { const half = Math.acos(Math.max(-1, Math.min(1, (d * d + r * r - q * q) / (2 * d * r)))), from = ((Math.atan2(dy, dx) - half) % full + full) % full; hid.push([from, from + 2 * half]); if (from + 2 * half > full) hid.push([from - full, from + 2 * half - full]); }
+        }
+        if (gone) continue;
+        L.field.moveTo(X + r, Y * SQ); L.field.ellipse(X, Y * SQ, r, r * SQ, 0, 0, full);
+        hid.sort((a, b) => a[0] - b[0]); let at = 0; const rr = Math.max(1, r - L.edge / 2);
+        const arc = (a, b) => { if (b - a < 1e-3) return; arcs++; L.rim.moveTo(X + Math.cos(a) * rr, (Y + Math.sin(a) * rr) * SQ); L.rim.ellipse(X, Y * SQ, rr, rr * SQ, 0, a, b); };
+        for (const [a, b] of hid) { if (a > at) arc(at, Math.min(a, full)); at = Math.max(at, b); if (at >= full) break; }
+        if (at < full) arc(at, full);
+      }
+      view.stats.rangeBuilds = (view.stats.rangeBuilds || 0) + 1; view.stats.rangeArcs = arcs;
+    }
+    const colour = foe ? '#ff8a7a' : '#ffe08a';
+    ctx.save(); ctx.translate((L.x - camera.x) * zz, (L.y - camera.y) * zz * SQ);
+    ctx.globalAlpha = 0.24; ctx.fillStyle = colour; ctx.fill(L.field);
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = colour; ctx.lineWidth = L.edge * 0.7; ctx.lineCap = 'round'; ctx.stroke(L.rim); ctx.restore();
+  }
+  // A ring at a man's feet, drawn once for every size and colour and set down as a stamp.
+  const footRings = new Map();
+  function footRing(X, Y, r, colour, width) {
+    if (X < -r - 3 || Y < -r - 3 || X > innerWidth + r + 3 || Y > innerHeight + r + 3) return;
+    const k = Math.min(3, canvas.width / Math.max(1, innerWidth)), key = `${colour},${r.toFixed(2)},${width.toFixed(2)},${k}`; let c = footRings.get(key);
+    if (!c) {
+      if (footRings.size > 60) footRings.clear();
+      c = document.createElement('canvas'); c.hw = r + width + 1; c.hh = r * SQ + width + 1; c.width = Math.ceil(c.hw * 2 * k); c.height = Math.ceil(c.hh * 2 * k);
+      const g = c.getContext('2d'); g.scale(k, k); g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); g.ellipse(c.hw, c.hh, r, r * SQ, 0, 0, 7); g.stroke(); c.k = k; footRings.set(key, c);
+    }
+    ctx.drawImage(c, X - c.hw, Y - c.hh, c.width / c.k, c.height / c.k);
+  }
   function drawRanges() {
     const circles = [];
     for (const u of selectedUnits) { const r = rangeOf(u); if (r) circles.push([u.x, u.y, r]); }
@@ -2631,35 +2688,18 @@
     if (tower) circles.push([b.x, b.y, tower]);
     view.stats.rangeRings = circles.length;
     if (!circles.length) { view.stats.inReach = 0; return; }
-    const W = innerWidth, H = innerHeight;
-    let oc = view.rangeLayer;
-    if (!oc || oc.width !== W || oc.height !== H) { oc = view.rangeLayer = document.createElement('canvas'); oc.width = W; oc.height = H; }
-    const g = oc.getContext('2d'), edge = Math.max(2, 1.6 * z());
-    const shape = grow => { g.beginPath(); for (const [x, y, r] of circles) { const rx = Math.max(1, r * z() + grow); g.moveTo(sx(x) + rx, gy(x, y)); g.ellipse(sx(x), gy(x, y), rx, rx * SQ, 0, 0, 7); } };
-    // Only the part of the screen the field covers is painted.
-    let x0 = W, y0 = H, x1 = 0, y1 = 0;
-    for (const [x, y, r] of circles) { const X = sx(x), Y = gy(x, y), rx = r * z() + 2; x0 = Math.min(x0, X - rx); x1 = Math.max(x1, X + rx); y0 = Math.min(y0, Y - rx * SQ); y1 = Math.max(y1, Y + rx * SQ); }
-    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); const w = Math.min(W, Math.ceil(x1)) - x0, h = Math.min(H, Math.ceil(y1)) - y0;
-    if (w <= 0 || h <= 0) { view.stats.inReach = 0; return; }
-    const lay = alpha => { ctx.globalAlpha = alpha; ctx.drawImage(oc, x0, y0, w, h, x0, y0, w, h); ctx.globalAlpha = 1; };
     const foe = b && tower && b.side !== 'france' || [...selectedUnits].some(u => u.side !== 'france');
-    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
-    g.fillStyle = foe ? '#ff8a7a' : '#ffe08a'; shape(0); g.fill();
-    lay(0.24);
-    // The edge: what is left of the merged field once every circle, a little smaller, is cut out.
-    g.globalCompositeOperation = 'destination-out'; shape(-edge); g.fill(); g.globalCompositeOperation = 'source-over';
-    lay(0.9);
+    rangeField(circles, foe);
     // Enemies within reach: a red mark at their feet.
     const side = b && tower ? b.side : [...selectedUnits][0]?.side;
-    ctx.strokeStyle = 'rgba(235,60,45,.95)'; ctx.lineWidth = Math.max(1.5, 1.4 * z()); ctx.beginPath();
     let marked = 0;
     for (const e of units) {
       if (e.dead || e.side === side || (side === 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(e))) continue;
       if (!circles.some(([x, y, r]) => (e.x - x) ** 2 + (e.y - y) ** 2 <= r * r)) continue;
       const rr = (e.type === 'cavalry' ? 1.1 : 0.55) * PPM * z();
-      ctx.moveTo(sx(e.x) + rr, gy(e.x, e.y)); ctx.ellipse(sx(e.x), gy(e.x, e.y), rr, rr * SQ, 0, 0, 7); marked++;
+      footRing(sx(e.x), gy(e.x, e.y), rr, 'rgba(235,60,45,.95)', Math.max(1.5, 1.4 * z())); marked++;
     }
-    ctx.stroke(); view.stats.inReach = marked;
+    view.stats.inReach = marked;
   }
   function drawSelection() {
     ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(245,220,112,.95)'; ctx.beginPath();
@@ -2667,7 +2707,7 @@
       if (u.dead || u.housePost) continue;
       const r = (u.type === 'cavalry' ? 1.2 : u.type === 'artillery' ? 1.4 : 0.5) * PPM * z();
       const m = view.info.get(u.id), x = u.x + (m?.ox || 0), y = u.y + (m?.oy || 0);
-      ctx.moveTo(sx(x) + r, gy(x, y)); ctx.ellipse(sx(x), gy(x, y), r, r * SQ, 0, 0, 7);
+      footRing(sx(x), gy(x, y), r, 'rgba(245,220,112,.95)', 1.5);
     }
     for (const id of new Set([...selectedUnits].map(u => !u.dead && u.housePost?.id).filter(Boolean))) {
       const S = global.__STRONGPOINT_V1__, h = S?.find(id); if (!h) continue; const k = S.half(h);
