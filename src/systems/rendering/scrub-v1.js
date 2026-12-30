@@ -19,10 +19,10 @@
     }).catch(() => {});
   }
   // Part of what tells the kept picture that it is out of date: here yet, and what France has built.
-  function key(zoom) { if (zoom < FROM || !rows) return 0; let n = 1; for (const b of buildings) if (b.side === 'france' && !b.dead) n++; return n; }
+  function key() { if (!rows) return 0; let n = 1; for (const b of buildings) if (b.side === 'france' && !b.dead) n++; return n; }
   // v: {sx, gy, k: the size of the pictures, image(prop, kind, x, y), props, part: [x0, y0, x1, y1] on the screen, top/bottom: game y of it}
   function draw(g, zoom, v) {
-    if (!rows || zoom < FROM) return 0; let n = 0;
+    if (!rows || zoom < FROM) return stats.drawn = 0; let n = 0;
     const own = buildings.filter(b => b.side === 'france' && !b.dead), [x0, y0, x1, y1] = v.part;
     let lo = 0, hi = rows.length; while (lo < hi) { const m = lo + hi >> 1; if (rows[m].y < v.top) lo = m + 1; else hi = m; }
     const was = g.globalAlpha; g.globalAlpha = was * Math.min(1, (zoom - FROM) / .15 + .25);

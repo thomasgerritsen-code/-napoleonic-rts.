@@ -10,7 +10,7 @@ test('the scrub lies in the ground picture and costs a standing frame nothing', 
     const draw = async n => { for (let i = 0; i < n; i++) { clampCamera(); renderStableFrameV1(() => {}, performance.now()); await wait(70); } return { drawn: V.stats().scrub, bakes: V.stats().groundBakes }; };
     camera.x = 2600; camera.y = 2300; camera.zoom = 1; await draw(3); for (let i = 0; i < 80 && !Z.rows(); i++) await wait(50);
     const near = await draw(25), still = await draw(6); camera.zoom = .5; const far = await draw(4);
-    camera.zoom = 1; await draw(4); const k0 = Z.key(1); createBuilding('france', 'house', 2700, 2350); const k1 = Z.key(1);
+    camera.zoom = 1; await draw(4); const k0 = Z.key(); createBuilding('france', 'house', 2700, 2350); const k1 = Z.key();
     const R = Z.rows(); let sorted = true; for (let i = 1; i < R.length; i++) if (R[i].y < R[i - 1].y) sorted = false;
     return { near, still, far, sorted, n: R.length, kinds: [...new Set(R.map(b => b.kind))].length, wet: R.filter(b => waterAtV067(b.x, b.y)).length, rekeyed: k1 === k0 + 1 };
   });

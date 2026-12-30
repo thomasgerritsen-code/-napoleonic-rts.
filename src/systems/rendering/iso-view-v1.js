@@ -1582,6 +1582,8 @@
     }
     return atlas;
   }
+  // The cows of a herd in their own hides, dyed as the horses are (iso-gl-scene-v1): red as painted, brown, black, white, fawn.
+  const hideOf = a => { if (a.kind !== 'cow' && !(LIGHT && a.kind === 'cow2')) return 0; const h = hash(a.id, 61); return h < .3 ? 0 : h < .5 ? 20 : h < .68 ? 30 : h < .84 ? 40 : 50; };
   function ruralDrawables(list, t, k) {
     const L = global.__RURAL_LIFE_V1__; if (!L) return;
     L.update(elapsed); let n = 0;
@@ -1597,7 +1599,7 @@
         if (typeof isExploredV06 === 'function' && !isExploredV06(a.x, a.y)) continue;
         const atlas = ruralSheet(L, a); if (!atlas) continue;
         const [state, f] = L.frame(a, elapsed);
-        list.push({ gpu: true, y: a.y, draw: () => drawSprite(atlas, state + '_' + DIRS[dirOf(a.facing)], f, X, Y, k) }); n++;
+        list.push({ gpu: true, y: a.y, draw: () => { glFrame.wear = hideOf(a); drawSprite(atlas, state + '_' + DIRS[dirOf(a.facing)], f, X, Y, k); glFrame.wear = 0; } }); n++;
       }
     }
     st().rural = n;
@@ -2969,7 +2971,7 @@
     const w = weather(), season = seasonState(), snow = season?.snow || 0, surfaceWet = w ? w.wetness * (1 - snow) : 0;
     const wet = surfaceWet > 0.02 ? Math.round(surfaceWet * 60) / 60 : 0;
     return [dpr, innerWidth, innerHeight, idOf(view.ground), idOf(view.relief), view.village ? 1 : 0, detailed() ? 1 : 0,
-      assetState.ready ? 1 : 0, season?.groundTint ? grade.round(season.groundTint) : '', Math.round(snow * 50), wet, global.__SCRUB_V1__?.key(z()) || 0].join('|');
+      assetState.ready ? 1 : 0, season?.groundTint ? grade.round(season.groundTint) : '', Math.round(snow * 50), wet, global.__SCRUB_V1__?.key() || 0, global.__CROP_DETAIL_V1__?.key() || 0].join('|');
   }
   // The ground in one part of the picture (device pixels). True when it is whole.
   function paintGround(dpr, W, H, part) {
@@ -2983,14 +2985,14 @@
         if (view.ground.covers === undefined) view.ground.covers = marks.covers(view.ground.img);
         marks.grain(groundG, sx(0), sy(0), z(), W, H, Math.min(1, (z() - .8) / .4) * (1 - (seasonState()?.snow || 0) * .85), view.ground.covers, layGround, dpr, part);
       }
+      // What grows on it, drawn sharp over the painted ground. Hills lift the land, so look a good way further south than the picture reaches.
+      const ready = view.ground?.dir && assetState.ready, scrub = ready && global.__SCRUB_V1__, crops = ready && global.__CROP_DETAIL_V1__;
+      const at = [part.x / dpr, part.y / dpr, (part.x + part.w) / dpr, (part.y + part.h) / dpr], wx = X => camera.x + (X - W / 2) / z(), wy = Y => camera.y + (Y - H / 2) / (z() * SQ);
+      const v = { sx, gy, dpr, part: at, left: wx(at[0]), right: wx(at[2]), top: wy(at[1]) - 120, bottom: wy(at[3]) + 700 };
+      if (crops && z() > .8) { crops.load(view.ground.dir + 'crops.png'); view.stats.crops = crops.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }); }
       drawSeasonGround(groundG); drawWetTint(groundG);
-      const scrub = global.__SCRUB_V1__;
-      if (scrub && view.ground?.dir && assetState.ready) {
-        if (z() > .6) scrub.load(view.ground.dir + 'scrub.bin');
-        // Hills lift the land, so look a good way further south than the picture reaches.
-        const at = [part.x / dpr, part.y / dpr, (part.x + part.w) / dpr, (part.y + part.h) / dpr], y = Y => camera.y + (Y - H / 2) / (z() * SQ);
-        view.stats.scrub = scrub.draw(groundG, z(), { sx, gy, k: spriteK(), image: plantImage, props: view.props, part: at, top: y(at[1]) - 120, bottom: y(at[3]) + 700 });
-      }
+      if (scrub && z() > .6) { scrub.load(view.ground.dir + 'scrub.bin'); view.stats.scrub = scrub.draw(groundG, z(), { ...v, k: spriteK(), image: plantImage, props: view.props }); }
+      else view.stats.scrub = 0;
     } finally { groundG.restore(); }
     return !view.groundIncomplete;
   }

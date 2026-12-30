@@ -2,7 +2,7 @@
 """The corn fields painted on the battlefield (iso_farmland.py), written out for
 the game so a player can take one into use (src/systems/economy/field-sites-v1.js).
 
-    python3 scripts/export-field-sites.py [--map <id>]
+    python3 scripts/export-field-sites.py [--map <id>] [--crops]
 
 Repeats the painting of the land (same seed, same relief) and reads every sown
 strip back as a ribbon: a middle, a bearing and its two sides at stations along
@@ -74,6 +74,26 @@ def greenery(land, wm, hm):
     print(len(out), "trees and shrubs")
 
 
+def crops(land, wm, hm):
+    """What grows on every square metre, for crop-detail-v1.js: a small picture, red the crop (iso_farmland.CROPS,
+    from 1; 0 is no field), green the bearing of its rows in 256 steps of half a turn."""
+    from PIL import Image
+    y, x = np.mgrid[0:int(hm) + 1, 0:int(wm) + 1] + 0.5
+    # Each metre whole or not at all: its corners belong to the same strip as its middle.
+    at = lambda dx, dy: (((y + dy - land["y0"]) * land["res"]).astype(int).clip(0, land["field"].shape[0] - 1), ((x + dx - land["x0"]) * land["res"]).astype(int).clip(0, land["field"].shape[1] - 1))
+    n = land["field"][at(0, 0)]
+    for c in ((-.4, -.4), (.4, -.4), (-.4, .4), (.4, .4)):
+        n = np.where(land["field"][at(*c)] == n, n, 0)
+    clear = (land["road"][at(0, 0)] > 1) & (land["river"][at(0, 0)] > 6)
+    n = np.where(clear, n, 0)
+    names = list(iso_farmland.CROPS)
+    kind = np.array([0] + [names.index(f["crop"]) + 1 for f in land["fields"]])
+    turn = np.array([0] + [round(f["angle"] / np.pi % 1 * 256) % 256 for f in land["fields"]])
+    path = HERE.parent / "graphics-lab/assets/iso" / (f"maps/{NAME}" if NAME else "game") / "crops.png"
+    Image.fromarray(np.dstack([kind[n], turn[n], np.zeros_like(n)]).astype(np.uint8), "RGB").save(path, optimize=True)
+    print("crops on", int((n > 0).sum()), "square metres,", path.stat().st_size, "bytes")
+
+
 def pastures(land, wm, hm, data):
     """Open grass wide enough for a flock ([x, y, radius]) and spots for crosses by the road, for rural-life-v1.js."""
     q = max(1, round(land["res"] / 2))                  # every half metre will do
@@ -132,6 +152,9 @@ def pastures(land, wm, hm, data):
 
 def main() -> int:
     land, wm, hm = ground()
+    crops(land, wm, hm)
+    if '--crops' in sys.argv:           # only that picture
+        return 0
     pastures(land, wm, hm, json.loads((HERE.parent / "graphics-lab/assets/iso" / (f"maps/{NAME}" if NAME else "game") / "gamemap.json").read_text()))
     greenery(land, wm, hm)
     ids, res, out = land["field"], land["res"], []
