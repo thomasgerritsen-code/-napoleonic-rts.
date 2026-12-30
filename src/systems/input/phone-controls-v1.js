@@ -58,7 +58,7 @@
       if (e.target === canvas) giveAway(one.x, one.y); else cancel();
       return;
     }
-    if (e.target !== canvas || !e.isPrimary || drawing()) return;
+    if (e.target !== canvas || !e.isPrimary || drawing() || !buildMode && root.__PLAYABILITY_CONTROLS_V1__?.rallyAt?.(e.clientX, e.clientY)) return;   // the rally flag is dragged as before
     eat(e); if (document.activeElement !== body) document.activeElement?.blur?.();
     menu(false);
     one = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, kind: 'wait', grip: !buildMode && near(e.clientX, e.clientY), anchor: screenToWorld(e.clientX, e.clientY), vx: 0, vy: 0, at: performance.now() };

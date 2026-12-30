@@ -67,6 +67,21 @@ test('tap a regiment, draw it to a place, two taps take them all, a long press d
   expect(t.errors).toEqual([]); await t.context.close();
 });
 
+test('placing a building ends with a tap, and the rally flag is dragged with one finger', async ({ browser }) => {
+  const t = await open(browser);
+  const at = await t.page.evaluate(() => {
+    pick(null); for (const u of units) if (u.side === 'france' && u.type === 'worker') selectedUnits.add(u); updateHud(true); economies.france.wood = 900;
+    for (let i = 0; i < 400; i++) { const x = 3300 + i % 20 * 45, y = 2000 + (i / 20 | 0) * 45; if (!validBuildingSpot('house', x, y)) continue; camera.x = x; camera.y = y; clampCamera(); const s = worldToScreen(x, y); if (s.y > 80 && s.y < 280) return { x: s.x, y: s.y }; }
+  });
+  await t.page.evaluate(() => startBuild('house')); await expect(t.page.locator('#phoneStop')).toBeVisible();
+  await t.drag({ x: 500, y: 200 }, { x: 540, y: 200 }); expect(await t.page.evaluate(() => buildMode)).toBe('house');
+  await t.tap({ x: at.x + 40, y: at.y }); await expect(t.page.locator('#phoneStop')).toBeHidden(); expect(await t.page.evaluate(() => [buildMode, buildings.filter(b => b.side === 'france' && b.type === 'house' && !b.complete).length])).toEqual([null, 1]);
+  const flag = await t.page.evaluate(() => { const b = createBuilding('france', 'barracks', 3700, 2350, true); b.rallyX = 3850; b.rallyY = 2350; selectedUnits.clear(); selectedBuilding = b; window.B = b; camera.x = 3850; camera.y = 2350; clampCamera(); updateHud(true); const s = worldToScreen(3850, 2350); return { x: s.x, y: s.y - 3 }; });
+  const cam = await t.cam(); await t.drag(flag, { x: flag.x + 120, y: flag.y - 40 });
+  expect(await t.page.evaluate(() => B.rallyX)).toBeGreaterThan(3930); expect(await t.cam()).toEqual(cam);
+  expect(t.errors).toEqual([]); await t.context.close();
+});
+
 for (const [name, size] of [['lying', { width: 844, height: 390 }], ['standing', { width: 390, height: 844 }]]) test(`a calm screen, ${name}: few buttons, all of them large and in view`, async ({ browser }) => {
   const t = await open(browser, size), W = size.width, H = size.height;
   const seen = () => t.page.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && b.getBoundingClientRect().width).map(b => { const r = b.getBoundingClientRect(); return { row: !!b.closest('#actions'), name: b.id || b.dataset.go || b.dataset.phonePage || b.dataset.formation || b.dataset.action || b.dataset.for, x: r.x, y: r.y, r: r.right, b: r.bottom, w: r.width, h: r.height }; }));

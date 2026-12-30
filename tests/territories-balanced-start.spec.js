@@ -106,7 +106,7 @@ test('two real online players capture supplies by movement orders, see canonical
   await b.reload();await b.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await b.click('#onlineClose');
   const views=await Promise.all([a,b].map(p=>p.evaluate(()=>__ONLINE_MATCH_V1__.view.state.territories)));
   expect(views[0]).toEqual(views[1]);expect(views[1].points.map(p=>p.owner)).toEqual(['france',null,'britain']);
-  await b.click('#territoriesButton');await expect(b.locator('#territoriesPanel article').last()).toContainText('Groot-Brittannië');
+  await b.click('#mobileMenuBtn');await b.click('#phoneMenu [data-for="territoriesButton"]');await expect(b.locator('#territoriesPanel article').last()).toContainText('Groot-Brittannië');
   await b.screenshot({path:test.info().outputPath('territories-online-mobile.png')});
   expect(await b.evaluate(()=>NRTS_COMMAND_PROTOCOL.normalize({v:1,seq:999,type:'capture-territory',unitIds:[1],buildingId:null,data:{owner:'britain'}}).ok)).toBe(false);
   expect(errors).toEqual([]);

@@ -39,6 +39,8 @@ for (const [name, width, height] of [['upright', 390, 664], ['on its side', 750,
       // The last of the many is a swipe away, and the choice of tab stays.
       await page.locator('[data-action="build-palisade"]').scrollIntoViewIfNeeded(); await page.locator('[data-action="build-palisade"]').tap();
       expect(await page.evaluate(() => __ACTION_MENU_V1__.tab())).toBe('vesting');
+      // While a wall is being drawn the field is free of tiles; the button calls it off.
+      await expect(page.locator('.hud.bottombar')).toBeHidden(); await page.locator('#phoneStop').tap(); await expect(page.locator('.hud.bottombar')).toBeVisible();
       const barracks = await look('barracks');
       expect(barracks.tabs).toEqual(['aanvullen', 'opleiden']); expect(barracks.names).toEqual(expect.arrayContaining(['train-regiment', 'set-rally'])); expect(barracks.names).not.toContain('train-infantry'); expect(barracks.all).toBe(true);
       await page.evaluate(() => { economies.france.food = economies.france.wood = 900; actionSignature = ''; updateHud(true); });

@@ -85,7 +85,7 @@ test('a lost connection pauses both players, resumes the same side and refreshes
     await b.evaluate(()=>document.getElementById('resetBtn').click());
     await expect(b.locator('#onlineLobby')).toBeVisible();
     expect(await b.evaluate(()=>__ONLINE_MATCH_V1__.side)).toBe('britain');
-    await b.click('#onlineClose');await b.click('#mobileMenuBtn');await b.click('#mainMenuButton');await expect(b.locator('#startMultiplayer')).toBeVisible();
+    await b.click('#onlineClose');await b.click('#mobileMenuBtn');await b.click('#phoneMenu [data-for="mainMenuButton"]');await expect(b.locator('#startMultiplayer')).toBeVisible();
     expect(app.rooms.has(room)).toBe(false);
     expect(p.errors).toEqual([]);
   }finally{await p.close();}
