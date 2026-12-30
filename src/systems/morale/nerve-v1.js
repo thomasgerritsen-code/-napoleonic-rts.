@@ -22,7 +22,7 @@
   const squadron=reg=>!!reg&&!reg.destroyed&&groupKindV06(reg)==='cavalry'&&(reg.initialStrength||0)>=HORSE;
   const mounted=(reg,source)=>source?.type==='cavalry'&&squadron(reg);
   // What the loss of officer or drummer does to it: the full blow only to a small group.
-  const lead=reg=>full(reg)?.6:squadron(reg)?.4:1;
+  const lead=reg=>full(reg)?.35:squadron(reg)?.4:1;
   function side(reg,source){
     if(mounted(reg,source))return'horse';
     if(!full(reg)||!source||!Number.isFinite(source.x))return null;

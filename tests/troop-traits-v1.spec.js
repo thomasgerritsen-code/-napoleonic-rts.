@@ -66,7 +66,7 @@ test('the Guard heartens its neighbours, and its flight dismays them', async ({ 
   const r = await page.evaluate(() => {
     const G = makeInfantryRegimentScenarioV062('france', 3700, 2300, 16); for (const u of regimentMembers(G)) if (u.type === 'infantry') __TROOPS_V1__.applyTroop(u, 'guard'); G.troop = 'guard';
     const by = man('france', 'infantry', null, 3850, 2400), far = man('france', 'infantry', null, 5200, 2400); tick(1.2); const heart = [T.heartOf(by), T.heartOf(far)];
-    by.morale = far.morale = 90; for (const u of regimentMembers(G).slice(0, 13)) u.morale = 5; tick(.4); return { heart, by: by.morale, far: far.morale, dismay: T.stats().dismay };
+    by.morale = far.morale = 90; man('britain', 'infantry', null, 3860, 2260); for (const u of regimentMembers(G)) u.morale = 5; tick(.6); return { heart, by: by.morale, far: far.morale, dismay: T.stats().dismay };
   });
   expect(r.heart).toEqual([.7, 1]); expect(r.dismay).toBe(1); expect(r.by).toBeLessThan(70); expect(r.far).toBeGreaterThan(85); expect(errors).toEqual([]);
 });

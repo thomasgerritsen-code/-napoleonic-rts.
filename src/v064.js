@@ -227,7 +227,10 @@ updateGroupPathsV06 = function updateGroupPathsV064() {
     const roadMarch = stableRoadMarchV064(march, roadAtV064(march.anchorX, march.anchorY));
     updateRoadBlendV064(march, roadMarch);
 
-    const desiredHeading = Math.atan2(dy, dx);
+    // Halted in a fire fight it faces the enemy, not the end of its march (steady-line-v1): the
+    // two pulled it to and fro, and right round once it stood beyond that point.
+    const aimed = window.NRTS_CONFIG?.steady && reg.engagementV069?.mode === 'fire' ? reg.engagementV069.heading : null;
+    const desiredHeading = Number.isFinite(aimed) ? aimed : Math.atan2(dy, dx);
     march.marchFacing = turnTowardV064(march.marchFacing, desiredHeading, roadMarch, distance);
     const speed = updateMotionSpeedV064(reg, march, roadMarch);
     // Smooth arrival prevents the anchor from circling a close waypoint. Intermediate corners

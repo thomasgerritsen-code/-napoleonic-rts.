@@ -53,6 +53,7 @@ test('from the rampart the muskets reach farther: an enemy line at its own range
     const wall = __FORT_POSTS_V1__.decks().filter(d => d.type === 'fieldwalk').sort((p, q) => p.y - q.y)[0]; selectedUnits.clear(); selectWholeRegiment(a); issueMove(wall.x, wall.y); run(45, () => men(a).filter(u => __FORT_REACH_V1__.factor(u) > 1).length > 12); run(6);
     const up = men(a).filter(u => u.type === 'infantry' && __FORT_REACH_V1__.factor(u) > 1), top = Math.min(...up.map(u => u.y)), mid = up.reduce((s, u) => s + u.x, 0) / up.length;
     const foe = mk('britain', 18, mid - 40, top - 260); for (const u of men(foe)) { u.targetX = u.x; u.targetY = u.y; u.hp = 1000; u.morale = 100; } foe.facing = Math.PI / 2;
+    orderGroupPathV06 = (base => (reg, ...rest) => reg === foe ? false : base(reg, ...rest))(orderGroupPathV06);   // the commander would send it on
     updateUnit = (base => (u, dt) => { if (u.side === 'britain') { u.targetX = u.x; u.targetY = u.y; u.morale = 100; } return base(u, dt); })(updateUnit);
     const before = __RANK_VOLLEY_V1__.stats().shots, own = up.reduce((s, u) => s + u.hp, 0); run(12);
     return { up: up.length, factor: __FORT_REACH_V1__.factor(up[0]), down: __FORT_REACH_V1__.factor(foe && men(foe)[0]), hurt: men(foe).reduce((s, u) => s + 1000 - u.hp, 0), own: own - up.reduce((s, u) => s + u.hp, 0), shots: __RANK_VOLLEY_V1__.stats().shots - before, range: TYPES.infantry.range };

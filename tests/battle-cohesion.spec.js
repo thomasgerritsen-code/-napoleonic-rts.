@@ -55,7 +55,7 @@ test('a protected bridge column never receives a new fallback or scattered slots
   return{state:__BATTLE_COHESION_V1__.state(reg),stats:__BATTLE_COHESION_V1__.stats()};
  });expect(r.stats.withdrawals).toBe(0);expect(r.state.goal).toBeNull();expect(errors).toEqual([]);
 });
-test('renewed danger interrupts the safe rally and men without officer and drummer cannot restore cohesion',async({page})=>{
+test('renewed danger interrupts the safe rally; without officer and drummer a sergeant can still rally a full regiment',async({page})=>{
  const errors=await open(page);await page.evaluate(setup);
  const r=await page.evaluate(()=>{
   const{reg,m,men,enemy}=__cohesionFixture;
@@ -69,7 +69,7 @@ test('renewed danger interrupts the safe rally and men without officer and drumm
   m.filter(u=>!u.dead).forEach(u=>u.morale=80);
   RTS_SIM.step(10);
   return{before,threatened,after:__BATTLE_COHESION_V1__.state(reg),stats:__BATTLE_COHESION_V1__.stats(),officerDead:officer.dead};
- });console.log('COHESION_INTERRUPTED_RALLY',JSON.stringify(r));expect(r.before.phase).toBe('regrouping');expect(['threatened','withdrawing']).toContain(r.threatened.phase);expect(r.threatened.rallyAt).toBeNull();expect(r.after.phase).not.toBe('ready');expect(r.stats.reformed).toBe(0);expect(r.officerDead).toBe(true);expect(errors).toEqual([]);
+ });console.log('COHESION_INTERRUPTED_RALLY',JSON.stringify(r));expect(r.before.phase).toBe('regrouping');expect(['threatened','withdrawing']).toContain(r.threatened.phase);expect(r.threatened.rallyAt).toBeNull();expect(['reforming','ready']).toContain(r.after.phase);expect(r.officerDead).toBe(true);expect(errors).toEqual([]);
 });
 test('a recoverable formation break awards no victory and real destruction still does',async({page})=>{
  const errors=await open(page);await page.evaluate(setup);
