@@ -9,7 +9,7 @@
   if (root.__CRUMBLE_V1__ || root.__NRTS_SERVER__ || !root.NRTS_CONFIG?.buildingUpgrades && !root.NRTS_CONFIG?.wildlife) return;
   const coarse = root.matchMedia?.('(pointer:coarse)').matches;
   const STEPS = 12, KEEP = coarse ? 8 : 18, SIZE = coarse ? 240 : 320, RUIN = 420, FALL = 1.3;
-  const SOFT = new Set(['camp', 'hospital', 'farm']);     // canvas and corn do not crumble
+  const SOFT = new Set(['camp', 'hospital', 'farm']), TENT = new Set(['camp', 'hospital']);     // canvas and corn do not crumble, but a tent comes down
   const memory = new Map();      // building id -> { b, hp, hits: [[u, v]], from, prop, at }
   const pictures = new Map(), ruins = [], bits = [], clouds = [], stats = { baked: 0, holes: 0, ruins: 0, bits: 0, bakeMs: 0 };
   let last = 0, bakedAt = -1;
@@ -113,10 +113,10 @@
     const dt = Math.min(.1, Math.max(0, now - last)); if (now < last - 1) { memory.clear(); ruins.length = bits.length = clouds.length = 0; } last = now;
     for (const p of projectiles) { const b = p.target; if (b?.kind === 'building') { const m = memory.get(b.id), dx = p.x - b.x, dy = p.y - b.y; if (m && Math.abs(dx) + Math.abs(dy) > 12) m.from = Math.atan2(dy, dx); } }
     for (const b of buildings) {
-      if (SOFT.has(b.type)) continue; let m = memory.get(b.id);
+      if (SOFT.has(b.type) && !TENT.has(b.type)) continue; let m = memory.get(b.id);
       if (!m || m.b !== b) { if (b.dead) continue; memory.set(b.id, m = { b, hp: b.hp, hits: [], from: null, hitAt: -9 }); continue; }
       if (b.dead) { if (!m.gone) { m.gone = true; collapse(m, now, seen(b)); } continue; }
-      if (b.hp < m.hp - .01 && b.complete !== false && now - m.hitAt > .12) { m.hitAt = now; if (seen(b)) chips(m, b, Math.min(1, (m.hp - b.hp) / b.maxHp * 14)); }
+      if (b.hp < m.hp - .01 && b.complete !== false && now - m.hitAt > .12 && !SOFT.has(b.type)) { m.hitAt = now; if (seen(b)) chips(m, b, Math.min(1, (m.hp - b.hp) / b.maxHp * 14)); }
       m.hp = b.hp;
     }
     if (memory.size > buildings.length + 40) for (const [id, m] of memory) if (!buildings.includes(m.b)) { if (!m.gone && m.hp < m.b.maxHp * .4) { m.gone = true; collapse(m, now, seen(m.b)); } memory.delete(id); }
@@ -137,7 +137,9 @@
   }
   const copy = c => { if (!c?.width) return null; const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); return o; };
   function collapse(m, now, near) {
-    const b = m.b; if (!m.prop) return; ruins.push({ b, prop: m.prop, k: m.k, m, at: now, last: copy(pictures.get(b.id)?.c) || m.prop.image }); stats.ruins++; if (ruins.length > 24) ruins.shift(); if (!near) return;
+    const b = m.b; if (!m.prop) return;
+    if (SOFT.has(b.type)) { ruins.push({ b, prop: m.prop, k: m.k, m, at: now, soft: true }); stats.ruins++; if (ruins.length > 24) ruins.shift(); if (near) for (let i = 0; i < 9; i++) cloud(b.x + (Math.random() - .5) * b.w, b.y + Math.random() * b.h * .4, Math.random() * 8, 12 + Math.random() * 10, 1.4 + Math.random()); return; }
+    ruins.push({ b, prop: m.prop, k: m.k, m, at: now, last: copy(pictures.get(b.id)?.c) || m.prop.image }); stats.ruins++; if (ruins.length > 24) ruins.shift(); if (!near) return;
     for (let i = 0; i < 44; i++) stone(b.x + (Math.random() - .5) * b.w, b.y + (Math.random() - .2) * b.h * .5, Math.random() * b.h * .7, 40, null, 1.3);
     for (let i = 0; i < 16; i++) cloud(b.x + (Math.random() - .5) * b.w * 1.3, b.y + (Math.random() - .3) * b.h * .6, Math.random() * b.h * .5, 20 + Math.random() * 22, 2 + Math.random() * 2);
   }
@@ -145,7 +147,7 @@
   // ---- for the view ----
   // The prop of a building as it now is. k is its scale on the map (screen scale / zoom).
   function look(b, prop, k) {
-    const m = memory.get(b.id); if (!m || SOFT.has(b.type)) return prop; m.prop = prop; m.k = k;
+    const m = memory.get(b.id); if (!m) return prop; m.prop = prop; m.k = k; if (SOFT.has(b.type)) return prop;
     const step = b.complete === false ? 0 : stepOf(b); if (step < 1) { m.hits.length = 0; return prop; }
     const c = picture(b.id, prop.image, [0, 0, prop.image.width, prop.image.height], b.id, hitsOf(m, b.id, step), step); if (!c) return prop;
     root.__SNOW_COVER_V1__?.mask?.(c, prop.image);
@@ -158,9 +160,23 @@
     let m = village.get(id); if (!m) village.set(id, m = { hits: [], from: null });
     return picture('h' + id + ':' + src[0], image, src, number, hitsOf(m, number, step), step);
   }
+  // Canvas on the ground: the tents pressed flat over their poles, in folds, trodden and soiled.
+  const HEAP = .42;
+  function heap(r) {
+    if (r.flat) return r.flat; const { image } = r.prop, w = image.width, h = image.height, o = document.createElement('canvas'); o.width = w; o.height = h; const g = o.getContext('2d');
+    // Slack canvas: column by column it sinks a little more or less, and slides aside.
+    const wave = (v, a, b) => Math.sin(v * a + r.b.id) * .6 + Math.sin(v * b + 2 * r.b.id) * .4, s = document.createElement('canvas'); s.width = w; s.height = h; const q = s.getContext('2d');
+    for (let x = 0; x < w; x++) q.drawImage(image, x, 0, 1, h, x, wave(x / w, 21, 47) * h * .06, 1, h);
+    for (let y = 0; y < h; y++) g.drawImage(s, 0, y, w, 1, wave(y / h, 13, 31) * w * .03, y, w, 1);
+    if (r.b.type === 'hospital') g.clearRect(0, 0, w, h * .18);      // its flag came down too
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(78,62,42,.24)'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
+    // Folds: a broad soft shadow with light along its upper side.
+    for (let i = 0; i < 26; i++) { const x = dice(r.b.id, i + 200) * w, y = dice(r.b.id, i + 300) * h, l = w * (.08 + dice(r.b.id, i + 400) * .14), up = h * .22 * (dice(r.b.id, i + 500) - .5); for (const [dy, tone, thick] of [[0, 'rgba(48,37,24,.16)', .03], [h * .012, 'rgba(40,30,20,.2)', .012], [-h * .03, 'rgba(255,248,228,.2)', .01]]) { g.strokeStyle = tone; g.lineWidth = w * thick; g.beginPath(); g.moveTo(x, y + dy); g.quadraticCurveTo(x + l * .5, y + dy + up, x + l, y + dy + up * .3); g.stroke(); } }
+    root.__SNOW_COVER_V1__?.link?.(o, image); return r.flat = o;
+  }
   // Fallen buildings: { b, image, prop, k, fall } with fall 0..1 while it comes down.
   function fallen() {
-    const out = []; for (const r of ruins) { const c = picture('r' + r.b.id, r.prop.image, [0, 0, r.prop.image.width, r.prop.image.height], r.b.id, hitsOf(r.m, r.b.id, STEPS), STEPS); if (!c) continue; root.__SNOW_COVER_V1__?.mask?.(c, r.prop.image); out.push({ b: r.b, image: c, whole: r.last, prop: r.prop, k: r.k, fall: Math.min(1, (last - r.at) / FALL), old: Math.max(0, Math.min(1, (last - r.at - RUIN + 20) / 20)) }); } return out;
+    const out = []; for (const r of ruins) { if (r.soft) { const fall = Math.min(1, (last - r.at) / 1.6); out.push({ b: r.b, image: fall < .5 ? r.prop.image : heap(r), prop: r.prop, k: r.k, fall, low: 1 - (1 - HEAP) * fall * fall * (3 - 2 * fall), old: Math.max(0, Math.min(1, (last - r.at - RUIN + 20) / 20)) }); continue; } const c = picture('r' + r.b.id, r.prop.image, [0, 0, r.prop.image.width, r.prop.image.height], r.b.id, hitsOf(r.m, r.b.id, STEPS), STEPS); if (!c) continue; root.__SNOW_COVER_V1__?.mask?.(c, r.prop.image); out.push({ b: r.b, image: c, whole: r.last, prop: r.prop, k: r.k, fall: Math.min(1, (last - r.at) / FALL), old: Math.max(0, Math.min(1, (last - r.at - RUIN + 20) / 20)) }); } return out;
   }
   function draw(ctx, { sx, gy, zoom, ppm, lift, dust }) {
     for (const q of clouds) { const a = q.t / q.life, r = q.r * (.5 + a * 1.2) * zoom; ctx.globalAlpha = Math.min(1, q.t * 9) * (1 - a) * .8; ctx.drawImage(dust, sx(q.x) - r, gy(q.x, q.y) - (q.up + a * 9) * zoom - r * .8, r * 2, r * 1.6); }

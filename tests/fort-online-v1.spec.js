@@ -55,6 +55,12 @@ test('two players build a fort, man it, and one lays his guns on the other\'s wa
     const piece = await a.evaluate(() => { const s = __FIELDWORKS_V1__.works().find(q => q.type === 'fieldwall' && Math.abs(q.y - 2240) < 20), r = regiments.find(q => q.side === 'france' && q.kind === 'artillery'); selectedUnits.clear(); regimentMembers(r).forEach(u => selectedUnits.add(u)); issueMove(s.x, s.y); return s.id; });
     await expect.poll(() => sim.evaluate(() => regiments.find(r => r.side === 'france' && r.kind === 'artillery')?.wallMark?.id)).toBe(piece);
     await expect.poll(() => a.evaluate(id => __FIELDWORKS_V1__.works().find(s => s.id === id)?.ruin, piece), { timeout: 45_000 }).toBe(true);
+    // A British regiment bars that breach by its own button: the server lays it, in the colour of its owner.
+    await sim.evaluate(() => { for (const u of units) if (u.side === 'france' && u.type === 'artillery') u.dead = true; makeInfantryRegimentScenarioV062('britain', 3790, 2250, 16); });
+    await expect.poll(() => b.evaluate(() => { const r = regiments.find(q => q.side === 'france' && regimentMembers(q).filter(u => !u.dead).length > 12 && Math.hypot(centroid(regimentMembers(q)).x - 3790, centroid(regimentMembers(q)).y - 2250) < 150); if (!r) return false; selectedUnits.clear(); regimentMembers(r).forEach(u => selectedUnits.add(u)); updateHud(true); const k = document.querySelector('[data-action="fort-hold"]'); k?.click(); return !!k; })).toBe(true);
+    await expect.poll(() => sim.evaluate(() => __FORT_HOLD_V1__.holds().map(h => h.side).join())).toBe('britain');
+    await expect.poll(() => sim.evaluate(() => [...new Set(__FORT_HOLD_V1__.parts().map(s => s.side))].join()), { timeout: 30_000 }).toBe('britain');
+    await expect.poll(() => b.evaluate(() => __FIELDWORKS_V1__.works().filter(s => s.type === 'fieldbarricade' && s.side === 'france').length)).toBeGreaterThan(0);
     // Out of sight again, the French view holds none of it.
     await sim.evaluate(() => { for (const u of units) if (u.side === 'france' && u.x > 2500) { u.x = u.targetX = 400; u.regimentId = null; } });
     await expect.poll(() => a.evaluate(() => __FIELDWORKS_V1__.works().length)).toBe(0); expect(await b.evaluate(() => __FIELDWORKS_V1__.works().length)).toBeGreaterThan(5);

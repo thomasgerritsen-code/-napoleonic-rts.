@@ -78,7 +78,7 @@
     regs = regs.filter(r => !r.destroyed && (r.kind || 'infantry') === 'infantry' && men(r).length); if (!regs.length || !group?.length) return 0;
     const side = regs[0].side, ids = new Set(group.map(s => s.id));
     let h = holds.find(q => q.side === side && q.pieces.some(s => ids.has(s.id)));
-    if (!h) holds.push(h = { side, pieces: group, into: inward(group[0], centroid(men(regs[0]))), regs: [], quiet: 0 });
+    if (!h) holds.push(h = { get side() { return this.pieces[0].side; }, pieces: group, into: inward(group[0], centroid(men(regs[0]))), regs: [], quiet: 0 });
     // Nearest first; whoever stood here already keeps his turn.
     for (const reg of regs.filter(r => !h.regs.includes(r)).sort((a, b) => dist(centroid(men(a)), group[0]) - dist(centroid(men(b)), group[0]))) { h.regs.push(reg); stats.held++; }
     for (const reg of regs) { reg.fortPost = reg.fortLost = null; reg.fortHold = { of: h, strength: men(reg).length, order: null }; }
@@ -164,7 +164,7 @@
   const baseFacing = issueMoveWithFacingV06;
   issueMoveWithFacingV06 = function issueFacingLeavesBreach(...args) { selectedRegiments().forEach(release); return baseFacing(...args); };
 
-  const nearest = () => { const regs = foot(); if (!regs.length || F.online()) return null; const c = centroid(regs.flatMap(men)); return breachAt('france', c.x, c.y, cfg.call); };
+  const nearest = () => { const regs = foot(); if (!regs.length) return null; const c = centroid(regs.flatMap(men)); return breachAt('france', c.x, c.y, cfg.call); };
   if (typeof renderDynamicActions === 'function') {
     const base = renderDynamicActions;
     renderDynamicActions = function renderHoldAction(...args) {

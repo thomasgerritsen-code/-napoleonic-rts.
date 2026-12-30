@@ -33,3 +33,18 @@ test('a building crumbles where it is hit, is whole again when mended, and leave
   expect(await page.evaluate(() => window.__CRUMBLE_V1__.stats().ruins)).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('tents do not crumble: struck down they sink to a heap of canvas, which stays a while', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/play.html?view=iso&test=crumble-tents&licht=1');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__CRUMBLE_V1__, null, { timeout: 60_000 });
+  const draw = n => page.evaluate(n => { for (let i = 0; i < n; i++) { __RTS_DEBUG__.tick(.1); camera.x = C.x; camera.y = C.y; camera.zoom = 1.2; clampCamera(); renderStableFrameV1(() => {}, performance.now()); } }, n);
+  await page.evaluate(() => { isVisibleToFrance = () => true; const h = buildings.find(b => b.side === 'france' && b.type === 'towncenter'); window.C = createBuilding('france', 'camp', h.x + 260, h.y + 330, true); });
+  await expect.poll(async () => { await draw(1); return page.evaluate(() => !!__ISO_VIEW_V1__.prop('camp_fr')); }, { timeout: 30_000 }).toBe(true);
+  await draw(2); await page.evaluate(() => { C.hp = C.maxHp * .4; }); await draw(3);
+  const hurt = await page.evaluate(() => { const p = __ISO_VIEW_V1__.prop('camp_fr'); return [__CRUMBLE_V1__.look(C, p, 1) === p, __CRUMBLE_V1__.stats().bits]; }); expect(hurt).toEqual([true, 0]);
+  await page.evaluate(() => { C.hp = 0; C.dead = true; }); await draw(6); const half = await page.evaluate(() => __CRUMBLE_V1__.fallen()[0].low); await draw(14);
+  const r = await page.evaluate(() => { const f = __CRUMBLE_V1__.fallen()[0]; return { low: f.low, other: f.image !== f.prop.image, n: __ISO_VIEW_V1__.stats().ruins }; });
+  expect(half).toBeLessThan(1); expect(half).toBeGreaterThan(r.low); expect(r.low).toBeCloseTo(.42, 2); expect(r.other).toBe(true); expect(r.n).toBe(1); expect(errors).toEqual([]);
+});

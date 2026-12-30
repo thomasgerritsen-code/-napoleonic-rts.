@@ -3,6 +3,8 @@
 // The British commander uses the village houses too (strongpoint-v1).
 //   Outpost: with regiments to spare, one goes and holds a strong house on the
 //   road between the two sides. It takes no part in the attack waves meanwhile.
+//   Strongpoint: with a fight coming on, one regiment takes a house close by and
+//   fires from it, so that the others have a fixed point beside them.
 //   Rearguard: when a wave breaks off, one regiment with a house close by goes
 //   in and covers the others on their way home, and follows once it is quiet.
 // Against it: a regiment in a house is missing from the attack. It leaves before
@@ -14,8 +16,8 @@
   const P = root.__STRONGPOINT_V1__;
   if (root.__OUTPOSTS_V1__ || !P || typeof aiMilitaryOrder !== 'function') return;
   const posts = new Map(), left = new Map();      // regiment -> { house, kind, since, quiet, seen }; house id -> when it was given up
-  const stats = { outposts: 0, rearguards: 0, released: 0 };
-  let lastState = null;
+  const stats = { outposts: 0, fights: 0, rearguards: 0, released: 0 };
+  let lastState = null, asked = 0;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), fit = r => regimentMembers(r).filter(u => !u.dead && !u.routing), muskets = r => fit(r).filter(u => u.type === 'infantry').length;
   const steady = r => !r.destroyed && (r.kind || 'infantry') === 'infantry' && !['broken', 'withdrawing', 'regrouping', 'threatened', 'reforming'].includes(root.__BATTLE_COHESION_V1__?.state?.(r)?.phase);
   const off = () => gameOver || root.__NRTS_HUMAN_BRITAIN__ || root.__ONLINE_MATCH_V1__?.active || (typeof v05PeaceMode !== 'undefined' && v05PeaceMode) || root.__FORTRESS_V1__?.forts().length;
@@ -37,7 +39,7 @@
     }
     return best;
   }
-  function send(reg, house, kind) { posts.set(reg, { house, kind, since: elapsed, quiet: 0, seen: false }); stats[kind === 'rear' ? 'rearguards' : 'outposts']++; march(reg, true); }
+  function send(reg, house, kind) { posts.set(reg, { house, kind, since: elapsed, quiet: 0, seen: false }); stats[{ rear: 'rearguards', fight: 'fights' }[kind] || 'outposts']++; march(reg, true); }
   // In column to the village, then in by the door.
   function march(reg, fresh = false) {
     const p = posts.get(reg), h = p.house, c = centroid(fit(reg)), way = P.door(h);
@@ -57,22 +59,31 @@
       const forced = p.in && !held && !reg.housePost;
       if (lost || forced || danger && p.kind === 'post') { release(reg); continue; }
       if (held) p.in = true; else if (elapsed - p.since > cfg.late) { release(reg); continue; }
-      if (p.kind === 'rear') { p.quiet = nearest(enemy, p.house) > cfg.quiet ? p.quiet || elapsed : 0; if (p.quiet && elapsed - p.quiet > cfg.stay) { release(reg); continue; } }
+      if (p.kind !== 'post') { p.quiet = nearest(enemy, p.house) > cfg.quiet ? p.quiet || elapsed : 0; if (p.quiet && elapsed - p.quiet > cfg.stay) { release(reg); continue; } }
       if (!reg.housePost) march(reg);
       if (held && !p.seen && typeof isVisibleToFrance === 'function' && P.inside(p.house).some(u => isVisibleToFrance(u))) {
         p.seen = true; statusEl.textContent = `Britten in ${P.nameOf(p.house)}! Beschiet ze met kanonnen of forceer de deur.`;
       }
     }
   }
+  // The regiment with the nearest house, the enemy between `close` and `far` from it.
+  function beside(regs, enemy, reach, close, far) {
+    let best = null;
+    for (const reg of regs) { const c = centroid(fit(reg)); for (const h of P.houses) { const d = dist(c, h); if (d >= reach || best && d >= best.d) continue; const e = nearest(enemy, h); if (e > close && e < far && room(h) >= cfg.small && free(h)) best = { reg, h, d }; } }
+    return best;
+  }
   function plan() {
     const state = AI_COMMANDER_V1.state, before = lastState; lastState = state;
     const home = aiBritishTC(), enemy = foes(); watch(home, enemy); if (!home) return;
     const regs = aiRegs().filter(r => steady(r) && !r.housePost && muskets(r) >= cfg.men), kinds = [...posts.values()].map(p => p.kind);
     if (['RETREAT', 'REGROUP'].includes(state)) {
-      if (before === state || !['ATTACK', 'FLANK', 'ADVANCE', 'RETREAT'].includes(before) || kinds.includes('rear') || aiRegs().length < 2) return;
-      let best = null;
-      for (const reg of regs) { const c = centroid(fit(reg)); for (const h of P.houses) { const d = dist(c, h), e = nearest(enemy, h); if (d < cfg.cover && e > cfg.close && e < cfg.pursuit && room(h) >= cfg.small && free(h) && (!best || d < best.d)) best = { reg, h, d }; } }
-      if (best) send(best.reg, best.h, 'rear');
+      if (before === state || !['ATTACK', 'FLANK', 'ADVANCE', 'RETREAT'].includes(before) || kinds.some(k => k !== 'post') || aiRegs().length < 2) return;
+      const best = beside(regs, enemy, cfg.cover, cfg.close, cfg.pursuit); if (best) send(best.reg, best.h, 'rear');
+      return;
+    }
+    if (['ATTACK', 'FLANK', 'ADVANCE'].includes(state)) {
+      const f = cfg.fight; if (elapsed < asked || kinds.includes('fight') || regs.length <= f.keep) return; asked = elapsed + f.every;
+      const best = beside(regs, enemy, f.reach, f.close, f.far); if (best) send(best.reg, best.h, 'fight');
       return;
     }
     if (elapsed < cfg.after || !['DEFEND', 'MASS'].includes(state) || kinds.filter(k => k === 'post').length >= cfg.most || regs.length <= cfg.keep || nearest(enemy, home) < cfg.alarm) return;
@@ -84,7 +95,7 @@
     if (off()) { for (const reg of [...posts.keys()]) if (posts.has(reg)) release(reg); return baseOrder(...args); }
     const r = baseOrder(...args); plan(); return r;
   };
-  root.NRTS?.events?.on?.('game:reset', () => { posts.clear(); left.clear(); lastState = null; stats.outposts = stats.rearguards = stats.released = 0; });
+  root.NRTS?.events?.on?.('game:reset', () => { posts.clear(); left.clear(); lastState = null; asked = 0; stats.outposts = stats.fights = stats.rearguards = stats.released = 0; });
 
   const api = Object.freeze({ version: '1.0', config: cfg, posts: () => [...posts].map(([reg, p]) => ({ reg, ...p })), stats: () => ({ ...stats }) });
   root.__OUTPOSTS_V1__ = api;

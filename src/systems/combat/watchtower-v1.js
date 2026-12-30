@@ -153,7 +153,7 @@
     if (gameOver || elapsed < cfg.aiAfter || elapsed < aiCheckAt) return;
     aiCheckAt = elapsed + 5;
     const own = towers('britain');
-    if (own.length >= cfg.aiMax || own.some(b => !b.complete) || economies.britain.wood < cfg.cost.wood + 120) return;
+    if (own.length >= cfg.aiMax + (economies.britain.stone >= cfg.cost.wood / 2 ? cfg.aiStone : 0) || own.some(b => !b.complete) || economies.britain.wood < cfg.cost.wood + 120) return;
     if (typeof aiBuild === 'function' && aiBuild('tower')) stats.aiBuilt++;
     else stats.aiBlocked = typeof AI_PRODUCTION_STATE !== 'undefined' ? AI_PRODUCTION_STATE.lastBlocked : 'no-aiBuild';
   }
