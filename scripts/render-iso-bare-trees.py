@@ -245,7 +245,7 @@ def straw(kind, out):
     tone = np.clip((lum - 20) / 150, 0, 1)[..., None]
     dry = np.array([70, 52, 36]) * (1 - tone) + np.array([226, 200, 146]) * tone
     plant = (lum > 24)[..., None] * (a[..., 3:] > 150)      # the shadow stays as it is
-    top = np.linspace(1, 0, a.shape[0])[:, None, None] ** 2 * .35
+    top = np.linspace(1, 0, a.shape[0])[:, None, None] ** (.6 if kind == "heather" else 2) * (.75 if kind == "heather" else .35)
     dry = dry * (1 - top * tone) + 242 * top * tone          # hoar frost on the tips
     a[..., :3] = np.where(plant, dry, rgb)
     save(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA"), kind, out)

@@ -5,7 +5,7 @@
 // ones, so a plant only swaps its image. Fetched when winter draws near.
 (function installBareTrees(root) {
   if (!root.NRTS_CONFIG?.seasons || root.__NRTS_SERVER__ || root.__BARE_TREES_V1__) return;
-  const DIR = 'graphics-lab/assets/iso/bare/', REV = '?v=1', kinds = new Set(['oak', 'beech', 'birch', 'poplar', 'willow', 'hazel', 'spruce', 'pine',
+  const DIR = 'graphics-lab/assets/iso/bare/', REV = '?v=2', kinds = new Set(['oak', 'beech', 'birch', 'poplar', 'willow', 'hazel', 'spruce', 'pine',
     'bush', 'roundbush', 'hawthorn', 'bramble', 'dogrose', 'elder', 'blackthorn', 'sallow', 'dogwood', 'gorse', 'juniper', 'heather', 'reed', 'fern']), files = new Map();
   let swaps = 0;
   function fetchOne(kind) {

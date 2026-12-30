@@ -141,11 +141,12 @@
   }
 
   const seasonState = () => global.__SEASONS_V1__?.state();
-  function drawPlant(prop, kind, wx, wy, ...args) {
+  function plantImage(prop, kind, wx, wy) {
     const palette = global.__SEASONS_V1__?.paletteFor(kind,wx,wy,seasonState()) || 'base';
     const image = global.__BARE_TREES_V1__?.image(kind,palette) || global.__SEASONAL_PROPS_V1__?.source(prop.late&&palette!=='base'?prop.late:prop.image,palette) || prop.image;
-    drawScenery(image,...args);
+    return image;
   }
+  const drawPlant = (prop, kind, wx, wy, ...args) => drawScenery(plantImage(prop, kind, wx, wy), ...args);
   function drawSeasonGround(g = ctx) {
     const season=seasonState();view.stats.seasons=season||null;view.stats.seasonGroundDraws=0;global.__BARE_TREES_V1__?.prepare(season);
     if(!season?.groundTint)return;
@@ -389,7 +390,7 @@
     // Lichte modus: the same ground as WebP (scripts/make-light-assets.py), half the bytes.
     return fetch(dir + 'ground.json').then(r => { if (!r.ok) throw new Error('iso: grond ontbreekt'); return r.json(); }).then(meta => meta && loadImage(dir + (LIGHT ? 'ground-light.webp' : meta.image))
       .then(img => {
-        view.ground = { ...meta, img, k: meta.pxPerM / meta.gamePxPerM, pad: meta.padTop || 0 };
+        view.ground = { ...meta, img, dir, k: meta.pxPerM / meta.gamePxPerM, pad: meta.padTop || 0 };
         const R = meta.relief;
         if (R && R.data) {
           const bytes = Uint8Array.from(atob(R.data), ch => ch.charCodeAt(0));
@@ -2968,7 +2969,7 @@
     const w = weather(), season = seasonState(), snow = season?.snow || 0, surfaceWet = w ? w.wetness * (1 - snow) : 0;
     const wet = surfaceWet > 0.02 ? Math.round(surfaceWet * 60) / 60 : 0;
     return [dpr, innerWidth, innerHeight, idOf(view.ground), idOf(view.relief), view.village ? 1 : 0, detailed() ? 1 : 0,
-      assetState.ready ? 1 : 0, season?.groundTint ? grade.round(season.groundTint) : '', Math.round(snow * 50), wet].join('|');
+      assetState.ready ? 1 : 0, season?.groundTint ? grade.round(season.groundTint) : '', Math.round(snow * 50), wet, global.__SCRUB_V1__?.key(z()) || 0].join('|');
   }
   // The ground in one part of the picture (device pixels). True when it is whole.
   function paintGround(dpr, W, H, part) {
@@ -2983,6 +2984,13 @@
         marks.grain(groundG, sx(0), sy(0), z(), W, H, Math.min(1, (z() - .8) / .4) * (1 - (seasonState()?.snow || 0) * .85), view.ground.covers, layGround, dpr, part);
       }
       drawSeasonGround(groundG); drawWetTint(groundG);
+      const scrub = global.__SCRUB_V1__;
+      if (scrub && view.ground?.dir && assetState.ready) {
+        if (z() > .6) scrub.load(view.ground.dir + 'scrub.bin');
+        // Hills lift the land, so look a good way further south than the picture reaches.
+        const at = [part.x / dpr, part.y / dpr, (part.x + part.w) / dpr, (part.y + part.h) / dpr], y = Y => camera.y + (Y - H / 2) / (z() * SQ);
+        view.stats.scrub = scrub.draw(groundG, z(), { sx, gy, k: spriteK(), image: plantImage, props: view.props, part: at, top: y(at[1]) - 120, bottom: y(at[3]) + 700 });
+      }
     } finally { groundG.restore(); }
     return !view.groundIncomplete;
   }
