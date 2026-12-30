@@ -177,6 +177,9 @@
         mill:Object.freeze({ label:'Korenmolen', w:62, h:58, hp:340, cost:Object.freeze({ wood:170 }), title:'Elke oogst brengt een kwart meer op.', does:'Al je graan gaat door de molen: een kwart meer voedsel van elke oogst.' }),
         smithy:Object.freeze({ label:'Smederij', w:66, h:54, hp:380, cost:Object.freeze({ wood:150, iron:30 }), title:'Soldaten, ruiters en kanonnen zijn een kwart sneller klaar.', does:'De wapens liggen klaar: kazerne, stal en gieterij werken een kwart sneller.' }),
         church:Object.freeze({ label:'Kerk', w:104, h:76, hp:800, cost:Object.freeze({ wood:220, iron:40 }), title:'Troepen in de buurt krijgen hun moed terug.', does:'Eigen troepen in de omtrek krijgen hier hun moed terug.' }) }) }) : null,
+    // Regiments that follow each other over a bridge (bridge-convoy-v1): px of the last man on the deck, px between two of them,
+    // and how many in a row while others wait on the far bank.
+    convoy: OPEN_MAP ? Object.freeze({ onDeck:-10, gap:42, most:3 }) : null,
     storehouse: OPEN_MAP ? Object.freeze({ w:112, h:74, hp:700, from:200, cost:Object.freeze({ wood:140 }) }) : null,
     // Food from hunt, river and cattle (larder-v1). A man brings `load` in `seconds` of work, at `winter` of the pace while snow lies.
     // hunt: how far from the lodge, how far he shoots, seconds to aim and to load, the share of shots that hit, meat of each.

@@ -8,7 +8,7 @@ async function openCrossingGame(page) {
     Math.random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   });
   await page.goto('/?test=movement-coverage', { waitUntil:'networkidle' });
-  await page.waitForFunction(() => Boolean(window.RTS_SIM && window.NRTS_NAVIGATION_V2?.active && window.__RIVER_CROSSING_RECOVERY_V1__));
+  await page.waitForFunction(() => window.__RTS_DEBUG__?.formationState && Boolean(window.RTS_SIM && window.NRTS_NAVIGATION_V2?.active && window.__RIVER_CROSSING_RECOVERY_V1__));
   return errors;
 }
 
