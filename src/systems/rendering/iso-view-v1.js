@@ -3566,9 +3566,9 @@
     // On a phone the sun's side of the field is a little golden and the far side a little blue, most when the sun is low.
     const gold = light && MOBILE_RENDER ? Math.round(lowSun(light) * 25) / 25 : 0, east = light?.hour < 12;
     const sun = gold > .03 ? `linear-gradient(${east ? 250 : 110}deg, rgba(255,206,128,${.17 * gold}), rgba(255,226,180,${.03 * gold}) 55%, rgba(66,88,150,${.12 * gold}))` : '';
-    // With the lamps lit the night may be a night: a deeper blue, thicker towards the edges of the view than in the middle.
+    // With the lamps lit the night may be a night: a deeper blue towards the edges of the view; the middle stays as readable as it was.
     const deep = light?.night > .3 && global.__LIT_WINDOWS_V1__ ? (light.night - .3) / .7 : 0;
-    const moon = deep > .02 ? `radial-gradient(ellipse at 50% 45%, rgba(6,14,52,${.10 * deep}) 35%, rgba(4,9,38,${.34 * deep}) 100%)` : '';
+    const moon = deep > .02 ? `radial-gradient(ellipse at 50% 45%, rgba(6,14,52,0) 40%, rgba(4,9,38,${.24 * deep}) 100%)` : '';
     grade.set(grade.layers.night, light?.tint || sun ? grade.round([sun, moon, light.tint].filter(Boolean).join(', ')) : '');
     view.stats.dayNightDraws = light?.tint ? 1 : 0;
   }

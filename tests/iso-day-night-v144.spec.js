@@ -20,7 +20,7 @@ async function open(browser,viewport={width:844,height:390},mobile=true,query=''
 }
 async function attach(name,data){const path=test.info().outputPath(name+'.png');fs.writeFileSync(path,Buffer.from(data.split(',')[1],'base64'));await test.info().attach(name,{path,contentType:'image/png'});}
 
-test('mobile night is exactly one readable colour layer; dawn/day return without changing the battle',async({browser})=>{
+test('mobile night is exactly one readable page layer; dawn/day return without changing the battle',async({browser})=>{
  const {context,page,errors}=await open(browser);
  try{
   const r=await page.evaluate(async()=>{
@@ -40,10 +40,12 @@ test('mobile night is exactly one readable colour layer; dawn/day return without
    // day's, and canvas + layer is the day with the night tint over it.
    const nightCanvas=b.ctx.getImageData(0,0,b.c.width,b.c.height).data,dayCanvas=a.ctx.getImageData(0,0,a.c.width,a.c.height).data;
    let canvasChanged=0;for(let i=0;i<dayCanvas.length;i++)if(dayCanvas[i]!==nightCanvas[i])canvasChanged++;
-   const nums=t=>(t.match(/[\d.]+/g)||[]).map(Number),tintNums=nums(nightState.tint),gradeNums=nums(nightGrade);
+   const nums=t=>(t.match(/[\d.]+/g)||[]).map(Number),tintNums=nums(nightState.tint),gradeNums=nums(nightGrade.slice(nightGrade.lastIndexOf('rgba')));
+   const [,moon,plainNight]=nightGrade.match(/^radial-gradient\(ellipse at 50% 45%, rgba\(6,14,52,0\) 40%, rgba\((4,9,38,[\d.]+)\) 100%\), (rgba\([^)]+\))$/);
    const sameColour=tintNums.length===gradeNums.length&&tintNums.every((v,i)=>Math.abs(v-gradeNums[i])<=.0005);
-   a.ctx.fillStyle=nightGrade;a.ctx.fillRect(0,0,a.c.width,a.c.height);
-   b.ctx.fillStyle=nightGrade;b.ctx.fillRect(0,0,b.c.width,b.c.height);
+   // The same layer as the page lays it: the tint, and over it the deeper blue towards the edges (an ellipse to the far corner).
+   const lay=({c,ctx})=>{ctx.fillStyle=plainNight;ctx.fillRect(0,0,c.width,c.height);ctx.save();ctx.translate(c.width*.5,c.height*.45);ctx.scale(c.width*.5*Math.SQRT2,c.height*.55*Math.SQRT2);const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(.4,'rgba(6,14,52,0)');g.addColorStop(1,`rgba(${moon})`);ctx.fillStyle=g;ctx.fillRect(-2,-2,4,4);ctx.restore();};
+   lay(a);lay(b);
    const expected=a.ctx.getImageData(0,0,a.c.width,a.c.height).data,actual=b.ctx.getImageData(0,0,b.c.width,b.c.height).data;
    let changed=0,max=0;for(let i=0;i<expected.length;i++){const d=Math.abs(expected[i]-actual[i]);if(d)changed++;max=Math.max(max,d);}
    const original=await pixels(dayPNG),p=original.ctx.getImageData(0,0,original.c.width,original.c.height).data,q=c.ctx.getImageData(0,0,c.c.width,c.c.height).data;
