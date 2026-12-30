@@ -215,6 +215,7 @@
       if (hit || !unit || unit.type === 'worker') return hit;
       // Measured to the walls, not the middle: a big headquarters keeps men
       // further from its middle than a musket carries.
+      if (window.__BUILDINGS_NEAR_V1__ && !window.__BUILDINGS_NEAR_V1__(unit.side === 'france' ? 'britain' : 'france', unit.x - maxRange, unit.y - maxRange, unit.x + maxRange, unit.y + maxRange)) return null;
       let best = null, bd = maxRange * maxRange;
       for (const b of buildings) {
         if (b.dead || !b.complete || b.side === unit.side || b.type === 'farm') continue;

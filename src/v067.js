@@ -66,13 +66,23 @@ const riverSegmentsV067=Object.freeze(RIVER_SMOOTH_POINTS_V296.slice(0,-1).map((
   const b=RIVER_SMOOTH_POINTS_V296[i+1],vx=b.x-a.x,vy=b.y-a.y;
   return Object.freeze({x:a.x,y:a.y,vx,vy,len2:vx*vx+vy*vy});
 }));
+// The river point just above a height: a table by height says where to begin, a few steps
+// forward give the same index as a search through the whole river.
+const riverRowV067=(()=>{
+  const points=RIVER_SMOOTH_POINTS_V296,n=points.length,y0=points[0].y,cell=Math.max(1,(points[n-1].y-y0)/(2*n)),start=new Int32Array(2*n+2);
+  for(let i=0,lo=0;i<start.length;i++){while(lo<n-2&&points[lo+1].y<y0+(i-1)*cell)lo++;start[i]=lo;}
+  const ys=Float64Array.from(points,p=>p.y),top=start.length-1;
+  return y=>{
+    const i=(y-y0)/cell;if(!(i>0))return 0;
+    let lo=start[i<top?i|0:top];while(lo<n-2&&ys[lo+1]<y)lo++;
+    return lo;
+  };
+})();
 function riverHitV067(x,y){
   const points=RIVER_SMOOTH_POINTS_V296;
   // The centerline is strictly increasing in y, so only neighboring
-  // segments can be closest. Binary search + local checks is faster than
-  // iterating the entire 5-km river for every unit, formation and house.
-  let lo=0,hi=points.length-1;
-  while(hi-lo>1){const mid=(hi+lo)>>1;if(points[mid].y<y)lo=mid;else hi=mid;}
+  // segments can be closest.
+  const lo=riverRowV067(y);
   // Squared distances while comparing; the closest one's distance is then
   // measured exactly as before (Math.hypot), so every output bit stays.
   let bestIndex=-1,bestX=0,bestY=0,bestT=0,best2=Infinity;
@@ -101,9 +111,7 @@ const riverWindowV067=(()=>{
   return {min,max};
 })();
 function riverFarV067(x,y,reach){
-  const points=RIVER_SMOOTH_POINTS_V296;
-  let lo=0,hi=points.length-1;
-  while(hi-lo>1){const mid=(hi+lo)>>1;if(points[mid].y<y)lo=mid;else hi=mid;}
+  const lo=riverRowV067(y);
   return x<riverWindowV067.min[lo]-reach||x>riverWindowV067.max[lo]+reach;
 }
 function crossingPassageContainsV067(c,x,y){

@@ -290,6 +290,17 @@
   const INFANTRY = ['infantry', 'fallen', 'combat', 'morale'];
   // A gun's model (troops-v1) by its sprite suffix.
   const GUN_MODEL = { heavy12: '12', howitzer: 'h', horseart: 'l' };
+  // The soldiers' sheets go to the graphics chip while the loading panel still stands; in the
+  // first seconds of a battle each new move cost a hitch. In short turns, a second and a half at most.
+  async function warmSheets() {
+    const S = global.__ISO_GL_SCENE_V1__; if (!S?.active()) return;
+    const images = new Set(); for (const atlas of Object.values(view.atlases)) for (const part of atlas.byAnim.values()) images.add(part.image);
+    let turns = 0, t = performance.now(); const end = t + 1500;
+    for (const image of images) for (const next = S.warm(image); next();) {
+      const now = performance.now(); if (now > end) return;
+      if (now - t > 12 || ++turns % 8 === 0) { await new Promise(done => setTimeout(done)); t = performance.now(); }
+    }
+  }
   async function loadAll() {
     const panel = document.createElement('section'); panel.id = 'isoLoading';
     panel.setAttribute('role', 'status'); panel.setAttribute('aria-live', 'polite');
@@ -309,6 +320,7 @@
       await Promise.all(Array.from({ length: 4 }, async () => {
         while (index < first.length) { const job = first[index++]; await job(); assetState.completed++; progress.value = assetState.completed; }
       }));
+      await warmSheets();
       assetState.ready = true; global.__ISO_ASSETS_READY__ = true;
       global.RTS_VERSION_INFO?.finalizeBoot();
       canvas.setAttribute('aria-busy', 'false'); panel.remove(); frameStartingForce(); global.__PLAYER_TEXT__?.placeOverview();

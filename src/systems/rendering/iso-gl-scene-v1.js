@@ -114,7 +114,7 @@
     sizeLayer(el, w, h, scale); sizeLayer(fx, w, h, scale);
     if (scratch.width !== el.width || scratch.height !== el.height) { scratch.width = el.width; scratch.height = el.height; }
     gl.viewport(0, 0, el.width, el.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    for (const [key, entry] of textures) if (now - entry.usedAt > 20000) drop(key, entry);
+    for (const [key, entry] of textures) if (!entry.warm && now - entry.usedAt > 20000) drop(key, entry);
     fxCtx.setTransform(1, 0, 0, 1, 0, 0); fxCtx.clearRect(0, 0, fx.width, fx.height); fxCtx.setTransform(scale, 0, 0, scale, 0, 0);
     scratchCtx.setTransform(scale, 0, 0, scale, 0, 0);
     return true;
@@ -172,6 +172,22 @@
     entry = { slot, layer: slot.layer, x: slot.x, y: slot.y, frame, usedAt: performance.now() }; textures.set(key, entry);
     uploaded += Math.max(1 / 8, tw * th / (STORAGE * STORAGE)); stats.uploads++;
     return entry;
+  }
+  // Put a whole sheet on the chip before it is drawn (while the battle loads), a tile at a
+  // time: `next` says where to go on, and is done when it returns false. It leaves a third of
+  // the room for what the field itself brings, and these pictures stay while there is room.
+  function warm(image) {
+    let x = 0, y = 0;
+    return function next() {
+      if (!active() || y >= image.height) return false;
+      allocateArray();
+      if (freeLayers.length < layerCount / 3) return false;
+      uploaded = 0;
+      try { const entry = textureOf(image, x, y, Math.min(TILE, image.width - x), Math.min(TILE, image.height - y)); if (!entry) return false; entry.warm = true; }
+      catch (error) { failed = true; stats.lastError = error.message; return false; }
+      x += TILE; if (x >= image.width) { x = 0; y += TILE; }
+      return y < image.height;
+    };
   }
   // Queue a drawImage (4 or 8 arguments after the image, css px) at this opacity.
   // False when it cannot (yet): the caller draws it by hand. 'before' runs just
@@ -250,7 +266,7 @@
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
   }
   root.__ISO_GL_SCENE_V1__ = Object.freeze({
-    active, beginFrame, draw, flush, insert, show, scratch, scratchCtx, fx, fxCtx, layer: el,
+    active, beginFrame, draw, warm, flush, insert, show, scratch, scratchCtx, fx, fxCtx, layer: el,
     // Off and on again in a running game (comparisons, a fallback switch); only where it was enabled.
     setPaused(on) { paused = !!on; },
     stats: () => ({ ...stats, active: active(), enabled, mobile, textureCount: textures.size, budget })

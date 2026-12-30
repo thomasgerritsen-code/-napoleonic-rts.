@@ -36,9 +36,16 @@
     };
     g.fillStyle = g.createPattern(paper(), 'repeat'); g.fillRect(0, 0, W, H);
     g.lineCap = 'round'; g.lineJoin = 'round';
-    // Folded in the saddlebag for years.
-    for (let i = 1; i < 8; i++) { const x = W * i / 8; const f = g.createLinearGradient(x - 9, 0, x + 9, 0); f.addColorStop(0, 'rgba(110,80,40,0)'); f.addColorStop(.48, 'rgba(110,80,40,.13)'); f.addColorStop(.52, 'rgba(255,250,228,.28)'); f.addColorStop(1, 'rgba(255,250,228,0)'); g.fillStyle = f; g.fillRect(x - 9, 0, 18, H); }
-    for (let i = 1; i < 3; i++) { const y = H * i / 3; const f = g.createLinearGradient(0, y - 8, 0, y + 8); f.addColorStop(0, 'rgba(110,80,40,0)'); f.addColorStop(.48, 'rgba(110,80,40,.13)'); f.addColorStop(.52, 'rgba(255,250,228,.28)'); f.addColorStop(1, 'rgba(255,250,228,0)'); g.fillStyle = f; g.fillRect(0, y - 8, W, 16); }
+    // Folded in the saddlebag for years: a soft hollow along each fold, and the paper worn pale in
+    // patches where it creased. No hard line: in the field the sheet is seen many times larger.
+    const wear = rand(1796), soft = (x0, y0, x1, y1, rgb, a) => { const f = g.createLinearGradient(x0, y0, x1, y1); for (const [at, q] of [[0, 0], [.25, .3], [.5, 1], [.75, .3], [1, 0]]) f.addColorStop(at, `rgba(${rgb},${a * q})`); return f; };
+    const fold = (len, down, at) => {
+      const put = (from, l, o, half, rgb, a) => { g.fillStyle = down ? soft(at + o - half, 0, at + o + half, 0, rgb, a) : soft(0, at + o - half, 0, at + o + half, rgb, a); if (down) g.fillRect(at + o - half, from, 2 * half, l); else g.fillRect(from, at + o - half, l, 2 * half); };
+      put(0, len, 0, 13, '96,68,34', .16);
+      for (let from = 0; from < len;) { const l = 14 + wear() * 60, a = wear(); if (a > .35) put(from, l, (wear() - .5) * 3, 2.5 + wear() * 2, '255,248,224', (a - .3) * .4); from += l * (.6 + wear() * .8); }
+    };
+    for (let i = 1; i < 8; i++) fold(H, true, W * i / 8);
+    for (let i = 1; i < 3; i++) fold(W, false, H * i / 3);
     // Hachures: short strokes down the slope, closer and heavier where it is steep.
     if (v.relief) {
       const step = 34, paths = [new Path2D(), new Path2D(), new Path2D()];
@@ -106,7 +113,8 @@
         g.strokeStyle = 'rgba(226,208,166,.85)'; g.lineWidth = size * .22; g.strokeText(text, 0, 0); g.fillStyle = INK; g.fillText(text, 0, 0); g.restore();
       };
       // A name moves up or down until it is clear of the names already written.
-      const taken = [];
+      const taken = [], title = titlePlace(data), box = (x, y, a, b) => { const [px, py] = v.at(x, y); taken.push([px - a * k, py - b * k, px + a * k, py + b * k]); };
+      box(...title, 580, 250); box(world.w - 640, 760, 250, 300);
       const place = (text, x, y, size, ...style) => {
         g.font = `${style[0] || ''} ${size}px Georgia, serif`; const w = g.measureText(text).width / 2 + size * .4 + (style[1] || 0) * text.length / 2, h = size * .7;
         for (const d of [0, -1.6, 1.6, -3.2, 3.2, 4.8]) { const b = [x - w, y + d * size - h, x + w, y + d * size + h];
@@ -121,7 +129,7 @@
       if (!data.sea) { const mid = river[Math.floor(river.length * .72)], next = river[Math.floor(river.length * .72) + 4], a = v.at(mid[0], mid[1]), b = v.at(next[0], next[1]);
       write('La Rivière', a[0] - 85 * k, a[1], 56 * k, 'italic', 9 * k, Math.atan2(b[1] - a[1], b[0] - a[0])); }
       rose(g, ...v.at(world.w - 640, 760), 230 * k);
-      cartouche(g, ...v.at(world.w - 1260, world.h - 640), 560 * k, k);
+      cartouche(g, ...v.at(...title), 560 * k, k);
     }
     // The neat line round the map, with its scale of blocks.
     const f0 = v.frame(-26), f1 = v.frame(-62);
@@ -138,6 +146,21 @@
       g.save(); g.rotate(a); for (const s of [1, -1]) { g.beginPath(); g.moveTo(0, -r * l); g.lineTo(s * r * w, -r * w); g.lineTo(0, 0); g.closePath(); g.fillStyle = s > 0 ? INK : '#e9d8ae'; g.fill(); g.stroke(); } g.restore();
     }
     g.fillStyle = INK; g.font = `${r * .3}px Georgia, serif`; g.textAlign = 'center'; g.fillText('N', 0, -r * 1.08); g.restore();
+  }
+  // The title stands where it covers least: no village, few roads, no water. In the lower right as
+  // it always did when that is free.
+  function titlePlace(data) {
+    const W = data.world.w, H = data.world.h, home = [W - 1260, H - 640], points = [];
+    for (const h of data.houses) points.push([h.x, h.y, 6]);
+    for (const q of data.villages) points.push([q.x, q.y, 20]);
+    for (const w of data.woods) points.push([w.x + w.w / 2, w.y + w.h / 2, 20]);
+    for (const l of data.lakes || []) for (const q of l.shore) points.push([q[0], q[1], 3]);
+    if (data.sea) for (const l of data.sea.islands) for (const q of l.shore) points.push([q[0], q[1], .5]); else for (const q of data.river.points) points.push([q[0], q[1], 1]);
+    for (const r of data.roads) for (let i = 1; i < r.points.length; i++) { const [a, b] = [r.points[i - 1], r.points[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 60); for (let j = 0; j < n; j++) points.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, 1]); }
+    const cost = (x, y) => points.reduce((n, q) => n + (Math.abs(q[0] - x) < 680 && Math.abs(q[1] - y) < 620 ? q[2] : 0), Math.hypot(x - home[0], y - home[1]) / 2500) + (Math.abs(x - W + 640) < 850 && Math.abs(y - 760) < 900 ? 40 : 0);
+    let best = home, least = cost(...home);
+    for (let y = 640; y <= H - 640; y += 120) for (let x = 760; x <= W - 760; x += 160) { const c = cost(x, y); if (c < least) { least = c; best = [x, y]; } }
+    return best;
   }
   function cartouche(g, x, y, w, k) {
     const h = w * .42; g.save(); g.translate(x, y);
@@ -157,5 +180,5 @@
     draw(big.getContext('2d'), data, { width: w * 3, height: h * 3, at: (x, y) => [x * k * 3, y * q * 3], k: k * 3 * 1.7, squash: 1, names: false, frame: o => [-99, -99, w * 3 + 99, h * 3 + 99] });
     const g = flat.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, w, h); return flat;
   }
-  root.__CAMPAIGN_MAP_V1__ = Object.freeze({ draw, paper, minimapSheet, INK, PAPER });
+  root.__CAMPAIGN_MAP_V1__ = Object.freeze({ draw, titlePlace, paper, minimapSheet, INK, PAPER });
 })(window);

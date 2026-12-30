@@ -44,6 +44,25 @@
 
   const cellKey = (x, y) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
 
+  // The ground a side's buildings stand on (or everyone's, side 'all'), as one box measured
+  // again every step: a man in the field far from any of them need not go down the list.
+  // Measured to their walls, with room for one that grows within the step.
+  const builtBoxes = { frame: -1, count: -1, last: null, france: null, britain: null, all: null };
+  function buildingsNear(side, minX, minY, maxX, maxY) {
+    const B = builtBoxes, last = buildings[buildings.length - 1];
+    if (B.frame !== frameNo || B.count !== buildings.length || B.last !== last) {
+      B.frame = frameNo; B.count = buildings.length; B.last = last;
+      for (const k of ['france', 'britain', 'all']) B[k] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const b of buildings) for (const box of [B[b.side], B.all]) {
+        if (!box) continue; const w = (b.w || 0) / 2 + 120, h = (b.h || 0) / 2 + 120;
+        if (b.x - w < box[0]) box[0] = b.x - w; if (b.y - h < box[1]) box[1] = b.y - h; if (b.x + w > box[2]) box[2] = b.x + w; if (b.y + h > box[3]) box[3] = b.y + h;
+      }
+    }
+    const box = B[side] || B.all;
+    return maxX >= box[0] && minX <= box[2] && maxY >= box[1] && minY <= box[3];
+  }
+  global.__BUILDINGS_NEAR_V1__ = buildingsNear;
+
   function prepareFrameIndexes() {
     combatGrid.france.clear();
     combatGrid.britain.clear();
@@ -175,7 +194,7 @@
       }
     }
 
-    for (const b of buildings) {
+    if (buildingsNear(enemySide, unit.x - maxRange, unit.y - maxRange, unit.x + maxRange, unit.y + maxRange)) for (const b of buildings) {
       if (b.dead || b.side !== enemySide || !b.complete || b.type === 'farm') continue;
       const dx = b.x - unit.x;
       const dy = b.y - unit.y;
