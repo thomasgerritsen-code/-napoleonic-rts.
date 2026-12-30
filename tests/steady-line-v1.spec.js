@@ -40,6 +40,20 @@ test('a line in a fire fight keeps its front between two enemies', async ({ page
   expect(r.turned).toBeLessThan(1.6); expect(r.wheels).toBeLessThan(2);
 });
 
+test('an order past or behind it never takes a firing line through the enemy', async ({ page }) => {
+  await open(page);
+  const go = (x, y) => page.evaluate(([x, y]) => {
+    for (const u of units) u.dead = true; units.length = regiments.length = 0;
+    const foe = make('france', 3600, 2300, 0), reg = make('britain', 3790, 2300, Math.PI); orderGroupPathV06(reg, 3600, 2300, 'line', Math.PI); run(1.5);
+    const from = centroid(regimentMembers(reg)).x; orderGroupPathV06(reg, x, y, 'line', Math.PI);
+    let least = Infinity; for (let i = 0; i < 200 && !reg.destroyed && !foe.destroyed; i++) { update(.05); if (!reg.cohesionPhase || reg.cohesionPhase === 'steady') least = Math.min(least, centroid(regimentMembers(reg)).x); }
+    return { from, least, to: centroid(regimentMembers(reg)).x };
+  }, [x, y]);
+  const aside = await go(3830, 2420), back = await go(4300, 2300);
+  expect(aside.from - aside.least).toBeLessThan(60); expect(aside.least).toBeGreaterThan(3660);
+  expect(back.from - back.least).toBeLessThan(30); expect(back.to).toBeGreaterThan(back.from + 100);
+});
+
 test('an idle regiment helps its neighbour; one that defends or was told to halt stays', async ({ page }) => {
   await open(page);
   const r = await page.evaluate(() => [null, 'defend', 'halt'].map((how, k) => {

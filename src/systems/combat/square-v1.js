@@ -79,7 +79,10 @@
     // Riding away or along the face is always possible.
     if((tx-u.x)*dx+(ty-u.y)*dy<=0)return baseMove.apply(this,arguments);
     // It shies and swerves around the square, edging back off the bayonets.
-    const side=u.id%2?1:-1,away=d<g.r+REACH*.8?-.7:0;
+    // Bound for somewhere else it takes the shorter way round; at the square itself the one
+    // swerves left and the other right.
+    const goal=getRegiment(u.regimentId)?.finalTarget,past=goal&&Math.hypot(goal.x-g.x,goal.y-g.y)>g.r+80;
+    const turn=dx*(ty-u.y)-dy*(tx-u.x),side=past&&Math.abs(turn)>d*20?Math.sign(turn):u.id%2?1:-1,away=d<g.r+REACH*.8?-.7:0;
     const gx=u.x+(-dy/d*side+dx/d*away)*40,gy=u.y+(dx/d*side+dy/d*away)*40;
     return baseMove.call(this,u,gx,gy,dt,speed*.55);
   };
