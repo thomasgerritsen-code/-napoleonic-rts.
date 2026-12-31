@@ -10,21 +10,30 @@
   if(!root.NRTS_CONFIG?.troopPhysics)return;
   if(document.readyState!=='complete'){addEventListener('load',()=>installNerveV1(root),{once:true});return;}
   const FULL=12,LINE_FIRE=.36,PER_LOSS=110,BACK=['broken','withdrawing','regrouping','threatened','reforming'];
-  const stats={front:0,back:0,flank:0,shock:0,horse:0};
+  const stats={front:0,back:0,flank:0,shock:0,horse:0,square:0,steady:0,caught:0,away:0};
   // null for a small or loose group; otherwise where the blow comes from.
   // Men who joined later count too: a regiment filled up to 36 has the courage of 36.
   const size=reg=>Math.max(reg.initialStrength||0,reg.memberIds?.length||0);
   const full=reg=>!!reg&&!reg.destroyed&&groupKindV06(reg)==='infantry'&&(reg.initialStrength||0)>=FULL;
   // Horse against horse: a mounted regiment used to scatter with ten of its thirteen riders
-  // still in the saddle, seconds after the first blow. Against foot nothing changes: a
-  // square or a steady volley turns them as it did.
+  // still in the saddle, seconds after the first blow. Against foot it depends on what they ride at: a square turns them
+  // almost at once, a line that faces them after a few empty saddles, a line taken in the flank hardly. Turned, they
+  // gallop out of reach and rally (battle-cohesion-v1); two men down used to be the end of the whole regiment.
   const HORSE=8;
   const squadron=reg=>!!reg&&!reg.destroyed&&groupKindV06(reg)==='cavalry'&&(reg.initialStrength||0)>=HORSE;
   const mounted=(reg,source)=>source?.type==='cavalry'&&squadron(reg);
   // What the loss of officer or drummer does to it: the full blow only to a small group.
   const lead=reg=>full(reg)?.35:squadron(reg)?.4:1;
+  function ridden(reg,source){
+    if(BACK.includes(reg.cohesionPhase))return'away';
+    const foot=source.regimentId?getRegiment(source.regimentId):null;if(!foot||foot.destroyed)return'caught';
+    if(foot.formation==='square')return'square';
+    const a=centroid(regimentMembers(foot)),b=centroid(regimentMembers(reg)),way=foot.facing??0,dx=b.x-a.x,dy=b.y-a.y;
+    return dx*Math.cos(way)+dy*Math.sin(way)>Math.hypot(dx,dy)*.5?'steady':'caught';
+  }
   function side(reg,source){
     if(mounted(reg,source))return'horse';
+    if(squadron(reg)&&(source?.type==='infantry'||source?.type==='officer')&&Number.isFinite(source.x))return ridden(reg,source);
     if(!full(reg)||!source||!Number.isFinite(source.x))return null;
     const c=centroid(regimentMembers(reg)),dx=source.x-c.x,dy=source.y-c.y,d=Math.hypot(dx,dy);
     if(d<45)return'shock';
@@ -34,7 +43,7 @@
     const way=reg.engagementV069?.heading??reg.marchV063?.marchFacing??reg.facing??0;
     return dx*Math.cos(way)+dy*Math.sin(way)>d*.12?'front':'flank';
   }
-  const HARD={front:1,back:.45,flank:1.9,shock:1.6,horse:.8};
+  const HARD={front:1,back:.45,flank:1.9,shock:1.6,horse:.8,square:3.2,steady:2.4,caught:.7,away:.5};
   const baseDamage=applyDamage;
   applyDamage=function damageWithNerve(victim,damage,...rest){
     const reg=victim?.kind==='unit'&&!victim.dead&&victim.regimentId?getRegiment(victim.regimentId):null;
@@ -56,5 +65,5 @@
     }
   };
   root.NRTS.events.on('game:reset',()=>{for(const k of Object.keys(stats))stats[k]=0;});
-  root.__NERVE_V1__=Object.freeze({side,full,lead,stats:()=>({...stats})});
+  root.__NERVE_V1__=Object.freeze({side,full,squadron,lead,stats:()=>({...stats})});
 })(window);
