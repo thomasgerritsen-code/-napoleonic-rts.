@@ -90,6 +90,7 @@
       case 'rally': return finishRallyPlacementV06(d.x,d.y,selectedBuilding);
       case 'fieldwork': return root.__FIELDWORKS_V1__?.byHand(d.tool, {x:d.ax,y:d.ay}, {x:d.bx,y:d.by}) ?? false;
       case 'action': {
+        if (d.action === 'camp-fort') return (root.__CAMP_V1__?.digIn(selectedBuilding) || 0) > 0;      // the server has no camp buttons
         const button = actionsEl.querySelector(`[data-action="${d.action}"]`);
         if (!button || button.disabled) return false;
         button.click(); return true;

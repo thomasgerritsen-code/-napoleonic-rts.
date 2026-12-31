@@ -31,7 +31,7 @@
     fieldwork: d => ['wall','gate','repair','resume','palisade','earthwork','redoubt','fleche','walk','battery','forttower','bastion','fort','starfort','fortress','ditch','abatis','cheval','barricade','fieldmagazine','fieldpost','lookout','guerite','strengthen'].includes(d.tool) &&
       [d.ax,d.ay,d.bx,d.by].every(finite) ? {tool:d.tool, ax:d.ax, ay:d.ay, bx:d.bx, by:d.by} : null,
     action: d => ['quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment',
-      'defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','larder-assign','stone-assign','gold-assign','resume-construction','skirmish','fort-man','fort-hold','craft-pause','burn-wood','train-transport','train-frigate'].includes(d.action) || /^train-regiment(-(grenadier|voltigeur|sapper|rifle|cuirassier|lancer|hussar|greys))?$/.test(d.action) || /^trade-(food|wood|iron|stone|gold|bread|planks|steel|leather)-(food|wood|iron|stone|gold|bread|planks|steel|leather)$/.test(d.action) ? {action:d.action} : null
+      'defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','larder-assign','stone-assign','gold-assign','resume-construction','skirmish','fort-man','fort-hold','craft-pause','burn-wood','train-transport','train-frigate','to-hospital','camp-fort'].includes(d.action) || /^train-regiment(-(grenadier|voltigeur|sapper|rifle|cuirassier|lancer|hussar|greys))?$/.test(d.action) || /^trade-(food|wood|iron|stone|gold|bread|planks|steel|leather)-(food|wood|iron|stone|gold|bread|planks|steel|leather)$/.test(d.action) ? {action:d.action} : null
   };
   function normalize(raw) {
     if (!raw || raw.v !== VERSION || !id(raw.seq) || typeof raw.type !== 'string' || !Object.hasOwn(schemas, raw.type)) return {ok:false, reason:'invalid-command'};
@@ -44,7 +44,7 @@
     if (raw.type === 'rally' && raw.buildingId === null) return {ok:false, reason:'building-required'};
     if (!['build','train','train-troop','rally','action'].includes(raw.type) && !(raw.type === 'ship' && data.order !== 'board') && !raw.unitIds.length) return {ok:false, reason:'units-required'};
     if (raw.type === 'action' && !raw.unitIds.length && raw.buildingId === null) return {ok:false, reason:'selection-required'};
-    if (raw.type === 'action' && (['tower-upgrade','house-upgrade','craft-pause','train-transport','train-frigate'].includes(data.action) || data.action.startsWith('trade-')) && raw.buildingId === null) return {ok:false, reason:'building-required'};
+    if (raw.type === 'action' && (['tower-upgrade','house-upgrade','craft-pause','train-transport','train-frigate','camp-fort'].includes(data.action) || data.action.startsWith('trade-')) && raw.buildingId === null) return {ok:false, reason:'building-required'};
     return {ok:true, command:Object.freeze({v:VERSION, seq:raw.seq, type:raw.type,
       unitIds:Object.freeze([...raw.unitIds]), buildingId:raw.buildingId, data:Object.freeze(data)})};
   }
