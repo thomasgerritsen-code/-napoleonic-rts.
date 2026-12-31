@@ -20,7 +20,7 @@ test('Nieuwe slag starts the British commander and attack clock afresh, then sen
   const errors = await openGame(page);
   const initialCommander = await page.evaluate(() => ({ ...AI_COMMANDER_V1 }));
   const played = await page.evaluate(() => {
-    while (elapsed < 190) window.__RTS_DEBUG__.tick(10);
+    while (elapsed < 340) window.__RTS_DEBUG__.tick(10);
     window.__resetTargetSearch = nearestEnemyEntity;
     window.__resetOrder = orderGroupPathV06;
     window.__resetCommander = AI_COMMANDER_V1;
@@ -39,12 +39,12 @@ test('Nieuwe slag starts the British commander and attack clock afresh, then sen
   expect(fresh.sameCommander).toBe(true);
   expect(fresh.commander).toEqual(initialCommander);
   expect(fresh.pressure).toMatchObject({
-    waves: 0, nextWaveAt: 150, state: 'DEFEND', rebalanced: 0, trained: 0,
+    waves: 0, nextWaveAt: 300, state: 'DEFEND', rebalanced: 0, trained: 0,
     farmers: 0, sentHome: 0, heldOrders: 0, keptLines: 0, rallied: 0, log: []
   });
 
   const beforeFirstWave = await page.evaluate(() => {
-    window.__RTS_DEBUG__.tick(140);
+    window.__RTS_DEBUG__.tick(290);
     return window.__AI_PRESSURE_V1__.stats();
   });
   expect(beforeFirstWave.waves).toBe(0);

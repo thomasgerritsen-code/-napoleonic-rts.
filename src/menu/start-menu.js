@@ -29,7 +29,7 @@
 
   // How strong the computer plays (NRTS_CONFIG.ai, singleplayer only), remembered as well.
   const foes=[...document.querySelectorAll('input[name="vijand"]')],FOE_KEY='nrts-vijand';
-  const FOES={rustig:'Rustig: een klein leger dat laat en zelden aanvalt. Goed om te bouwen en te oefenen.',gewoon:'Gewoon: de eerste aanval komt na een paar minuten.',geducht:'Geducht: een groot leger met meer voorraad, dat vroeg en vaak aanvalt.'};
+  const FOES={rustig:'Rustig: een klein leger dat laat en zelden aanvalt. Goed om te bouwen en te oefenen.',gewoon:'Gewoon: eerst een verkenning na een minuut of vijf, daarna steeds zwaardere aanvallen.',geducht:'Geducht: een groot leger met meer voorraad, dat vroeg en vaak aanvalt.'};
   const setFoe=(url,foe)=>{if(foe==='rustig'||foe==='geducht')url.searchParams.set('vijand',foe);else url.searchParams.delete('vijand');};
   function chooseFoe(){
     const foe=foes.find(f=>f.checked)?.value,link=document.getElementById('startSingleplayer'),url=new URL(link.href);

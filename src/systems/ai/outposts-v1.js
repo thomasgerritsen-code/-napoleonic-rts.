@@ -86,7 +86,7 @@
       const best = beside(regs, enemy, f.reach, f.close, f.far); if (best) send(best.reg, best.h, 'fight');
       return;
     }
-    if (elapsed < cfg.after || !['DEFEND', 'MASS'].includes(state) || kinds.filter(k => k === 'post').length >= cfg.most || regs.length <= cfg.keep || nearest(enemy, home) < cfg.alarm) return;
+    if (elapsed < cfg.after || state !== 'DEFEND' || kinds.filter(k => k === 'post').length >= cfg.most || regs.length <= cfg.keep || nearest(enemy, home) < cfg.alarm) return;
     const goal = aiFrenchTC(), h = goal && roadHouse(home, goal, enemy); if (!h) return;
     send(regs.sort((a, b) => dist(centroid(fit(a)), h) - dist(centroid(fit(b)), h))[0], h, 'post');
   }
