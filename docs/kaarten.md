@@ -27,6 +27,9 @@ De schepen staan in `src/systems/naval/ships-v1.js`: een eigen lijst, geen eenhe
 eiland is genoeg: het regiment gaat naar het strand, een vrij transportschip haalt het op en zet het aan
 land, daarna marcheert het verder. Tik met een regiment op een schip om het alleen aan boord te nemen. Schepen
 komen uit de haven (aan de kust); fregatten vechten op zee en beschieten de kust. De Britten doen hetzelfde.
+Na een mislukte landing halen de Britten tussen twee aanvallen hun overlevenden op, en een schip dat leeg terug
+zou varen neemt mee wie in de buurt staat (`fetchHome`, `takeBack`). Een schip dat bij een leeg strand ligt vraagt
+na een halve minuut nog een keer en vaart na nog een minuut weg (`idle`). Verhalen: `ships-home-v1.spec.js`.
 Tekenwerk: `src/systems/rendering/ship-art-v1.js`, platen uit `scripts/render-iso-ships.py`.
 
 **Meren** (`src/maps/lakes-v1.js`): Het Rivierdal en De Bergpas hebben er elk twee, even ver van beide
