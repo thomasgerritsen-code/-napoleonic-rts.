@@ -133,6 +133,8 @@
     }
     baseUnit(u, dt);
   };
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['stragglers', () => ({ strays, broken }), s => { strays.clear(); for (const [u, w] of s.strays) strays.set(u, w); broken = s.broken; }]);
   root.NRTS?.events?.on?.('game:reset', () => { strays.clear(); broken = new Map(); next = 0; });
   root.__STRAGGLERS_V1__ = Object.freeze({ version: '1.0', cfg, stats: () => ({ ...stats, now: strays.size, broken: broken.size }), broken: () => [...broken.values()] });
 })(window);

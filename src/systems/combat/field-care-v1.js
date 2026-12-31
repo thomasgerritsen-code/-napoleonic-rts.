@@ -89,6 +89,8 @@
       ctx.save();ctx.translate(u.x,u.y);ctx.rotate(u.facing||0);ctx.fillStyle='#ede4d1';ctx.fillRect(-2,-6,4,3);ctx.fillStyle='#963e38';ctx.fillRect(-.5,-6,1,3);ctx.restore();
     }return result;
   };
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['patients',()=>patients,s=>{patients=s;}]);
   root.NRTS.events.on('game:reset',()=>{patients=new Set();lastHit=new WeakMap();clock=0;for(const k of Object.keys(stats))stats[k]=0;});
   root.__FIELD_CARE_V1__=Object.freeze({speed,needy,restful,dress,hurt:u=>!u.dead&&patients.has(u),stats:()=>({...stats,waiting:patients.size})});
 })(window);

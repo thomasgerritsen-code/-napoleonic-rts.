@@ -39,6 +39,8 @@
     for (const f of forts()) if (Math.abs(x - f.x) < 420 && Math.abs(y - f.y) < 320) for (const h of yardOf(f)) { const k = half(h); if (Math.abs(x - h.x) <= k.a + room && Math.abs(y - h.y) <= k.b + room) return h; }
     return null;
   }
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['strongpoints', () => held, m => { forts().forEach(yardOf); held.clear(); for (const [id, s] of m) if (byId.has(id)) held.set(id, s); }]);
   const full = h => h.hp || cfg.hp;
   const stateOf = h => { let s = held.get(h.id); if (!s) held.set(h.id, s = { id: h.id, hp: full(h), cut: 0, ruin: false, side: null }); return s; };
   // The places along the walls, those on the side of the enemy first.

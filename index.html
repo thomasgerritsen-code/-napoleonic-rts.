@@ -15,7 +15,7 @@
       location.replace(game.href);
     }
   </script>
-  <link rel="stylesheet" href="src/menu/start-menu.css?build=leer1" />
+  <link rel="stylesheet" href="src/menu/start-menu.css?build=bewaar1" />
 </head>
 <body>
   <main class="start-screen" aria-labelledby="game-title">
@@ -25,6 +25,7 @@
       <h1 id="game-title">NAPOLEONIC <span>RTS</span></h1>
       <p class="start-intro">Kies je veldslag.</p>
     </header>
+    <section class="start-saved" id="startSaved" aria-label="Verder spelen" hidden></section>
     <a class="mode-card start-learn" id="startLearn" href="play.html?view=iso&amp;mode=singleplayer&amp;leer=1&amp;v=147">
       <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 12c-5-4-11-5-18-4v29c7-1 13 0 18 4 5-4 11-5 18-4V8c-7-1-13 0-18 4z" fill="currentColor" fill-opacity=".22"/><path d="M24 12v29M11 16c3 0 6 .5 8 1.500M11 23c3 0 6 .5 8 1.500M37 16c-3 0-6 .5-8 1.500M37 23c-3 0-6 .5-8 1.500"/></svg></span>
       <span class="mode-title">Leer spelen</span>
@@ -78,6 +79,7 @@
   <script src="src/foundation/deployment-info.js?build=local"></script>
   <script src="src/foundation/update-check.js?build=upd1"></script>
   <script src="src/foundation/version.js?build=147menu"></script>
-  <script src="src/menu/start-menu.js?build=kaart2"></script>
+  <script src="src/systems/save/saved-games-store.js?build=bewaar1"></script>
+  <script src="src/menu/start-menu.js?build=bewaar1"></script>
 </body>
 </html>

@@ -231,6 +231,7 @@
     if (t.progress >= 1) reg.trenchId = t.id;
   }
   let trenchSeq = 0;
+  (global.__SAVED_PARTS__ ||= []).push(['trenches', () => trenchSeq, n => { trenchSeq = n; }]);
   if (typeof resetGame === 'function') {
     const baseReset = resetGame;
     resetGame = function resetGameClearingTrenches(...args) { trenches.length = 0; return baseReset(...args); };

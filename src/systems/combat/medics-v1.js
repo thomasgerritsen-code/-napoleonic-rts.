@@ -19,6 +19,8 @@
   // Each wounded man: { id, u (the fallen unit), x, y, side, type, troop, regId, at, state:
   //   'lying' | 'carried' | 'healing' | 'healed' | 'dead', team, until, healedAs }
   const wounded = [], byId = new Map();
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['wounded', () => 1, () => { byId.clear(); for (const w of wounded) byId.set(w.id, w); }]);
   const hospitals = side => buildings.filter(b => !b.dead && b.type === 'hospital' && b.complete && (!side || b.side === side));
   const costText = goodsText;
 

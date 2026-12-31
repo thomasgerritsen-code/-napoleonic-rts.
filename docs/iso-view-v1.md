@@ -878,3 +878,15 @@ Worden eigen mannen, gebouwen of muren aangevallen waar je niet kijkt, dan komt 
 ring op de kaart; een tik of de spatiebalk brengt je erheen. De module kijkt alleen (twee keer per seconde, kracht
 nu tegen kracht toen) en werkt daardoor ook op het beeld van een online partij. Eén gevecht wordt één keer gemeld,
 tot het er `NRTS_CONFIG.alarm.calm` seconden stil was; alleen iets ergers (brand, bres, verwoest) wordt opnieuw gemeld.
+
+## Bewaren en verder spelen (`src/systems/save/`)
+
+Een eigen slag tegen de computer bewaart zichzelf: elke `NRTS_CONFIG.savedGame.every` seconden, als de pagina naar
+de achtergrond gaat en bij het teruggaan naar het hoofdmenu. De laatste drie slagen staan in IndexedDB van deze
+browser (`saved-games-store.js`), een korte lijst voor het menu in localStorage. Het menu toont "Verder spelen"; het
+adres krijgt `hervat=<id>`, zodat ook herladen de slag voortzet. Een beslechte slag gaat van de plank. Online partijen,
+scenario's, de les en het testveld worden niet bewaard; een proef vraagt erom met `&bewaar=1`.
+Bewaard worden de lijsten van de wereld (verwijzingen als lijst plus plaats), de klokken, het verkende land en wat
+een module zelf aanmeldt: **houd je nieuwe toestand in een module bij, voeg dan
+`(root.__SAVED_PARTS__ ||= []).push([naam, bewaren, terugzetten])` toe.** Routes worden niet bewaard: wie marcheerde
+krijgt zijn order opnieuw. Verandert de vorm van oude gegevens, hoog dan `FORMAT` op.

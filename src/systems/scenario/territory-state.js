@@ -36,7 +36,9 @@
         if (incomeSeconds > 1e-9) credit(p.owner, p.resource, p.rate*incomeSeconds);
       }
     }
-    return Object.freeze({state,step});
+    // The owners and progress of a saved battle.
+    function load(saved) { for (const p of points) Object.assign(p, saved.find(q => q.id === p.id)); }
+    return Object.freeze({state,step,load});
   }
   return Object.freeze({create});
 });

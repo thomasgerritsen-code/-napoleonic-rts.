@@ -34,6 +34,7 @@
   // battle. Keep them separate from the attack clocks and economy counters.
   let buildingTargetsInstalled = false, steadyLinesInstalled = false;
   global.NRTS.events.on('game:reset', () => Object.assign(state, freshState()));
+  (global.__SAVED_PARTS__ ||= []).push(['campaign', () => state, s => { Object.assign(state, s); }]);
   const jitter = () => (Math.random() * 2 - 1) * cfg.jitter;
   const fighting = side => livingUnits(side).filter(u => u.type !== 'worker' && !u.routing);
   const armySize = regs => regs.reduce((n, r) => n + regimentMembers(r).filter(u => !u.dead && !u.routing).length, 0);

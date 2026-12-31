@@ -38,3 +38,7 @@ h1{font:700 clamp(30px,5.4vw,58px)/1.1 var(--serif);letter-spacing:.12em;margin:
 #startSingleplayer,#startMultiplayer{min-height:150px}
 .start-learn{min-height:0!important;margin:0 0 16px;padding-top:14px!important;padding-bottom:14px!important;align-items:center}.start-learn .mode-title{align-self:end}
 .start-learn.first{border-color:var(--gilt);background:linear-gradient(180deg,#8d3a2e,#6b241b);box-shadow:0 0 0 2px var(--brass),0 10px 26px #000a}.start-learn.first .mode-description{color:#f6e6c9}
+.start-saved{margin:0 0 16px}.start-saved[hidden]{display:none}.saved-first,.saved-row{position:relative}
+.start-resume{margin:0;padding-right:96px!important;border-color:var(--gilt);background:linear-gradient(180deg,#31486f,#1f3052)}.start-resume .mode-description{color:#e6ddc4}
+.saved-row{display:flex;align-items:center;margin-top:8px;border:1px solid #c8a45c59;border-radius:4px;background:#1a243bcc}.saved-link{flex:1;padding:12px 84px 12px 16px;color:#d9cfb5;font-size:14px;line-height:1.35;text-decoration:none}.saved-link:hover{color:#fbf3dd}
+.saved-bin{position:absolute;right:8px;top:50%;transform:translateY(-50%);min-width:44px;height:44px;padding:0 8px;border:0;border-radius:4px;background:none;color:#c9bd9d;font:600 20px/1 var(--serif);cursor:pointer}.saved-bin:hover,.saved-bin:focus-visible{color:#fff;background:#ffffff1c}.saved-bin.sure{font-size:14px;color:#fff;background:#8d3a2e}
