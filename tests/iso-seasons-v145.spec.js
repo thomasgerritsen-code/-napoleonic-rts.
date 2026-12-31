@@ -62,7 +62,7 @@ test('the compact season label fits phone orientations and resets along with sno
    const r=await page.evaluate(()=>{const b=document.getElementById('day-night-indicator'),a=b.getBoundingClientRect(),o=document.getElementById('isoOverviewToggle').getBoundingClientRect();return{season:b.dataset.season,text:b.textContent,right:a.right,bottom:a.bottom,overlap:a.left<o.right&&a.right>o.left&&a.top<o.bottom&&a.bottom>o.top,budget:window.__MOBILE_RENDER_BUDGET_V1__.state()};});
    expect(r.season).toBe('winter');expect(r.text).toContain('Winter');expect(r.right).toBeLessThanOrEqual(viewport.width);expect(r.overlap).toBe(false);expect(r.budget.renderDpr).toBe(1.5);
   }
-  await page.locator('#mobileMenuBtn').click();await page.getByRole('button',{name:'Nieuwe slag',exact:true}).click();
+  await page.locator('#mobileMenuBtn').click();await page.getByRole('button',{name:'Nieuwe slag',exact:true}).click();await page.getByRole('button',{name:'Slag opgeven?',exact:true}).click();
   const reset=await page.evaluate(()=>seasonFrame());expect(reset.seasons.key).toBe('spring');expect(reset.seasons.year).toBe(1);expect(reset.seasonalProps.bytes).toBe(0);expect(reset.wetTracks.count).toBe(0);
   await expect(page.locator('#day-night-indicator')).toContainText('Lente');expect(errors).toEqual([]);
  }finally{await context.close();}

@@ -87,7 +87,7 @@ test('desktop clock follows simulation time, stays still between ticks and reset
    lightFrame(400);return{parent:b.parentElement.className,first,paused,advanced,night:b.textContent,info:b.getAttribute('aria-label')};
   });
   expect(r.parent).toBe('brand');expect(r.first).toContain('08:00');expect(r.paused).toBe(r.first);expect(r.advanced).toContain('08:02');expect(r.night).toContain('Nacht 00:00');expect(r.info).toContain('Dag 2');
-  await page.getByRole('button',{name:'Nieuwe slag',exact:true}).click();await page.evaluate(()=>lightFrame());
+  await page.getByRole('button',{name:'Nieuwe slag',exact:true}).click();await page.getByRole('button',{name:'Slag opgeven?',exact:true}).click();await page.evaluate(()=>lightFrame());
   await expect(page.locator('#day-night-indicator')).toContainText('Dag 08:00');
   expect(await page.evaluate(()=>window.__DAY_NIGHT_V1__.state().day)).toBe(1);expect(errors).toEqual([]);
  }finally{await context.close();}

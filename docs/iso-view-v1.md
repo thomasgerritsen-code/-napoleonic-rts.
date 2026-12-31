@@ -742,6 +742,13 @@ Diagnose: `__WEATHER_V1__.state()` bevat regen, vocht en `nextRainAt`;
 Tests: `tests/headless/weather-showers-v143.test.js`,
 `tests/headless/wet-tracks-v143.test.js` en `tests/iso-rain-tracks-v143.spec.js`.
 
+### Vallende regen en sneeuw in de lichte modus (`falling-weather-v1.js`)
+
+De volle modus tekent elke druppel en vlok per beeld. De lichte modus deed dat bewust niet, waardoor je
+alleen kringen op het water zag. Nu liggen er twee doorzichtige vellen over het veld, een dichtbij en een
+veraf. Ze worden één keer getekend (opnieuw als de wind draait of het scherm verandert) en daarna alleen
+verschoven door de browser. In het Overzicht vallen ze weg. Test: `tests/falling-weather-v1.spec.js`.
+
 ## Dag en nacht (v1.4.4)
 
 De isometrische slag heeft een visuele dagcyclus van 600 spelseconden, beginnend
