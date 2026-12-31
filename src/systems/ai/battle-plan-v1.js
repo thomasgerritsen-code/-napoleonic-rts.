@@ -115,10 +115,13 @@
   function places(target) {
     const d = dir(), line = by('line'), widths = line.map(widthOf), beside = root.__ARMY_ORDER_V1__?.spread(widths) ?? line.map((r, i) => (i - (line.length - 1) / 2) * 170);
     const half = widths.reduce((s, w) => s + w, 0) / 2 + 40, at = (f, l) => aiOffset(target, d, f, l), out = new Map();
-    line.forEach((r, i) => out.set(r, { wait: at(-cfg.hold, beside[i]), go: at(-145, beside[i]), formation: 'line' }));
+    // How far the French line reaches beyond the target on the open side, and room from every regiment of it, not only from the target.
+    const them = activeRegiments('france').map(centre).filter(p => p.x && dist(p, target) < 750), wing = them.reduce((m, p) => Math.max(m, S.side * ((p.y - target.y) * d.x - (p.x - target.x) * d.y)), 0);
+    const clear = (f, l, room) => { let p = at(f, l); for (let i = 0; i < 8 && them.some(q => dist(q, p) < room); i++) p = at(f -= 40, l); return p; };
+    line.forEach((r, i) => out.set(r, { wait: clear(-cfg.hold, beside[i], cfg.hold - 20), go: at(-145, beside[i]), formation: 'line' }));
     by('reserve').forEach((r, i) => out.set(r, { wait: at(-cfg.hold - 150, i * 160), go: at(-145, 0), formation: 'line' }));
-    by('flank').forEach(r => { const far = Math.max(half + 90, cfg.round); out.set(r, { wait: at(-cfg.hold, S.side * far), turn: at(-40, S.side * cfg.round), go: at(-10, S.side * 140), formation: 'column', facing: d.angle - S.side * Math.PI / 2 }); });
-    by('horse').forEach((r, i) => out.set(r, { wait: at(-cfg.hold - 90, (i % 2 ? 1 : -1) * S.side * (half + 170)), formation: 'column' }));
+    by('flank').forEach(r => { const far = Math.max(half + 90, wing + cfg.round * .6); out.set(r, { wait: clear(-cfg.hold, S.side * far, cfg.hold + 40), turn: at(-40, S.side * (wing + cfg.round)), go: at(-10, S.side * (wing + 140)), formation: 'column', facing: d.angle - S.side * Math.PI / 2 }); });
+    by('horse').forEach((r, i) => out.set(r, { wait: clear(-cfg.hold - 90, (i % 2 ? 1 : -1) * S.side * (half + 170), cfg.hold + 60), formation: 'column' }));
     by('guns').forEach((r, i) => out.set(r, { wait: at(-cfg.guns, -S.side * (half + 50 + (i >> 1) * 90) * (i % 2 ? -1 : 1)), formation: 'line' }));
     return out;
   }
@@ -191,6 +194,8 @@
       } else order(r, p2(r, at, target), 'column', S.angle);
     }
     if (age > cfg.chargeAfter) ride(target, at);
+    // The guns come along when the fight moves on.
+    for (const r of by('guns')) if (dist(centre(r), target) > cfg.guns + 120) order(r, at.get(r).wait, 'line', S.angle);
     // Once in the fight they follow what they are after when it goes.
     for (const r of [...line, ...by('reserve'), ...by('flank')]) if (S.gone[r.id] && elapsed - S.gone[r.id] > 7 && !shaky(r) && !r.engagementV069?.enemyGroupId) { const p = at.get(r); order(r, p.go, 'line', p.facing ?? S.angle); }
     aiPlan = `Commandant: aanvalsgolf ${S.wave} · ${step().raid ? 'verkenning' : by('flank').length ? 'linie en flank' : 'linie'}`;
@@ -257,6 +262,8 @@
   const api = Object.freeze({ version: '1.0', config: cfg, cap, stepOf,
     // For campaign-pressure-v1: regiments a wave waits for, how long it fights, and whether it sits down before a headquarters.
     need: wave => cfg.steps[stepOf(wave)].least, forArmy: () => mine() && !!step().army, lasts: () => S.step >= 0 ? step().lasts : null, besieges: () => S.step < 0 || !step().raid, giving: () => giving,
+    // For outposts-v1: in a planned attack only the reserve has a regiment to spare for a house beside the fight.
+    spare: r => S.step < 0 || !S.phase || S.phase === 'storm' && S.roles[r.id] === 'reserve' && !S.gone[r.id],
     // What they came for is theirs, and the next goal lies far off: a small force goes home with it, a great one marches on.
     next(regs, target) {
       if (S.step < 0 || !S.phase || !target || !regs.length) return null; const c = centroid(regs.map(centre)); if (dist(c, target) < cfg.far) return null;

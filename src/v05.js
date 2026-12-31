@@ -117,9 +117,11 @@ renderDynamicActions = function renderDynamicActionsV05(force = false) {
 
   if (selectedBuilding?.complete && selectedBuilding.side === 'france') {
     if (selectedBuilding.type === 'stable') add('train-cavalry', `Cavalerie<br><small>${goodsText(TRAINING.cavalry.cost)}</small>`);
-    if (selectedBuilding.type === 'foundry') {
+    // Once: this runs every frame, the buttons are only cleared when something changes.
+    if (selectedBuilding.type === 'foundry' && !actionsEl.querySelector('[data-action="train-artillery"]')) {
       const ready=elapsed>=120 && canAfford('france',TRAINING.artillery.cost);
-      const caption=elapsed>=120?goodsText(TRAINING.artillery.cost):'Vrij na 120 s · '+goodsText(TRAINING.artillery.cost);
+      const lack=window.__CRAFTS_V1__?.short('france',TRAINING.artillery.cost);
+      const caption=elapsed>=120?lack?`Nog nodig: ${lack}`:goodsText(TRAINING.artillery.cost):'Vrij na 120 s · '+goodsText(TRAINING.artillery.cost);
       const button=makeDynamicButton('train-artillery',`Artillerie<br><small>${caption}</small>`,!ready);
       button.title=elapsed>=120?window.__CRAFTS_V1__?.short('france',TRAINING.artillery.cost)||'IJzer, hout en voedsel nodig':'Artillerie is pas na 120 spel-seconden beschikbaar';
       actionsEl.prepend(button);
