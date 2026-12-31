@@ -296,7 +296,7 @@ function randomRallyPointV06(b) {
   return{x:rx,y:ry};
 }
 updateBuildings = function updateBuildingsV06(dt) {
-  for(const b of buildings){if(b.dead||!b.complete||!b.queue.length)continue;b.production+=dt/b.queue[0].time;if(b.production<1)continue;const item=b.queue[0];if(populationUsed(b.side)+TYPES[item.type].pop>economies[b.side].popCap){b.production=.99;continue;}b.queue.shift();b.production=0;const spawn=openSpawnPointV06(b),u=createUnit(b.side,item.type,spawn.x,spawn.y),rally=randomRallyPointV06(b);u.targetX=rally.x;u.targetY=rally.y;u.spawnSettling=4;u.arrivedAtTarget=false;if(b.side==='france')statusEl.textContent=`${TYPES[item.type].label} is klaar en gaat naar het verzamelpunt.`;else aiPlan=`${TYPES[item.type].label} getraind`;if(u.type==='worker'&&u.side==='britain')autoAssignAIWorkers();}
+  for(const b of buildings){if(b.dead||!b.complete||!b.queue.length)continue;b.production+=dt/b.queue[0].time;if(b.production<1)continue;const item=b.queue[0];if(populationUsed(b.side)+TYPES[item.type].pop>economies[b.side].popCap){b.production=.99;continue;}b.queue.shift();b.production=0;const spawn=openSpawnPointV06(b),u=createUnit(b.side,item.type,spawn.x,spawn.y),rally=randomRallyPointV06(b);u.targetX=rally.x;u.targetY=rally.y;u.spawnSettling=4;u.arrivedAtTarget=false;/* no word for every single man: a whole regiment is announced (regiment-order-v1) */if(b.side!=='france')aiPlan=`${TYPES[item.type].label} getraind`;if(u.type==='worker'&&u.side==='britain')autoAssignAIWorkers();}
 };
 function startRallyPlacementV06(){
   if(!selectedBuilding||selectedBuilding.dead||selectedBuilding.side!=='france'||
