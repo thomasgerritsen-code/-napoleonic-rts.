@@ -72,3 +72,19 @@ test('men on foot keep their own pace, so a marching file drifts out of lockstep
   const horses=[3,4].map(id=>{const u=unit({id,type:'cavalry'}),p=api.create(u);p.phase=0;advance(p,u,2,60,40);return p.phase;});
   assert.ok(Math.abs(horses[0]-horses[1])<1e-9);
 });
+
+test('a man edged slowly aside keeps his feet still and then takes one real step',()=>{
+  const u=unit({id:3}),p=api.create(u);let slid=0,steps=0,was=false,seen=u.x;
+  for(let i=1;i<=60*6;i++){
+    u.x+=6/60;api.update(p,u,1/60,i/60,i/60);const x=u.x+p.ox,d=Math.abs(x-seen);seen=x;
+    if(!p.moving)slid=Math.max(slid,d);if(p.moving&&!was)steps++;was=p.moving;assert.ok(Math.abs(p.ox)<8,`off ${p.ox}`);
+  }
+  assert.ok(slid<.02,`slid ${slid}`);assert.ok(steps>=4&&steps<=8,`steps ${steps}`);
+});
+test('the legs keep a human beat: about two and a half steps a second in the field, never above three and a half',()=>{
+  for(const [speed,most] of [[56,2.7],[94,3.5]]){
+    const u=unit({id:5}),p=api.create(u);let turns=0,old=p.phase;
+    for(let i=1;i<=240;i++){u.x+=speed/60;api.update(p,u,1/60,i/60,i/60);turns+=(p.phase-old+1)%1;old=p.phase;}
+    assert.ok(turns/4*2<most&&turns/4*2>2,`${speed}: ${turns/2}`);
+  }
+});

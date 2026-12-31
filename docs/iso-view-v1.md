@@ -959,3 +959,17 @@ knik of kruising zoals de oudere planner. Gerekend wordt met de echte snelheden 
 helling); de weg moet minstens 3% en één seconde schelen, anders gaat het regiment rechtdoor.
 Op de weg loopt het vanzelf in marscolonne van vier rijen. Marsen korter dan 420 px blijven zoals
 ze waren. Het geldt voor voetvolk, ruiters en kanonnen, van beide partijen.
+
+## Lopen in plaats van glijden (unit-presentation-v1)
+
+- De looppas (`march`, 6 beelden) is opnieuw gerenderd met een lange pas: dijen 36° naar voren en
+  achteren, de knie hoog in de doorzwaai, het lijf dat zakt en rijst. Eén omloop van de benen is
+  2,2 m grond (aanval 2,6 m, vlucht 2,8 m); wie harder loopt, neemt grotere passen. Zo zet een man in
+  het veld ongeveer 2,4 en op de weg 3,3 passen per seconde; dat waren er 3,4 en 5,6.
+- Wie in de linie maar een beetje verschuift, blijft op zijn voeten staan tot het 5,5 px scheelt en zet
+  dan één echte stap. Alleen het beeld doet dat; de simulatie merkt er niets van.
+- Dorpelingen, dragers en voerlui lopen op de afgelegde afstand, niet op de klok.
+- Vrouwen en de priester houden de korte pas (1,5 m): onder een rok past de lange niet.
+- Nieuwe looppas maken: `render-iso-infantry.py`, `render-iso-roles.py` en `render-iso-artillery.py
+  --piece gunner` met `--states march --samples 16`, daarna `replace-iso-march.py` met de
+  voorvoegsels, en `recolour-iso-sharpshooter.py` voor fr8.

@@ -670,15 +670,17 @@ def pose(rig: dict, state: str, frame: int, frames: int, direction: int = 0) -> 
         return
     t = frame / frames * 2 * math.pi
     swing = math.sin(t)
-    th_r.rotation_euler = Euler((rad(26 * swing), 0, 0))
-    th_l.rotation_euler = Euler((rad(-26 * swing), 0, 0))
-    # The trailing leg bends at the knee while it swings through.
-    kn_r.rotation_euler = Euler((rad(-38 * max(0.0, -math.cos(t))), 0, 0))
-    kn_l.rotation_euler = Euler((rad(-38 * max(0.0, math.cos(t))), 0, 0))
-    rig["hips"].location.z = 0.95 - 0.025 * abs(swing)
-    rig["torso"].rotation_euler = Euler((rad(4), 0, rad(3 * swing)))
-    sh_r.rotation_euler = Euler((rad(-22 * swing), rad(6), 0))
-    el_r.rotation_euler = Euler((rad(14 + 8 * max(0.0, -swing)), 0, 0))
+    # A long, clear stride: the feet far apart as the heel comes down, the knee lifted
+    # high as the leg swings through, and the body sinking and rising with every step.
+    lift = -math.cos(t)
+    th_r.rotation_euler = Euler((rad(36 * swing + 12 * max(0.0, lift)), 0, 0))
+    th_l.rotation_euler = Euler((rad(-36 * swing + 12 * max(0.0, -lift)), 0, 0))
+    kn_r.rotation_euler = Euler((rad(-4 - 62 * max(0.0, lift)), 0, 0))
+    kn_l.rotation_euler = Euler((rad(-4 - 62 * max(0.0, -lift)), 0, 0))
+    rig["hips"].location.z = 0.965 - 0.125 * abs(swing) ** 1.6
+    rig["torso"].rotation_euler = Euler((rad(6), 0, rad(6 * swing)))
+    sh_r.rotation_euler = Euler((rad(-34 * swing), rad(6), 0))
+    el_r.rotation_euler = Euler((rad(18 + 14 * max(0.0, -swing)), 0, 0))
 
 
 def main(argv: list[str]) -> int:

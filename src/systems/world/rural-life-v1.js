@@ -225,6 +225,7 @@
     // A man on a stroll does not walk along a ruler: a little to one side, a little to the other.
     const sway = kind === 'man' && !a.hurry && d > 34 ? Math.sin(d / 38 + a.id) * .28 : 0, c = Math.cos(sway), q = Math.sin(sway);
     if (d > 0.5) a.facing = Math.atan2(dy, dx) + sway;
+    a.walked = (a.walked ?? a.id * .7) + Math.min(s, d) / 22.5;
     if (d > s) { a.x += (dx * c - dy * q) / d * s; a.y += (dy * c + dx * q) / d * s; return; }
     a.x = a.tx; a.y = a.ty; a.state = a.spots ? (a.at < 3 ? a.work : 'idle') : kind === 'man' && a.row !== undefined ? 'farm' : kind === 'man' ? 'idle' : 'graze'; a.until = last + 3 + rnd() * 7;
     if (a.pausing) { a.state = 'idle'; a.until = last + 5 + rnd() * 6; if (a.look) a.facing = Math.atan2(a.look.y - a.y, a.look.x - a.x); }
@@ -292,6 +293,7 @@
   // [state, frame] of the sheet for one of them.
   function frame(a, now) {
     const man = beast(a) === 'man', state = a.state === 'walk' ? (man ? 'march' : 'walk') : a.state;
+    if (state === 'march') return [state, Math.floor((a.walked || 0) / (/^(woman|priest|townswoman)$/.test(a.kind) ? 1.5 : a.hurry ? 2.6 : 2.2) * 6) % 6];     // his feet go with the ground; under a skirt the steps are short
     const n = state === 'march' || state === 'walk' ? 6 : state === 'farm' || state === 'work' || state === 'build' ? 4 : 2;
     const rate = state === 'march' ? (a.hurry ? 0.08 : 0.15) : state === 'walk' ? (a.hurry ? 0.09 : 0.19) : state === 'farm' || state === 'work' || state === 'build' ? 0.34 : 1.3;
     return [state, Math.floor(now / rate + a.id * 2.7) % n];
