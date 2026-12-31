@@ -107,6 +107,8 @@ test('mounted regiments hold a real melee without formation replans or large cor
  const r=await page.evaluate(()=>{
   // On open ground: beside a house the riders rightly go round it first. The foot forms square and
   // stands; the riders swing round it, so the way back is straight away from it, wherever they are.
+  // The British commander is out of it: he would send the foot home by the road halfway.
+  aiDevelop=aiMilitaryOrder=aiCommanderMilitaryOrderV1=aiOrderReg=()=>{};
   const officer=createUnit('france','officer',3600,2300);__TROOPS_V1__.applyTroop(officer,'mounted');
   const riders=Array.from({length:4},()=>createUnit('france','cavalry',3600,2300));
   const cavalry=createCavalryRegimentV06('france',[...riders,officer]);

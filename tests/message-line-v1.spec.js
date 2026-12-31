@@ -30,3 +30,16 @@ test('rally masts in one place stand side by side', async ({ page }) => {
   const xs = await page.evaluate(() => { const M = __RALLY_MAST_V1__, b = (type, x) => ({ id: 1, type, side: 'france', rallyX: x, rallyY: 500 }); M.begin(); return [b('barracks', 500), b('stable', 505), b('foundry', 900)].map(q => M.drawable(q, q.rallyX, 300, 10, 0, () => {}).area[0]); });
   expect(xs[1] - xs[0]).toBeGreaterThan(20); expect(Math.abs(xs[2] - xs[0] - 400)).toBeLessThan(1);
 });
+
+test('single men step out of the barracks without a word; the whole regiment is announced once', async ({ page }) => {
+  await page.goto('/play.html?view=iso&test=stil&licht=1&gpu=off'); await page.waitForFunction(() => window.__RTS_DEBUG__?.tick && window.__REGIMENT_ORDER_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; aiDevelop = aiMilitaryOrder = aiCommanderMilitaryOrderV1 = aiOrderReg = () => {};
+    const e = economies.france; for (const k in e) e[k] = k === 'popCap' ? 200 : 9000;
+    const h = buildings.find(b => b.side === 'france' && b.type === 'towncenter'), b = createBuilding('france', 'barracks', h.x + 260, h.y + 260); b.complete = true; b.construction = 1; b.hp = b.maxHp;
+    const said = [], hear = () => { const t = statusEl.textContent; if (t !== said.at(-1)) said.push(t); }, men = () => units.filter(u => u.side === 'france' && !u.dead && u.type !== 'worker').length;
+    selectedBuilding = b; for (let i = 0; i < 3; i++) queuePlayerUnit('infantry'); statusEl.textContent = '-'; for (let i = 0; i < 900 && men() < 3; i++) { RTS_SIM.step(.1); hear(); } const alone = [men(), ...said];
+    said.length = 0; __REGIMENT_ORDER_V1__.place(b, ''); statusEl.textContent = '-'; for (let i = 0; i < 6000 && b.regimentOrder; i++) { e.food = 9000; RTS_SIM.step(.1); hear(); } return { alone, whole: said.filter(t => /klaar/.test(t)), men: men() };
+  });
+  expect(r.alone).toEqual([3, '-']); expect(r.men).toBeGreaterThan(14); expect(r.whole).toEqual([expect.stringMatching(/staat klaar bij de vlag\.$/)]);
+});

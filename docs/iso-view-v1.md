@@ -950,3 +950,12 @@ en formeert, net als infanterie die terugwijkt. Hoeveel elk verlies het hart kos
 
 Loopt de slag langer dan een minuut, dan vraagt de knop eerst "Slag opgeven?" (vier seconden, ook in het
 telefoonmenu). Verhalen: `ask-before-restart-v1.spec.js`.
+
+## De snelste weg (road-route-v1)
+
+Een mars op de open kaart gaat over een weg als dat in tijd scheelt. `road-route-v1.js` kent de
+wegen als punten om de 100 px en laat een regiment overal op- en afstappen, niet alleen bij een
+knik of kruising zoals de oudere planner. Gerekend wordt met de echte snelheden (weg, gras, bos,
+helling); de weg moet minstens 3% en één seconde schelen, anders gaat het regiment rechtdoor.
+Op de weg loopt het vanzelf in marscolonne van vier rijen. Marsen korter dan 420 px blijven zoals
+ze waren. Het geldt voor voetvolk, ruiters en kanonnen, van beide partijen.

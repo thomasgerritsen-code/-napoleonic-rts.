@@ -265,8 +265,7 @@
       }
       b.queue.shift(); b.production = 0;
       const u = createUnit(b.side, item.type, b.x + sideDir(b.side) * b.w, b.y + b.h * 0.7);
-      if (b.side === 'france') statusEl.textContent = `${TYPES[item.type].label} is klaar.`;
-      else aiPlan = `${TYPES[item.type].label} getraind`;
+      if (b.side !== 'france') aiPlan = `${TYPES[item.type].label} getraind`;
       if (u.type === 'worker' && u.side === 'britain') autoAssignAIWorkers();
     }
   }
