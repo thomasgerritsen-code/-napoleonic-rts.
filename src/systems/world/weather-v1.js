@@ -114,6 +114,8 @@
   }
   label();
 
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['weather', () => ({ st, weatherSeed, powderSeed }), s => { Object.assign(st, s.st); weatherSeed = s.weatherSeed; powderSeed = s.powderSeed; labelAt = elapsed; label(); }]);
   root.__WEATHER_V1__ = Object.freeze({
     version: '1.1', config: cfg, kinds: Object.keys(KINDS), set, mix, label: () => KINDS[st.kind].label,
     state: () => ({ kind: st.kind, from: st.from, blend: st.blend, wetness: st.wetness, rain: mix('rain'), fog: mix('fog'), dark: mix('dark'), sight: mix('sight'), until: st.until, nextRainAt: st.nextRainAt }),

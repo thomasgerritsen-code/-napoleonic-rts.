@@ -114,6 +114,8 @@
   const view = (side, seen) => villages.map(v => ({ id: v.id, side: side === 'britain' ? swap(v.side) : v.side, level: v.level, uneasy: v.uneasy, claim: side === 'britain' ? swap(v.claim) : v.claim, progress: v.progress,
     cart: v.cart && seen(v.cart) ? { id: v.cart.id, side: side === 'britain' ? swap(v.cart.side) : v.cart.side, x: v.cart.x, y: v.cart.y, facing: v.cart.facing, moving: v.cart.moving, state: v.cart.state } : null }));
   function receive(list) { if (!villages.length) found(); for (const s of list || []) if (villages[s.id]) Object.assign(villages[s.id], s); }
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['villages', () => villages, list => { villages = list; }]);
   root.__VILLAGE_TRADES_V1__ = Object.freeze({ version: '1.0', config: cfg, villages: () => { if (!villages.length) found(); return villages; }, carts: () => villages.flatMap(v => v.cart ? [v.cart] : []), yieldOf, depots, view, receive, stats: () => ({ ...stats }) });
   if (root.__NRTS_SERVER__) return;
 

@@ -52,7 +52,11 @@
       return side&&heldSeconds+1e-9>=holdSeconds?finish(side,'territories',elapsed,territories):null;
     }
     function state(){return{holdSeconds,controlSide,heldSeconds,last:clone(last),result:result?clone(result):null};}
-    return Object.freeze({observe,elimination,territoryStep,state});
+    // What a saved battle keeps of it, and takes up again.
+    const sets={hadHome,seenUnits,lostUnits,lostBuildings};
+    function keep(){return{controlSide,heldSeconds,last,stats,...sets};}
+    function load(k){controlSide=k.controlSide;heldSeconds=k.heldSeconds;last=k.last;result=null;Object.assign(stats,k.stats);for(const n of Object.keys(sets)){sets[n].clear();for(const v of k[n])sets[n].add(v);}}
+    return Object.freeze({observe,elimination,territoryStep,state,keep,load});
   }
   return Object.freeze({create});
 });

@@ -261,6 +261,8 @@
     };
     visionRadius = function visionRadiusFromFortress(e) { return e?.kind === 'fortress-sentry' ? cfg.sight : radius(e); };
   }
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['fortress', () => count, n => { count = n; seen = -1; refresh(); }]);
   root.NRTS?.events?.on?.('game:reset', () => { forts = []; seen = -1; });
 
   F.addTool('fortress', { action: 'build-fortress', html: `Vesting<br><small>${F.costText(cfg.cost)}</small>`, cost: cfg.cost, able: () => own() < cfg.max, plan, place: (a, b) => !!build(b),

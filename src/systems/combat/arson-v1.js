@@ -220,6 +220,8 @@
   }
   actionsEl.addEventListener('click', e => { if (e.target.closest('button[data-action="burn-wood"]') && !online() && burnWood()) actionSignature = ''; });
 
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['arson', () => ({ parties, houses, trees, black }), s => { ({ parties, houses, trees, black } = s); }]);
   root.NRTS?.events?.on?.('game:reset', () => { parties = []; houses = new Set(); trees = new Map(); black = []; clock = slow = 0; for (const k of Object.keys(stats)) stats[k] = 0; });
   const api = Object.freeze({ version: '1.0', config: cfg, canBurn, targetAt, order, ignite, lightWood, burnWood, gap, parties: () => parties, burning: () => [...houses], black: () => black, trees: () => [...trees.keys()], stats: () => ({ ...stats }) });
   root.__ARSON_V1__ = api;

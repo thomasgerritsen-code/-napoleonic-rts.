@@ -200,6 +200,8 @@
       }
     }
   };
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['cohesion',()=>regiments.filter(r=>states.has(r)).map(r=>[r,states.get(r),active.has(r)]),l=>{for(const [r,s,on] of l){states.set(r,s);if(on)active.add(r);}}]);
   root.NRTS.events.on('game:reset',()=>{states=new WeakMap();offsets=new WeakMap();active=new Set();internal=ai=0;for(const k of Object.keys(stats))stats[k]=0;});
   root.__BATTLE_COHESION_V1__=Object.freeze({label:reg=>labels[reg?.cohesionPhase]||'',state:reg=>{const s=states.get(reg);return s?{phase:s.phase,cohesion:s.cohesion,pressure:s.pressure,goal:s.goal?{...s.goal}:null,rallyAt:s.rallyAt??null}:null;},stats:()=>({...stats})});
 })(window);

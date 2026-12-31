@@ -11,6 +11,7 @@
   update=function updateUntilBattleEnds(dt){if(gameOver)return;return oldUpdate(dt);};
   const oldReset=resetGame;
   resetGame=function resetGameWithBattleResults(...args){const value=oldReset.apply(this,args);reset();return value;};
+  (root.__SAVED_PARTS__ ||= []).push(['battle',()=>model.keep(),k=>{model.load(k);renderProgress();}]);
   root.__BATTLE__=Object.freeze({state,hunted:e=>hunted(e),resetRemote(){remote=null;shown=null;closeResult();renderProgress();},lobby(){renderRematch();},territoryStep(dt,territories){if(gameOver||root.__ONLINE_MATCH_V1__?.active)return;finish(model.territoryStep(dt,territories,elapsed));renderProgress();},receive(value,side){if(!value)return;remote=value;renderProgress();if(value.result)renderResult(value.result,side);}});
   // A side without headquarters cannot hide: its last buildings, and its last few soldiers, show on the map.
   const FEW=6;

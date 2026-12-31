@@ -27,6 +27,34 @@
   for(const m of maps)m.addEventListener('change',()=>{try{localStorage.setItem(KEY,mapId());}catch{}chooseMap();if(warmState.started)warmMap();});
   chooseMap();
 
+  // Battles that were left (saved-game-v1.js): the last one large, the others below it.
+  const shelf=window.NRTS_SAVED_GAMES,saved=document.getElementById('startSaved');
+  const MAPS={rivierdal:'Het Rivierdal',bergpas:'De Bergpas',eilanden:'De Eilanden'};
+  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
+  function when(at){
+    const d=new Date(at),now=new Date(),days=Math.round((new Date(now).setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);
+    return `${days<=0?'vandaag':days===1?'gisteren':d.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})} om ${d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}`;
+  }
+  const story=s=>[MAPS[s.map]||'Slag',`${Math.max(1,Math.round(s.elapsed/60))} min gespeeld`,s.regiments?`${s.regiments} ${s.regiments===1?'regiment':'regimenten'}`:'',when(s.at)].filter(Boolean).join(' · ');
+  function battle(s){
+    const url=new URL(document.getElementById('startSingleplayer').href);
+    if(s.map==='rivierdal')url.searchParams.delete('kaart');else url.searchParams.set('kaart',s.map);
+    url.searchParams.set('hervat',s.id);return url.href;
+  }
+  function showSaved(){
+    const list=shelf?.list()||[];saved.replaceChildren();saved.hidden=!list.length;
+    list.forEach((s,i)=>{
+      const row=el('div',i?'saved-row':'saved-first'),link=el('a',i?'saved-link':'mode-card start-learn start-resume'),bin=el('button','saved-bin','×');
+      link.href=battle(s);if(!i){link.id='startResume';const icon=document.querySelector('#startSingleplayer .mode-icon').cloneNode(true);link.append(icon,el('span','mode-title','Verder spelen'),el('span','mode-description',story(s)));}
+      else link.textContent=`Eerdere slag: ${story(s)}`;
+      bin.type='button';bin.title='Deze slag wissen';bin.setAttribute('aria-label',`Slag wissen: ${story(s)}`);
+      // Twice, so that a battle is not lost by a slip of the finger.
+      bin.addEventListener('click',()=>{if(!bin.classList.contains('sure')){bin.classList.add('sure');bin.textContent='Wissen?';setTimeout(()=>{bin.classList.remove('sure');bin.textContent='×';},4000);return;}shelf.drop(s.id).catch(()=>{});showSaved();});
+      row.append(link,bin);saved.append(row);
+    });
+  }
+  showSaved();addEventListener('pageshow',showSaved);
+
   // Lichte modus: on unless switched off here (remembered on this device).
   const light=document.getElementById('lightMode'),mode=window.__LIGHT_MODE__;
   if(light&&mode){

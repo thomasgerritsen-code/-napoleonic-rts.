@@ -86,6 +86,8 @@
     return r;
   };
   if (typeof resetGame === 'function') { const base = resetGame; resetGame = function resetGameWithTown(...args) { state.france = blank(); state.britain = blank(); clock = aiAt = 0; return base(...args); }; }
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['town', () => 1, () => { for (const side of ['france', 'britain']) state[side] = survey(side); }]);
   root.__TOWN_V1__ = Object.freeze({ version: '1.0', config: cfg, is, survey, state: side => state[side], look, grain, gets, trade, gift: side => cfg.levels[state[side].level].gift, stats: () => ({ ...stats }) });
 
   // ---- the buttons ----

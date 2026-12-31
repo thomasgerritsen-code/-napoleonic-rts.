@@ -7,6 +7,8 @@
   if (!cfg || root.__RATIONS_V1__) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => installRations(root), { once: true }); return; }
   const SIDES = ['france', 'britain'];
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['rations', () => ({ owed, hungry }), s => { ({ owed, hungry } = s); }]);
   let clock = 0, owed = { france: 0, britain: 0 }, hungry = { france: 0, britain: 0 }, told = -1e9;
   const soldiers = side => { let n = 0; for (const u of units) if (!u.dead && u.side === side && u.type !== 'worker') n++; return n; };
   const perMinute = side => Math.round(soldiers(side) * cfg.foodPerMinute * 10) / 10;

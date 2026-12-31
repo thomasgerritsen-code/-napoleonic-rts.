@@ -256,6 +256,8 @@
       firstRainSeconds:105, cloudLeadSeconds:25, rainMinSeconds:65, rainMaxSeconds:100, dryMinSeconds:150, dryMaxSeconds:240,
       misfire:0.3, mudSlow:0.18, mudSlowGuns:0.3 }) : null,
     // One-button regiments: fill up from the nearest free men; auto-regiment at the barracks (open map only).
+    // The battle writes itself down (saved-game-v1): seconds between, and not before so many seconds of play.
+    savedGame: OPEN_MAP ? Object.freeze({ every:45, after:20 }) : null,
     // Notes about attacks out of sight (alarm-v1): seconds between looks, before a quiet place is told again and that a note stays;
     // one fight within near px, its enemy within reach.
     alarm: Object.freeze({ every:.5, calm:22, shows:10, near:620, reach:950 }),

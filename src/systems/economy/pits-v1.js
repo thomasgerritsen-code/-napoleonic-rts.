@@ -36,6 +36,8 @@
     }
     return false;
   }
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['pits', () => ({ sites, paid }), s => { sites.splice(0, sites.length, ...s.sites); Object.assign(paid, s.paid); oreCount = -1; }]);
   function choose() {
     sites.length = 0; placing = true;
     try {

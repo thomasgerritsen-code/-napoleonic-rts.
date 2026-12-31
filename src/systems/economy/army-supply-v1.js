@@ -153,6 +153,8 @@
   };
   if (typeof resetGame === 'function') { const base = resetGame; resetGame = function resetGameWithSupply(...args) { carts = []; clock = 0; return base(...args); }; }
 
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['supply', () => ({ carts, nextId }), s => { ({ carts, nextId } = s); }]);
   root.__ARMY_SUPPLY_V1__ = Object.freeze({ version: '1.0', config: cfg, carts: () => carts.filter(c => c.state !== 'lost'), all: () => carts, receive: list => { carts = list; }, share: shareOf, depots,
     // For the bar at the bottom: what the picked regiments have left.
     summary: regs => { const own = regs.filter(r => r?.supply !== undefined && r.side === 'france' && r.kind !== 'cavalry'); return own.length ? ` · munitie ${Math.round(own.reduce((n, r) => n + r.supply, 0) / own.length * 100)}%` : ''; },

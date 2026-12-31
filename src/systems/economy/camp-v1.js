@@ -108,6 +108,8 @@
   const depots = side => camps(side).filter(b => b.complete && b.campFood > 0 && !b.campAlarm).map(b => ({ x: b.x, y: b.y + b.h / 2 + 30, cx: b.x, cy: b.y, r: cfg.radius }));
   const live = () => carts.filter(c => !c.gone);
   const view = (side, seen) => live().filter(seen).map(c => ({ id: c.id, side: side === 'britain' ? other(c.side) : c.side, x: c.x, y: c.y, facing: c.facing, moving: c.moving }));
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['camp', () => carts, list => { carts = list; }]);
   root.__CAMP_V1__ = Object.freeze({ version: '1.0', config: cfg, camps, carts: live, fed: u => fed.has(u.id), depots, digIn, works, view, receive: list => { carts = list || []; }, stats: () => ({ ...stats }) });
   if (root.__NRTS_SERVER__) return;
 

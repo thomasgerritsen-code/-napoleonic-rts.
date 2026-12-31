@@ -28,6 +28,7 @@
   const state=()=>root.__ONLINE_MATCH_V1__?.active?(remote||latest):latest;
   const api=Object.freeze({state,receive(value){if(value?.points){remote=value;renderUI();}}});
   root.__TERRITORIES__=api;
+  (root.__SAVED_PARTS__ ||= []).push(['territories',()=>latest.points,points=>{model.load(points);latest=model.state();renderUI();}]);
   const oldReset=resetGame;
   resetGame=function resetGameWithTerritories(...args){const result=oldReset.apply(this,args);reset();return result;};
   const oldUpdate=update;

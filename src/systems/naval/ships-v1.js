@@ -21,6 +21,8 @@
   let ships = [], passages = [], drowned = [], nextShip = 1, chosen = null, clock = 0;
   const stats = { built: 0, sunk: 0, boarded: 0, landed: 0, broadsides: 0, crossings: 0, ai: 0 };
   root.NRTS?.events?.on?.('game:reset', () => { ships = []; passages = []; drowned = []; chosen = null; clock = 0; });
+  // Kept in a saved battle (saved-game-v1).
+  (root.__SAVED_PARTS__ ||= []).push(['ships', () => ({ drowned, nextShip }), s => { drowned = s.drowned; nextShip = s.nextShip; }]);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), afloat = side => ships.filter(s => !s.dead && (!side || s.side === side));
   const say = (side, text) => { if (side === 'france') statusEl.textContent = text; };
   const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
