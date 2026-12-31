@@ -134,11 +134,15 @@
       const animals=(root.__WILDLIFE_V1__?.animals()||[]).filter(canSee).map(a=>pick(a,['id','kind','x','y','facing','state']));
       const grenades={};
       for(const key of ['flying','bursts','scorches'])grenades[key]=(root.__GRENADES_V1__?.[key]()||[]).filter(g=>key==='flying'?canSee({x:g.x0,y:g.y0,side:g.side})&&canSee({x:g.x1,y:g.y1}):canSee(g)).map(copyScalars);
+      // What guns did to the ground: the last shot holes, and canister sweeping it.
+      const short=(v,n=10)=>Math.round(v*n)/n,shot={
+        craters:(root.__BATTLE_DEPTH_V1__?.craters()||[]).slice(-40).filter(c=>elapsed-c.t<90&&canSee(c)).map(c=>[short(c.x,1),short(c.y,1),short(c.dx),short(c.dy),short(c.t,100)]),
+        sprays:(root.__CAVALRY_ARTILLERY_V1__?.sprays()||[]).filter(c=>elapsed-c.t<2&&canSee(c)).map(c=>[short(c.x,1),short(c.y,1),short(c.a,100),short(c.t,100)])};
       const battle=root.__BATTLE__?.state();
       let winner=battle?.result?.winner||null;
       if(gameOver&&!winner){const alive=s=>buildings.some(b=>!b.dead&&b.side===s&&b.type==='towncenter')||units.some(u=>!u.dead&&u.side===s&&u.type!=='worker');winner=alive('france')?'france':alive('britain')?'britain':'draw';}
       return {elapsed,world:{...WORLD},economy:{...economies[side]},units:unitViews,buildings:buildingViews,groups,
-        resources:resourceViews,projectiles:shots,trenches,works,wounded,teams,carts,villages:root.__VILLAGE_TRADES_V1__?.view(side,canSee)||[],ships:(SHIPS()?.view(side)||[]).filter(canSee).map(viewSide),camps:root.__CAMP_V1__?.view(side,canSee)||[],pits:root.__PITS_V1__?.view()||[],animals,grenades,deaths:[...deaths.values()].filter(d=>canSee(d.u)).map(d=>d.u.id),weather:root.__WEATHER_V1__?.state(),territories:root.__TERRITORIES__?.state(),battle,gameOver,winner};
+        resources:resourceViews,projectiles:shots,trenches,works,wounded,teams,carts,villages:root.__VILLAGE_TRADES_V1__?.view(side,canSee)||[],ships:(SHIPS()?.view(side)||[]).filter(canSee).map(viewSide),camps:root.__CAMP_V1__?.view(side,canSee)||[],pits:root.__PITS_V1__?.view()||[],animals,grenades,shot,deaths:[...deaths.values()].filter(d=>canSee(d.u)).map(d=>d.u.id),weather:root.__WEATHER_V1__?.state(),territories:root.__TERRITORIES__?.state(),battle,gameOver,winner};
     }
     const authority=root.NRTS_MATCH_AUTHORITY.create({unit:id=>units.find(u=>u.id===id),building:id=>buildings.find(b=>b.id===id),world:()=>WORLD,
       apply,step:dt=>{for(let i=0;i<3&&!gameOver;i++)update(dt/3);},snapshotFor},{hz:20});
@@ -192,6 +196,9 @@
     const trenches=root.__REGIMENT_ORDERS_V1__?.trenches();if(trenches)trenches.splice(0,trenches.length,...s.trenches);
     const animals=root.__WILDLIFE_V1__?.animals();if(animals)animals.splice(0,animals.length,...s.animals);
     for(const key of ['flying','bursts','scorches']){const list=root.__GRENADES_V1__?.[key]();if(list)list.splice(0,list.length,...s.grenades[key]);}
+    const holes=root.__BATTLE_DEPTH_V1__?.craters(),sprays=root.__CAVALRY_ARTILLERY_V1__?.sprays();
+    if(holes)holes.splice(0,holes.length,...(s.shot?.craters||[]).map(([x,y,dx,dy,t])=>({x,y,dx,dy,t})));
+    if(sprays)sprays.splice(0,sprays.length,...(s.shot?.sprays||[]).map(([x,y,a,t])=>({x,y,a,t})));
     root.__ARMY_SUPPLY_V1__?.receive(s.carts||[]);root.__VILLAGE_TRADES_V1__?.receive(s.villages);root.__CAMP_V1__?.receive(s.camps);SHIPS()?.receive(s.ships||[]);root.__PITS_V1__?.receive(s.pits);
     const M=root.__MEDICS_V1__;
     if(M){

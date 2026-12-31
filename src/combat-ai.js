@@ -94,7 +94,7 @@ function fire(unit, enemy) {
       const dx = other.x - unit.x, dy = other.y - unit.y, d = Math.hypot(dx, dy);
       if (d > 145) continue;
       const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - angle), Math.cos(Math.atan2(dy, dx) - angle)));
-      if (da < 0.28) { dealCombatDamage(source, other, 24 * (1 - d / 190), 18); spawnImpact(other.x, other.y, 3); }
+      if (da < 0.34) { dealCombatDamage(source, other, 52 * (1 - d / 190), 18); spawnImpact(other.x, other.y, 3); }
     }
     spawnSmoke(unit.x + Math.cos(angle) * 12, unit.y + Math.sin(angle) * 12, 14);
     return;
