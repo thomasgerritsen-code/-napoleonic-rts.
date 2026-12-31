@@ -369,7 +369,7 @@
       lancer: Object.freeze({ good:['carrés', 'vluchtenden', 'voetvolk'], bad:['andere ruiters'], vs:{ routing:1.25 }, reach:0.5, takes:{ horse:1.35 } }),
       hussar: Object.freeze({ good:['vluchtenden', 'kanonnen', 'losse schutters'], bad:['een vaste linie', 'zware ruiters'], vs:{ routing:1.7, guns:1.5, steady:0.65 } }),
       greys: Object.freeze({ good:['wankelende regimenten', 'voetvolk in colonne'], bad:['een tegenaanval na de charge', 'carrés'], terror:1.6, spent:{ seconds:10, takes:1.4, stamina:35 } }),
-      artillery: Object.freeze({ good:['dichte rijen', 'gebouwen'], bad:['ruiters in de flank', 'wie dichtbij komt'], setUp:2, label:'Veldgeschut', pro:'schiet het verst; van dichtbij kartets tegen dichte rijen', con:'2 seconden nodig om op te stellen; weerloos als de vijand bij het kanon komt' }),
+      artillery: Object.freeze({ good:['dichte rijen', 'gebouwen'], bad:['ruiters in de flank', 'wie dichtbij komt'], setUp:2, label:'Veldgeschut', pro:'schiet het verst; laadt van dichtbij vanzelf kartets tegen dichte rijen', con:'2 seconden nodig om op te stellen; weerloos als de vijand bij het kanon komt' }),
       heavy12: Object.freeze({ good:['diepe colonnes', 'muren', 'dichte rijen'], bad:['ruiters', 'snel verplaatsen'], bowls:0.45, setUp:5, takes:{ horse:1.3 } }),
       howitzer: Object.freeze({ good:['loopgraven en torens', 'troepen achter dekking'], bad:['wie dichtbij staat', 'snelle ruiters'], dead:110, setUp:3 }),
       horseart: Object.freeze({ good:['verrassen in de flank', 'trage troepen'], bad:['musketvuur', 'zwaar geschut'], setUp:0.5, takes:{ ball:1.4 } }),

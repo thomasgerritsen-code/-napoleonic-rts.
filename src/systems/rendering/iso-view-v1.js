@@ -2388,7 +2388,22 @@
       n++;
     }
     view.stats.craters = n;
-    drawScorches();
+    drawSprays(); drawScorches();
+  }
+  // Canister: the balls strike up small spurts of dust, a fan that runs out from the muzzle.
+  function drawSprays() {
+    view.stats.sprays = 0;
+    for (const c of global.__CAVALRY_ARTILLERY_V1__?.sprays?.() || []) {
+      const age = elapsed - c.t; if (age < 0 || age > 1.3) continue;
+      const X = sx(c.x), Y = gy(c.x, c.y); if (X < -300 || X > innerWidth + 300 || Y < -300 || Y > innerHeight + 300) continue;
+      for (let i = 0; i < 22; i++) {
+        const s = hash(c.x + i * 7.3, c.y + c.t), q = hash(c.y + i * 3.1, c.x), d = 48 + s * 105, a = c.a + (q - 0.5) * 0.68, t = (age - d / 420) / 0.9;
+        if (t <= 0 || t >= 1) continue;
+        const x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
+        marks.earth(ctx, sx(x), gy(x, y), PPM * z(), 1.3 + s * 1.1, t, q);
+      }
+      view.stats.sprays++;
+    }
   }
   // A round shot striking water: drops thrown up in a narrow column that fall
   // back over the first 0.9 s, then two rings spreading on the surface.

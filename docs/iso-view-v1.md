@@ -918,3 +918,12 @@ zijn op elke stand gelijk. Een bewaarde slag onthoudt zijn tegenstander.
 Een ruiterregiment (vanaf 8 man) dat op infanterie stukloopt valt niet meer uiteen maar galoppeert 430 px weg, verzamelt
 en formeert, net als infanterie die terugwijkt. Hoeveel elk verlies het hart kost hangt af van waar het op inrijdt
 (`HARD`): een carré 3,2, een linie die het aankijkt 2,4, een linie in de flank 0,7. Verhalen: `cavalry-rally.spec.js`.
+
+## Kartets (`cavalry-artillery.js`)
+
+- Staat er een soldaat binnen 125, dan laadt een kanon vanzelf kartets zolang de kist die heeft; verder weg en
+  op muren en huizen altijd de kogel. Dat geldt ook voor het geschut van de tegenstander. Met de knop "→ kartets"
+  schiet het ook tussen 125 en 145 met kartets.
+- Een kanon dat nog wordt opgesteld schiet niet, en dat kost ook geen munitie.
+- Het beeld: een waaier van stofwolkjes die van de loop af loopt (`drawSprays`). Online gaan die en de laatste
+  veertig kogelgaten mee in het beeld dat de server stuurt (`shot`).
