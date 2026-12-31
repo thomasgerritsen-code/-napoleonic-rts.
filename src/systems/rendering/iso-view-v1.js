@@ -28,7 +28,8 @@
   const MOBILE_RENDER = global.__MOBILE_RENDER_BUDGET_V1__?.state?.()?.mobile ??
     (matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) <= 700);
   // Lichte modus (foundation/light-mode.js): fewer sheets loaded, no wild animals,
-  // chimney smoke, rain or snow particles or wet tracks drawn, less smoke and
+  // chimney smoke puff by puff (hearth-smoke-v1 draws one ready-made plume a chimney),
+  // rain or snow particles or wet tracks drawn, less smoke and
   // fewer fallen kept. The simulation is the same.
   const LIGHT = !!global.__LIGHT_MODE__?.on;
   const MARCH_STRIDE = 1.5, DIE_FRAME = 0.17, CORPSE_MAX = LIGHT ? 160 : 320, SMOKE_MAX = LIGHT ? 130 : 300, BLOOD_SPREAD = 6;
@@ -498,7 +499,7 @@
     const X = sx(house.x), Y = gy(house.x, house.y), reach = house.w * VILLAGE_SCALE * z();
     if (X < -reach || X > innerWidth + reach || Y < -reach * 0.6 || Y > innerHeight + reach * 1.4) return null;
     const heading = headingOf(house, V.headings), f = meta.frames[heading];
-    if (detailed() && !global.__STRONGPOINT_V1__?.state(house)?.ruin) chimneys(house, kind, meta, heading);
+    if (detailed() && !global.__STRONGPOINT_V1__?.state(house)?.ruin) (LIGHT ? hearthOf : chimneys)(house, kind, meta, heading);
     const k = houseScale(house, meta) * z() / V.pxPerM;
     const held = inHouses.has(house.id);
     return { gpu: !held, held, solid: !held, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
@@ -581,7 +582,8 @@
       const prop = propOf(it); if (!prop) { if (it.late) loadTrades(); return null; }
       const k = DRESS_PPM * it.scale * z() / SPRITE_PPM;
       return { gpu: true, y: it.y, box: box(X, Y, prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
-        drawPlant(prop,it.prop,it.x,it.y, X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k); view.stats.dressing++; } };
+        drawPlant(prop,it.prop,it.x,it.y, X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k); view.stats.dressing++;
+        if (it.prop === 'smithy') global.__HEARTH_SMOKE_V1__?.building('smithy', hash(it.x | 0, 57), X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k, z(), coldOut()); } };
     }
     const V = view.village, meta = V && V.kinds[it.edge]; if (!meta) return null;
     const f = meta.frames[((Math.round(-it.angle / (2 * Math.PI / V.headings)) % V.headings) + V.headings) % V.headings];
@@ -1001,6 +1003,17 @@
       view.chimneySmoke.push({ wx, wy, lift: top * s * LIFT, born: now, life: 5 + r * 3, size: 0.28 * s, seed: r });
     }
     if (view.chimneySmoke.length > 400) view.chimneySmoke.splice(0, view.chimneySmoke.length - 400);
+  }
+  // Light mode: one ready-made plume for a house (hearth-smoke-v1) instead of puffs one by one.
+  const coldOut = () => (seasonState()?.snow || 0) > .1;
+  function hearthOf(house, kind, meta, heading) {
+    const list = CHIMNEYS[kind], art = global.__HEARTH_SMOKE_V1__; if (!list || !art) return;
+    
+    // (The hashes of the houses of one village lie close together: spread out, or they all smoke or none does.)
+    const own = strHash(String(house.id || house.x)) * 9973 % 1; if (own > .8 && !coldOut()) return;
+    const s = houseScale(house, meta), psi = heading * 2 * Math.PI / view.village.headings, [cx, top] = list[0];
+    const wx = house.x + Math.cos(psi) * cx * s - Math.sin(psi) * .4 * s, wy = house.y - Math.sin(psi) * cx * s - Math.cos(psi) * .4 * s;
+    art.add(sx(wx), gy(wx, wy) - top * s * LIFT * z(), z() * .9, own);
   }
   function drawChimneySmoke(now) {
     view.chimneySmoke = view.chimneySmoke.filter(p => now - p.born < p.life);
@@ -1772,6 +1785,7 @@
       if (b.complete === false) { drawConstruction(b, prop, k); view.stats.props++; return; }
       lamps = b.dead ? 0 : global.__LIT_WINDOWS_V1__?.strength(hash(b.id, 31), b.type !== 'house' && b.type !== 'mill' && b.type !== 'church') || 0;
       drawScenery(prop.image, sx(b.x) - prop.pivot.x * k, gy(b.x, b.y) - prop.pivot.y * k, prop.w * k, prop.h * k); lamps = 0;
+      if (detailed() && !(b.hp < b.maxHp * .6) && !(b.burning > 0)) global.__HEARTH_SMOKE_V1__?.building(kind, hash(b.id, 57), sx(b.x) - prop.pivot.x * k, gy(b.x, b.y) - prop.pivot.y * k, prop.w * k, prop.h * k, z(), coldOut());
       if (b.type === 'tower' && b.towerLevel >= 2) {
         const w = b.w * z() * 1.8;
         drawScenery(towerWorksSprite(b.towerLevel), sx(b.x) - w / 2, gy(b.x, b.y) - w * 30 / 160, w, w * 84 / 160);
@@ -3391,6 +3405,8 @@
     drawStances();
     drawBreath(t, men);
     if (detailed() && !LIGHT) drawChimneySmoke(t);
+    global.__HEARTH_SMOKE_V1__?.draw(ctx, t, global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.(), innerWidth, innerHeight);
+    st.hearths = global.__HEARTH_SMOKE_V1__?.stats().plumes || 0;
     drawSmoke(t);
     drawHitDust(t);
     drawFallingLeaves(t);
