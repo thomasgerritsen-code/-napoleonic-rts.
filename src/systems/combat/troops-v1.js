@@ -21,7 +21,7 @@
   const T = cfg.kinds;
   const troopOf = u => (u && u.troop && T[u.troop]) || null;
   // A kind's name in the given army ([label, plural]).
-  const nameOf = (key, side = 'france') => T[key].names?.[side] || [T[key].label, T[key].plural];
+  const nameOf = (key, side = 'france') => (root.__NATIONS_V1__ ? root.__NATIONS_V1__.troop(key, side, T[key].names) : T[key].names?.[side]) || [T[key].label, T[key].plural];
   const fields = (key, side) => (T[key].sides || ['france', 'britain']).includes(side);
   const regOf = u => (u && u.regimentId && typeof getRegiment === 'function') ? getRegiment(u.regimentId) : null;
   const stats = { trained: 0, british: 0, armour: 0, lance: 0, leftOut: 0 };

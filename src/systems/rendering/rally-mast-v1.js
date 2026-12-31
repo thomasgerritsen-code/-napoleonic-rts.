@@ -27,7 +27,9 @@
     // Strips one pixel wide, each lifted by the wave and shaded on its slope.
     const tail = kind === 'stable' ? .3 : 0, flat = document.createElement('canvas'); flat.width = w; flat.height = h;
     const c = flat.getContext('2d');
-    if (side === 'france') ['#26376e', '#f1eee3', '#b2272d'].forEach((q, i) => { c.fillStyle = q; c.fillRect(i * w / 3, 0, w / 3 + 1, h); });
+    const N = root.__NATIONS_V1__, p = N?.prefix(side);
+    if (N && p !== 'fr' && p !== 'br') N.flag(c, side, 0, 0, w, h);
+    else if (p ? p === 'fr' : side === 'france') ['#26376e', '#f1eee3', '#b2272d'].forEach((q, i) => { c.fillStyle = q; c.fillRect(i * w / 3, 0, w / 3 + 1, h); });
     else {
       c.fillStyle = '#23356f'; c.fillRect(0, 0, w, h);
       const line = (q, t, pts) => { c.strokeStyle = q; c.lineWidth = t; c.beginPath(); for (const [a, b, e, f] of pts) { c.moveTo(a * w, b * h); c.lineTo(e * w, f * h); } c.stroke(); };

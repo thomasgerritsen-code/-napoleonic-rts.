@@ -64,7 +64,7 @@ function createRooms({host,maxRooms=2,joinTimeoutMs=30000,lobbyMs=600000,awayMs=
     clearTimeout(ws.joinTimer);
     if(player.ws&&player.ws!==ws){const old=player.ws;old.session=null;old.close(4001,'Connected elsewhere');}
     ws.session={room,side,player};player.ws=ws;player.disconnectedAt=null;player.ready=false;player.loaded=false;player.epoch=(player.epoch||0)+1;ws.encoder=createEncoder();
-    send(ws,{type:'welcome',room:room.code,side,map:room.map,token:player.token,seq:player.seq,protocol:1,round:room.round,name:player.name,confirmed:!!player.confirmed,started:!!room.started});phase(room);
+    send(ws,{type:'welcome',room:room.code,side,map:room.map,...(room.lands?{lands:room.lands}:{}),token:player.token,seq:player.seq,protocol:1,round:room.round,name:player.name,confirmed:!!player.confirmed,started:!!room.started});phase(room);
   }
   function connect(ws,ip){
     connections.add(ws);ws.alive=true;
@@ -81,6 +81,8 @@ function createRooms({host,maxRooms=2,joinTimeoutMs=30000,lobbyMs=600000,awayMs=
         if(!['create','join','resume'].includes(msg.type)){fail(ws,'join-required');return;}
         if(msg.protocol!==1){fail(ws,'version-mismatch');return;}
         if(msg.type==='create'){
+          // The countries of both sides (nations-v1): only names to a room, the page draws them.
+          const lands=Array.isArray(msg.lands)&&msg.lands.length===2&&msg.lands.every(l=>typeof l==='string'&&/^[a-z]{1,12}$/.test(l))?msg.lands:null;
           const map=msg.map??MAPS[0];if(!MAPS.includes(map)){fail(ws,'version-mismatch');return;}
           if(!rate(ip,'create',5)||rooms.size>=maxRooms){fail(ws,'server-full');return;}
           // This client has joined the protocol. A cold simulation can take
@@ -88,7 +90,7 @@ function createRooms({host,maxRooms=2,joinTimeoutMs=30000,lobbyMs=600000,awayMs=
           // its bounded browser startup timeout now governs this request.
           clearTimeout(ws.joinTimer);
           pending=true;
-          const room={code:code(),map,round:1,createdAt:Date.now(),players:{},commands:[],busy:false,phase:'waiting',steps:0,clock:createClock(performance.now())};
+          const room={code:code(),map,lands,round:1,createdAt:Date.now(),players:{},commands:[],busy:false,phase:'waiting',steps:0,clock:createClock(performance.now())};
           while(rooms.has(room.code))room.code=code();
           rooms.set(room.code,room);
           try{

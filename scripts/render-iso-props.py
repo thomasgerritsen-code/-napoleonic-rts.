@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import random
 import sys
 from pathlib import Path
@@ -664,7 +665,9 @@ def build_hospital(root, side):
     fx, fy, fz = 2.6, 2.0, 4.6
     part("cyl", (0.05, 5.0, 0.035), (fx, fy, 2.5), M("#d8d2c4", "plain", 0.5), root, name="pole")
     fw, fh = 1.5, 1.0
-    if side == "fr":
+    if side in iso_nation_buildings.SIDE:
+        iso_nations.banner(root, iso_nation_buildings.SIDE[side], fx, fy, fz + fh / 2, fw, fh)
+    elif side == "fr":
         for i, c in enumerate(("#24315c", "#efeee8", "#b02a2e")):
             part("box", (fw / 3, 0.05, fh), (fx + fw / 6 + i * fw / 3, fy, fz), M(c, "cloth", 0.9), root, name="stripe")
     else:
@@ -1318,6 +1321,23 @@ YAW = {"markethall": -24, "church": -28, "smithy": 26, "woodpile": -24, "market"
 for _name, _yaw in iso_town_buildings.YAW.items():
     YAW[f"{_name}_fr"], YAW[f"{_name}_br"] = _yaw, -_yaw
 
+# How the other nations build (into graphics-lab/assets/iso/nations).
+import iso_nation_buildings  # noqa: E402
+import iso_nations  # noqa: E402
+
+
+class ThisModule:                  # this very module, also when another script loads it
+    def __getattr__(self, name):
+        if name in globals():
+            return globals()[name]
+        raise AttributeError(name)
+
+    def __setattr__(self, name, value):
+        globals()[name] = value
+
+
+iso_nation_buildings.register(ThisModule())
+
 
 def normal_override() -> bpy.types.Material:
     """A material that shows each surface's direction as seen by the camera:
@@ -1366,6 +1386,9 @@ def building_site(root, info):
     ends = sorted((at(cx - w * 0.75, cy, info["top"]), at(cx + w * 0.75, cy, info["top"])))
     return {"walls": [min(q, key=lambda e: e[0]), max(q, key=lambda e: e[1]), max(q, key=lambda e: e[0])],
             "eave": round(at(0, 0)[1] - at(0, 0, info["h"])[1]), "ridge": ends}
+
+
+NATION = re.compile(r"_(pr|at|ru|ot)$|^(cottage|farmhouse|church|barn)_br$")
 
 
 def render_prop(kind: str, out: Path, samples: int, normals: bool = False) -> dict:
@@ -1425,6 +1448,9 @@ def render_prop(kind: str, out: Path, samples: int, normals: bool = False) -> di
             buf[i - 3:i + 1] = b"\0\0\0\0"
     write_rgba(path, pw, ph, bytes(buf))
     site = {"site": building_site(root, info)} if isinstance(info, dict) else {}
+    if NATION.search(kind):      # where its chimneys smoke (hearth-smoke-v1.js), 0..1 of the picture
+        tops = [o.matrix_world.translation for o in bpy.data.objects if o.name.split(".")[0] == "soot"]
+        site["tops"] = [[round((pivot[0] + p.dot(RIGHT) * ppm) / pw, 3), round((pivot[1] - screen_up(p) * ppm) / ph, 3)] for p in tops][:2]
     return {**site, "image": path.name, "w": pw, "h": ph, "pivot": {"x": pivot[0], "y": pivot[1]},
             "footprint": {"w": round(max(xs) - min(xs), 2), "d": round(max(ys) - min(ys), 2)},
             "heightM": round(height, 2)}

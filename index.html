@@ -15,9 +15,9 @@
       location.replace(game.href);
     }
   </script>
-  <link rel="stylesheet" href="src/menu/start-menu.css?build=vijand1" />
+  <link rel="stylesheet" href="src/menu/start-menu.css?build=land1" />
 </head>
-<body>
+<body data-names>
   <main class="start-screen" aria-labelledby="game-title">
     <header class="start-brand">
       <span class="start-emblem" aria-hidden="true"><svg viewBox="0 0 80 80"><g fill="none" stroke="#b98f3e" stroke-width="3.2" stroke-linecap="round"><path d="M36 66q-6-4 -10-12"/><path d="M44 66q6-4 10-12"/><path d="M38 70C16 66 8 46 14 22M42 70c22-4 30-24 24-48"/></g><g fill="#d9b35c" stroke="#6d4f1c" stroke-width=".8"><ellipse cx="13.0" cy="24.0" rx="6.6" ry="3" transform="rotate(-70 13.0 24.0)"/><ellipse cx="9.0" cy="34.0" rx="6.6" ry="3" transform="rotate(-105 9.0 34.0)"/><ellipse cx="17.0" cy="33.0" rx="6.6" ry="3" transform="rotate(-50 17.0 33.0)"/><ellipse cx="10.0" cy="45.0" rx="6.6" ry="3" transform="rotate(-120 10.0 45.0)"/><ellipse cx="19.0" cy="43.0" rx="6.6" ry="3" transform="rotate(-35 19.0 43.0)"/><ellipse cx="15.0" cy="56.0" rx="6.6" ry="3" transform="rotate(-140 15.0 56.0)"/><ellipse cx="24.0" cy="53.0" rx="6.6" ry="3" transform="rotate(-20 24.0 53.0)"/><ellipse cx="24.0" cy="65.0" rx="6.6" ry="3" transform="rotate(-160 24.0 65.0)"/><ellipse cx="33.0" cy="62.0" rx="6.6" ry="3" transform="rotate(-10 33.0 62.0)"/><ellipse cx="67.0" cy="24.0" rx="6.6" ry="3" transform="rotate(70 67.0 24.0)"/><ellipse cx="71.0" cy="34.0" rx="6.6" ry="3" transform="rotate(105 71.0 34.0)"/><ellipse cx="63.0" cy="33.0" rx="6.6" ry="3" transform="rotate(50 63.0 33.0)"/><ellipse cx="70.0" cy="45.0" rx="6.6" ry="3" transform="rotate(120 70.0 45.0)"/><ellipse cx="61.0" cy="43.0" rx="6.6" ry="3" transform="rotate(35 61.0 43.0)"/><ellipse cx="65.0" cy="56.0" rx="6.6" ry="3" transform="rotate(140 65.0 56.0)"/><ellipse cx="56.0" cy="53.0" rx="6.6" ry="3" transform="rotate(20 56.0 53.0)"/><ellipse cx="56.0" cy="65.0" rx="6.6" ry="3" transform="rotate(160 56.0 65.0)"/><ellipse cx="47.0" cy="62.0" rx="6.6" ry="3" transform="rotate(10 47.0 62.0)"/></g><circle cx="40" cy="38" r="19" fill="#1d2740" stroke="#d9b35c" stroke-width="2.2"/><text x="40" y="48.500" text-anchor="middle" font-family="Palatino Linotype,Palatino,Georgia,serif" font-weight="700" font-size="28" fill="#f0d796">N</text></svg></span>
@@ -37,8 +37,26 @@
       <label><input type="radio" name="kaart" value="eilanden"><img src="src/menu/map-eilanden.webp" alt="" width="360" height="120"><span><b>De Eilanden</b> — zee ertussen; bouw een haven en breng je leger per schip over.</span></label>
       <p>De kaart geldt voor singleplayer, multiplayer en het testveld.</p>
     </fieldset>
+    <fieldset class="start-lands" aria-label="Jouw land">
+      <legend>Jouw land<i></i></legend>
+      <label><input type="radio" name="land" value="frankrijk" checked><span><em data-land="frankrijk" aria-hidden="true"></em><b>Frankrijk</b></span></label>
+      <label><input type="radio" name="land" value="brittannie"><span><em data-land="brittannie" aria-hidden="true"></em><b>Groot-Brittannië</b></span></label>
+      <label><input type="radio" name="land" value="pruisen"><span><em data-land="pruisen" aria-hidden="true"></em><b>Pruisen</b></span></label>
+      <label><input type="radio" name="land" value="oostenrijk"><span><em data-land="oostenrijk" aria-hidden="true"></em><b>Oostenrijk</b></span></label>
+      <label><input type="radio" name="land" value="rusland"><span><em data-land="rusland" aria-hidden="true"></em><b>Rusland</b></span></label>
+      <label><input type="radio" name="land" value="ottomanen"><span><em data-land="ottomanen" aria-hidden="true"></em><b>Ottomanen</b></span></label>
+    </fieldset>
+    <fieldset class="start-lands" aria-label="Je vecht tegen">
+      <legend>Je vecht tegen<i></i></legend>
+      <label><input type="radio" name="tegen" value="frankrijk"><span><em data-land="frankrijk" aria-hidden="true"></em><b>Frankrijk</b></span></label>
+      <label><input type="radio" name="tegen" value="brittannie" checked><span><em data-land="brittannie" aria-hidden="true"></em><b>Groot-Brittannië</b></span></label>
+      <label><input type="radio" name="tegen" value="pruisen"><span><em data-land="pruisen" aria-hidden="true"></em><b>Pruisen</b></span></label>
+      <label><input type="radio" name="tegen" value="oostenrijk"><span><em data-land="oostenrijk" aria-hidden="true"></em><b>Oostenrijk</b></span></label>
+      <label><input type="radio" name="tegen" value="rusland"><span><em data-land="rusland" aria-hidden="true"></em><b>Rusland</b></span></label>
+      <label><input type="radio" name="tegen" value="ottomanen"><span><em data-land="ottomanen" aria-hidden="true"></em><b>Ottomanen</b></span></label>
+    </fieldset>
     <fieldset class="start-foes" aria-label="Sterkte van de tegenstander">
-      <legend>Tegenstander</legend>
+      <legend>Sterkte</legend>
       <label><input type="radio" name="vijand" value="rustig"><span>Rustig</span></label>
       <label><input type="radio" name="vijand" value="gewoon" checked><span>Gewoon</span></label>
       <label><input type="radio" name="vijand" value="geducht"><span>Geducht</span></label>
@@ -66,7 +84,7 @@
       <a class="mode-card" id="startAssault" href="play.html?view=iso&amp;mode=singleplayer&amp;scenario=verover&amp;v=147">
         <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="32" r="10"/><path d="M17 22v20M7 32h20M10 25l14 14M24 25L10 39"/><path d="M12 24l27-13 4 6-24 13z" fill="currentColor" fill-opacity=".3"/><path d="M27 33l16 9"/></svg></span>
         <span class="mode-title">Verover het fort</span>
-        <span class="mode-description">Schiet een bres in een Brits fort en neem het in voor het ontzet komt.</span>
+        <span class="mode-description">Schiet een bres in een vijandelijk fort en neem het in voor het ontzet komt.</span>
         <span class="mode-action">Sla het beleg <span aria-hidden="true">→</span></span>
       </a>
       <a class="mode-card" id="startLab" href="play.html?view=iso&amp;mode=singleplayer&amp;lab=1&amp;v=147">
@@ -80,13 +98,14 @@
       <input type="checkbox" id="lightMode" checked>
       <span><b>Lichte modus</b> — sneller laden en spelen: minder varianten en sierwerk, dezelfde slag.</span>
     </label>
-    <footer class="start-footer"><span>Frankrijk · Groot-Brittannië</span><span class="version">v1.4.7</span></footer>
+    <footer class="start-footer"><span>Zes landen, één slagveld</span><span class="version">v1.4.7</span></footer>
   </main>
   <script src="src/foundation/light-mode.js?build=licht1"></script>
+  <script src="src/foundation/nations-v1.js?build=land1"></script>
   <script src="src/foundation/deployment-info.js?build=local"></script>
   <script src="src/foundation/update-check.js?build=upd1"></script>
   <script src="src/foundation/version.js?build=147menu"></script>
   <script src="src/systems/save/saved-games-store.js?build=bewaar1"></script>
-  <script src="src/menu/start-menu.js?build=plan1"></script>
+  <script src="src/menu/start-menu.js?build=land1"></script>
 </body>
 </html>

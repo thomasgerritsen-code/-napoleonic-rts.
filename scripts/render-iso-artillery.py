@@ -33,7 +33,9 @@ from mathutils import Euler, Vector
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from iso_blender_common import (SPRITE_PX_PER_M, camera, empty, material, part,  # noqa: E402
-                                screen_up, setup_render, shadow_catcher)
+                                screen_up, setup_render, shadow_catcher, shoot)
+
+import iso_nations  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("iso_infantry", HERE / "render-iso-infantry.py")
 infantry = importlib.util.module_from_spec(_spec)
@@ -58,6 +60,8 @@ UNIFORM = {
                 "turnback": "#ece8db", "breeches": "#d8d4c8", "pompom": "#ece8db", "lace": "#d8b44a",
                 "strap": "#1f2944"},
 }
+UNIFORM.update(iso_nations.GUNNER)
+CARRIAGE.update(iso_nations.CARRIAGE)
 # Part names coloured by each uniform key.
 RECOLOUR = {"coat": ("coat", "chest", "tails", "upperarm", "forearm"), "lapel": ("lapel",), "collar": ("collar",),
             "cuff": ("cuff",), "turnback": ("turnback",), "breeches": ("waist", "thigh"), "pompom": ("pompom", "plume"),
@@ -157,6 +161,8 @@ def build_gunner(side: str) -> dict:
     for obj in bpy.data.objects:
         if obj.name.split(".")[0] in STRIPPED:
             obj.hide_render = True
+    if side in iso_nations.NEW:
+        iso_nations.undress(("slungroll",))
     colours = UNIFORM[side]
     mats = {k: material(v, 0.8, pattern="cloth") for k, v in colours.items()}
     for obj in bpy.data.objects:
@@ -294,7 +300,7 @@ def main(argv: list[str]) -> int:
                                   for a in range(24)])
     rig = build_gun(args.side, args.model) if gun else build_gunner(args.side)
     suffix = MODELS[args.model][2] if gun else ""
-    prefix = ("fr" if args.side == "france" else "br") + PREFIX[args.piece] + suffix
+    prefix = iso_nations.PREFIX[args.side] + PREFIX[args.piece] + suffix
     out = Path(args.out).resolve() / "artillery" / f"{args.side}_{args.piece}{suffix}"
     out.mkdir(parents=True, exist_ok=True)
     muzzle = {}
@@ -318,7 +324,7 @@ def main(argv: list[str]) -> int:
                     muzzle[name] = {"x": round(px + p.x * SPRITE_PX_PER_M, 1),
                                     "y": round(py - screen_up(p) * SPRITE_PX_PER_M, 1)}
                 bpy.context.scene.render.filepath = str(out / f"{prefix}_iso_{state}_{name}_{f + 1:02d}.png")
-                bpy.ops.render.render(write_still=True)
+                shoot()
     if muzzle:
         (out / "muzzle.json").write_text(json.dumps({"fire": muzzle}, indent=1) + "\n")
     print(f"{args.side} {args.piece}: {len(infantry.DIRECTIONS) * sum(n for _, n in states)} frames -> {out}")

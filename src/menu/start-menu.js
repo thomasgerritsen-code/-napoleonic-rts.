@@ -27,6 +27,23 @@
   for(const m of maps)m.addEventListener('change',()=>{try{localStorage.setItem(KEY,mapId());}catch{}chooseMap();if(warmState.started)warmMap();});
   chooseMap();
 
+  // Which country one leads and which one fights (nations-v1.js), for every kind of battle; remembered too.
+  const NATIONS=window.__NATIONS_V1__,lands=[...document.querySelectorAll('input[name="land"]')],against=[...document.querySelectorAll('input[name="tegen"]')];
+  const picked=list=>list.find(r=>r.checked)?.value;
+  for(const e of document.querySelectorAll('[data-land]')){const c=document.createElement('canvas');c.width=96;c.height=64;NATIONS.paint(c.getContext('2d'),e.dataset.land,0,0,96,64);e.style.backgroundImage=`url(${c.toDataURL()})`;}
+  function chooseLand(){
+    const own=picked(lands);for(const r of against)r.disabled=r.value===own;
+    if(picked(against)===own)against.find(r=>r.value===(own==='brittannie'?'frankrijk':'brittannie')).checked=true;
+    for(const list of [lands,against])list[0].closest('fieldset').querySelector('legend i').textContent=': '+NATIONS.ALL[picked(list)].name;
+    for(const id of ['startLearn','startSingleplayer','startMultiplayer','startLab','startFort','startAssault']){const link=document.getElementById(id);link.href=NATIONS.write(new URL(link.href),own,picked(against)).href;}
+  }
+  for(const [list,name] of [[lands,'land'],[against,'tegen']]){
+    let wish=params.get(name);try{wish=wish||localStorage.getItem('nrts-'+name);}catch{}
+    const at=list.find(r=>r.value===wish);if(at)at.checked=true;
+    for(const r of list)r.addEventListener('change',()=>{chooseLand();try{localStorage.setItem('nrts-land',picked(lands));localStorage.setItem('nrts-tegen',picked(against));}catch{}showSaved();});
+  }
+  chooseLand();
+
   // How strong the computer plays (NRTS_CONFIG.ai, singleplayer only), remembered as well.
   const foes=[...document.querySelectorAll('input[name="vijand"]')],FOE_KEY='nrts-vijand';
   const FOES={rustig:'Rustig: een klein leger dat laat en zelden aanvalt. Goed om te bouwen en te oefenen.',gewoon:'Gewoon: eerst een verkenning na een minuut of vijf, daarna steeds zwaardere aanvallen.',geducht:'Geducht: een groot leger met meer voorraad, dat vroeg en vaak aanvalt.'};
@@ -48,11 +65,11 @@
     const d=new Date(at),now=new Date(),days=Math.round((new Date(now).setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);
     return `${days<=0?'vandaag':days===1?'gisteren':d.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})} om ${d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}`;
   }
-  const story=s=>[MAPS[s.map]||'Slag',`${Math.max(1,Math.round(s.elapsed/60))} min gespeeld`,s.foe==='rustig'?'rustige vijand':s.foe==='geducht'?'geduchte vijand':'',s.regiments?`${s.regiments} ${s.regiments===1?'regiment':'regimenten'}`:'',when(s.at)].filter(Boolean).join(' · ');
+  const story=s=>[MAPS[s.map]||'Slag',s.land?`${NATIONS.ALL[s.land]?.name} tegen ${NATIONS.ALL[s.tegen]?.name}`:'',`${Math.max(1,Math.round(s.elapsed/60))} min gespeeld`,s.foe==='rustig'?'rustige vijand':s.foe==='geducht'?'geduchte vijand':'',s.regiments?`${s.regiments} ${s.regiments===1?'regiment':'regimenten'}`:'',when(s.at)].filter(Boolean).join(' · ');
   function battle(s){
     const url=new URL(document.getElementById('startSingleplayer').href);
     if(s.map==='rivierdal')url.searchParams.delete('kaart');else url.searchParams.set('kaart',s.map);
-    setFoe(url,s.foe);url.searchParams.set('hervat',s.id);return url.href;
+    NATIONS.write(url,s.land||'frankrijk',s.tegen||'brittannie');setFoe(url,s.foe);url.searchParams.set('hervat',s.id);return url.href;
   }
   function showSaved(){
     const list=shelf?.list()||[];saved.replaceChildren();saved.hidden=!list.length;
@@ -106,7 +123,14 @@
       for(const [,href] of html.matchAll(/<(?:script|link rel="stylesheet")[^>]*?(?:src|href)="([^"]+)"/g))prefetch(new URL(href,play).href);
       const list=await (await fetch('src/menu/warm-list.json')).json();
       const other=mapId()!=='rivierdal';
-      for(const file of list.files||[])if(!other||!file.includes('/iso/game/'))prefetch(new URL(file,location.href).href);
+      // The sheets of the countries that play, in the place of the French and the British.
+      const plays=[picked(lands),picked(against)].map(l=>NATIONS.ALL[l].prefix),files=new Set();
+      for(const file of list.files||[]){
+        const [,p,rest]=file.match(/sprites\/iso\/(fr|br)([a-z]?_iso_.*)$/)||[];
+        if(!p||rest[0]==='w'||plays.includes(p))files.add(file);
+        if(p&&rest[0]!=='w')for(const q of plays)if(q!=='fr'&&q!=='br')files.add(file.replace(/(fr|br)([a-z]?_iso_[^/]*)$/,(m,_,r)=>q+r));
+      }
+      for(const file of files)if(!other||!file.includes('/iso/game/'))prefetch(new URL(file,location.href).href);
       warmMap();
       warmState.done=true;
     }catch(error){warmState.error=String(error?.message||error);}

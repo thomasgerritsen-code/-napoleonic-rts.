@@ -9,8 +9,11 @@ by z * cos 30.
 from __future__ import annotations
 
 import math
+import os
 
 import bmesh
+from pathlib import Path
+
 import bpy
 from mathutils import Euler, Vector
 
@@ -43,6 +46,11 @@ def sock(collection, identifier):
 
 
 # --- materials ---------------------------------------------------------------
+# Set by the figures (iso_figure.py): dirt and shadow gather where cloth meets leather, and
+# worn cloth is never one even colour. At sixty pixels tall that is what parts a man's limbs.
+CREVICES = False
+
+
 _materials: dict[str, bpy.types.Material] = {}
 
 
@@ -179,6 +187,34 @@ def material(hex_color: str, rough: float = 0.8, metal: float = 0.0, pattern: st
         bump(b.outputs["Factor"], 0.35)
     else:
         raise ValueError(pattern)
+    if CREVICES and metal < 0.5:
+        socket = bsdf.inputs["Base Color"]
+        col = socket.links[0].from_socket if socket.links else tuple(socket.default_value)
+        if pattern == "cloth":
+            worn = noise(9 * scale, 2.0, 0.5)
+            tint = mix(worn.outputs["Factor"], (0.8, 0.8, 0.82, 1), (1.18, 1.17, 1.13, 1))
+            mul = nt.nodes.new("ShaderNodeMix")
+            mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+            sock(mul.inputs, "Factor_Float").default_value = 1
+            nt.links.new(col, sock(mul.inputs, "A_Color"))
+            nt.links.new(tint, sock(mul.inputs, "B_Color"))
+            col = sock(mul.outputs, "Result_Color")
+        ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        ao.samples = 4
+        ao.inputs["Distance"].default_value = 0.09
+        dark = nt.nodes.new("ShaderNodeMapRange")
+        nt.links.new(ao.outputs["AO"], dark.inputs["Value"])
+        for name, v in (("From Min", 0.15), ("From Max", 0.8), ("To Min", 0.38), ("To Max", 1.0)):
+            dark.inputs[name].default_value = v
+        mul = nt.nodes.new("ShaderNodeMix")
+        mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+        sock(mul.inputs, "Factor_Float").default_value = 1
+        if isinstance(col, tuple):
+            sock(mul.inputs, "A_Color").default_value = col
+        else:
+            nt.links.new(col, sock(mul.inputs, "A_Color"))
+        nt.links.new(dark.outputs["Result"], sock(mul.inputs, "B_Color"))
+        nt.links.new(sock(mul.outputs, "Result_Color"), socket)
     _materials[key] = m
     return m
 
@@ -197,10 +233,10 @@ def part(kind, size, loc, mat, parent=None, rot=(0, 0, 0), name="part", smooth=T
     """kind: box (x,y,z), cyl (r, depth[, r_top]), ball (r[, sx, sy, sz]), ico (r)."""
     # Built in memory rather than with bpy.ops, whose cost grows with the scene.
     bm = bmesh.new()
-    scale = size if kind == "box" else size[1:] if kind in ("ico", "ball") and len(size) == 4 else (1, 1, 1)
-    if kind == "box":
+    scale = size if kind in ("box", "soft") else size[1:] if kind in ("ico", "ball") and len(size) == 4 else (1, 1, 1)
+    if kind in ("box", "soft"):
         bmesh.ops.create_cube(bm, size=1)
-        smooth = False
+        smooth = kind == "soft"
     elif kind == "cyl":
         bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segments, radius1=size[0],
                               radius2=size[2] if len(size) > 2 else size[0], depth=size[1])
@@ -210,6 +246,8 @@ def part(kind, size, loc, mat, parent=None, rot=(0, 0, 0), name="part", smooth=T
         bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=max(8, segments // 2 + 2), radius=size[0])
     # Scale goes into the mesh so procedural textures are measured in real metres.
     bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
+    if kind == "soft":      # a box with its edges worn round
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(size) * 0.32, segments=2, profile=0.6, affect="EDGES")
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -321,3 +359,35 @@ def shadow_catcher(name, verts2d, z=0.0):
     obj = slab(name, verts2d, z - 0.01, z, material("#808080", pattern="plain"))
     obj.is_shadow_catcher = True
     return obj
+
+
+def shoot(margin: float = 0.12, ground: float = 0.45) -> None:
+    """Render only the part of the frame that the figure and its shadow can touch; the rest stays
+    empty. Same picture as a full render, several times sooner."""
+    scene, cam = bpy.context.scene, bpy.context.scene.camera
+    if os.environ.get("ISO_RESUME") and Path(scene.render.filepath).exists():
+        return      # drawn before the batch was broken off
+    deps = bpy.context.evaluated_depsgraph_get()
+    way = (bpy.data.objects["sun"].matrix_world.to_3x3() @ Vector((0, 0, -1))).normalized()
+    right, up, k = cam.matrix_world.to_3x3() @ Vector((1, 0, 0)), cam.matrix_world.to_3x3() @ Vector((0, 1, 0)), cam.data.ortho_scale
+    w, h = scene.render.resolution_x, scene.render.resolution_y
+    k /= max(w, h)
+    xs, ys = [], []
+
+    def see(p, pad):
+        q = p - cam.matrix_world.translation
+        x, y = q.dot(right) / k + w / 2, q.dot(up) / k + h / 2
+        xs.extend((x - pad / k, x + pad / k))
+        ys.extend((y - pad / k, y + pad / k))
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or obj.hide_render or obj.is_shadow_catcher:
+            continue
+        for c in obj.evaluated_get(deps).bound_box:
+            p = obj.matrix_world @ Vector(c)
+            see(p, margin)
+            see(p - way * (p.z / way.z), ground if p.z < 0.6 else margin + 0.1 * p.z)
+    r = scene.render
+    r.use_border, r.use_crop_to_border = True, False
+    r.border_min_x, r.border_max_x = max(0, min(xs) / w), min(1, max(xs) / w)
+    r.border_min_y, r.border_max_y = max(0, min(ys) / h), min(1, max(ys) / h)
+    bpy.ops.render.render(write_still=True)

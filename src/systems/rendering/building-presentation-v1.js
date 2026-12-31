@@ -149,7 +149,7 @@
     // Fine material wear is baked once and clipped to the existing opaque art.
     g.save();g.globalCompositeOperation='source-atop';
     for(let i=0;i<420;i++){g.fillStyle=i%2?'rgba(236,225,188,.08)':'rgba(45,43,30,.08)';g.fillRect((i*97%c.width),(i*59%c.height),1+(i%3),.7);}
-    g.restore();g.save();g.scale(c.width/256,c.height/224);if(!prop.site)details(g,type,side);g.restore();
+    g.restore();g.save();g.scale(c.width/256,c.height/224);if(!prop.site&&!prop.nation)details(g,type,side);g.restore();
     const result={...prop,image:c};delete result.rows;
     cache.set(key,{source:prop.image,prop:result,bytes:cost});bytes+=cost;builds++;return result;
   }
@@ -170,7 +170,9 @@
     hospital_britain:{kind:'tent',poles:[[-101,-126,-1],[99,-81,21],[17,-159,-81],[149,-129,-51]],ridges:[[0,1],[2,3]]}
   };
   BUILT.towncenter=BUILT.barracks;BUILT.foundry=BUILT.stable;
-  const shapeOf=b=>BUILT[b.type+'_'+(b.nativeSide||b.side)]||BUILT[b.type]||null;
+  // The four later countries pitch their hospital the way the French do.
+  const N=root.__NATIONS_V1__,NEAR=N&&(b=>N.prefix(b)==='br'?'br':'fr');
+  const shapeOf=b=>BUILT[b.type+'_'+(NEAR&&NEAR(b)==='br'?'britain':'france')]||BUILT[b.type]||null;
   const mix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t)],up=(q,d)=>[q[0],q[1]-d];
   const grow=(quad,c,f)=>quad.map(q=>[c[0]+(q[0]-c[0])*f,c[1]+(q[1]-c[1])*f]);
   function construction(g,b,prop,k,X,Y,z){

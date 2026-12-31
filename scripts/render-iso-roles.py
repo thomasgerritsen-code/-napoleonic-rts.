@@ -27,7 +27,9 @@ from mathutils import Euler
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from iso_blender_common import (SPRITE_PX_PER_M, camera, empty, material, part,  # noqa: E402
-                                setup_render, shadow_catcher)
+                                setup_render, shadow_catcher, shoot)
+
+import iso_nations  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("iso_infantry", HERE / "render-iso-infantry.py")
 infantry = importlib.util.module_from_spec(_spec)
@@ -194,6 +196,9 @@ def dress_villager(role, rig, torso, head, el_r, el_l) -> dict:
 
 def build_role(side: str, role: str) -> dict:
     rig = infantry.build_soldier(side, 1)
+    new = side in iso_nations.NEW
+    if new and role in ("officer", "ensign"):
+        iso_nations.undress(("slungroll", "cartridge"))
     hide_tree(rig["musket"])
     rig["armed"] = False
     for obj in bpy.data.objects:
@@ -205,6 +210,8 @@ def build_role(side: str, role: str) -> dict:
     sh_r, el_r, _, _ = rig["joints"]["R"]
     sh_l, el_l, _, _ = rig["joints"]["L"]
     props = {}
+    if new and role == "worker":
+        iso_nations.undress(iso_nations.OWN)
     if role == "worker":
         # A linen smock over brown breeches, a straw hat, an axe.
         smock = material("#cfc4a6" if not british else "#b9b08f", 0.9, pattern="cloth")
@@ -218,8 +225,14 @@ def build_role(side: str, role: str) -> dict:
             elif base in ("thigh", "waist") and obj.data:
                 obj.data.materials[0] = breeches
         straw = material("#c8b06a", 0.9, pattern="straw")
-        part("cyl", (0.2, 0.025), (0, 0, 0.17), straw, head, name="brim", segments=20)
-        part("cyl", (0.1, 0.12, 0.085), (0, 0, 0.23), straw, head, name="crown", segments=16)
+        if side == "ottoman":
+            iso_nations.headgear(head, "scarf")
+            for obj in bpy.data.objects:
+                if obj.name.split(".")[0] == "shin":
+                    obj.data.materials[0] = material("#c08a62", 0.7, pattern="skin")
+        else:
+            part("cyl", (0.2, 0.025), (0, 0, 0.17), straw, head, name="brim", segments=20)
+            part("cyl", (0.1, 0.12, 0.085), (0, 0, 0.23), straw, head, name="crown", segments=16)
         axe = empty("axe", el_r, (0, 0.01, -0.29))
         part("cyl", (0.018, 0.85), (0, 0, -0.2), material("#7a5a36", 0.7, pattern="plain"), axe, name="haft")
         steel = material("#8d9296", 0.35, 0.8, pattern="plain")
@@ -289,7 +302,10 @@ def build_role(side: str, role: str) -> dict:
         for sh in (sh_r, sh_l):
             part("cyl", (0.075, 0.05, 0.09), (0, 0, 0.0), gold, sh, name="epaulette")
         part("box", (0.11, 0.02, 0.06), (0, 0.12, 0.55), gold, torso, name="gorget")
-        part("cyl", (0.1, 0.03, 0.105), (0, 0, 0.245), gold, head, name="shakoband")
+        if new:
+            iso_nations.dress_officer(side, rig, gold)
+        else:
+            part("cyl", (0.1, 0.03, 0.105), (0, 0, 0.245), gold, head, name="shakoband")
         if british:
             part("cyl", (0.17, 0.1, 0.16), (0, 0, 0.02), material("#8f1d2c", 0.8, pattern="cloth"), torso, name="sash")
         part("cyl", (0.02, 0.5, 0.012), (-0.2, -0.05, -0.15), material("#2a2a2a", 0.4, pattern="plain"), torso,
@@ -314,7 +330,7 @@ def build_role(side: str, role: str) -> dict:
         part("cyl", (0.19, 0.3), (0, 0, 0), material("#c9a33c" if not british else "#e8e2d0", 0.35, 0.6, pattern="plain"),
              drum, name="shell", segments=24)
         for z in (0.15, -0.15):
-            part("cyl", (0.205, 0.04), (0, 0, z), material("#24315c" if not british else "#b3262b", 0.7, pattern="plain"),
+            part("cyl", (0.205, 0.04), (0, 0, z), material(iso_nations.PALETTES[side]["coat"] if new else "#24315c" if not british else "#b3262b", 0.7, pattern="plain"),
                  drum, name="hoop", segments=24)
         part("cyl", (0.185, 0.01), (0, 0, 0.17), material("#ece6d4", 0.9, pattern="plain"), drum, name="skin", segments=24)
         for el in (el_r, el_l):
@@ -331,6 +347,9 @@ def build_role(side: str, role: str) -> dict:
         if british:
             part("cyl", (0.035, 0.16, 0.0), (0, 0, 2.38), gold, pole, name="finial")
             flag_cloth("colour", 1.0, 0.8, union_colour, pole, (0.02, 0, 1.4))
+        elif new:
+            part("cyl", (0.035, 0.16, 0.0), (0, 0, 2.38), gold, pole, name="finial")
+            flag_cloth("colour", 1.0, 0.8, lambda u, v: iso_nations.flag_at(side, u, v), pole, (0.02, 0, 1.4))
         else:
             # Gilt eagle with spread wings on a plinth.
             part("box", (0.08, 0.06, 0.04), (0, 0, 2.32), gold, pole, name="plinth")
@@ -510,7 +529,7 @@ def main(argv: list[str]) -> int:
     shadow_catcher("ground", [(0.2 + 0.85 * math.cos(a / 24 * math.tau), 0.05 + 0.85 * math.sin(a / 24 * math.tau))
                               for a in range(24)])
     rig = build_role(args.side, args.role)
-    prefix = ("fr" if args.side == "france" else "br") + ROLES[args.role]
+    prefix = iso_nations.PREFIX[args.side] + ROLES[args.role]
     out = Path(args.out).resolve() / "roles" / f"{args.side}_{args.role}"
     out.mkdir(parents=True, exist_ok=True)
     for d, name in enumerate(infantry.DIRECTIONS):
@@ -524,7 +543,7 @@ def main(argv: list[str]) -> int:
                 pose_role(rig, args.role, state, f, frames)
                 bpy.context.view_layer.update()
                 bpy.context.scene.render.filepath = str(out / f"{prefix}_iso_{state}_{name}_{f + 1:02d}.png")
-                bpy.ops.render.render(write_still=True)
+                shoot()
     print(f"{args.side} {args.role}: {8 * sum(n for _, n in ROLE_STATES.get(args.role, STATES))} frames -> {out}")
     return 0
 

@@ -157,7 +157,9 @@
     g.fillStyle = 'rgba(10,8,5,.45)'; g.fillRect(L - flag - 3, T - 1, W + flag + 6, h + 4);
     g.fillStyle = '#c8a45c'; g.fillRect(L - flag - 3, T - 2, W + flag + 5, h + 4);
     g.fillStyle = '#141b2d'; g.fillRect(L - flag - 2, T - 1, W + flag + 3, h + 2);
-    if (side === 'france') { g.fillStyle = '#3f61b5'; g.fillRect(L - flag - 1, T, 3, h); g.fillStyle = '#f4ecd9'; g.fillRect(L - flag + 2, T, 3, h); g.fillStyle = '#b03a2e'; g.fillRect(L - flag + 5, T, 3, h); }
+    const N = root.__NATIONS_V1__;
+    if (N && !N.usual) N.flag(g, side, L - flag - 1, T, 9, h);   // the two countries that play (nations-v1.js)
+    else if (side === 'france') { g.fillStyle = '#3f61b5'; g.fillRect(L - flag - 1, T, 3, h); g.fillStyle = '#f4ecd9'; g.fillRect(L - flag + 2, T, 3, h); g.fillStyle = '#b03a2e'; g.fillRect(L - flag + 5, T, 3, h); }
     else { g.fillStyle = '#b8342a'; g.fillRect(L - flag - 1, T, 9, h); g.fillStyle = '#f4ecd9'; g.fillRect(L - flag + 2, T, 2, h); g.fillRect(L - flag - 1, T + (h >> 1), 9, 1); }
     const f = Math.max(0, Math.min(1, share)), n = Math.round((W - 1) * f), hue = 8 + f * 82;
     g.fillStyle = `hsl(${hue},${62 - f * 12}%,${40 + f * 4}%)`; g.fillRect(L, T, n, h); g.fillStyle = 'rgba(255,246,210,.28)'; g.fillRect(L, T, n, Math.max(1, h >> 1));

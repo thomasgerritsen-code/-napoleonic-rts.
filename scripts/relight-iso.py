@@ -44,7 +44,7 @@ def relight(im, gamma):
 
 def main():
     check, book = '--check' in sys.argv, json.load(open(BOOK)) if os.path.exists(BOOK) else {}
-    files = sorted(f for d in ('props', 'village', 'village/light', 'shrubs', 'trades', 'fieldworks', 'fortress', 'ships', 'wild', 'field') for f in glob.glob(os.path.join(ROOT, d, '*.webp')))
+    files = sorted(f for d in ('props', 'nations', 'village', 'village/light', 'shrubs', 'trades', 'fieldworks', 'fortress', 'ships', 'wild', 'field') for f in glob.glob(os.path.join(ROOT, d, '*.webp')))
     sha = lambda f: hashlib.sha1(open(f, 'rb').read()).hexdigest()[:12]
     todo = [f for f in files if book.get(os.path.relpath(f, ROOT)) != sha(f)]
     if check:
