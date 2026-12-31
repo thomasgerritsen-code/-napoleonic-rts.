@@ -90,7 +90,7 @@ foe = company('britain', along(MARCH + GAP), 12, ground.a + Math.PI);
         // Beaten: few men left, or driven from their place.
         const left = regimentMembers(foe).filter(u => !u.dead && !u.routing), p = along(MARCH + GAP); if (left.length < 8) return true;
         const c = centroid(left); return Math.hypot(c.x - p.x, c.y - p.y) > 140; } },
-    { title: 'Je kunt spelen!', text: 'Laat boeren werken, bouw een kazerne, leid een regiment op en versla de vijand. Je wint als al zijn gebouwen en soldaten weg zijn.', begin() {}, done: () => false, last: true }
+    { title: 'Je kunt spelen!', text: 'Laat boeren werken, bouw een kazerne, leid een regiment op en versla de vijand. Je wint als al zijn gebouwen en soldaten weg zijn.\n\n• Wie stilstaat, staat schrap: hij verliest minder en laadt sneller.\n• Val een linie van opzij aan, dat werkt het best. Ruiters nooit op een carré.\n• Een molen maakt brood, een zagerij planken en een smederij staal. Daarmee leid je betere soldaten op.', begin() {}, done: () => false, last: true }
   ];
   const count = () => buildings.filter(b => !b.dead && b.side === 'france' && b.type === 'house').length;
   function clearChoice() { selectedUnits.clear(); selectedBuilding = null; actionSignature = ''; updateHud(true); }
@@ -99,7 +99,7 @@ foe = company('britain', along(MARCH + GAP), 12, ground.a + Math.PI);
   // ---- the card, the glow and the pennant ----
   const style = document.createElement('style');
   style.textContent = `#lesson{position:fixed;z-index:40;box-sizing:border-box;left:50%;transform:translateX(-50%);top:calc(max(4px,env(safe-area-inset-top)) + 62px);width:min(430px,calc(100vw - 20px));padding:11px 14px 10px;color:#3a2c18;background:linear-gradient(#f3e8c9,#e4d3a8);border:1px solid #7d5f2c;box-shadow:0 0 0 3px #eadbb5,0 0 0 4px #7d5f2c,0 6px 20px rgba(0,0,0,.45);font:1rem/1.35 "Palatino Linotype",Palatino,Georgia,serif}
-    #lesson h2{margin:0 0 3px;font-size:1.12rem;line-height:1.2;color:#5a1f18}#lesson p{margin:0}#lesson .lesson-foot{display:flex;align-items:center;gap:8px;margin-top:8px}#lesson .lesson-count{margin-right:auto;font-size:.86rem;color:#6d5532}
+    #lesson h2{margin:0 0 3px;font-size:1.12rem;line-height:1.2;color:#5a1f18}#lesson p{margin:0;white-space:pre-line}#lesson .lesson-foot{display:flex;align-items:center;gap:8px;margin-top:8px}#lesson .lesson-count{margin-right:auto;font-size:.86rem;color:#6d5532}
     #lesson button{min-height:44px;padding:0 14px;border:1px solid #8d6c33;border-radius:6px;background:transparent;color:#4b3719;font:600 .92rem/1 Georgia,serif;cursor:pointer}#lesson button.go{background:linear-gradient(180deg,#a5473a,#7a2a1f);color:#fff;border-color:#5b1d15}
     #lesson.well{background:linear-gradient(#e6ecc6,#cfdba4)}#lesson.well h2{color:#37561f}
     @media (max-height:520px){#lesson{left:max(8px,env(safe-area-inset-left));transform:none;width:min(330px,46vw);padding:8px 12px;font-size:.92rem;line-height:1.28}#lesson h2{font-size:1rem}#lesson .lesson-foot{margin-top:4px}}
@@ -108,7 +108,7 @@ foe = company('britain', along(MARCH + GAP), 12, ground.a + Math.PI);
     body.lesson .hud.help,body.lesson .hud.objective,body.lesson #buildHint{display:none!important}@media (prefers-reduced-motion:reduce){.lesson-glow,#lesson-mark svg{animation:none!important}}`;
   document.head.append(style); document.body.classList.add('lesson');
   const card = document.createElement('section'); card.id = 'lesson'; card.setAttribute('role', 'status'); card.setAttribute('aria-live', 'polite');
-  card.innerHTML = '<h2></h2><p></p><div class="lesson-foot"><span class="lesson-count"></span><button type="button" data-do="skip"></button><button type="button" class="go" data-do="play" hidden>Begin een veldslag</button></div>';
+  card.innerHTML = '<h2></h2><p></p><div class="lesson-foot"><span class="lesson-count"></span><button type="button" data-do="skip"></button><button type="button" class="go" data-do="play" hidden>Begin een rustige veldslag</button></div>';
   const mark = document.createElement('div'); mark.id = 'lesson-mark'; mark.hidden = true;
   mark.innerHTML = '<svg viewBox="0 0 44 70" width="44" height="70"><ellipse cx="10" cy="66" rx="9" ry="3.5" fill="rgba(0,0,0,.35)"/><path d="M10 66V6" stroke="#4a3216" stroke-width="3.4" stroke-linecap="round"/><path d="M11 7q9-4 16 0t15 1l-7 8 7 9q-8 2-15-1t-16 0z" fill="#ffd65a" stroke="#6b4a12" stroke-width="1.5" stroke-linejoin="round"/></svg>';
   document.body.append(mark, card);
@@ -121,7 +121,7 @@ foe = company('britain', along(MARCH + GAP), 12, ground.a + Math.PI);
   // Skipping a step still leaves what the next one needs.
   let praise = 0;
   skip.addEventListener('click', () => { clearTimeout(praise); waiting = 0; if (STEPS[at].last) return end(); show(at + 1); });
-  play.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('leer'); location.href = u.href; });
+  play.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('leer'); u.searchParams.set('vijand', 'rustig'); location.href = u.href; });
   function end() { over = true; card.remove(); mark.remove(); glow([]); document.body.classList.remove('lesson'); }
   function glow(list) {
     const el = list.map(q => document.querySelector(q)).find(e => e?.checkVisibility?.({ visibilityProperty: true }) && e.getBoundingClientRect().width);
