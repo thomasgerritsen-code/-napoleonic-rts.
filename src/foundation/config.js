@@ -12,6 +12,15 @@
   // the server does; ?simhz=60 keeps 60 in singleplayer too.
   const SEARCH = global.location?.search || '';
   const SINGLE_30 = /(?:^|[?&])mode=singleplayer(?:&|$)/.test(SEARCH) && !/(?:^|[?&])simhz=60(?:&|$)/.test(SEARCH);
+  // How strong the computer plays (start menu, ?vijand=rustig|geducht; without it as before). Only what its commander
+  // plans and begins with: men, muskets and morale are the same on every level, so a won fight is won fairly.
+  const FOES = {
+    gewoon: { army:{}, pressure:{}, outposts:{}, stock:0 },
+    rustig: { army:{ desiredInfantryRegiments:2, desiredCavalry:4, desiredArtillery:1, mostMen:56 }, pressure:{ firstWave:420, interval:330, minRatio:.9, maxDelay:240, maxAttack:110 }, outposts:{ after:600, most:1 }, stock:0 },
+    geducht: { army:{ minWorkers:12, desiredInfantryRegiments:6, desiredCavalry:12, desiredArtillery:5 }, pressure:{ firstWave:120, interval:135, minRatio:.65, maxDelay:75, maxAttack:200 }, outposts:{ after:150, most:3 }, stock:600 }
+  };
+  const FOE_ASKED = OPEN_MAP && /(?:^|[?&])mode=singleplayer(?:&|$)/.test(SEARCH) && SEARCH.match(/[?&]vijand=(rustig|geducht)(?:&|$)/)?.[1];
+  const FOE = FOES[FOE_ASKED || 'gewoon'];
   const config = Object.freeze({
     simulation: Object.freeze({
       fixedHz: SINGLE_30 ? 30 : 60,
@@ -124,16 +133,16 @@
       vegetation: Object.freeze({ buildingPadding:18, villageHousePadding:12, resourceGap:8, relocationStep:22, relocationRings:18, treeCanopyScale:1.18, berryRadius:19 })
     }),
     artillery: Object.freeze({ crewApproach:Object.freeze({ speedFactor:0.90, arrivalDistance:8, stagingBack:19, stagingLateral:18 }) }),
-    ai: Object.freeze({ minWorkers:OPEN_MAP ? 8 : 10, desiredInfantryRegiments:4, desiredCavalry:8, desiredArtillery:3, attackStartSeconds:32, productionQueueLimit:2,
+    ai: Object.freeze({ minWorkers:OPEN_MAP ? 8 : 10, desiredInfantryRegiments:4, desiredCavalry:8, desiredArtillery:3, attackStartSeconds:32, productionQueueLimit:2, ...FOE.army, level:FOE_ASKED || 'gewoon', startStock:FOE.stock,
       // Open map: attack waves on a clock (src/systems/ai/campaign-pressure-v1.js); seconds.
-      pressure: OPEN_MAP ? Object.freeze({ firstWave:150, interval:180, jitter:30, minWaveUnits:12, minRatio:0.8, maxDelay:120, maxAttack:150, breakRatio:0.5, breakAfter:12, minFight:25, maxMarch:300, contactRange:420, holdShift:180 }) : null,
+      pressure: OPEN_MAP ? Object.freeze({ firstWave:150, interval:180, jitter:30, minWaveUnits:12, minRatio:0.8, maxDelay:120, maxAttack:150, breakRatio:0.5, breakAfter:12, minFight:25, maxMarch:300, contactRange:420, holdShift:180, ...FOE.pressure }) : null,
       // Open map: British regiments in village houses (outposts-v1). Seconds before the first; regiments kept for the attack
       // besides; most outposts; muskets to begin with and to stay; distance from home, detour from the road and wall places
       // of such a house; no Frenchman nearer than `clear`; rearguard: reach of a house, enemy between close and pursuit.
       outposts: OPEN_MAP ? Object.freeze({ after:200, keep:2, most:2, men:12, least:5, near:900, far:4300, round:900, room:18, clear:600, enter:420, alarm:700,
         cover:480, close:200, pursuit:1100, small:12, quiet:700, stay:25, late:260, again:240, sound:.7, leave:.3,
         // In a fight: regiments that go on besides, how far off the house is, and how near the enemy at least and at most.
-        fight:Object.freeze({ keep:2, reach:300, close:230, far:620, every:20 }) }) : null,
+        fight:Object.freeze({ keep:2, reach:300, close:230, far:620, every:20 }), ...FOE.outposts }) : null,
       // Open map: the siege of a walled enemy (src/systems/ai/siege-v1.js). Distances in game px from the
       // wall, seconds. Guns stand beyond the wall towers (250), the infantry beyond the muskets on the rampart (300).
       siege: OPEN_MAP ? Object.freeze({ begin:900, searchAlong:260, guns:275, gunDanger:150, wait:430, lane:230, muster:320, inside:110, standoff:100, sortie:300,
