@@ -18,15 +18,15 @@ async function open(page) {
 test('with a regiment to spare the British hold a house on the road, and the others attack without it', async ({ page }) => {
   const errors = await open(page);
   const r = await page.evaluate(() => {
-    const B = tc('britain'), regs = [0, 1].map(i => make('britain', 24, B.x - 500, B.y - 250 + i * 160)); command('DEFEND'); const two = O.posts().length;
+    const B = tc('britain'), regs = [0, 1, 2].map(i => make('britain', 24, B.x - 500, B.y - 410 + i * 160)); command('DEFEND'); const kept = O.posts().length;
     regs.push(make('britain', 24, B.x - 500, B.y + 70)); command('DEFEND'); const post = O.posts()[0], h = post.house, counted = aiRegs().length;
     const took = run(90, () => P.inside(h).filter(u => u.type === 'infantry').length > 8), F = tc('france'), round = Math.hypot(h.x - B.x, h.y - B.y) + Math.hypot(h.x - F.x, h.y - F.y) - Math.hypot(B.x - F.x, B.y - F.y);
     aiMilitaryOrder(); run(4); const stays = P.inside(h).length;
     // The guns nearly bring it down: they come out before it falls.
     P.batter(h, P.config.hp * .75); command('DEFEND'); run(1);
-    return { two, posts: 1, counted, took, stays, round, near: Math.hypot(h.x - B.x, h.y - B.y), out: P.inside(h).length, ruin: P.state(h).ruin, back: aiRegs().length, again: O.posts().some(q => q.house === h) };
+    return { kept, posts: 1, counted, took, stays, round, near: Math.hypot(h.x - B.x, h.y - B.y), out: P.inside(h).length, ruin: P.state(h).ruin, back: aiRegs().length, again: O.posts().some(q => q.house === h) };
   });
-  expect(r.two).toBe(0); expect(r.counted).toBe(2); expect(r.took).toBeLessThan(88); expect(r.stays).toBeGreaterThan(8); expect(r.round).toBeLessThan(900); expect(r.near).toBeGreaterThan(850);
+  expect(r.kept).toBe(0); expect(r.counted).toBe(3); expect(r.took).toBeLessThan(88); expect(r.stays).toBeGreaterThan(8); expect(r.round).toBeLessThan(900); expect(r.near).toBeGreaterThan(850);
   expect(r).toMatchObject({ out: 0, ruin: false, again: false }); expect(errors).toEqual([]);
 });
 
@@ -44,7 +44,7 @@ test('a broken-off wave leaves a rearguard in a house, which follows when it is 
 test('no outposts while the headquarters is in danger, against a fort, or for a human Britain', async ({ page }) => {
   const errors = await open(page);
   const r = await page.evaluate(() => {
-    const B = tc('britain'); for (let i = 0; i < 3; i++) make('britain', 24, B.x - 500, B.y - 250 + i * 160);
+    const B = tc('britain'); for (let i = 0; i < 4; i++) make('britain', 24, B.x - 500, B.y - 250 + i * 160);
     window.__NRTS_HUMAN_BRITAIN__ = true; command('DEFEND'); const human = O.posts().length; window.__NRTS_HUMAN_BRITAIN__ = false;
     const foe = make('france', 12, B.x - 450, B.y - 350); command('DEFEND'); const danger = O.posts().length; for (const u of men(foe)) u.dead = true;
     command('DEFEND'); const calm = O.posts().length; __FORTRESS_V1__.raise('france', 4900, 2350, true); command('DEFEND'); const fort = O.posts().length; resetGame(); return { human, danger, calm, fort, reset: O.posts().length };
