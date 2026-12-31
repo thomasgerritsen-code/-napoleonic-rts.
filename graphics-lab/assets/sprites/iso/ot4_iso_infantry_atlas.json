@@ -3546,6 +3546,10 @@
      "y": 30.3
     }
    }
+  },
+  "half": {
+   "image": "ot4_iso_infantry_atlas_half.webp",
+   "scale": 0.5
   }
  }
 }

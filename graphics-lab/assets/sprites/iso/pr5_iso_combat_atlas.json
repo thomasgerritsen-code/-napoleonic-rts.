@@ -3546,6 +3546,10 @@
      "y": 45.0
     }
    }
+  },
+  "half": {
+   "image": "pr5_iso_combat_atlas_half.webp",
+   "scale": 0.5
   }
  }
 }
