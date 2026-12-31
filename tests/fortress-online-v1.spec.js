@@ -55,6 +55,8 @@ test('a player raises a fortress online, mans it, and the enemy finds it standin
     await expect.poll(() => a.evaluate(() => __FORTRESS_V1__.forts().map(f => [f.side, f.pieces.filter(Boolean).length].join())), { timeout: 15_000 }).toEqual(['britain,97']);
     expect(await a.evaluate(([X, Y]) => units.filter(u => u.side === 'britain' && Math.hypot(u.x - X, u.y - Y) < 200).length, [X, Y])).toBe(0);
     expect(await heights(a)).toEqual(await heights(sim));
+    // Seen from one corner it is drawn whole, in the colours of its real owner.
+    expect(await a.evaluate(() => { const f = __FORTRESS_V1__.forts()[0]; return [isExploredV06(f.x, f.y), f.pieces.some(s => isExploredV06(s.x, s.y)), f.pieces[0].nativeSide]; })).toEqual([false, true, 'britain']);
     // It stays on his map when the scout is gone, and does not keep him from a fort of his own.
     await sim.evaluate(() => { scout.x = scout.targetX = 700; scout.y = scout.targetY = 900; }); await a.waitForTimeout(700);
     expect(await a.evaluate(() => [__FORTRESS_V1__.forts().length, __FORTRESS_V1__.plan({ x: 2600, y: 3600 }, { x: 2600, y: 3600 }).problem || ''])).toEqual([1, expect.not.stringContaining('al een vesting')]);
