@@ -105,3 +105,17 @@ test('panning draws only the strips of ground that came in, without a seam; a pi
   expect(r.strips).toBeGreaterThan(0);expect(r.n).toBeGreaterThan(10000);expect(r.bad/r.n).toBeLessThan(.001);
   expect(r.stretched).toBeGreaterThan(0);expect(r.baked).toBeLessThan(12);
 });
+
+test('powder smoke is a lit, woolly cloud with nothing cut off at its edge, and thins to a veil', async ({ page }) => {
+  await page.goto('/play.html?view=iso&test=rook&gpu=off'); await page.waitForFunction(() => window.__POWDER_SMOKE_ART_V1__, null, { timeout: 60000 });
+  const r = await page.evaluate(() => {
+    const A = __POWDER_SMOKE_ART_V1__, N = A.size, look = c => {
+      const d = c.getContext('2d').getImageData(0, 0, N, N).data; let edge = 0, mass = 0, up = 0, upN = 0, low = 0, lowN = 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, a = d[i + 3]; mass += a; if (!x || !y || x === N - 1 || y === N - 1) edge = Math.max(edge, a); if (a > 90) { if (y < N * .4) { up += d[i]; upN++; } else if (y > N * .6) { low += d[i]; lowN++; } } }
+      return { edge, mass: mass / N / N, light: up / upN, shade: low / lowN };
+    };
+    return { billow: look(A.get('billow', .1)), veil: look(A.get('veil', .1)), same: A.get('billow', .1) === A.get('billow', .12), other: A.get('billow', .1) !== A.get('billow', .6) };
+  });
+  expect(r.billow.edge).toBeLessThan(6); expect(r.veil.edge).toBeLessThan(6); expect(r.billow.light).toBeGreaterThan(r.billow.shade + 8);
+  expect(r.veil.mass).toBeLessThan(r.billow.mass); expect(r.same).toBe(true); expect(r.other).toBe(true);
+});
