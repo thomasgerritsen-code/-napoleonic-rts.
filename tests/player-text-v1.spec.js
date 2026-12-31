@@ -107,7 +107,7 @@ test('placing a building on a phone: a tap hint above the panels, and a message 
   // On the headquarters: not allowed, and the phone says so.
   const tc = await page.evaluate(() => { const b = buildings.find(q => q.side === 'france' && q.type === 'towncenter'); return worldToScreen(b.x, b.y); });
   await page.touchscreen.tap(tc.x, tc.y);
-  await expect(page.locator('#mobileGestureHint')).toHaveText('Hier kun je niet bouwen: er staat al een gebouw.');
+  await expect(page.locator('#messageLine')).toHaveText('Hier kun je niet bouwen: er staat al een gebouw.');
   expect(await page.evaluate(() => buildings.filter(b => b.side === 'france' && b.type === 'barracks').length)).toBe(0);
 
   // A free spot on screen: the barracks goes up, in Dutch.
@@ -120,7 +120,7 @@ test('placing a building on a phone: a tap hint above the panels, and a message 
   });
   expect(spot).not.toBe(null);
   await page.touchscreen.tap(spot.x, spot.y);
-  await expect(page.locator('#mobileGestureHint')).toHaveText('Kazerne wordt gebouwd.');
+  await expect(page.locator('#messageLine')).toHaveText('Kazerne wordt gebouwd.');
   await expect(page.locator('#status')).toHaveText('Kazerne wordt gebouwd.');
   expect(await page.evaluate(() => buildings.filter(b => b.side === 'france' && b.type === 'barracks').length)).toBe(1);
   expect(errors).toEqual([]);

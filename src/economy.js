@@ -6,6 +6,8 @@
   const MADE_GOODS = ['stone', 'bread', 'planks', 'steel', 'leather', 'gold'], ALL_GOODS = ['food', 'wood', 'iron', ...MADE_GOODS];
   const GOODS_ICON = { food: '🌾', bread: '🥖', wood: '🪵', planks: '🪚', iron: '⛏️', steel: '🗡️', leather: '👞', gold: '🪙', stone: '🧱' };
   const goodsText = cost => ALL_GOODS.filter(k => cost[k]).map(k => `${cost[k]} ${GOODS_ICON[k]}`).join(' · ');
+  // What the player is told when he cannot pay: how much of what, and where it comes from (crafts-v1).
+  const shortageText = cost => { const s = window.__CRAFTS_V1__?.short('france', cost); return s ? `Nog nodig: ${s}.` : 'Niet genoeg grondstoffen.'; };
   // Bread feeds a recruit as well as grain does: it makes up for the food that is short.
   function canAfford(side, cost) {
     const e = economies[side];
@@ -212,7 +214,7 @@
   function startBuild(type) {
     const workers = [...selectedUnits].filter(u => !u.dead && u.type === 'worker');
     if (!workers.length) { statusEl.textContent = 'Selecteer eerst één of meer boeren.'; return; }
-    if (!canAfford('france', BUILDINGS[type].cost)) { statusEl.textContent = 'Niet genoeg grondstoffen (controleer ook ijzer).'; return; }
+    if (!canAfford('france', BUILDINGS[type].cost)) { statusEl.textContent = shortageText(BUILDINGS[type].cost); return; }
     buildMode = type; buildHintEl.classList.remove('hidden'); updateActionVisuals();
   }
 
@@ -221,7 +223,7 @@
     if (!workers.length) return;
     if (!validBuildingSpot(type, x, y)) { statusEl.textContent = 'Hier kun je niet bouwen.'; return; }
     const b = constructBuilding('france', type, x, y, workers);
-    if (!b) { statusEl.textContent = 'Niet genoeg grondstoffen.'; return; }
+    if (!b) { statusEl.textContent = shortageText(BUILDINGS[type].cost); return; }
     buildMode = null; buildHintEl.classList.add('hidden');
     statusEl.textContent = `${BUILDINGS[type].label} wordt gebouwd.`;
     updateHud(true);
@@ -243,8 +245,9 @@
   function queuePlayerUnit(type) {
     if (!selectedBuilding) return;
     if (!queueUnitForBuilding('france', selectedBuilding, type)) {
-      if (populationUsed('france') + (TYPES[type]?.pop || 0) > economies.france.popCap) statusEl.textContent = 'Population cap bereikt. Bouw een House.';
-      else statusEl.textContent = 'Niet genoeg grondstoffen.';
+      if (populationUsed('france') + (TYPES[type]?.pop || 0) > economies.france.popCap) statusEl.textContent = 'Er is geen plaats voor meer mensen: bouw een woning of breid er een uit.';
+      else if (type === 'artillery' && elapsed < 120) statusEl.textContent = 'De gieterij levert pas na twee minuten kanonnen.';
+      else statusEl.textContent = shortageText(TRAINING[type]?.cost || {});
       return;
     }
     statusEl.textContent = `${TYPES[type].label} toegevoegd aan productie.`;

@@ -423,7 +423,7 @@
     const k = KINDS[type]; if (!k || !b || b.type !== HARBOUR || b.dead || !b.complete) return false;
     const n = afloat(b.side).length + buildings.reduce((q, h) => q + (h.side === b.side && !h.dead && h.yard?.length || 0), 0);
     if (n >= cfg.most) { say(b.side, `Meer dan ${cfg.most} schepen kan de vloot niet bemannen.`); return false; }
-    if (!canAfford(b.side, k.cost)) { say(b.side, 'Niet genoeg grondstoffen.'); return false; }
+    if (!canAfford(b.side, k.cost)) { say(b.side, shortageText(k.cost)); return false; }
     pay(b.side, k.cost); (b.yard ||= []).push({ type, left: k.time }); return true;
   }
 

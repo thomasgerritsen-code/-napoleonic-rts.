@@ -106,7 +106,7 @@
     if (t.max && strength('france', key) >= t.max) { statusEl.textContent = `Hooguit ${t.max} ${t.plural}.`; return false; }
     const extra = t.extra || {};
     // The base price is paid by the game's own queue; the kind's extra on top.
-    if (!canAfford('france', costOf(key))) { statusEl.textContent = `Niet genoeg grondstoffen voor een ${t.label}: ${short(costOf(key)) || costText(costOf(key))}.`; return false; }
+    if (!canAfford('france', costOf(key))) { statusEl.textContent = shortageText(costOf(key)); return false; }
     // A kind trained away from its type's usual building (the mounted officer at the
     // stable) is queued here by hand; the rest through the game's own queue.
     const own = BUILDING_FOR[t.base] === b.type;

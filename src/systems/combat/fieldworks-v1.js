@@ -140,7 +140,7 @@
     if (!workers.length || online() || gameOver) return null;
     const g = gateSpot(x, y);
     if (!g) { say('Een poort komt in een muur: wijs een stuk muur aan.'); return null; }
-    if (!canAfford('france', cfg.gate.cost)) { say(`Niet genoeg grondstoffen: ${costText(cfg.gate.cost)} nodig.`); return null; }
+    if (!canAfford('france', cfg.gate.cost)) { say(shortageText(cfg.gate.cost)); return null; }
     pay('france', cfg.gate.cost);
     takeOut(g.from);
     const gate = make('france', 'fieldgate', g.x, g.y, g.angle, g.length);

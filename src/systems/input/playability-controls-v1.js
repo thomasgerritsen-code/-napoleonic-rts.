@@ -304,11 +304,12 @@
       // "… wordt gebouwd.", "Hier kun je niet bouwen." or "Niet genoeg
       // grondstoffen." Show that, not a "chosen" that may not be true. Online
       // the order goes to the server and says nothing here: keep "chosen".
-      const before = statusEl.textContent;
+      const before = statusEl.textContent, line = !!root.__MESSAGE_LINE_V1__;      // message-line-v1 shows the words itself
       statusEl.textContent = '';
       placeBuilding(buildMode, endWorld.x, endWorld.y);
       const said = statusEl.textContent;
-      if (!said) { statusEl.textContent = before; hint('Bouwplaats gekozen'); return; }
+      if (!said) { if (line) statusEl.textContent = 'Bouwplaats gekozen.'; else { statusEl.textContent = before; hint('Bouwplaats gekozen'); } return; }
+      if (line) return;
       hint(root.__PLAYER_TEXT__?.dutch ? root.__PLAYER_TEXT__.dutch(said) : said);
       return;
     }
