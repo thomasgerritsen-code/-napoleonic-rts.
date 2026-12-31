@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 // On a phone the orders are tiles under tabs instead of one long row that hides most of them.
 for (const [name, width, height] of [['upright', 390, 664], ['on its side', 750, 342]]) {
   test(`phone ${name}: tiles under tabs, everything common in view`, async ({ browser }) => {
+    test.setTimeout(120_000); // many taps on a live field: 10 s on a pc, more than 30 on the test server
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
     try {
       const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
