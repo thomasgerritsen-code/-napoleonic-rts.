@@ -13,6 +13,7 @@ async function open(browser,{mobile=true,viewport={width:844,height:390},gpu=fal
 async function attach(name,data){const p=test.info().outputPath(name+'.png');fs.writeFileSync(p,Buffer.from(data.split(',')[1],'base64'));await test.info().attach(name,{path:p,contentType:'image/png'});}
 
 test('four distinct seasons return to the original spring without altering the battle or weather',async({browser})=>{
+ test.setTimeout(300000); // some 700 whole pictures, painted by the processor alone on the CI machine
  const {context,page,errors}=await open(browser);try{
   const r=await page.evaluate(()=>{
    const battle=()=>JSON.stringify({units:units.map(u=>[u.id,u.type,u.x,u.y,u.hp,u.dead]),buildings:buildings.map(b=>[b.id,b.x,b.y,b.hp,b.dead]),resources:resources.map(r=>[r.id,r.x,r.y,r.amount])});
