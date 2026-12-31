@@ -964,6 +964,14 @@ ze waren. Het geldt voor voetvolk, ruiters en kanonnen, van beide partijen.
 
 Stadhuis, kazerne, huizen, geschutsgieterij, smederij en de dorpshuizen roken, ook in de lichte modus. De pluim is één keer getekend als lus van 32 plaatjes (houtrook, en donkere kolenrook voor smederij en gieterij); een schoorsteen kost daarna één plaatje per beeld, met hoogstens 24 tegelijk. De schoorsteentoppen staan als deel van het gebouwplaatje in `TOPS`: na een nieuw plaatje daar nameten. In de winter roken alle huizen, anders ongeveer vier op de vijf. Een gebouw dat kapotgeschoten is of brandt heeft zijn eigen rook; uitgezoomd en in Overzicht zijn ze weg. In de uitgebreide weergave houden de dorpshuizen hun losse wolkjes. Alleen weergave. Test: `tests/hearth-smoke-v1.spec.js`.
 
+## Silhouet van een gebouw (`build-ghost-v1.js`)
+
+Wie een gebouw kiest ziet het eerst als silhouet op het veld: groen waar het kan, rood met de reden waar het niet kan. Het staat op de plek waar het gebouw echt komt: een mijn op zijn erts, een akker op zijn perceel, en als het spel het een stukje opschuift (`free-spot-v1`) op die plek, met een stippellijn vanaf de aanwijzer. Muis: het volgt de aanwijzer, klikken bouwt. Telefoon: tikken of slepen zet het neer, "Bouw hier" of nog een tik erop bouwt. Extra regels van een kaart gaan in `__BUILD_CHECKS__` (reden of `null`) en `__BUILD_SNAP__` (de plek waar een soort naartoe schuift). Test: `tests/build-ghost-v1.spec.js`.
+
+## Een huis innemen en barricaderen (`strongpoint-v1.js`, `house-orders-v1.js`)
+
+Een huis is aan te wijzen zoals het getekend staat, muur en dak (`pointedAt`), en met de knop Huis innemen (het omlijnde, dichtstbijzijnde huis). Slaat een regiment de deur van een bezet huis in, dan neemt het het zelf in. Met Barricaderen gaan de deur en de ramen dicht: de deur houdt drie keer zo lang stand en de ramen dekken iets beter, maar niemand kan meer aanvullen, naar buiten gaan duurt langer en elke kanonskogel slaat een stuk weg. De Britten barricaderen hun voorposten ook. Alleen tegen de computer, nog niet online. Test: `tests/strongpoint-v1.spec.js`.
+
 ## Lopen in plaats van glijden (unit-presentation-v1)
 
 - De looppas (`march`, 6 beelden) is opnieuw gerenderd met een lange pas: dijen 36° naar voren en

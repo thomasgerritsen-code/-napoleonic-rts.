@@ -462,11 +462,28 @@
       quad(1.9, 1.3, cut ? 'rgba(188,176,150,.75)' : 'rgba(92,66,42,.95)'); quad(1, 1, 'rgba(18,14,12,.96)');
       // The barrel follows his aim as far as the opening lets it; it kicks back when he fires, and is in while he loads.
       const turn = Math.max(-.7, Math.min(.7, Math.atan2(Math.sin(u.facing - p.facing), Math.cos(u.facing - p.facing)))), a = p.facing + turn, loading = u.reload > 0 && (TYPES[u.type].reload - u.reload) < TYPES[u.type].reload * .75;
+      if (s.bar >= .5) barPicture(BAR.board, p.facing, hx, hy + .6 * .866 * px * .8, px * .8);       // a board above and one below the opening
       m.poke = (m.poke ?? 1) + ((loading ? .15 : 1) - (m.poke ?? 1)) * .15; const l = .8 * px * m.poke, ex = hx + Math.cos(a) * l, ey = hy + Math.sin(a) * SQ * l;
       ctx.lineCap = 'round'; ctx.strokeStyle = '#4a2f1c'; ctx.lineWidth = Math.max(1, .085 * px); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + (ex - hx) * .7, hy + (ey - hy) * .7); ctx.stroke();
       ctx.strokeStyle = '#aab0b6'; ctx.lineWidth = Math.max(.8, .045 * px); ctx.beginPath(); ctx.moveTo(hx, hy - .02 * px); ctx.lineTo(ex, ey - .02 * px); ctx.stroke();
       view.stats.loopholes = (view.stats.loopholes || 0) + 1;
     }
+    if (s.bar > 0) barredDoor(S.door(house), house.out ? 11 : 7, s.bar, PPM * z() * size * .72);
+  }
+  // What stands before a barred door, and the boards over a window: rendered with the houses' own camera and light
+  // (scripts/render-iso-house-bar.py), for sixteen ways the wall can face. Fetched when the first house is barred.
+  const BAR = { w: 128, h: 104, x: 64, y: 66, low: 0, full: 1, board: 2, image: null, asked: false };
+  function barPicture(row, facing, x, y, px, alpha = 1) {
+    if (!BAR.asked) { BAR.asked = true; loadImage(ASSETS + 'iso/fieldworks/housebar.webp').then(image => { BAR.image = image; }).catch(() => {}); }
+    if (!BAR.image) return; const k = px / SPRITE_PPM, i = Math.max(0, Math.min(15, Math.floor(Math.atan2(Math.sin(facing), Math.cos(facing)) / Math.PI * 16))), a = ctx.globalAlpha;
+    ctx.globalAlpha = a * alpha; ctx.drawImage(BAR.image, i * BAR.w, row * BAR.h, BAR.w, BAR.h, x - BAR.x * k, y - BAR.y * k, BAR.w * k, BAR.h * k); ctx.globalAlpha = a;
+  }
+  function barredDoor(d, off, done, px) {
+    const nx = Math.cos(d.facing), ny = Math.sin(d.facing); if (ny < .12) return;              // at the back of the house
+    const x = sx(d.x - nx * (off - 3)), y = gy(d.x - nx * (off - 3), d.y - ny * (off - 3));
+    ctx.fillStyle = 'rgba(30,38,66,.26)'; ctx.beginPath(); ctx.ellipse(x + nx * .5 * px + .15 * px, y + ny * .3 * px, (.45 + .75 * Math.abs(ny)) * px, (.3 + .3 * Math.abs(nx)) * px, 0, 0, 7); ctx.fill();
+    if (done < .6) barPicture(BAR.low, d.facing, x, y, px, Math.min(1, done * 4)); else barPicture(BAR.full, d.facing, x, y, px);
+    view.stats.barred = (view.stats.barred || 0) + 1;
   }
   // Shot to pieces and burnt out: walls sooty, the roof fallen in between its charred rafters. Made once a house.
   const ruins = new Map();
@@ -1763,6 +1780,14 @@
     }
     towerWorks.set(level, c); return c;
   }
+  // How large a building's picture is laid: a tower and a hospital by true size, the others by their plan.
+  const buildingScale = (b, prop) => b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * (WIDE[b.type] || 1.45) * (b.houseLevel > 1 ? .95 + b.houseLevel * .15 : 1) / prop.w;
+  // The picture of a building about to be placed (build-ghost-v1).
+  function ghostArt(g) {
+    const base = BUILDING_PROP[g.type]; if (!base) return null; const ours = buildings.find(b => b.side === 'france'), kind = SIDED_PROPS.has(base) ? base + '_' + ((ours?.nativeSide || 'france') === 'france' ? 'fr' : 'br') : base;
+    const prop = view.props[kind]; if (!prop) { if (TRADE_BUILDINGS.has(g.type)) loadTrades(); return null; }
+    const k = buildingScale(g, prop); return { image: prop.image, x: sx(g.x) - prop.pivot.x * k, y: gy(g.x, g.y) - prop.pivot.y * k, w: prop.w * k, h: prop.h * k };
+  }
   function buildingDrawable(b) {
     if (b.dead) return null;
     if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) return null;
@@ -1777,7 +1802,7 @@
     // props carry their eaves and yard beyond the walls).
     // A tower stands tall over the men (a bit over half true size, like a
     // house's miniature footprint would make it a stump next to them).
-    const k = b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * (WIDE[b.type] || 1.45) * (b.houseLevel > 1 ? .95 + b.houseLevel * .15 : 1) / prop.w;
+    const k = buildingScale(b, prop);
     if (crumble) prop = crumble.look(b, prop, k / z());
     if (b.type === 'tower') towerSmoke(b, prop, k);
     // A site whose walls are still low hides no one behind it: no see-through yet.
@@ -2936,6 +2961,9 @@
       [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].forEach(([a, c], i) => { const p = S.world(h, a * (k.a + 5), c * (k.b + 5)); ctx[i ? 'lineTo' : 'moveTo'](sx(p.x), gy(p.x, p.y)); });
     }
     ctx.stroke();
+    // The house the button Huis innemen would send them into.
+    const aim = global.__HOUSE_ORDERS_V1__?.aim();
+    if (aim) { const S = global.__STRONGPOINT_V1__, k = S.half(aim); ctx.save(); ctx.setLineDash([7, 5]); ctx.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].forEach(([a, c], i) => { const p = S.world(aim, a * (k.a + 5), c * (k.b + 5)); ctx[i ? 'lineTo' : 'moveTo'](sx(p.x), gy(p.x, p.y)); }); ctx.stroke(); ctx.restore(); }
     const b = typeof selectedBuilding !== 'undefined' ? selectedBuilding : null;
     if (b && !b.dead) { ctx.strokeRect(sx(b.x - b.w / 2), sy(b.y - b.h / 2) - liftAt(b.x, b.y), b.w * z(), b.h * z() * SQ); }
   }
@@ -3430,8 +3458,8 @@
     // What the player is laying out, over the fog too: a whole fort reaches past what his peasants see.
     const laying = global.__FIELDWORKS_V1__?.preview();
     if (laying) global.__FIELDWORKS_ART_V1__?.preview(top, laying, artView());
-    const pits = global.__PITS_V1__?.draw(top, { sx, gy, zoom: z() }, true);
-    topLayer.end(choosing || !!laying || pits || view.stats.territories > 0 || view.stats.villages > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
+    const pits = global.__PITS_V1__?.draw(top, { sx, gy, zoom: z() }, true), ghost = global.__BUILD_GHOST_V1__?.draw(top, { sx, gy }, ghostArt);
+    topLayer.end(!!ghost || choosing || !!laying || pits || view.stats.territories > 0 || view.stats.villages > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
     drawDragBox();
     drawFacingArrow();
     soundTick(t);

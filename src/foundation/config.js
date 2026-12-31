@@ -487,7 +487,9 @@
     // fall does to each man in it, morale a second inside, the share of a hit that reaches the officer in the middle,
     // the most one hit shakes a man, seconds a ruin burns, `danger` px within which a gun told to fire at a house looks
     // to itself first, breaking the door in (px from the walls, least men, man-seconds, morale of the stormers and from how far, what it does to the garrison), and the cover before and after the loopholes.
-    strongpoint: OPEN_MAP ? Object.freeze({ hp:480, scale:1.6, spacing:11, most:36, intruders:6, driven:90, danger:90, force:Object.freeze({ reach:46, least:6, work:600, steady:76, from:560, hurt:30, shock:30 }), enter:0.35, cutSeconds:20, shell:40, collapse:35, steady:2.6, middle:0.4, shockMost:3, burn:90,
+    strongpoint: OPEN_MAP ? Object.freeze({ hp:480, scale:1.6, spacing:11, most:36, intruders:6, driven:90, danger:90, force:Object.freeze({ reach:46, least:6, work:600, steady:76, from:560, hurt:30, shock:30 }), enter:0.35, cutSeconds:20, shell:40, collapse:35, steady:2.6, tall:78, call:420,
+      // Barred doors and boarded windows: seconds to put up and to clear, how much longer the door then holds, the share of a hit that still comes in, and what one shell knocks off it.
+      barricade:Object.freeze({ seconds:14, clear:5, work:3, damage:0.85, shell:0.12 }), middle:0.4, shockMost:3, burn:90,
       cover:Object.freeze({ damage:0.5, shock:0.5 }), loopholes:Object.freeze({ damage:0.32, shock:0.35 }) }) : null,
     // Buildable musketry tower (open map only): range and vision in game px.
     towers: OPEN_MAP ? Object.freeze({ cost:Object.freeze({ wood:140, planks:20, stone:30 }), hp:1100, range:240, reload:2.6, shots:2, damage:18,

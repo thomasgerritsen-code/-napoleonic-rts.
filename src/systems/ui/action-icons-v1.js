@@ -72,6 +72,8 @@
     'build-fieldbarricade': p('M4 14h10v14H4zM18 14h10v14H18z', '#9b7a4c') + p('M4 14c1-4 9-4 10 0zM18 14c1-4 9-4 10 0z', EARTH) + line('M4 18.500h10M4 23h10M18 18.500h10M18 23h10', WOOD, 1.2) + line('M2 30L12 5M14 30l6-25M22 30l8-24', WOOD, 1.8),
     'build-fort': p('M6 7h20v20h-7v-5h-6v5H6z', BRICK) + p('M3 4h7v7H3zM22 4h7v7h-7zM3 23h7v7H3zM22 23h7v7h-7z', '#b7a67f') + p('M12 12h8v7h-8z', GRASS), 'build-starfort': p(star, BRICK) + p('M12 12h8v8h-8z', GRASS),
     'burn-wood': p('M6 18L11 6l5 12zM16 18l5-13 5 13z', GRASS) + line('M11 18v9M21 18v9', WOOD, 1.8) + p('M16 30c-7-3-6-9-1-15 0 3 1 4 2 4 0-3 1-4 2-6 5 6 5 14-3 17z', '#e58a2c') + p('M16 30c-3-2-2-5 0-8 3 3 3 6 0 8z', '#ffd98a'),
+    'house-take': roofed('#b45a3c', '#d8c39a', line('M22 30V9', WOOD, 1.6) + p('M22.500 9l8 3.500-8 3.500z', BLUE)),
+    'house-bar': roofed('#b45a3c', '#d8c39a', line('M8 19l16 5M8 26l16-6', WOOD, 2.6)),
     'fort-man': bricks(18, 29) + p('M3 18h26v3H3z', EARTH) + dots([[7, 13], [13, 13], [19, 13], [25, 13]]),
     'fort-hold': p('M4 14h10v14H4zM18 14h10v14H18z', '#9b7a4c') + p('M4 14c1-4 9-4 10 0zM18 14c1-4 9-4 10 0z', EARTH) + line('M4 18.500h10M4 23h10M18 18.500h10M18 23h10', WOOD, 1.2) + p('M16 1l7 2.500v5c0 4-3.500 6-7 7.500-3.500-1.500-7-3.500-7-7.500v-5z', BLUE),
     'fort-strengthen': bricks(15, 30) + p('M16 0l6 7h-3.500v6h-5V7H10z', GILT), 'build-fieldbattery': bricks(18, 29) + p('M11 18l2 6h6l2-6z', INK) + p('M11 12l15-7 2 4-15 8c-3 1-4.500-4-2-5z', '#c99a45')

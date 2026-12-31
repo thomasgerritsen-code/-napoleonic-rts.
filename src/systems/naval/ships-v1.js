@@ -407,6 +407,8 @@
     }, base, { shipsV1: true });
   }
   const hooks = () => { hookMove('issueMove'); hookMove('issueMoveWithFacingV06'); }; hooks(); setInterval(hooks, 1000);
+  (root.__BUILD_SNAP__ ||= {})[HARBOUR] = (x, y) => site(x, y);
+  (root.__BUILD_CHECKS__ ||= []).push((type, x, y, hands) => hands.length && !S.wet(x, y) && nearestIsle(x, y) !== nearestIsle(hands[0].x, hands[0].y) ? 'breng eerst boeren met een schip naar dit eiland' : null);
   const place = placeBuilding;
   placeBuilding = function placeBuildingAshore(type, x, y) {
     const hands = [...selectedUnits].filter(u => !u.dead && u.type === 'worker');

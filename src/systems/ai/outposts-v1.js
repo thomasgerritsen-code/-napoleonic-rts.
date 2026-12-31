@@ -58,7 +58,7 @@
       // Driven out by the door: the post is lost, not taken again at once.
       const forced = p.in && !held && !reg.housePost;
       if (lost || forced || danger && p.kind === 'post') { release(reg); continue; }
-      if (held) p.in = true; else if (elapsed - p.since > cfg.late) { release(reg); continue; }
+      if (held) { p.in = true; if (p.kind !== 'rear' && s?.cut >= 1) P.bar(reg); } else if (elapsed - p.since > cfg.late) { release(reg); continue; }
       if (p.kind !== 'post') { p.quiet = nearest(enemy, p.house) > cfg.quiet ? p.quiet || elapsed : 0; if (p.quiet && elapsed - p.quiet > cfg.stay) { release(reg); continue; } }
       if (!reg.housePost) march(reg);
       if (held && !p.seen && typeof isVisibleToFrance === 'function' && P.inside(p.house).some(u => isVisibleToFrance(u))) {

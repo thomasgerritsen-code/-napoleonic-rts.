@@ -26,7 +26,7 @@ for (const [name, device] of [['a phone', devices['iPhone 13 landscape']], ['a c
   await expect(title).toHaveText('Bouw een woning'); await expect(page.locator('#householdPanel')).toBeHidden();
   if (phone) await press('[data-go="bouwen"]'); else await page.evaluate(() => { selectedUnits.add(units.find(u => u.side === 'france' && u.type === 'worker')); updateHud(true); });
   await press('[data-action="build-house"]'); await expect(page.locator('#lesson-mark')).toBeVisible(); await page.waitForTimeout(300);
-  let p = await flag(); expect(await free(p)).toBe(true); await at(p);
+  let p = await flag(); expect(await free(p)).toBe(true); await at(p); if (phone) await page.locator('#buildGhostBar .go').tap();
   await expect(title).toHaveText('Kies je regiment'); await page.waitForTimeout(100);
   p = await man('mine'); expect(await free(p)).toBe(true); await at(p);
   await expect(title).toHaveText('Mars!'); await page.waitForTimeout(100);
