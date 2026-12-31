@@ -279,6 +279,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--preview", help="directory for review sheets")
     ap.add_argument("--webp", action="store_true", help="write lossy WebP with alpha (Pillow)")
     ap.add_argument("--only", nargs="*", help="pack only these folders (e.g. france roles)")
+    ap.add_argument("--side", nargs="*", help="pack only these sides (e.g. prussia), whatever the kind")
     ap.add_argument("--kinds", nargs="*", help="pack only these sheet kinds (e.g. dig)")
     args = ap.parse_args(argv)
     try:
@@ -298,6 +299,8 @@ def main(argv: list[str]) -> int:
                        "worker": "workers"}
             jobs = [(s, k) for s, k in jobs if (k in special and special[k] in args.only)
                     or (k not in special and s in args.only) or (k in CAVALRY and s in args.only)]
+        if args.side:
+            jobs = [(s, k) for s, k in jobs if s in args.side]
         if args.kinds:
             jobs = [(s, k) for s, k in jobs if k in args.kinds]
         for side, kind in jobs:
