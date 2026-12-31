@@ -938,3 +938,8 @@ en formeert, net als infanterie die terugwijkt. Hoeveel elk verlies het hart kos
   (`stabilizeBridgeAnchor` in `march-lab-live-v253.mjs`). Verhalen: `dry-route-v1.spec.js`.
 - Op het dek geldt de richting van de overtocht, niet de dichtstbijzijnde oever (`crossingUnderWay` in
   `river-crossing-recovery-v1.js`); anders schuift een kanon eeuwig heen en weer over het midden.
+
+## Nieuwe slag
+
+Loopt de slag langer dan een minuut, dan vraagt de knop eerst "Slag opgeven?" (vier seconden, ook in het
+telefoonmenu). Verhalen: `ask-before-restart-v1.spec.js`.

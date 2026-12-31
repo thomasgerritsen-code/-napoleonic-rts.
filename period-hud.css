@@ -25,6 +25,7 @@ body.period .topbar button, body.period .game-menu-link, body.period .panel-fold
   font-weight: 600; letter-spacing: .02em;
 }
 body.period .topbar button:hover, body.period .game-menu-link:hover, body.period .panel-fold:hover { background: linear-gradient(180deg, #40517a, #2a3759); }
+body.period .topbar #resetBtn.sure { background: linear-gradient(180deg, #9c3b34, #6f2521); color: #fff; }
 body.period .brand strong { font-size: 1.02rem; letter-spacing: .16em; color: var(--gilt); font-weight: 700; text-shadow: 0 1px 0 #000; }
 body.period .version { font-size: .66rem; opacity: .5; }
 body.period #status { font-style: italic; color: #e9dfc4; }

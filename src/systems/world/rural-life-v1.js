@@ -152,7 +152,7 @@
       const near = goals.filter(q => q !== b && q.side === b.side && Math.hypot(q.x - b.x, q.y - b.y) < (q.type === 'house' ? 300 : 620));
       while (g.animals.length < want && count(b.side) < FOLK) {
         const n = g.animals.length, door = front(b, n * 16 - 8), bench = front(b, 26);
-        add(g, trade || ((b.id + n) % 2 ? 'townswoman' : 'craftsman'), door, { trade: trade || 'market', work: b.type === 'smithy' || b.type === 'sawmill' ? 'build' : 'idle', home: door, door, at: 0, state: 'idle', bench: trade ? bench : door });
+        add(g, LOOKS[trade] || trade || ((b.id + n) % 2 ? 'townswoman' : 'craftsman'), door, { trade: trade || 'market', work: b.type === 'smithy' || b.type === 'sawmill' ? 'build' : 'idle', home: door, door, at: 0, state: 'idle', bench: trade ? bench : door });
       }
       // Those with a trade stay mostly at it; the others are out and about.
       for (const a of g.animals) { const out = near.map(q => front(q, (a.id * 17) % 50 - 25)).filter(p => clear(a.door, p)); a.spots = trade ? [a.bench, a.bench, a.bench, a.door, a.bench] : [a.door, ...out, ...out]; if (!trade) a.back = true; }
