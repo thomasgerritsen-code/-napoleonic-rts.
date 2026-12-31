@@ -55,3 +55,22 @@ for (const [name, width, height] of [['upright', 390, 664], ['on its side', 750,
     } finally { await context.close(); }
   });
 }
+
+// A tablet and a low laptop have the room for every building at once: none may hide below the edge.
+for (const [name, width, height, touch] of [['tablet on its side', 1180, 820, true], ['tablet upright', 820, 1180, true], ['low laptop', 1280, 640, false], ['small window', 1024, 600, false]]) {
+  test(`${name}: every building is in view`, async ({ browser }) => {
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    try {
+      const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
+      await page.goto('/play.html?view=iso&test=phone-tiles');
+      await page.waitForFunction(() => window.__ACTION_MENU_V1__ && window.__TROOPS_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+      const r = await page.evaluate(() => {
+        selectedUnits.clear(); units.filter(u => u.side === 'france' && u.type === 'worker').forEach(u => selectedUnits.add(u)); actionSignature = ''; updateHud(true);
+        const area = actionsEl.getBoundingClientRect(), shown = [...actionsEl.querySelectorAll('button[data-action^="build-"]')].filter(b => b.offsetParent);
+        const cut = shown.filter(b => { const q = b.getBoundingClientRect(); return q.bottom > Math.min(area.bottom, innerHeight) + 1 || q.top < area.top - 1 || q.right > innerWidth; }).map(b => b.dataset.action);
+        return { count: shown.length, cut, free: actionsEl.closest('.bottombar').getBoundingClientRect().top / innerHeight };
+      });
+      expect(r.count).toBeGreaterThan(15); expect(r.cut).toEqual([]); expect(r.free).toBeGreaterThan(.5); expect(errors).toEqual([]);
+    } finally { await context.close(); }
+  });
+}

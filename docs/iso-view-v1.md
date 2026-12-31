@@ -973,3 +973,7 @@ ze waren. Het geldt voor voetvolk, ruiters en kanonnen, van beide partijen.
 - Nieuwe looppas maken: `render-iso-infantry.py`, `render-iso-roles.py` en `render-iso-artillery.py
   --piece gunner` met `--states march --samples 16`, daarna `replace-iso-march.py` met de
   voorvoegsels, en `recolour-iso-sharpshooter.py` voor fr8.
+
+### Tablet en lage laptop
+
+`period-hud.css` geeft een tablet (aanraken, minstens 700 px breed en hoog) zoveel kolommen tegels als er passen, en een laag laptopscherm (tot 700 px hoog) lage knoppen met het plaatje naast de tekst. Alle gebouwen staan zo in één keer in beeld; `tests/phone-tiles.spec.js` bewaakt dat.
