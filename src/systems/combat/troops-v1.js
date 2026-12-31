@@ -143,7 +143,7 @@
       // British guns and officers come in kinds one by one (regiments get theirs when formed).
       for (const u of fresh) {
         if (root.__NRTS_HUMAN_BRITAIN__ || u.side !== 'britain' || u.troop || (u.type !== 'artillery' && u.type !== 'officer')) continue;
-        const key = rollBritish(u.type); if (key) { applyTroop(u, key); stats.british++; }
+        const key = afford(u, rollBritish(u.type), 1); if (key) { applyTroop(u, key); stats.british++; }
       }
     }
     return r;

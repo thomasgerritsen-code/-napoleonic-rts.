@@ -25,7 +25,6 @@
   // What the loss of officer or drummer does to it: the full blow only to a small group.
   const lead=reg=>full(reg)?.35:squadron(reg)?.4:1;
   function ridden(reg,source){
-    if(BACK.includes(reg.cohesionPhase))return'away';
     const foot=source.regimentId?getRegiment(source.regimentId):null;if(!foot||foot.destroyed)return'caught';
     if(foot.formation==='square')return'square';
     const a=centroid(regimentMembers(foot)),b=centroid(regimentMembers(reg)),way=foot.facing??0,dx=b.x-a.x,dy=b.y-a.y;
@@ -33,7 +32,7 @@
   }
   function side(reg,source){
     if(mounted(reg,source))return'horse';
-    if(squadron(reg)&&(source?.type==='infantry'||source?.type==='officer')&&Number.isFinite(source.x))return ridden(reg,source);
+    if(squadron(reg)&&source&&Number.isFinite(source.x))return BACK.includes(reg.cohesionPhase)?'away':source.type==='infantry'||source.type==='officer'?ridden(reg,source):'steady';
     if(!full(reg)||!source||!Number.isFinite(source.x))return null;
     const c=centroid(regimentMembers(reg)),dx=source.x-c.x,dy=source.y-c.y,d=Math.hypot(dx,dy);
     if(d<45)return'shock';
