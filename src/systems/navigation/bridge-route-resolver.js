@@ -261,5 +261,5 @@
     if(candidate.crossing.type==='ford') stats.fordCorridors++;
   };
 
-  global.NRTS_BRIDGE_ROUTE_RESOLVER_V2=Object.freeze({stats:()=>({...stats})});
+  global.NRTS_BRIDGE_ROUTE_RESOLVER_V2=Object.freeze({reseed,stats:()=>({...stats})});
 })(window);

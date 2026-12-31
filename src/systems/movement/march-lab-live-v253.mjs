@@ -97,6 +97,9 @@ function stabilizeBridgeAnchor(state,march,bridge){
   let along=local.along*dir;
   const half=bridge.length/2;
   if(state.bridgeProgress===null&&(along< -half-35||along>half+85))return;
+  // Beside the bridge is not on it. A regiment on the bank had its leader set down on the deck; he
+  // marched off, the men could not follow through the water, and it stood there for good.
+  if(state.bridgeProgress===null&&Math.abs(local.perp)>bridge.width/2+10)return;
   if(state.bridgeProgress===null)state.bridgeProgress=along;
   const dt=typeof formationDtV063==='number'?clamp(formationDtV063,.001,.05):.05;
   // Do not pull the lead files arbitrarily far away from a stranded tail.
@@ -300,6 +303,16 @@ function advanceSoldiers(reg,s,dt){
     if(waterAtV067(x,y)||segmentCrossesBlockedWaterV067(u.x,u.y,x,y)){
       stats.blockedWaterSteps++;
       if(bridge&&finite(s.bridgeSide)){
+        // On the bank beside the bridge his place on the deck lies over the water: round by the
+        // entrance, along the bank. (He stood there for good while his leader marched off.)
+        const round=window.__BRIDGE_FOLLOWER_SAFETY_V1__?.wayRound(u,bridge,s.bridgeSide);
+        if(round){
+          const rd=Math.hypot(round.x-u.x,round.y-u.y),go=Math.min(rd,step);
+          if(rd>.001){
+            const rx=u.x+(round.x-u.x)/rd*go,ry=u.y+(round.y-u.y)/rd*go;
+            if(!waterAtV067(rx,ry)){u.x=rx;u.y=ry;u.arrivedAtTarget=false;stats.physicalMoves++;continue;}
+          }
+        }
         const local=crossingLocalV068(bridge,u.x,u.y);
         const direction=-s.bridgeSide;
         // At a curved bridge mouth the outer file sometimes encounters a
