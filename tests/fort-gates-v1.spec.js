@@ -57,3 +57,25 @@ test('a breach serves as a way through; a closed wall is climbed', async ({ page
   expect(r.none).toBeNull(); expect(r.climbed.there).toBe(true); expect(r.climbed.onWall).toBeGreaterThan(0);
   expect(r.via).toBe(true); expect(r.back.there).toBe(true); expect(r.back.onWall).toBeLessThan(40); expect(r.foe).toBeNull();
 });
+
+test('a gun in the yard of a fortress goes round its houses, and halts beside one it is sent into', async ({ page }) => {
+  await page.goto('/play.html?view=iso&test=fort-guns&licht=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__RTS_DEBUG__?.tick && window.__FORTRESS_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; aiDevelop = aiMilitaryOrder = aiCommanderMilitaryOrderV1 = aiOrderReg = () => {};
+    for (const u of units) if (u.side === 'britain') u.dead = true;
+    const V = __FORTRESS_V1__, X = 4900, Y = 2350;
+    for (let i = resources.length - 1; i >= 0; i--) if (V.inward(resources[i].x - X, resources[i].y - Y) > -190) resources.splice(i, 1);
+    V.raise('france', X, Y, true); __RTS_DEBUG__.tick(1);
+    const gun = createUnit('france', 'artillery', X - 271, Y + 264), battery = createArtilleryBatteryV06('france', gun, [createUnit('france', 'infantry', X - 291, Y + 250), createUnit('france', 'infantry', X - 291, Y + 278)]);
+    __RTS_DEBUG__.tick(2);
+    const go = (x, y) => { orderGroupPathV06(battery, X + x, Y + y, 'line', 0); let t = 0; while (battery.path && t < 90) { RTS_SIM.step(.1); t += .1; } for (let i = 0; i < 60; i++) RTS_SIM.step(.1); return { arrived: !battery.path, x: Math.round(gun.x - X), y: Math.round(gun.y - Y) }; };
+    const [hx, hy, hw, hh] = V.houses[0];
+    return { behind: go(-293, -56), indoors: go(hx, hy), house: { hx, hy, hw, hh } };
+  });
+  // Before, it stood against the first house for ever.
+  expect(r.behind.arrived).toBe(true); expect(Math.hypot(r.behind.x + 293, r.behind.y + 56)).toBeLessThan(70);
+  const { hx, hy, hw, hh } = r.house;
+  expect(r.indoors.arrived).toBe(true); expect(Math.abs(r.indoors.x - hx) < hw && Math.abs(r.indoors.y - hy) < hh).toBe(false);
+  expect(Math.max(Math.abs(r.indoors.x - hx) - hw, Math.abs(r.indoors.y - hy) - hh)).toBeLessThan(90);
+});

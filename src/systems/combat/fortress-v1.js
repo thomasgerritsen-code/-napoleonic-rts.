@@ -212,11 +212,26 @@
     }
     return changed ? line.slice(1).map(q => ({ ...q, x: q.x + f.x, y: q.y + f.y })) : path;
   }
+  // Sent indoors, a gun would be on its way for ever and never lay: it goes to the wall on the side it comes from.
+  function beforeDoor(p, from) {
+    for (const f of forts) for (const [hx, hy, hw, hh] of HOUSES) {
+      const x = p.x - f.x - hx, y = p.y - f.y - hy, w = hw + 30, h = hh + 30; if (Math.abs(x) >= w || Math.abs(y) >= h) continue;
+      const dx = from.x - p.x, dy = from.y - p.y, tx = dx ? ((dx > 0 ? w : -w) - x) / dx : Infinity, ty = dy ? ((dy > 0 ? h : -h) - y) / dy : Infinity, t = Math.min(tx, ty);
+      return t < 1 ? { ...p, x: p.x + dx * t, y: p.y + dy * t } : null;
+    }
+    return null;
+  }
   const basePath = orderGroupPathV06;
   orderGroupPathV06 = function orderRoundHouses(reg, ...args) {
     const r = basePath(reg, ...args); if (!forts.length || !Array.isArray(reg?.path) || !reg.path.length) return r;
-    const start = centroid(regimentMembers(reg));
+    const start = centroid(regimentMembers(reg)), given = reg.path;
     for (const f of forts) if ([start, ...reg.path].some(p => Math.abs(p.x - f.x) < A && Math.abs(p.y - f.y) < B)) reg.path = roundHouses(f, start, reg.path);
+    // A gun holds the first point of the old way as its goal, and that may lie indoors.
+    if (groupKindV06(reg) === 'artillery') {
+      const last = beforeDoor(reg.path[reg.path.length - 1], reg.path[reg.path.length - 2] || start);
+      if (last) { reg.path = [...reg.path.slice(0, -1), last]; reg.finalTarget = { x: last.x, y: last.y }; }
+      if (reg.path !== given) { reg.pathIndex = 0; setGroupWaypointV06(reg); }
+    }
     return r;
   };
   // Along the wall to the corner that is the shorter way round, for a man or gun whose goal lies behind the house.
