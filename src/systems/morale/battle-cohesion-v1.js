@@ -7,6 +7,8 @@
   const stats={wavers:0,breaks:0,withdrawals:0,rallies:0,reformed:0,interrupted:0,blocked:0};
   const labels={steady:'',wavering:'AARZELT',broken:'LINIE GEBROKEN',withdrawing:'TREKT TERUG',regrouping:'VERZAMELT',threatened:'ONDER DRUK',reforming:'FORMEERT',ready:'GEREED'};
   const full=reg=>!!root.__NERVE_V1__?.full(reg);
+  // Horse of some strength: thrown back they gallop well clear before they rally.
+  const horse=reg=>!!root.__NERVE_V1__?.squadron(reg),steadyMen=reg=>full(reg)||horse(reg);
   const living=reg=>regimentMembers(reg).filter(u=>!u.dead&&!u.routing);
   const phaseActive=s=>s&&['broken','withdrawing','regrouping','threatened','reforming'].includes(s.phase);
   const crossing=(reg,m)=>reg.crossingTrafficV068?.forcedColumn||m.some(u=>crossingAtV067(u.x,u.y)||waterAtV067(u.x,u.y));
@@ -32,7 +34,7 @@
   }
   function safeGoal(reg,m,center,heading){
     for(const turn of [0,.45,-.45,.85,-.85]){
-      const a=heading+turn,p={x:center.x-Math.cos(a)*220,y:center.y-Math.sin(a)*220};
+      const a=heading+turn,far=horse(reg)?430:220,p={x:center.x-Math.cos(a)*far,y:center.y-Math.sin(a)*far};
       if(p.x<100||p.y<100||p.x>WORLD.width-100||p.y>WORLD.height-100||waterAtV067(p.x,p.y)||
         segmentCrossesBlockedWaterV067(center.x,center.y,p.x,p.y)||root.__STUCK_RECOVERY_V2__.segmentBlocked(center,p))continue;
       if(m.some(u=>root.__STUCK_RECOVERY_V2__.segmentBlocked(u,p)))continue;
@@ -50,12 +52,13 @@
     s.goal=goal;s.originalFormation=reg.formation;s.heading=heading;s.startedAt=elapsed;s.rallyAt=null;s.boundAt=elapsed;s.bounds=0;
     s.cohesion=Math.min(s.cohesion,34);setPhase(reg,s,'broken');root.__TROOP_TRAITS_V1__?.gaveWay(reg);stats.breaks++;stats.withdrawals++;active.add(reg);
     delete reg.orderlyFallbackV289;delete reg.regroupV290;
+    if(horse(reg))for(const u of m)u.morale=Math.max(u.morale,32);
     clearContact(reg);// A full regiment steps back in line, facing the enemy; a handful simply gets away.
-    order(reg,goal,full(reg)?'line':'column',heading);
+    order(reg,goal,steadyMen(reg)?'line':'column',heading);
     return true;
   }
   // When the officer of a full regiment has fallen, the drummer beats the rally for the men who are left; without him a sergeant calls them.
-  const leader=(reg,m)=>m.find(u=>u.id===reg.officerId)||(full(reg)?m.find(u=>u.id===reg.drummerId)||(root.NRTS_CONFIG.steady?m[0]:undefined):undefined);
+  const leader=(reg,m)=>m.find(u=>u.id===reg.officerId)||(steadyMen(reg)?m.find(u=>u.id===reg.drummerId)||(root.NRTS_CONFIG.steady?m[0]:undefined):undefined);
   function recoverable(reg,m){return m.length>Math.max(3,(reg.initialStrength||reg.memberIds.length)/3)&&!!leader(reg,m);}
   function tick(reg){
     if(!reg||reg.destroyed||!['infantry','cavalry'].includes(groupKindV06(reg)))return;
@@ -140,10 +143,10 @@
   const baseDissolve=dissolveGroupV06;
   dissolveGroupV06=function dissolveAfterCohesion(reg,reason,route){
     const s=states.get(reg);
-    if(reason.startsWith('moraal gebroken')&&phaseActive(s)&&elapsed-s.startedAt<10&&recoverable(reg,living(reg)))return;
+    if(reason.startsWith('moraal gebroken')&&phaseActive(s)&&elapsed-s.startedAt<(horse(reg)?20:10)&&recoverable(reg,living(reg)))return;
     // The fall of the officer takes a full regiment's courage at one blow: it falls back first,
     // and only runs when that comes too soon after the last time.
-    if(reason.startsWith('moraal gebroken')&&full(reg)&&!phaseActive(s)&&!(elapsed-s?.startedAt<30)){
+    if(reason.startsWith('moraal gebroken')&&steadyMen(reg)&&!phaseActive(s)&&!(elapsed-s?.startedAt<30)){
       const m=living(reg);if(recoverable(reg,m)&&withdraw(reg,state(reg),m,enemies(reg,centroid(m),260)))return;
     }
     restoreReg(reg);active.delete(reg);return baseDissolve(reg,reason,route);

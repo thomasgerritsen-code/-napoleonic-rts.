@@ -911,3 +911,9 @@ Te kiezen in het startmenu, alleen in singleplayer op de open kaart (`FOES` in `
 `NRTS_CONFIG.ai`). Rustig: hooguit 56 man, eerste aanval na zeven minuten, daarna minder vaak. Geducht: meer regimenten,
 600 extra hout en voedsel bij het begin, eerder en vaker aanvallen. Gewoon is wat het was. Mannen, musketten en moreel
 zijn op elke stand gelijk. Een bewaarde slag onthoudt zijn tegenstander.
+
+## Teruggeslagen ruiterij (`nerve-v1.js`, `battle-cohesion-v1.js`)
+
+Een ruiterregiment (vanaf 8 man) dat op infanterie stukloopt valt niet meer uiteen maar galoppeert 430 px weg, verzamelt
+en formeert, net als infanterie die terugwijkt. Hoeveel elk verlies het hart kost hangt af van waar het op inrijdt
+(`HARD`): een carré 3,2, een linie die het aankijkt 2,4, een linie in de flank 0,7. Verhalen: `cavalry-rally.spec.js`.
