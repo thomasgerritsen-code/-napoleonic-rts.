@@ -18,12 +18,30 @@
   const approach = (a, b, rate) => a + (b - a) * rate;
   const seedOf = id => ((Math.imul((Number(id) || 0) + 17, 2654435761) >>> 0) / 4294967296);
   const mounted = u => u.type === 'cavalry' || (u.type === 'officer' && u.troop === 'mounted');
+  // How far one turn of the legs (two steps) carries a man, as his pictures are drawn; faster men
+  // reach further out, so nobody patters along with his feet a blur.
+  const STRIDE = 2.2, CHARGE = 2.6, ROUT = 2.8, BRISK = 2.7;
+  // A man who is only edged aside stays where his feet are, and then takes one real step to his place.
+  const SLIP = 5.5, SLIP_MOST = 15, STEP_PACE = 24, STEP_MOST = 60, SIDESTEP = .5;
+  function planted(p, u, dt, dx, dy, simTime) {
+    if (mounted(u) || u.type === 'artillery') return false;
+    p.ox -= dx; p.oy -= dy; const off = Math.hypot(p.ox, p.oy);
+    if (off > STEP_MOST) { p.ox = p.oy = 0; p.stepping = false; return false; }
+    // Walking on, or at the bayonet, where every inch counts: his picture goes with him.
+    if (p.moving && !p.stepping || u.attackMode === 'bayonet' || u.meleeActionUntil > simTime - 1) { const k = Math.exp(-dt / .12); p.ox *= k; p.oy *= k; p.stepping = false; return false; }
+    const busy = simTime - (u.musketShotAt ?? -99) < .5;
+    if (!p.stepping && off > (busy ? SLIP_MOST : SLIP)) p.stepping = true;
+    if (!p.stepping) return false;
+    const go = Math.min(off, Math.max(STEP_PACE, off * 4) * dt); p.phase = (p.phase + go / PPM / SIDESTEP) % 1;
+    if (off - go < .4) { p.ox = p.oy = 0; p.stepping = false; } else { p.ox *= 1 - go / off; p.oy *= 1 - go / off; }
+    return true;
+  }
   function create(u) {
     return { x: u.x, y: u.y, speed: 0, vx: 0, vy: 0, moving: false,
       dir: ((Math.round((u.facing || 0) / SECTOR) % 8) + 8) % 8,
       turnWait: 0, turn: 0, gait: 'walk', phase: seedOf(u.id) * .35,
       weight: 0, brake: 0, dx: 0, dy: 0, scaleX: 1, scaleY: 1,
-      seed: seedOf(u.id), action: null };
+      seed: seedOf(u.id), action: null, ex: 0, ey: 0, ox: 0, oy: 0, stepping: false, stepped: false };
   }
   function update(p, u, dt, now, simTime, visible = true) {
     dt = clamp(dt, 0, .1);
@@ -37,7 +55,8 @@
     p.speed = approach(p.speed, velocity, rate.speed);
     p.vx = approach(p.vx, dt > 0 && !relocated ? dx / dt : 0, rate.speed);
     p.vy = approach(p.vy, dt > 0 && !relocated ? dy / dt : 0, rate.speed);
-    p.moving = p.speed > (p.moving ? .17 : .34);
+    const walked = p.moving && !p.stepped;
+    p.moving = p.speed > (mounted(u) || u.type === 'artillery' ? (walked ? .17 : .34) : walked ? .3 : .5); if (p.moving) p.stepping = false;
     p.weight = approach(p.weight, p.moving ? 1 : 0, rate.weight);
     const horse = mounted(u);
     if (horse) {
@@ -51,10 +70,12 @@
     // A man on foot keeps his own pace (a few per cent longer or shorter step),
     // so a marching line drifts out of lockstep as real files do.
     const stride = horse ? (p.gait === 'gallop' ? 3.6 : p.gait === 'trot' ? 2.8 : 2.4)
-      : (u.type === 'artillery' ? 1.2 : u.routing ? 1.6 : 1.5) * (.93 + p.seed * .14);
+      : (u.type === 'artillery' ? 1.2 : (u.routing ? u.injuryLevel === 2 ? 1.6 : ROUT : u.chargeTimer > 0 ? CHARGE : STRIDE) * Math.max(1, p.speed / BRISK) ** .5) * (.93 + p.seed * .14);
     // Keep normalized phase through gait changes, never restart the feet.
     if (!relocated) p.phase = (p.phase + distance / PPM / stride) % 1;
-    const heading = p.moving && Math.hypot(p.vx, p.vy) > 2 ? Math.atan2(p.vy, p.vx) : u.facing || 0;
+    const striding = p.moving;
+    if (relocated || !visible) { p.ox = p.oy = 0; p.stepping = false; } else if (planted(p, u, dt, dx, dy, simTime)) p.moving = p.stepped = true; else p.stepped = false;
+    const heading = striding && Math.hypot(p.vx, p.vy) > 2 ? Math.atan2(p.vy, p.vx) : u.facing || 0;
     const delta = wrap(heading - p.dir * SECTOR);
     p.turnWait = Math.max(0, p.turnWait - dt);
     if (Math.abs(delta) > SECTOR / 2 + .12 && p.turnWait <= 0) {
@@ -65,8 +86,9 @@
     p.brake = approach(p.brake, horse ? clamp((oldSpeed - p.speed) * 3) : 0, rate.brake);
     if (!visible) return distance;
     const phase = p.phase * TAU, breath = Math.sin(now * (1.5 + p.seed * .35) + p.seed * TAU);
-    let x = horse ? p.turn * p.weight * .9 : Math.sin(phase) * .16 * p.weight;
-    let y = -Math.abs(Math.sin(phase)) * (horse ? .8 : .34 * (.75 + p.seed * .5)) * p.weight - breath * .13 * (1 - p.weight);
+    let x = horse ? p.turn * p.weight * .9 : Math.sin(phase) * .3 * p.weight;
+    // A man is at his tallest as one leg passes the other, a horse as it reaches out.
+    let y = -Math.abs(horse ? Math.sin(phase) : Math.cos(phase)) * (horse ? .8 : .5 * (.8 + p.seed * .4)) * p.weight - breath * .13 * (1 - p.weight);
     let sx = 1 - (horse ? Math.abs(p.turn) * .025 + p.brake * .025 : 0);
     let sy = 1 + (horse ? p.brake * .015 : 0);
     if (u.injuryLevel) {
@@ -89,7 +111,8 @@
       else if (u.meleeAction === 'brace' || u.meleeAction === 'recoil') sy -= impulse * .025;
     }
     // A body may ease into a pose, but its feet and simulation position stay put.
-    p.dx = approach(p.dx, x, rate.offset); p.dy = approach(p.dy, y, rate.offset);
+    p.ex = approach(p.ex, x, rate.offset); p.ey = approach(p.ey, y, rate.offset);
+    p.dx = p.ex + p.ox; p.dy = p.ey + p.oy * .5;
     p.scaleX = approach(p.scaleX, sx, rate.scale); p.scaleY = approach(p.scaleY, sy, rate.scale);
     return distance;
   }

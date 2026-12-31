@@ -1297,6 +1297,12 @@
   // else 10 for a bay, 20 a black, 30 a grey, 40 a sorrel (iso-gl-scene-v1). His own for life, and after it.
   const PLAIN_HORSE = /^(fr|br)c$/;
   const coatOf = (id, key) => { if (!PLAIN_HORSE.test(key)) return 0; const h = hash(id, 23); return h < .34 ? 0 : h < .64 ? 10 : h < .76 ? 20 : h < .84 ? 30 : 40; };
+  // The march frame of one who is no unit (bearers, drivers), by the ground he has covered.
+  const strides = new WeakMap();
+  function footstep(o) {
+    let q = strides.get(o); if (!q) strides.set(o, q = { x: o.x, y: o.y, far: hash(o.id || 1, 3) * 2 });
+    const d = Math.hypot(o.x - q.x, o.y - q.y); if (d < 80) q.far += d / PPM; q.x = o.x; q.y = o.y; return Math.floor(q.far / 2.2 * 6) % 6;
+  }
   // Animation for one live unit: [atlas key, animation, frame].
   function frameFor(u, m, now) {
     const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br'; let d = DIRS[m.dir];
@@ -1530,7 +1536,7 @@
       const ends = [[tm.x - c * half, tm.y - sn * half], [tm.x + c * half, tm.y + sn * half]].sort((a, b) => a[1] - b[1]);
       list.push({ y: tm.y, area: [X - 70 * k0, Y - 80 * k0, X + 70 * k0, Y + 40 * k0], draw: () => {
         const p = (tm.nativeSide || tm.side) === 'france' ? 'fr' : 'br', d = DIRS[dirOf(tm.facing)], atlas = view.atlases[p + 'w'];
-        const anim = (tm.moving ? 'march_' : 'idle_') + d, f = tm.moving ? Math.floor((t * 4 + tm.id) % 6) : Math.floor(t / 0.7 + tm.id) % 2;
+        const anim = (tm.moving ? 'march_' : 'idle_') + d, f = tm.moving ? footstep(tm) : Math.floor(t / 0.7 + tm.id) % 2;
         drawSprite(atlas, anim, f, sx(ends[0][0]), gy(ends[0][0], ends[0][1]), k);
         // The stretcher at the bearers' hands: two poles and the canvas between.
         const lift = 0.75 * LIFT * PPM * z(), nx = -sn * 0.3 * PPM, ny = c * 0.3 * PPM;
@@ -1549,7 +1555,7 @@
   function supplyDrawables(list, t, k) {
     const driver = LIGHT ? null : c => {
       const a = c.facing + 0.42, x = c.x + Math.cos(a) * 2.1 * PPM, y = c.y + Math.sin(a) * 2.1 * PPM, atlas = view.atlases[(c.nativeSide || c.side) === 'france' ? 'frw' : 'brw'];
-      list.push({ gpu: true, y, draw: () => drawSprite(atlas, (c.moving ? 'march_' : 'idle_') + DIRS[dirOf(c.facing)], c.moving ? Math.floor(t * 6 + c.id) % 6 : Math.floor(t / 0.7 + c.id) % 2, sx(x), gy(x, y), k) });
+      list.push({ gpu: true, y, draw: () => drawSprite(atlas, (c.moving ? 'march_' : 'idle_') + DIRS[dirOf(c.facing)], c.moving ? footstep(c) : Math.floor(t / 0.7 + c.id) % 2, sx(x), gy(x, y), k) });
     };
     st().carts = global.__SUPPLY_ART_V1__?.draw(list, { sx, gy, z: z(), k, dir: dirOf, draw: drawImage, driver, load: loadImage, folder: ASSETS + 'iso/field/', seen: seenTeam, t }) || 0;
   }
