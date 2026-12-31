@@ -3228,6 +3228,7 @@
       if (C && u.type === 'infantry' && u.regimentId) { const c = companies.get(u.regimentId); if (c) c.push(u); else companies.set(u.regimentId, [u]); }
       // Inside a house (strongpoint-v1) only his musket shows: houseDrawable draws those.
       if (u.housePost && global.__STRONGPOINT_V1__) { (inHouses.get(u.housePost.id) || inHouses.set(u.housePost.id, []).get(u.housePost.id)).push([u, m]); continue; }
+      if (u.shelteredIn) continue;      // a peasant who fled indoors (folk-in-war-v1)
       // In a sentry box (sniper-nest-v1) one sees his barrel only.
       if (u.nestUp && global.__SNIPER_NEST_V1__?.hidden(u)) { m.stand = global.__SNIPER_NEST_V1__.heightOf(u); if (onScreen) { const d = boxedDrawable(u); if (d) list.push(d); } continue; }
       if (!onScreen) {

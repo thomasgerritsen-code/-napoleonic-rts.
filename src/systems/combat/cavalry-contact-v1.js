@@ -8,7 +8,7 @@
   const stats={acquired:0,released:0,strikes:0,blockedSteps:0};
   const radius=u=>Number(TYPES[u.type]?.radius)||7;
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-  const valid=(u,e)=>!!(e&&!e.dead&&!e.routing&&e.kind==='unit'&&e.side!==u.side&&e.type!=='worker');
+  const valid=(u,e)=>!!(e&&!e.dead&&!e.routing&&e.kind==='unit'&&e.side!==u.side&&(e.type!=='worker'||root.__FOLK_IN_WAR_V1__?.prey(u,e)));
   const strikeRange=(u,e)=>Math.max(TYPES.cavalry.range,radius(u)+radius(e)+3.5);
   const bridge=reg=>reg?.crossingTrafficV068?.forcedColumn&&['queued','waiting','approach','crossing','clearing'].includes(reg.crossingTrafficV068.state);
   function clear(u){
@@ -39,7 +39,7 @@
       const allowed=reg?.movementPhaseV063==='halted'?d<=strikeRange(u,e)+1:
         d<=40||u.chargeTimer>0||(toward&&distance(goal,e)<240);
       if(!allowed||!visibleApproach(u,e))continue;
-      const cost=d+(load.get(e.id)||0)*24;
+      const cost=d+(load.get(e.id)||0)*24+(e.type==='worker'?500:0);      // soldiers first
       if(cost<best){enemy=e;best=cost;}
     }
     if(!enemy)return null;

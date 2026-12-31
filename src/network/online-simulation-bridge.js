@@ -17,7 +17,7 @@
   }
   const point = p => p ? {x:p.x,y:p.y,type:p.type,kind:p.kind,dead:!!p.dead} : null;
   const visibleKeys = ['id','kind','side','type','x','y','facing','hp','maxHp','dead','morale','routing',
-    'regimentId','troop','chargeTimer','reload','lastFireAt','firedAt','meleeStrikeAt','meleeAction','meleeActionAt','meleeActionUntil','meleeActionFacing','meleeVariant','chargeFallAt','chargeFallUntil','chargeFallFacing','misfiredAt','volleyRank','volleyRanks','volleyFireAt','musketShotAt','musketReload','injuryLevel','bandagedAt','careUntil','attackMode','artilleryMode'];
+    'regimentId','troop','shelteredIn','chargeTimer','reload','lastFireAt','firedAt','meleeStrikeAt','meleeAction','meleeActionAt','meleeActionUntil','meleeActionFacing','meleeVariant','chargeFallAt','chargeFallUntil','chargeFallFacing','misfiredAt','volleyRank','volleyRanks','volleyFireAt','musketShotAt','musketReload','injuryLevel','bandagedAt','careUntil','attackMode','artilleryMode'];
   const FORT = () => root.__FIELDWORKS_V1__?.works() || [];
   const workKeys = ['id','kind','type','side','x','y','w','h','angle','length','depth','size','hp','maxHp','construction','complete','dead','ruin','open',
     'palisade','level','upgrade','inner','outer','front','wall','filled','hitAt','blown','fortress','fx','fy','slice','height'];

@@ -320,6 +320,12 @@
       carts:2, load:900, speed:60, askBelow:0.6, near:130, behind:75, rate:3, unloadSeconds:35, loadSeconds:5,
       homeReach:300, magazineReach:170, capture:46, guard:95, replaceSeconds:75 }) : null,
     // Wildlife roaming the open map (visual only): red deer herds by the woods, rabbits in the meadows.
+    // Peasants in the war (folk-in-war-v1), px and seconds. They run from soldiers within `alarm` (builders: `builder`) to a building
+    // at most `run` off and come out after `quiet` without any within `clear` (after `long` within `alarm`); an order keeps them brave for a while; `harm`: what a blow does to them more than to a soldier. A hunt
+    // goes on to peasants within `chase`, not past `soldiers`. raid: British horse, first after and then every so many seconds.
+    folk: OPEN_MAP ? Object.freeze({ alarm:165, builder:120, harm:2.2, clear:300, quiet:5, long:40, look:.8, scare:4, brave:8, pace:1.05, run:1100, door:30,
+      open:Object.freeze(['farm']), room:Object.freeze({ towncenter:20, house:6, other:8 }), huntFor:60, chase:430, soldiers:230, aim:75,
+      raid:Object.freeze({ least:3, guard:430, seconds:32, patience:110, level:Object.freeze({ rustig:Object.freeze({ after:960, every:420 }), gewoon:Object.freeze({ after:660, every:260 }), geducht:Object.freeze({ after:400, every:170 }) }) }) }) : null,
     wildlife: OPEN_MAP ? Object.freeze({ herds:6, herdMin:3, herdMax:6, stagShare:0.25, rabbits:22, homeRange:260, rabbitRange:120,
       breed:70, deerWalk:16, deerRun:95, rabbitHop:34, rabbitRun:80, deerShy:170, rabbitShy:80, gunfireShy:320, calmAfter:6 }) : null,
     gunCrew: OPEN_MAP ? Object.freeze({ reach:600, keepInRegiment:6, clickRadius:26 }) : null,
