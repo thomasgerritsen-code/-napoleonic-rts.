@@ -353,7 +353,7 @@
         while (index < first.length) { const job = first[index++]; await job(); assetState.completed++; progress.value = assetState.completed; }
       }));
       await warmSheets();
-      assetState.ready = true; global.__ISO_ASSETS_READY__ = true;
+      assetState.ready = true; global.__ISO_ASSETS_READY__ = true; global.__POWDER_SMOKE_ART_V1__?.warm();
       global.RTS_VERSION_INFO?.finalizeBoot();
       canvas.setAttribute('aria-busy', 'false'); panel.remove(); frameStartingForce(); global.__PLAYER_TEXT__?.placeOverview();
     } catch (error) {
@@ -1914,17 +1914,13 @@
     if (PUFFS[kind]) return PUFFS[kind];
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), dust = kind === 'dust' || kind === 'mud' || kind === 'hoof';
-    // Powder smoke (p0..p2): three shapes so a volley is not a row of twins,
-    // a faint grey-blue tint, and lobes kept inside the canvas (no cut edge).
-    const powder = kind[0] === 'p' || kind === 'b', v = kind === 'b' ? 4 : powder ? +kind[1] + 1 : 0;
-    const color = kind === 'breath' ? '246,249,252' : kind === 'soot' ? '92,88,84' : kind === 'flame' ? '255,158,52' : kind === 'mud' ? '77,66,47' : kind === 'hoof' ? '206,190,158' : dust ? '163,139,101' : kind === 'b' ? '208,208,201' : powder ? '222,223,219' : '237,235,225';
+    const color = kind === 'breath' ? '246,249,252' : kind === 'soot' ? '92,88,84' : kind === 'flame' ? '255,158,52' : kind === 'mud' ? '77,66,47' : kind === 'hoof' ? '206,190,158' : dust ? '163,139,101' : '237,235,225';
     // A few soft lobes are baked once instead of redrawn for every cloud.
-    for (let i = 0; i < (powder ? 7 : 5); i++) {
-      const x = powder ? 21 + hash(i,3+v*11)*22 : 20 + hash(i,3)*24, y = powder ? 23 + hash(i,8+v*11)*18 : 20 + hash(i,8)*24;
-      const r = powder ? Math.min(x, 64 - x, y, 64 - y, 11 + hash(i,9+v*11)*9) : 17 + hash(i,9)*8;
+    for (let i = 0; i < 5; i++) {
+      const x = 20 + hash(i,3)*24, y = 20 + hash(i,8)*24;
+      const r = 17 + hash(i,9)*8;
       const grad = g.createRadialGradient(x,y,1,x,y,r);
-      // The muzzle burst (b) is dense at its heart: it has to hide the sprite's bright disc.
-      const core = kind === 'b' || kind === 'flame' ? .9 : kind === 'breath' ? .85 : kind === 'soot' ? .72 : kind === 'hoof' ? .62 : dust ? .42 : .48, mid = kind === 'b' ? .42 : .18;
+      const core = kind === 'flame' ? .9 : kind === 'breath' ? .85 : kind === 'soot' ? .72 : kind === 'hoof' ? .62 : dust ? .42 : .48, mid = .18;
       grad.addColorStop(0,`rgba(${color},${core})`); grad.addColorStop(.5,`rgba(${color},${mid})`); grad.addColorStop(1,`rgba(${color},0)`);
       g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);
     }
@@ -1933,8 +1929,11 @@
   function drawSmoke(now) {
     view.smoke = view.smoke.filter(s => now - s.born < s.life);
     if(view.smoke.length>SMOKE_MAX)view.smoke.splice(0,view.smoke.length-SMOKE_MAX);
-    const shapes = [puff('p0'), puff('p1'), puff('p2')], burst = puff('b'), wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || {x:.72,y:-.28,strength:1};
+    const art = global.__POWDER_SMOKE_ART_V1__, wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || {x:.72,y:-.28,strength:1};
     const thin = view.overview ? .52 : 1;
+    // Where cloud lies over cloud each is thinner: a bank before a firing line, never a wall that hides the men.
+    const crowd = new Map(), spot = s => Math.floor(s.wx / 54) * 4096 + Math.floor(s.wy / 54); for (const s of view.smoke) crowd.set(spot(s), (crowd.get(spot(s)) || 0) + 1);
+    const room = s => Math.min(1, 1.9 / Math.sqrt(crowd.get(spot(s))));
     let drawn = 0;
     // The tongue of fire at a gun's mouth, under its smoke.
     for (const s of view.smoke) if (s.flame && now - s.born < .16) { const fx = Math.cos(s.facing), fy = Math.sin(s.facing) * SQ; marks.flame(ctx, sx(s.wx - fx * PPM), gy(s.wx, s.wy - Math.sin(s.facing) * PPM) - s.h * LIFT * PPM * z(), fx, fy, 3.4 * PPM * z(), 1 - (now - s.born) / .2); }
@@ -1944,18 +1943,25 @@
       const p = atmosphere.smokeProfile(s,now), r = p.radius * PPM * z();
       const x = sx(p.x), y = gy(p.x,p.y) - p.height * LIFT * PPM * z();
       if(x+r<0||x-r>innerWidth||y+r<0||y-r>innerHeight)continue;
-      const img = shapes[Math.floor(s.seed * 3) % 3];
-      ctx.globalAlpha = p.opacity * thin; ctx.drawImage(img,x-r*p.stretch,y-r,r*2*p.stretch,r*2); drawn++;
+      // Woolly at first, torn to a veil by the air within a few seconds.
+      const fresh = Math.exp(-Math.max(0, now - s.born - .5) * (s.musket ? 1.1 : .55)), w = r * p.stretch, share = room(s), a = p.opacity * thin * share * share;
+      if (fresh < .97) { ctx.globalAlpha = a * (1 - fresh); ctx.drawImage(art.get('veil', s.seed), x - w * 1.12, y - r * 1.12, w * 2.24, r * 2.24); }
+      if (fresh > .05) { ctx.globalAlpha = a * fresh; ctx.drawImage(art.get('billow', s.seed), x - w, y - r, w * 2, r * 2); }
+      drawn++;
       // A musket shot first bursts out as a dense, woolly cloud at the muzzle
       // (it swallows the sprite's bright muzzle disc), then opens and thins
       // into the drifting powder smoke above within half a second.
       const age = now - s.born;
       if (s.musket && age < .8) {
         // Dense while the fire frames show the disc (0.42 s), then it opens.
-        const k = age < .42 ? 1 - age * .35 : .85 * Math.exp(-(age - .42) * 7), R = (.6 + age * 1.2) * PPM * z();
+        const k = age < .42 ? 1 - age * .35 : .85 * Math.exp(-(age - .42) * 7), R = (.4 + (1 - Math.exp(-age * 3.2)) * (.55 + s.seed * .5)) * PPM * z();
         const ahead = (.3 + age * 1.8) * PPM, fx = Math.cos(s.facing || 0), fy = Math.sin(s.facing || 0);
         const bx = sx(s.wx + fx * ahead), by = gy(s.wx + fx * ahead, s.wy + fy * ahead) - (s.h + age * .5) * LIFT * PPM * z();
-        ctx.globalAlpha = .8 * k * thin; ctx.drawImage(burst, bx - R * 1.15, by - R, R * 2.3, R * 2);
+        const cloud = art.get('billow', (s.seed * 7.3) % 1);
+        // The stream from the barrel to the cloud, while it still pushes.
+        if (age < .3) { const j = R * .55, tx = sx(s.wx), ty = gy(s.wx, s.wy) - s.h * LIFT * PPM * z(); ctx.globalAlpha = .7 * (1 - age / .3) * thin * share; ctx.drawImage(cloud, (tx + bx) / 2 - j * 1.3, (ty + by) / 2 - j, j * 2.6, j * 2); }
+        ctx.globalAlpha = .84 * k * thin * share; ctx.drawImage(cloud, bx - R * 1.15, by - R, R * 2.3, R * 2);
+        if (age < .12) marks.flame(ctx, sx(s.wx - fx * .35 * PPM), gy(s.wx, s.wy - fy * .35 * PPM) - s.h * LIFT * PPM * z(), fx, fy * SQ, (1.5 + s.seed * .5) * PPM * z(), (1 - age / .16) * (.4 + .6 * share));
       }
     }
     ctx.globalAlpha = 1; view.stats.smoke = view.smoke.length; view.stats.smokeDraws = drawn;
@@ -3646,7 +3652,9 @@
     const at = (u, v, up = 0) => { const x = t.x + ax * u + nx * v, y = t.y + ay * u + ny * v; return [sx(x), gy(x, y) - up * PPM * LIFT * z()]; };
     // Half-width of the cut along its length: straight sides, round ends.
     const across = u => { const e = Math.max(0, Math.abs(u) - (half - w)) / w; return e >= 1 ? 0 : w * Math.sqrt(1 - e * e); };
-    return { half, w, at, across, ny };
+    // How far the spoil runs out: it rounds off towards the ends.
+    const reach = u => .3 + .7 * Math.sqrt(Math.max(0, 1 - (u / (half + 6)) ** 2));
+    return { half, w, at, across, ny, nx, reach };
   }
   // Outline of the cut (or of the bed, inset and lowered), a little uneven: dug by hand.
   function trenchOutline(t, f, inset = 0, up = 0, grow = 0) {
@@ -3708,7 +3716,7 @@
       // The ditch dug in front of the parapet (enemy side): a shallow trough,
       // its far bank catching the light.
       if (p >= 0.5) {
-        const dn = ps.us.map(u => u * 1.04), inner = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_FROM)), outer = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_TO));
+        const dn = ps.us.map(u => u * 1.04), inner = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_FROM * f.reach(u / 1.04))), outer = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_TO * f.reach(u / 1.04)));
         const [gx0, gy0] = at(0, w + DITCH_FROM), [gx1, gy1] = at(0, w + DITCH_TO), dg = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
         dg.addColorStop(0, 'rgba(58,45,29,.25)'); dg.addColorStop(0.4, 'rgba(38,29,18,.6)'); dg.addColorStop(0.75, 'rgba(58,45,29,.35)'); dg.addColorStop(1, 'rgba(120,104,70,.1)');
         ctx.globalAlpha = Math.min(1, (p - 0.5) * 2); const band = [...inner, ...outer.slice().reverse()];
@@ -3726,7 +3734,7 @@
       const dpx = depth * PPM * LIFT * z(), ys = lip.map(q => q[1]), top = Math.min(...ys), bottom = Math.max(...ys) + dpx;
       const g = ctx.createLinearGradient(0, top, 0, bottom);
       g.addColorStop(0, '#7a6242'); g.addColorStop(0.45, '#4d3c28'); g.addColorStop(1, '#2a2016');
-      if (earth) earth.wall(ctx, smoothFill, lip, X, Y, z(), top, bottom); else { ctx.fillStyle = g; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4); }
+      if (earth) earth.wall(ctx, smoothFill, lip, X, Y, z(), top, bottom, f.nx); else { ctx.fillStyle = g; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4); }
       // Once dug, the walls are revetted with fascines (Blender brushwood
       // bundles), darker towards the bottom.
       const tile = view.props.fascine_wall;
@@ -3745,7 +3753,7 @@
       // Layers of soil showing in the far wall.
       ctx.strokeStyle = 'rgba(30,22,14,.28)'; ctx.lineWidth = Math.max(0.6, 0.8 * z());
       if (!earth) for (const k of [0.3, 0.62]) { smoothFill(trenchOutline(t, f, w * 0.12 * k, -depth * k)); ctx.stroke(); }
-      if (earth) earth.bed(ctx, smoothFill, trenchOutline(t, f, w * 0.18, -depth), X, Y, z(), t.id); else smoothFill(trenchOutline(t, f, w * 0.18, -depth), '#3b2e20');
+      if (earth) earth.bed(ctx, smoothFill, trenchOutline(t, f, w * 0.18, -depth), X, Y, z(), t.id, f.nx); else smoothFill(trenchOutline(t, f, w * 0.18, -depth), '#3b2e20');
       // The fire-step along the parapet wall: a ledge the front rank stands on.
       if (p > 0.5) {
         const n = Math.max(8, Math.round(half / 6)), us = [];
@@ -3798,9 +3806,9 @@
     return { y: ridgeY, area: trenchArea(X, Y, half, w), draw: () => {
       const { n, us, lift, lipV } = parapetShape(t, f);
       const inner = us.map(u => at(u, lipV(u))), ridge = us.map(u => at(u, lipV(u) + 7, lift(u)));
-      const outer = us.map((u, i) => at(u * 1.05, lipV(u) + 30 + 8 * hash(t.id + i, 4)));
+      const outer = us.map((u, i) => at(u * 1.05, lipV(u) + (30 + 8 * hash(t.id + i, 4)) * f.reach(u)));
       const earth = global.__TRENCH_ART_V1__?.ready(ASSETS + 'iso/earth/', loadImage);
-      if (earth) { earth.bank(ctx, smoothFill, { inner, ridge, outer }, at(0, w + 7, h), at(0, w + 36), X, Y, z(), t.id, Math.sin(t.facing), Math.min(1, t.progress)); return; }
+      if (earth) { earth.bank(ctx, smoothFill, { inner, ridge, outer }, at(0, w + 7, h), at(0, w + 36), X, Y, z(), t.id, Math.sin(t.facing), Math.min(1, t.progress), f.nx); return; }
       // Steep inner face, darker.
       smoothFill([...inner, ...ridge.slice().reverse()], '#4a3a27');
       const [x0, y0] = at(0, w + 7, h), [x1, y1] = at(0, w + 36), g = ctx.createLinearGradient(x0, y0, x1, y1);

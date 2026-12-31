@@ -1478,7 +1478,7 @@ test('a musket shot bursts out as a dense powder cloud that opens and thins with
     const proto = CanvasRenderingContext2D.prototype, drawImage = proto.drawImage;
     let densest = 0;
     proto.drawImage = function (img, ...rest) {
-      if (img?.tagName === 'CANVAS' && img.width === 64 && img.height === 64) densest = Math.max(densest, this.globalAlpha);
+      if (img?.tagName === 'CANVAS' && img.width === __POWDER_SMOKE_ART_V1__.size && img.height === img.width) densest = Math.max(densest, this.globalAlpha);
       return drawImage.call(this, img, ...rest);
     };
     frame(); u.reload = 0; fire(u, e); u.reload = 100;

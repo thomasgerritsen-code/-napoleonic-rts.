@@ -896,3 +896,11 @@ krijgt zijn order opnieuw. Verandert de vorm van oude gegevens, hoog dan `FORMAT
 Wat het spel antwoordt staat in `#status`; op een smalle balk was daar niets van te lezen en op de telefoon stond hij uit.
 Dezelfde tekst verschijnt nu even op een strook papier onder de balk (`NRTS_CONFIG.messageLine`). Tekorten noemen met
 `shortageText(cost)` hoeveel er van wat ontbreekt en waar het vandaan komt.
+
+## Kruitdamp (`powder-smoke-art-v1.js`)
+
+Rook van musketten, kanonnen en springende granaten heeft twee soorten plaatjes, één keer berekend: `billow` (vers uit de
+loop, wollig, met licht van linksboven) en `veil` (wat er na een paar tellen van over is). `drawSmoke` laat de eerste in de
+tweede overgaan; een musket geeft eerst een korte vlam en een straal. Waar wolk over wolk ligt wordt elke wolk
+dunner, zodat de mannen zichtbaar blijven. Waar de rook is en hoe hij drijft blijft in
+`battlefield-atmosphere-v1.js`. Kosten bij het maximum aan rook: ongeveer een halve milliseconde per beeld.
