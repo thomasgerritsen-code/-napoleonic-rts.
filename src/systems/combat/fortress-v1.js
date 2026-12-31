@@ -82,6 +82,14 @@
     }
     return forts = [...by.values()].filter(f => f.pieces.length);
   }
+  // Online the pieces of a list come, go and change hands without its length telling: look again when they did.
+  let mark = '';
+  function renew() {
+    const n = new Map(); for (const s of F.works()) if (s.fortress) { const k = s.fortress + s.side; n.set(k, (n.get(k) || 0) + 1); }
+    const now = [...n].join('|'); if (now !== mark) { mark = now; seen = -1; } return refresh();
+  }
+  // How many a side may have; the one at the controls is always 'france' here, also when the server builds for the British player.
+  const own = () => refresh().filter(f => f.side === 'france').length;
   const fortAt = (x, y) => { for (const f of refresh()) if (Math.abs(x - f.x) < REACH.x && Math.abs(y - f.y) < REACH.y) return f; return null; };
 
   // Height in metres of the finished rampart, or of a breach, at a spot of the plan.
@@ -110,7 +118,7 @@
 
   // ---- placing it ----
   function blocked(x, y) {
-    if (forts.length >= cfg.max) return cfg.max === 1 ? 'er is al een vesting' : `hoogstens ${cfg.max} vestingen`;
+    if (own() >= cfg.max) return cfg.max === 1 ? 'er is al een vesting' : `hoogstens ${cfg.max} vestingen`;
     if (x < REACH.x || y < REACH.y || x > WORLD.width - REACH.x || y > WORLD.height - REACH.y) return 'te dicht bij de rand van de kaart';
     for (const p of PIECES) { const c = Math.cos(p.angle), n = Math.sin(p.angle), why = F.blocked(x + p.x + n * DITCH, y + p.y - c * DITCH); if (why) return why; }
     const within = (q, m = 0) => inward(q.x - x, q.y - y) > -DITCH - m;
@@ -123,7 +131,7 @@
   }
   function plan(a, b) {
     // Not here? Then as near as it does fit.
-    const spot = forts.length < cfg.max && root.__FREE_SPOT_V1__?.near('fortress', b.x, b.y, cfg.slide, blocked, F.works().length); if (spot) b = spot;
+    const spot = own() < cfg.max && root.__FREE_SPOT_V1__?.near('fortress', b.x, b.y, cfg.slide, blocked, F.works().length); if (spot) b = spot;
     const pieces = PIECES.map(p => ({ x: b.x + p.x, y: b.y + p.y, angle: p.angle, length: p.length }));
     const problem = blocked(b.x, b.y) || (canAfford('france', cfg.cost) ? null : `niet genoeg grondstoffen, ${F.costText(cfg.cost)} nodig`);
     return { x: b.x, y: b.y, pieces, cost: cfg.cost, name: cfg.label, problem };
@@ -143,7 +151,7 @@
   }
   function build(p, workers = F.chosenWorkers()) {
     if (!workers.length || gameOver) return null;
-    if (F.online()) { say('Een complete vesting kan nog niet in een online partij; losse muren wel.'); return null; }
+    if (F.online()) return null;             // the server builds; fieldworks-v1 sends it there
     const q = plan(p, p); if (q.problem) { say(`Vesting kan hier niet: ${q.problem}.`); return null; }
     pay('france', cfg.cost); const made = raise('france', q.x, q.y);
     F.assign(workers); updateHud(true); say(`De vesting is uitgezet (${F.costText(cfg.cost)}). Hoe meer boeren, hoe sneller de wallen er staan.`);
@@ -236,6 +244,8 @@
     }
     return r;
   };
+  const sentries = f => [[0, 0], [-A, -B], [A, -B], [-A, B], [A, B], [0, -B], [0, B]].map(([x, y]) => ({ kind: 'fortress-sentry', side: f.side, x: f.x + x, y: f.y + y }));
+  const watch = side => refresh().filter(f => f.side === side && f.pieces.some(s => s.complete && !s.ruin)).flatMap(sentries);
   // Sentries on the ramparts: its owner sees the whole of it and the ground before it.
   if (typeof frenchVisionSources === 'function' && typeof visionRadius === 'function') {
     const eyes = new WeakMap(), sources = frenchVisionSources, radius = visionRadius;
@@ -244,7 +254,7 @@
       const more = [];
       for (const f of forts) {
         if (f.side !== 'france' || !f.pieces.some(s => s.complete && !s.ruin)) continue;
-        if (!eyes.has(f)) eyes.set(f, [[0, 0], [-A, -B], [A, -B], [-A, B], [A, B], [0, -B], [0, B]].map(([x, y]) => ({ kind: 'fortress-sentry', side: 'france', x: f.x + x, y: f.y + y })));
+        if (!eyes.has(f)) eyes.set(f, sentries(f));
         more.push(...eyes.get(f));
       }
       return more.length ? [...list, ...more] : list;
@@ -253,11 +263,11 @@
   }
   root.NRTS?.events?.on?.('game:reset', () => { forts = []; seen = -1; });
 
-  F.addTool('fortress', { action: 'build-fortress', html: `Vesting<br><small>${F.costText(cfg.cost)}</small>`, cost: cfg.cost, able: () => refresh().length < cfg.max, plan, place: (a, b) => !!build(b),
+  F.addTool('fortress', { action: 'build-fortress', html: `Vesting<br><small>${F.costText(cfg.cost)}</small>`, cost: cfg.cost, able: () => own() < cfg.max, plan, place: (a, b) => !!build(b),
     title: 'Complete vesting: wallen, vier bastions met schietgaten, poortgebouw, gracht, kazernes en kruitmagazijn. Groot en duur, maar een leger houdt haar lang.',
     hint: 'Tik een plek aan; de vesting schuift naar vrije grond', intro: 'Tik aan waar de vesting moet komen. Past zij daar niet, dan schuift zij naar de dichtstbijzijnde vrije plek. De poort komt aan de onderkant.' });
 
-  const api = Object.freeze({ version: '1.0', config: cfg, pieces: PIECES, gate: GATE, houses: HOUSES, reach: REACH, size: { A, B, G, S, DITCH, GLACIS, FOOT, DECK }, forts: refresh, fortAt, heightAt, level, inward, plan, build, raise,
+  const api = Object.freeze({ version: '1.0', config: cfg, pieces: PIECES, gate: GATE, houses: HOUSES, reach: REACH, size: { A, B, G, S, DITCH, GLACIS, FOOT, DECK }, forts: refresh, renew, fortAt, heightAt, level, inward, watch, plan, build, raise,
     covers: (x, y, margin = GLACIS - 60) => { const f = forts.length ? fortAt(x, y) : null; return !!f && inward(x - f.x, y - f.y) > -margin; } });
   root.__FORTRESS_V1__ = api;
   root.NRTS?.subsystems?.register?.('fortress-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'a complete bastioned fort: plan, building, heights and yard' });

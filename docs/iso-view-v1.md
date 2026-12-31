@@ -188,6 +188,8 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
   97 gewone stukken (`fortress`, `slice`), dus belegeren, bezetten, een bres schieten en herstellen werken
   als bij losse werken. Python en JS leggen het met dezelfde getallen aan; `tests/fortress-v1.spec.js`
   bewaakt dat. Beide fortscenario's gebruiken het.
+  Online legt de speler haar met dezelfde knop: de server bouwt (`fieldwork`/`fortress`), één per kant, en wie er ooit een stuk van zag
+  houdt de hele vesting op de kaart, zonder de mannen erin.
 - **Verdedig het fort** (`fort-scenario-v1.js`, `play.html?scenario=verdedig`, knop in het startmenu):
   een kant-en-klaar fort met garnizoen tegen acht golven (`fortScenario.waves`). Na elke golf komt er
   hout en ijzer, na elke tweede een vers regiment. Het fort valt als vijf Britten tien seconden alleen
