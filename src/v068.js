@@ -332,6 +332,9 @@ function updateArtilleryBridgeTrafficV068(reg,info,c){
     }
     return;
   }
+  // It has the bridge: whatever way the turn came, the order to stand and wait ends here. A gun that
+  // kept it stood for ever and held the bridge for everyone behind it.
+  if(reg.artilleryBridgeHoldV068){reg.artilleryBridgeHoldV068=false;setGroupWaypointV06(reg);}
   if(info.state==='clearing')return;
   const members=regimentMembers(reg).filter(u=>!u.dead);
   if(!members.length)return;
@@ -343,11 +346,14 @@ function updateArtilleryBridgeTrafficV068(reg,info,c){
     const local=crossingLocalV068(c,u.x,u.y);
     return local.along*direction>c.length/2+30 && !waterAtV067(u.x,u.y);
   });
-  if(!clear)return;
+  // One that turned off along the bank never gets that far straight on, and one sent back came off on
+  // its own side: well away from the bridge, both have left it.
+  const gone=clear||members.every(u=>Math.hypot(u.x-c.x,u.y-c.y)>c.length/2+110 && !waterAtV067(u.x,u.y));
+  if(!gone)return;
   const state=CROSSING_TRAFFIC_V068.get(c.id);
   if(state)state.holderIds=state.holderIds.filter(id=>id!==reg.id);
   if(!reg.crossingClearedV068)reg.crossingClearedV068=new Set();
-  reg.crossingClearedV068.add(c.id);
+  if(clear||Math.sign(bankSideV067(gun.x,gun.y))!==info.initialSide)reg.crossingClearedV068.add(c.id);
   reg.crossingTrafficV068={...info,state:'clearing',queuePosition:0,forcedColumn:false,clearUntil:elapsed+.9};
 }
 
