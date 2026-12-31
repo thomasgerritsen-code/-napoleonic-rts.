@@ -21,10 +21,10 @@
   const away = s => (s.outer < 0) !== !!(Math.floor(Math.round(s.angle / Math.PI * set.headings) / set.headings) & 1);
   function frameOf(s) {
     if (s.type === 'pier') return s.heavy ? ['heavy', 'heavypier'] : ['wall', 'pier'];
-    if (s.type === 'forttower' && s.level > 1 && !s.ruin) { const sheet = s.side === 'britain' ? 'tower_br' : 'tower_fr'; return [sheet, sheet + s.level]; }
-    if (s.type === 'forttower') return ['tower', s.ruin ? 'towerruin' : s.complete ? s.side === 'britain' ? 'tower_br' : 'tower_fr' : s.construction < 0.4 ? 'towerlow' : 'towermid'];
+    if (s.type === 'forttower' && s.level > 1 && !s.ruin) { const sheet = (s.nativeSide || s.side) === 'britain' ? 'tower_br' : 'tower_fr'; return [sheet, sheet + s.level]; }
+    if (s.type === 'forttower') return ['tower', s.ruin ? 'towerruin' : s.complete ? (s.nativeSide || s.side) === 'britain' ? 'tower_br' : 'tower_fr' : s.construction < 0.4 ? 'towerlow' : 'towermid'];
     if (s.type === 'fieldmagazine') return ['yard', s.ruin ? 'magazineruin' : s.construction < 0.6 ? 'magazinelow' : 'magazine'];
-    if (s.type === 'fieldpost') return ['yard', s.ruin ? 'postruin' : s.construction < 0.6 ? 'postlow' : s.side === 'britain' ? 'post_br' : 'post_fr'];
+    if (s.type === 'fieldpost') return ['yard', s.ruin ? 'postruin' : s.construction < 0.6 ? 'postlow' : (s.nativeSide || s.side) === 'britain' ? 'post_br' : 'post_fr'];
     if (s.type === 'lookoutfront') return ['sniper', 'lookoutfront'];
     if (s.type === 'fieldlookout' || s.type === 'fieldguerite') { const f = s.type.slice(5); return ['sniper', s.ruin ? f + 'ruin' : s.complete || s.construction > 0.7 ? f : f + 'low']; }
     if (s.type === 'ditchbridge') return ['bridge', 'bridge'];

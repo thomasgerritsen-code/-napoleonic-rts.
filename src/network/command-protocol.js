@@ -28,7 +28,7 @@
     ship: d => ['sail','board','land','halt'].includes(d.order) && typeof d.ship === 'string' && /^ship-\d{1,9}$/.test(d.ship) && (d.order !== 'sail' || finite(d.x) && finite(d.y))
       ? {order:d.order, ship:d.ship, ...(d.order === 'sail' ? {x:d.x, y:d.y} : {})} : null,
     // A part of a fort: the tool, and the line it was drawn along (a point twice for a single spot).
-    fieldwork: d => ['wall','gate','repair','resume','palisade','earthwork','redoubt','fleche','walk','battery','forttower','bastion','fort','starfort','ditch','abatis','cheval','barricade','fieldmagazine','fieldpost','lookout','guerite','strengthen'].includes(d.tool) &&
+    fieldwork: d => ['wall','gate','repair','resume','palisade','earthwork','redoubt','fleche','walk','battery','forttower','bastion','fort','starfort','fortress','ditch','abatis','cheval','barricade','fieldmagazine','fieldpost','lookout','guerite','strengthen'].includes(d.tool) &&
       [d.ax,d.ay,d.bx,d.by].every(finite) ? {tool:d.tool, ax:d.ax, ay:d.ay, bx:d.bx, by:d.by} : null,
     action: d => ['quick-cavalry-stable','train-cavalry-missing','quick-regiment','quick-regiment-barracks','train-missing','auto-regiment',
       'defend-stance','reinforce-regiment','trench-upgrade','tower-upgrade','house-upgrade','crew-gun','farm-assign','larder-assign','stone-assign','gold-assign','resume-construction','skirmish','fort-man','fort-hold','craft-pause','burn-wood','train-transport','train-frigate'].includes(d.action) || /^train-regiment(-(grenadier|voltigeur|sapper|rifle|cuirassier|lancer|hussar|greys))?$/.test(d.action) || /^trade-(food|wood|iron|stone|gold|bread|planks|steel|leather)-(food|wood|iron|stone|gold|bread|planks|steel|leather)$/.test(d.action) ? {action:d.action} : null

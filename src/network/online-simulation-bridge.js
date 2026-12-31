@@ -20,9 +20,10 @@
     'regimentId','troop','chargeTimer','reload','lastFireAt','firedAt','meleeStrikeAt','meleeAction','meleeActionAt','meleeActionUntil','meleeActionFacing','meleeVariant','chargeFallAt','chargeFallUntil','chargeFallFacing','misfiredAt','volleyRank','volleyRanks','volleyFireAt','musketShotAt','musketReload','injuryLevel','bandagedAt','careUntil','attackMode','artilleryMode'];
   const FORT = () => root.__FIELDWORKS_V1__?.works() || [];
   const workKeys = ['id','kind','type','side','x','y','w','h','angle','length','depth','size','hp','maxHp','construction','complete','dead','ruin','open',
-    'palisade','level','upgrade','inner','outer','front','wall','filled','hitAt','blown'];
+    'palisade','level','upgrade','inner','outer','front','wall','filled','hitAt','blown','fortress','fx','fy','slice','height'];
   // What the parts of a fort work out from the list of pieces, worked out again.
   function fortsChanged() {
+    root.__FORTRESS_V1__?.renew();
     if (root.__FORT_POSTS_V1__) root.__FORT_POSTS_V1__.decks();
     if (root.__FORT_DITCH_V1__) root.__FORT_DITCH_V1__.runs();
     const G = root.__FORT_GATES_V1__; if (G) for (const side of ['france','britain']) for (const foe of [false,true]) G.net(side,foe);
@@ -34,6 +35,8 @@
   if (root.__NRTS_SERVER__) {
     if(!root.NRTS_STATE_DELTA?.createEncoder)throw Error('Missing state delta codec');
     const deaths=new Map(),deadSeen=new WeakSet();
+    // A fortress is a landmark: once a side has seen any of it, it knows the whole (never the men inside).
+    const landmarks={france:new Set(),britain:new Set()};
     root.__NRTS_HUMAN_BRITAIN__ = true;
     // All strategic AI entry points, including building helpers, stay off in PvP.
     for (const name of ['aiDevelop','aiMilitaryOrder','aiCommanderMilitaryOrderV1','aiOrderReg','aiBuild','aiQueue','autoAssignAIWorkers']) {
@@ -88,6 +91,7 @@
       const watchers=[...units.filter(u=>!u.dead&&u.side===side),...buildings.filter(b=>!b.dead&&b.complete&&b.side===side),
         ...FORT().filter(s=>s.type==='forttower'&&s.complete&&!s.ruin&&s.side===side)]
         .concat((SHIPS()?.ships()||[]).filter(s=>!s.dead&&s.side===side))
+        .concat(root.__FORTRESS_V1__?.watch(side)||[])
         .map(w=>({x:w.x,y:w.y,r2:visionRadius(w)**2}));
       const seen=new Map();
       const canSee=e=>{
@@ -121,7 +125,8 @@
       const resourceViews=resources.map(r=>({...copyScalars(r),amount:canSee(r)?r.amount:r.maxAmount,burning:canSee(r)&&r.burning||0,dead:canSee(r)?r.dead:false}));
       const shots=projectiles.filter(p=>canSee(p)).map(p=>({...copyScalars(p),side:side==='britain'?flip(p.side):p.side,target:canSee(p.target||p)?point(p.target):null}));
       const trenches=(root.__REGIMENT_ORDERS_V1__?.trenches()||[]).filter(canSee).map(t=>({...viewSide(copyScalars(t)),...(t.upgrade?{upgrade:pick(t.upgrade,['to','progress'])}:{})}));
-      const works=FORT().filter(canSee).map(s=>viewSide(s.side===side?copyScalars(s):pick(s,workKeys)));
+      const known=landmarks[side];for(const s of FORT())if(s.fortress&&s.side!==side&&!known.has(s.fortress)&&canSee(s))known.add(s.fortress);
+      const works=FORT().filter(s=>known.has(s.fortress)||canSee(s)).map(s=>viewSide(s.side===side?copyScalars(s):pick(s,workKeys)));
       const wounded=(root.__MEDICS_V1__?.wounded()||[]).filter(canSee).map(w=>({...viewSide(copyScalars(w)),u:viewSide(pick(w.u,visibleKeys))}));
       const woundedById=new Map(wounded.map(w=>[w.id,w]));
       const teams=(root.__MEDICS_V1__?.teams()||[]).filter(canSee).map(t=>({...viewSide(copyScalars(t)),target:woundedById.get(t.target?.id)||null}));
@@ -214,14 +219,16 @@
     updateHud();
   }
   function frame(now,dt){
-    const online=root.__ONLINE_MATCH_V1__, t=Math.min(1,(now-receivedAt)/Math.max(50,snapshotTime));
+    const online=root.__ONLINE_MATCH_V1__, 
+      // A frame's own time can lie just before the view that came in after it began: never step back beyond where a man was.
+      t=Math.max(0,Math.min(1,(now-receivedAt)/Math.max(50,snapshotTime)));
     for(const u of units){const from=positions.get(u.id);const to=targets.get(u.id);if(!from||!to)continue;
       u.x=from.x+(to.x-from.x)*t;u.y=from.y+(to.y-from.y)*t;
       let angle=to.facing-from.facing;angle=Math.atan2(Math.sin(angle),Math.cos(angle));u.facing=from.facing+angle*t;
       u.renderPrevXV071=u.x;u.renderPrevYV071=u.y;u.renderPrevFacingV071=u.facing;
     }
     SHIPS()?.glide(t);
-    elapsed=online.phase==='playing'?Math.max(0,serverElapsed-.1)+Math.min(.1,(now-receivedAt)/1000):serverElapsed;
+    elapsed=online.phase==='playing'?Math.max(0,serverElapsed-.1)+Math.min(.1,Math.max(0,now-receivedAt)/1000):serverElapsed;
     if(typeof V071_RENDER_ALPHA!=='undefined')V071_RENDER_ALPHA=1;
     const speed=520/camera.zoom*dt;
     if(keys.has('w')||keys.has('arrowup'))camera.y-=speed;if(keys.has('s')||keys.has('arrowdown'))camera.y+=speed;

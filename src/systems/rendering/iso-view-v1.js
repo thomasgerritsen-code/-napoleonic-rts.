@@ -3092,7 +3092,7 @@
     if (global.__ARSON_V1__ && global.__FIELD_ART_V1__) for (const f of global.__ARSON_V1__.black()) global.__FIELD_ART_V1__.ground(ctx, f, artView());
     if (choosing || fields.length) global.__FIELD_ART_V1__?.load(ASSETS + 'iso/field/', loadImage);
     for (const f of fields) global.__FIELD_ART_V1__.ground(ctx, f, artView());
-    const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts().filter(found) || [];
+    const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts().filter(f => found(f) || f.pieces.some(found)) || [];
     if (forts.length) global.__FORTRESS_ART_V1__.load(ASSETS + 'iso/fortress/', loadImage);
     for (const f of forts) global.__FORTRESS_ART_V1__.ground(ctx, f, artView(), innerWidth, innerHeight);
     if (global.__FIELDWORKS_V1__?.works().length) { global.__FORT_RING_ART_V1__?.load(ASSETS + 'iso/fieldworks/', loadImage); global.__FORT_RING_ART_V1__?.ground(ctx, artView(), innerWidth, innerHeight); }

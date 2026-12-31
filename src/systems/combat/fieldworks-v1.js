@@ -317,6 +317,8 @@
   function sendPlan(a, b, plan) {
     const problem = mode === 'gate' ? !plan?.gate && 'wijs een stuk muur aan' : plan?.problem;
     if (problem) { say(`Dat kan hier niet: ${problem}.`); buildHintEl.textContent = modeHint(); return; }
+    // A fortress slides to free ground: ask for the spot that was shown.
+    if (mode === 'fortress' && plan) a = b = { x: plan.x, y: plan.y };
     if (send(mode, a, b)) say('Bouwopdracht verstuurd.');
     if (REPEATS.has(mode)) buildHintEl.textContent = modeHint(); else setMode(null);
   }
