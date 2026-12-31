@@ -161,7 +161,7 @@ def main(argv: list[str]) -> int:
             full = Image.open(ART / "snow" / f"village-{kind}.webp").convert("RGBA")
             light(kind, full.convert("RGBa").resize((full.width * 2, full.height * 2), Image.BICUBIC).convert("RGBA"))
         return 0
-    P = {k: m for d in ("props", "trades") for k, m in json.loads((ART / d / "props.json").read_text())["props"].items()}
+    P = {k: m for d in ("props", "trades", "nations") for k, m in json.loads((ART / d / "props.json").read_text())["props"].items()}
     V = json.loads((ART / "village/village.json").read_text())
     jobs = [("prop", k) for k in P if k not in PLANTS] + [("house", k) for k in V["kinds"]]
     part, of = map(int, args.part.split("/"))

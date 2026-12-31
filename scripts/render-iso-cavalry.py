@@ -39,7 +39,7 @@ from mathutils import Euler
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from iso_blender_common import (SPRITE_PX_PER_M, camera, empty, material, part,  # noqa: E402
-                                setup_render, shadow_catcher)
+                                setup_render, shadow_catcher, shoot)
 
 import iso_nations  # noqa: E402
 
@@ -610,7 +610,7 @@ def main(argv: list[str]) -> int:
                     pose(horse, rider, state, f, frames, d)
                 bpy.context.view_layer.update()
                 bpy.context.scene.render.filepath = str(out / f"{prefix}_iso_{state}_{name}_{f + 1:02d}.png")
-                bpy.ops.render.render(write_still=True)
+                shoot()
     print(f"{args.side} cavalry {args.variant}: {len(infantry.DIRECTIONS) * sum(n for _, n in states)} frames -> {out}")
     return 0
 

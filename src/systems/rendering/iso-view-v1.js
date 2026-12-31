@@ -1830,7 +1830,7 @@
       if (b.complete === false) { drawConstruction(b, prop, k); view.stats.props++; return; }
       lamps = b.dead ? 0 : global.__LIT_WINDOWS_V1__?.strength(hash(b.id, 31), b.type !== 'house' && b.type !== 'mill' && b.type !== 'church') || 0;
       drawScenery(prop.image, sx(b.x) - prop.pivot.x * k, gy(b.x, b.y) - prop.pivot.y * k, prop.w * k, prop.h * k); lamps = 0;
-      if (detailed() && !(b.hp < b.maxHp * .6) && !(b.burning > 0)) global.__HEARTH_SMOKE_V1__?.building(kind, hash(b.id, 57), sx(b.x) - prop.pivot.x * k, gy(b.x, b.y) - prop.pivot.y * k, prop.w * k, prop.h * k, z(), coldOut());
+      if (detailed() && !(b.hp < b.maxHp * .6) && !(b.burning > 0)) global.__HEARTH_SMOKE_V1__?.building(kind, hash(b.id, 57), sx(b.x) - prop.pivot.x * k, gy(b.x, b.y) - prop.pivot.y * k, prop.w * k, prop.h * k, z(), coldOut(), prop.tops?.length ? prop.tops : null);
       if (b.type === 'tower' && b.towerLevel >= 2) {
         const w = b.w * z() * 1.8;
         drawScenery(towerWorksSprite(b.towerLevel), sx(b.x) - w / 2, gy(b.x, b.y) - w * 30 / 160, w, w * 84 / 160);

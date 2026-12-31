@@ -24,7 +24,7 @@ from mathutils import Euler, Matrix, Vector  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from iso_blender_common import (SPRITE_PX_PER_M, camera, empty, material, part,  # noqa: E402
-                                screen_up, setup_render, shadow_catcher)
+                                screen_up, setup_render, shadow_catcher, shoot)
 import iso_figure as fig  # noqa: E402
 import iso_nations  # noqa: E402
 from iso_figure import part  # noqa: E402  (its boxes are rounded)
@@ -807,7 +807,7 @@ def main(argv: list[str]) -> int:
                     muzzle[state][name] = {"x": round(PIVOT[0] + p.x * SPRITE_PX_PER_M, 1),
                                            "y": round(PIVOT[1] - screen_up(p) * SPRITE_PX_PER_M, 1)}
                 bpy.context.scene.render.filepath = str(out / f"{prefix}_iso_{state}_{name}_{f + 1:02d}.png")
-                bpy.ops.render.render(write_still=True)
+                shoot()
     if any(muzzle.values()):
         previous = json.loads((out / "muzzle.json").read_text()) if (out / "muzzle.json").exists() else {}
         previous.update({k: v for k, v in muzzle.items() if v})

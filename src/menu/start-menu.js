@@ -30,7 +30,7 @@
   // Which country one leads and which one fights (nations-v1.js), for every kind of battle; remembered too.
   const NATIONS=window.__NATIONS_V1__,lands=[...document.querySelectorAll('input[name="land"]')],against=[...document.querySelectorAll('input[name="tegen"]')];
   const picked=list=>list.find(r=>r.checked)?.value;
-  for(const c of document.querySelectorAll('canvas[data-land]'))NATIONS.paint(c.getContext('2d'),c.dataset.land,0,0,c.width,c.height);
+  for(const e of document.querySelectorAll('[data-land]')){const c=document.createElement('canvas');c.width=96;c.height=64;NATIONS.paint(c.getContext('2d'),e.dataset.land,0,0,96,64);e.style.backgroundImage=`url(${c.toDataURL()})`;}
   function chooseLand(){
     const own=picked(lands);for(const r of against)r.disabled=r.value===own;
     if(picked(against)===own)against.find(r=>r.value===(own==='brittannie'?'frankrijk':'brittannie')).checked=true;

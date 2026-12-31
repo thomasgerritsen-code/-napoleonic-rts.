@@ -8,7 +8,7 @@
   // The chimney tops in the pictures of the buildings (0..1 of width and height; iso/props and iso/trades).
   const TOPS = { townhall_fr: [[.257, .235], [.524, .13]], townhall_br: [[.30, .12], [.565, .23]], cottage: [[.277, .05]], farmhouse: [[.55, .045]],
     barracks_fr: [[.235, .155], [.576, .02]], barracks_br: [[.254, .02], [.595, .155]], foundry_fr: [[.609, .02]], foundry_br: [[.643, .02]], smithy: [[.49, .03]] };
-  const COAL = new Set(['foundry_fr', 'foundry_br', 'smithy']);
+  const COAL = new Set(['fr', 'br', 'pr', 'at', 'ru', 'ot'].map(p => 'foundry_' + p).concat('smithy'));
   let sheet = null, lean = 0, painted = -99, n = 0; const list = [], stats = { plumes: 0, paints: 0 };
   function blob(rgb) {
     const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d');
@@ -34,8 +34,8 @@
   // A chimney whose top is at (x, y) on the screen; `size`: pixels of the screen to a pixel of the plume.
   function add(x, y, size, own, coal = false) { if (list.length < MAX) list.push([x, y, size, own, coal]); }
   // The chimneys of a building's picture as it is laid on the screen. In the warm half of the year not every hearth burns.
-  function building(kind, own, left, top, w, h, zoom, cold) {
-    const tops = TOPS[kind]; if (!tops || (!cold && !COAL.has(kind) && own > .8)) return;
+  function building(kind, own, left, top, w, h, zoom, cold, theirs) {
+    const tops = theirs || TOPS[kind] || (/^foundry/.test(kind) ? TOPS.foundry_fr : null); if (!tops || (!cold && !COAL.has(kind) && own > .8)) return;
     tops.forEach(([x, y], i) => { if (i === 0 || cold || own < .4) add(left + x * w, top + y * h, zoom * (COAL.has(kind) ? 1.2 : .95), (own + i * .37) % 1, COAL.has(kind)); });
   }
   function draw(ctx, now, wind, W0, H0) {

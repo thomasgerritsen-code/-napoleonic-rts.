@@ -37,13 +37,13 @@ h1{font:700 clamp(30px,5.4vw,58px)/1.1 var(--serif);letter-spacing:.12em;margin:
 .start-lands label{position:relative;cursor:pointer;min-width:0}
 .start-lands input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .start-lands span{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:44px;padding:8px 4px 7px;border:1px solid var(--brass-2);border-radius:5px;background:var(--cloth-2);text-align:center;color:#d9cfb5}
-.start-lands canvas{width:48px;height:32px;border-radius:2px;box-shadow:0 1px 4px #000a;filter:sepia(.25) brightness(.78)}
+.start-lands em{display:block;width:48px;height:32px;background:center/100% 100%;border-radius:2px;box-shadow:0 1px 4px #000a;filter:sepia(.25) brightness(.78)}
 .start-lands b{font-size:13px;font-weight:400;line-height:1.15}
-.start-lands :checked+span{border-color:var(--gilt);box-shadow:0 0 0 1px var(--brass);color:var(--gilt)}.start-lands :checked+span canvas{filter:none}.start-lands :checked+span b{font-weight:700}
+.start-lands :checked+span{border-color:var(--gilt);box-shadow:0 0 0 1px var(--brass);color:var(--gilt)}.start-lands :checked+span em{filter:none}.start-lands :checked+span b{font-weight:700}
 .start-lands :disabled+span{opacity:.35}.start-lands :disabled{cursor:default}
 .start-lands :focus-visible+span{outline:3px solid var(--gilt);outline-offset:4px}
 .start-lands i{display:none}
-@media(max-width:580px){.start-lands{gap:6px}.start-lands i{display:inline;font-style:normal;color:var(--gilt)}.start-lands b{position:absolute;opacity:0;pointer-events:none}.start-lands span{justify-content:center;padding:6px 2px}.start-lands canvas{width:42px;height:28px}}
+@media(max-width:580px){.start-lands{gap:6px}.start-lands i{display:inline;font-style:normal;color:var(--gilt)}.start-lands b{position:absolute;opacity:0;pointer-events:none}.start-lands span{justify-content:center;padding:6px 2px}.start-lands em{width:42px;height:28px}}
 .start-foes{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px;padding:0;border:0;min-width:0}
 .start-foes legend{float:left;padding:0;margin-right:4px;font-size:15px;color:#fbf3dd;text-shadow:0 1px 3px #000}
 .start-foes label{position:relative;flex:1 1 90px;max-width:170px;cursor:pointer}

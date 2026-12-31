@@ -85,7 +85,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--part", default="0/1")
     ap.add_argument("--out", default=str(ART / "lit"))
     args = ap.parse_args(argv)
-    P = {k: m for d in ("props", "trades") for k, m in json.loads((ART / d / "props.json").read_text())["props"].items()}
+    P = {k: m for d in ("props", "trades", "nations") for k, m in json.loads((ART / d / "props.json").read_text())["props"].items()}
     V, L = (json.loads((ART / "village" / f).read_text()) for f in ("village.json", "village-light.json"))
     jobs = [("prop", k) for k in P if k not in base.PLANTS and not k.endswith("site")] + [("house", k) for k in V["kinds"] if k not in ("fence", "hedge")]
     part, of = map(int, args.part.split("/"))

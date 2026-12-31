@@ -9,8 +9,11 @@ by z * cos 30.
 from __future__ import annotations
 
 import math
+import os
 
 import bmesh
+from pathlib import Path
+
 import bpy
 from mathutils import Euler, Vector
 
@@ -356,3 +359,35 @@ def shadow_catcher(name, verts2d, z=0.0):
     obj = slab(name, verts2d, z - 0.01, z, material("#808080", pattern="plain"))
     obj.is_shadow_catcher = True
     return obj
+
+
+def shoot(margin: float = 0.12, ground: float = 0.45) -> None:
+    """Render only the part of the frame that the figure and its shadow can touch; the rest stays
+    empty. Same picture as a full render, several times sooner."""
+    scene, cam = bpy.context.scene, bpy.context.scene.camera
+    if os.environ.get("ISO_RESUME") and Path(scene.render.filepath).exists():
+        return      # drawn before the batch was broken off
+    deps = bpy.context.evaluated_depsgraph_get()
+    way = (bpy.data.objects["sun"].matrix_world.to_3x3() @ Vector((0, 0, -1))).normalized()
+    right, up, k = cam.matrix_world.to_3x3() @ Vector((1, 0, 0)), cam.matrix_world.to_3x3() @ Vector((0, 1, 0)), cam.data.ortho_scale
+    w, h = scene.render.resolution_x, scene.render.resolution_y
+    k /= max(w, h)
+    xs, ys = [], []
+
+    def see(p, pad):
+        q = p - cam.matrix_world.translation
+        x, y = q.dot(right) / k + w / 2, q.dot(up) / k + h / 2
+        xs.extend((x - pad / k, x + pad / k))
+        ys.extend((y - pad / k, y + pad / k))
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or obj.hide_render or obj.is_shadow_catcher:
+            continue
+        for c in obj.evaluated_get(deps).bound_box:
+            p = obj.matrix_world @ Vector(c)
+            see(p, margin)
+            see(p - way * (p.z / way.z), ground if p.z < 0.6 else margin + 0.1 * p.z)
+    r = scene.render
+    r.use_border, r.use_crop_to_border = True, False
+    r.border_min_x, r.border_max_x = max(0, min(xs) / w), min(1, max(xs) / w)
+    r.border_min_y, r.border_max_y = max(0, min(ys) / h), min(1, max(ys) / h)
+    bpy.ops.render.render(write_still=True)

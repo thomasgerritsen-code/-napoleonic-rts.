@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import random
 import sys
 from pathlib import Path
@@ -1375,6 +1376,9 @@ def building_site(root, info):
             "eave": round(at(0, 0)[1] - at(0, 0, info["h"])[1]), "ridge": ends}
 
 
+NATION = re.compile(r"_(pr|at|ru|ot)$|^(cottage|farmhouse|church|barn)_br$")
+
+
 def render_prop(kind: str, out: Path, samples: int, normals: bool = False) -> dict:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     setup_render(samples)
@@ -1432,6 +1436,9 @@ def render_prop(kind: str, out: Path, samples: int, normals: bool = False) -> di
             buf[i - 3:i + 1] = b"\0\0\0\0"
     write_rgba(path, pw, ph, bytes(buf))
     site = {"site": building_site(root, info)} if isinstance(info, dict) else {}
+    if NATION.search(kind):      # where its chimneys smoke (hearth-smoke-v1.js), 0..1 of the picture
+        tops = [o.matrix_world.translation for o in bpy.data.objects if o.name.split(".")[0] == "soot"]
+        site["tops"] = [[round((pivot[0] + p.dot(RIGHT) * ppm) / pw, 3), round((pivot[1] - screen_up(p) * ppm) / ph, 3)] for p in tops][:2]
     return {**site, "image": path.name, "w": pw, "h": ph, "pivot": {"x": pivot[0], "y": pivot[1]},
             "footprint": {"w": round(max(xs) - min(xs), 2), "d": round(max(ys) - min(ys), 2)},
             "heightM": round(height, 2)}

@@ -33,7 +33,7 @@ from mathutils import Euler, Vector
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from iso_blender_common import (SPRITE_PX_PER_M, camera, empty, material, part,  # noqa: E402
-                                screen_up, setup_render, shadow_catcher)
+                                screen_up, setup_render, shadow_catcher, shoot)
 
 import iso_nations  # noqa: E402
 
@@ -324,7 +324,7 @@ def main(argv: list[str]) -> int:
                     muzzle[name] = {"x": round(px + p.x * SPRITE_PX_PER_M, 1),
                                     "y": round(py - screen_up(p) * SPRITE_PX_PER_M, 1)}
                 bpy.context.scene.render.filepath = str(out / f"{prefix}_iso_{state}_{name}_{f + 1:02d}.png")
-                bpy.ops.render.render(write_still=True)
+                shoot()
     if muzzle:
         (out / "muzzle.json").write_text(json.dumps({"fire": muzzle}, indent=1) + "\n")
     print(f"{args.side} {args.piece}: {len(infantry.DIRECTIONS) * sum(n for _, n in states)} frames -> {out}")
