@@ -49,7 +49,8 @@
   aiStrategicTarget=function aiStrategicSupplyTarget(){
     const target=oldTarget();
     const home=buildings.find(b=>b.type==='towncenter'&&b.side==='britain');
-    if(root.__NRTS_HUMAN_BRITAIN__||!home||home.dead||(target.kind==='regiment'&&Math.hypot(target.x-home.x,target.y-home.y)<900))return target;
+    // A great attack goes for the army, not for the posts (battle-plan-v1).
+    if(root.__NRTS_HUMAN_BRITAIN__||!home||home.dead||root.__BATTLE_PLAN_V1__?.forArmy()||(target.kind==='regiment'&&Math.hypot(target.x-home.x,target.y-home.y)<900))return target;
     const choices=latest.points.filter(p=>p.owner!=='britain').sort((a,b)=>Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y));
     return choices.length?{x:choices[0].x,y:choices[0].y,kind:'control-point',id:choices[0].id}:target;
   };

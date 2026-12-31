@@ -335,6 +335,9 @@ function updateArtilleryBridgeTrafficV068(reg,info,c){
   // It has the bridge: whatever way the turn came, the order to stand and wait ends here. A gun that
   // kept it stood for ever and held the bridge for everyone behind it.
   if(reg.artilleryBridgeHoldV068){reg.artilleryBridgeHoldV068=false;setGroupWaypointV06(reg);}
+  // Nor may it stand on some other spot than its next waypoint, the flag long gone.
+  const way=reg.path?.[reg.pathIndex];
+  if(way && gun.arrivedAtTarget && !reg.crewApproachV1?.active && Math.hypot(gun.targetX-way.x,gun.targetY-way.y)>70)setGroupWaypointV06(reg);
   if(info.state==='clearing')return;
   const members=regimentMembers(reg).filter(u=>!u.dead);
   if(!members.length)return;

@@ -71,10 +71,13 @@
     if (S === 'RETREAT') return elapsed < C.retreatUntil ? 'RETREAT' : 'REGROUP';
     if (S === 'REGROUP') return morale > 60 && age > 8 ? 'DEFEND' : 'REGROUP';
     if (S === 'DEFEND') {
+      // The wave was wiped out or called home to defend: the next one is not sent on its heels.
+      if (ATTACKING.has(C.previousState) && state.nextWaveAt <= C.stateSince) scheduleNext(C.stateSince);
       // Strong enough: at least minRatio of the enemy's army - or the wave is
       // already maxDelay late, and the pressure must come anyway.
       const late = elapsed >= state.nextWaveAt + cfg.maxDelay;
-      const ready = regs.length >= 1 && armySize(regs) >= cfg.minWaveUnits && (ratio >= cfg.minRatio || late);
+      const least = global.__BATTLE_PLAN_V1__?.need(state.waves + 1) ?? 1;
+      const ready = regs.length >= (late ? 1 : least) && armySize(regs) >= cfg.minWaveUnits && (ratio >= cfg.minRatio || late);
       if (elapsed >= state.nextWaveAt && ready) {
         state.waves++; state.attackStarted = null;
         note(`aanvalsgolf ${state.waves}: ${regs.length} regiment(en), ${armySize(regs)} man`);
@@ -94,6 +97,8 @@
     }
     if (S === 'ATTACK' || S === 'FLANK') {
       if (state.attackStarted === null) state.attackStarted = elapsed;
+      const next = global.__BATTLE_PLAN_V1__?.next(regs, C.target);
+      if (next) { state.attackStarted = null; state.losingSince = null; note(`golf ${state.waves}: doel bereikt`); if (next === 'REGROUP') scheduleNext(elapsed); return next; }
       const fightAge = elapsed - state.attackStarted, t = C.target;
       const ours = t ? localStrength('britain', t, 900) : 0, theirs = t ? localStrength('france', t, 900) : 0;
       // Break off when the fight is lost, has gone on long enough, or the army is spent.
@@ -101,9 +106,9 @@
       if (theirs > 0 && ours / theirs < cfg.breakRatio) state.losingSince ??= elapsed; else state.losingSince = null;
       const losing = state.losingSince !== null && elapsed - state.losingSince > cfg.breakAfter && fightAge > cfg.minFight;
       // An undefended headquarters is besieged until it falls.
-      const siege = t && t.kind === 'towncenter' && theirs < 1 && ours > 0;
-      if ((fightAge > cfg.maxAttack && !siege) || losing || ratio < 0.45 || !regs.length) {
-        note(`golf ${state.waves} afgebroken: ${losing ? 'verliest' : fightAge > cfg.maxAttack ? 'tijd' : 'uitgeput'} (${ours.toFixed(0)} tegen ${theirs.toFixed(0)})`);
+      const plan = global.__BATTLE_PLAN_V1__, siege = t && t.kind === 'towncenter' && theirs < 1 && ours > 0 && plan?.besieges() !== false, longest = plan?.lasts() ?? cfg.maxAttack;
+      if ((fightAge > longest && !siege) || losing || ratio < 0.45 && plan?.besieges() !== false || !regs.length) {
+        note(`golf ${state.waves} afgebroken: ${losing ? 'verliest' : fightAge > longest ? 'tijd' : 'uitgeput'} (${ours.toFixed(0)} tegen ${theirs.toFixed(0)})`);
         state.attackStarted = null; state.losingSince = null; scheduleNext(elapsed);
         return 'REGROUP';
       }
@@ -240,7 +245,7 @@
         if (m.length) {
           const c = centroid(m);
           const engaged = fighting('france').some(e => Math.hypot(e.x - c.x, e.y - c.y) < cfg.contactRange);
-          if (engaged) {
+          if (engaged && !global.__BATTLE_PLAN_V1__?.giving()) {
             if (Math.hypot(x - c.x, y - c.y) < cfg.holdShift) { state.heldOrders = (state.heldOrders || 0) + 1; return false; }
             if (formation === 'column' && reg.formation !== 'column') { formation = reg.formation === 'square' ? 'square' : 'line'; state.keptLines = (state.keptLines || 0) + 1; }
           }

@@ -15,9 +15,9 @@
   // How strong the computer plays (start menu, ?vijand=rustig|geducht; without it as before). Only what its commander
   // plans and begins with: men, muskets and morale are the same on every level, so a won fight is won fairly.
   const FOES = {
-    gewoon: { army:{}, pressure:{}, outposts:{}, stock:0 },
-    rustig: { army:{ desiredInfantryRegiments:2, desiredCavalry:4, desiredArtillery:1, mostMen:56 }, pressure:{ firstWave:420, interval:330, minRatio:.9, maxDelay:240, maxAttack:110 }, outposts:{ after:600, most:1 }, stock:0 },
-    geducht: { army:{ minWorkers:12, desiredInfantryRegiments:6, desiredCavalry:12, desiredArtillery:5 }, pressure:{ firstWave:120, interval:135, minRatio:.65, maxDelay:75, maxAttack:200 }, outposts:{ after:150, most:3 }, stock:600 }
+    gewoon: { army:{}, pressure:{}, outposts:{}, plan:{}, stock:0 },
+    rustig: { army:{ desiredInfantryRegiments:2, desiredCavalry:4, desiredArtillery:1, mostMen:56 }, pressure:{ firstWave:420, interval:330, minRatio:.9, maxDelay:240, maxAttack:110 }, outposts:{ after:600 }, plan:{ scale:.75 }, stock:0 },
+    geducht: { army:{ minWorkers:12, desiredInfantryRegiments:6, desiredCavalry:12, desiredArtillery:5 }, pressure:{ firstWave:180, interval:135, minRatio:.65, maxDelay:75, maxAttack:200 }, outposts:{ after:150, most:2 }, plan:{ scale:1.6 }, stock:600 }
   };
   const FOE_ASKED = OPEN_MAP && /(?:^|[?&])mode=singleplayer(?:&|$)/.test(SEARCH) && SEARCH.match(/[?&]vijand=(rustig|geducht)(?:&|$)/)?.[1];
   const FOE = FOES[FOE_ASKED || 'gewoon'];
@@ -135,11 +135,22 @@
     artillery: Object.freeze({ crewApproach:Object.freeze({ speedFactor:0.90, arrivalDistance:8, stagingBack:19, stagingLateral:18 }) }),
     ai: Object.freeze({ minWorkers:OPEN_MAP ? 8 : 10, desiredInfantryRegiments:4, desiredCavalry:8, desiredArtillery:3, attackStartSeconds:32, productionQueueLimit:2, ...FOE.army, level:FOE_ASKED || 'gewoon', startStock:FOE.stock,
       // Open map: attack waves on a clock (src/systems/ai/campaign-pressure-v1.js); seconds.
-      pressure: OPEN_MAP ? Object.freeze({ firstWave:150, interval:180, jitter:30, minWaveUnits:12, minRatio:0.8, maxDelay:120, maxAttack:150, breakRatio:0.5, breakAfter:12, minFight:25, maxMarch:300, contactRange:420, holdShift:180, ...FOE.pressure }) : null,
+      pressure: OPEN_MAP ? Object.freeze({ firstWave:300, interval:180, jitter:30, minWaveUnits:12, minRatio:0.8, maxDelay:120, maxAttack:150, breakRatio:0.5, breakAfter:12, minFight:25, maxMarch:300, contactRange:420, holdShift:180, ...FOE.pressure }) : null,
+      // Open map: how the attacks build up (battle-plan-v1). growth: seconds and the most men by then, times scale, but never fewer than the
+      // player has; share: the most of it of each arm, on foot only once there is a stable or foundry; homeFrom: with more regiments than this one stays home. Each wave is
+      // the next step: regiments it waits for and takes, how long it fights. In px and s: hold and guns out of musket shot, near ends the preparation,
+      // round the flank, seconds between regiments, and when the horse and the reserve go in.
+      plan: OPEN_MAP ? Object.freeze({ growth:Object.freeze([[0, 8], [180, 16], [420, 32], [720, 52], [1080, 76], [1500, 110]].map(Object.freeze)), scale:1, share:Object.freeze({ infantry:.75, cavalry:.16, artillery:.05 }), homeFrom:3,
+        steps:Object.freeze([
+          { label:'een verkenning', least:1, foot:1, lasts:60, raid:true, word:() => 'een klein Brits regiment komt poolshoogte nemen.' },
+          { label:'een aanval', least:2, foot:2, lasts:110, horse:true, flank:true, word:n => `de Britten verzamelen zich voor een aanval${n > 1 ? ` met ${n} regimenten` : ''}.` },
+          { label:'een grote aanval', least:3, foot:3, lasts:170, army:true, horse:true, guns:true, flank:true, word:(n, g, h) => `een grote Britse aanval op komst: ${n} regimenten${g ? ', kanonnen' : ''}${h ? ', ruiters' : ''}.` },
+          { label:'het offensief', least:3, foot:99, lasts:220, army:true, horse:true, guns:true, flank:true, word:(n, g, h) => `het hele Britse leger trekt op: ${n} regimenten${g ? ', kanonnen' : ''}${h ? ', ruiters' : ''}.` }].map(Object.freeze)),
+        hold:350, guns:290, near:225, drawUp:28, bombard:20, round:330, roundFor:22, echelon:5, chargeAfter:12, chargeFor:14, breathe:14, ride:750, reserveAfter:24, far:900, marches:3, ...FOE.plan }) : null,
       // Open map: British regiments in village houses (outposts-v1). Seconds before the first; regiments kept for the attack
       // besides; most outposts; muskets to begin with and to stay; distance from home, detour from the road and wall places
       // of such a house; no Frenchman nearer than `clear`; rearguard: reach of a house, enemy between close and pursuit.
-      outposts: OPEN_MAP ? Object.freeze({ after:200, keep:2, most:2, men:12, least:5, near:900, far:4300, round:900, room:18, clear:600, enter:420, alarm:700,
+      outposts: OPEN_MAP ? Object.freeze({ after:200, keep:3, most:1, men:12, least:5, near:900, far:4300, round:900, room:18, clear:600, enter:420, alarm:700,
         cover:480, close:200, pursuit:1100, small:12, quiet:700, stay:25, late:260, again:240, sound:.7, leave:.3,
         // In a fight: regiments that go on besides, how far off the house is, and how near the enemy at least and at most.
         fight:Object.freeze({ keep:2, reach:300, close:230, far:620, every:20 }), ...FOE.outposts }) : null,

@@ -78,15 +78,15 @@
     const regs = aiRegs().filter(r => steady(r) && !r.housePost && muskets(r) >= cfg.men), kinds = [...posts.values()].map(p => p.kind);
     if (['RETREAT', 'REGROUP'].includes(state)) {
       if (before === state || !['ATTACK', 'FLANK', 'ADVANCE', 'RETREAT'].includes(before) || kinds.some(k => k !== 'post') || aiRegs().length < 2) return;
-      const best = beside(regs, enemy, cfg.cover, cfg.close, cfg.pursuit); if (best) send(best.reg, best.h, 'rear');
+      const best = beside(regs.filter(r => root.__BATTLE_PLAN_V1__?.spare(r) !== false), enemy, cfg.cover, cfg.close, cfg.pursuit); if (best) send(best.reg, best.h, 'rear');
       return;
     }
     if (['ATTACK', 'FLANK', 'ADVANCE'].includes(state)) {
       const f = cfg.fight; if (elapsed < asked || kinds.includes('fight') || regs.length <= f.keep) return; asked = elapsed + f.every;
-      const best = beside(regs, enemy, f.reach, f.close, f.far); if (best) send(best.reg, best.h, 'fight');
+      const best = beside(regs.filter(r => root.__BATTLE_PLAN_V1__?.spare(r) !== false), enemy, f.reach, f.close, f.far); if (best) send(best.reg, best.h, 'fight');
       return;
     }
-    if (elapsed < cfg.after || !['DEFEND', 'MASS'].includes(state) || kinds.filter(k => k === 'post').length >= cfg.most || regs.length <= cfg.keep || nearest(enemy, home) < cfg.alarm) return;
+    if (elapsed < cfg.after || state !== 'DEFEND' || kinds.filter(k => k === 'post').length >= cfg.most || regs.length <= cfg.keep || nearest(enemy, home) < cfg.alarm) return;
     const goal = aiFrenchTC(), h = goal && roadHouse(home, goal, enemy); if (!h) return;
     send(regs.sort((a, b) => dist(centroid(fit(a)), h) - dist(centroid(fit(b)), h))[0], h, 'post');
   }

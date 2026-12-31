@@ -265,7 +265,7 @@
       if (plainGun && !plainGun.dataset.renamed) { plainGun.innerHTML = plainGun.innerHTML.replace(/^Artillerie/, '6-ponder'); plainGun.dataset.renamed = '1'; plainGun.title = '6-ponder veldkanon: het standaardstuk.'; }
       for (const [key, t] of Object.entries(T)) {
         if (buildingFor(key) !== b.type || !fields(key, root.__NRTS_COMMAND_SIDE__ || root.__ONLINE_MATCH_V1__?.side || 'france') || actionsEl.querySelector(`[data-action="train-${key}"]`)) continue;
-        const c = costOf(key), btn = makeDynamicButton(`train-${key}`, `${t.label}<br><small>${costText(c)}</small>`, !canAfford('france', c));
+        const c = costOf(key), btn = makeDynamicButton(`train-${key}`, `${t.label}<br><small>${b.type === 'foundry' && short(c) ? `Nog nodig: ${short(c)}` : costText(c)}</small>`, !canAfford('france', c));
         const vs = root.NRTS_CONFIG.troopTraits?.kinds[key];
         btn.title = (short(c) ? `Nog nodig: ${short(c)}.\n` : '') + `${t.label}: ${t.pro} — maar ${t.con}.` + (vs?.good ? `\nOp zijn best: ${vs.good.join(', ')}.\nPas op voor: ${vs.bad.join(', ')}.` : '');
         actionsEl.appendChild(btn);

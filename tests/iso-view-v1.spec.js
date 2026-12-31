@@ -317,9 +317,9 @@ test('iso view: the British attack in waves on a clock, and buildings can be sho
   test.setTimeout(180_000);
   const errors = await openGame(page, 'test=iso-ai&view=iso');
   // Off in the normal game; on for the open map.
-  expect(await page.evaluate(() => window.NRTS_CONFIG.ai.pressure?.firstWave)).toBe(150);
-  // Three minutes of play: the first wave goes out with at least one regiment.
-  await page.evaluate(() => { while (elapsed < 190) window.__RTS_DEBUG__.tick(10); });
+  expect(await page.evaluate(() => window.NRTS_CONFIG.ai.pressure?.firstWave)).toBe(300);
+  // Six minutes of play: the first wave goes out with at least one regiment.
+  await page.evaluate(() => { while (elapsed < 340) window.__RTS_DEBUG__.tick(10); });
   const s = await page.evaluate(() => window.__AI_PRESSURE_V1__.stats());
   expect(s.waves).toBeGreaterThanOrEqual(1);
   expect(['MASS', 'ADVANCE', 'ATTACK', 'FLANK']).toContain(s.state);
