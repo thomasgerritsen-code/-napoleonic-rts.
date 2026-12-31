@@ -146,7 +146,7 @@
           { label:'een aanval', least:2, foot:2, lasts:110, horse:true, flank:true, word:n => `de Britten verzamelen zich voor een aanval${n > 1 ? ` met ${n} regimenten` : ''}.` },
           { label:'een grote aanval', least:3, foot:3, lasts:170, army:true, horse:true, guns:true, flank:true, word:(n, g, h) => `een grote Britse aanval op komst: ${n} regimenten${g ? ', kanonnen' : ''}${h ? ', ruiters' : ''}.` },
           { label:'het offensief', least:3, foot:99, lasts:220, army:true, horse:true, guns:true, flank:true, word:(n, g, h) => `het hele Britse leger trekt op: ${n} regimenten${g ? ', kanonnen' : ''}${h ? ', ruiters' : ''}.` }].map(Object.freeze)),
-        hold:350, guns:290, near:225, drawUp:28, bombard:20, round:330, roundFor:22, echelon:5, chargeAfter:12, chargeFor:14, breathe:14, ride:750, reserveAfter:24, far:900, marches:3, ...FOE.plan }) : null,
+        offBridge:70, nearer:120, hold:350, guns:290, near:225, drawUp:28, bombard:20, round:330, roundFor:22, echelon:5, chargeAfter:7, chargeFor:14, breathe:14, ride:1000, along:420, reserveAfter:24, far:900, marches:3, ...FOE.plan }) : null,
       // Open map: British regiments in village houses (outposts-v1). Seconds before the first; regiments kept for the attack
       // besides; most outposts; muskets to begin with and to stay; distance from home, detour from the road and wall places
       // of such a house; no Frenchman nearer than `clear`; rearguard: reach of a house, enemy between close and pursuit.

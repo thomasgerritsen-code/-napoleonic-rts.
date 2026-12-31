@@ -112,6 +112,13 @@
   const by = role => S.ids.filter(id => S.roles[id] === role).map(getRegiment).filter(r => r && !r.destroyed && men(r).length);
   const dir = () => ({ x: Math.cos(S.angle), y: Math.sin(S.angle), angle: S.angle });
   // Where everybody stands while the attack is being prepared, or comes to when it is his turn.
+  // Nobody draws up on a bridge or in the water: the whole army behind him would have to wait.
+  const onBridge = p => waterAtV067(p.x, p.y) || WATER_CROSSINGS_V067.some(c => { const q = crossingLocalV068(c, p.x, p.y); return Math.abs(q.along) < c.length / 2 + cfg.offBridge && Math.abs(q.perp) < c.width / 2 + 40; });
+  function ashore(p, d) {
+    if (!p || !onBridge(p)) return p;
+    for (let s = 40; s <= 400; s += 40) for (const w of [-s, s]) { const q = { x: p.x + d.x * w, y: p.y + d.y * w }; if (w <= cfg.nearer && !onBridge(q)) return q; }
+    return p;
+  }
   function places(target) {
     const d = dir(), line = by('line'), widths = line.map(widthOf), beside = root.__ARMY_ORDER_V1__?.spread(widths) ?? line.map((r, i) => (i - (line.length - 1) / 2) * 170);
     const half = widths.reduce((s, w) => s + w, 0) / 2 + 40, at = (f, l) => aiOffset(target, d, f, l), out = new Map();
@@ -123,6 +130,7 @@
     by('flank').forEach(r => { const far = Math.max(half + 90, wing + cfg.round * .6); out.set(r, { wait: clear(-cfg.hold, S.side * far, cfg.hold + 40), turn: at(-40, S.side * (wing + cfg.round)), go: at(-10, S.side * (wing + 140)), formation: 'column', facing: d.angle - S.side * Math.PI / 2 }); });
     by('horse').forEach((r, i) => out.set(r, { wait: clear(-cfg.hold - 90, (i % 2 ? 1 : -1) * S.side * (half + 170), cfg.hold + 60), formation: 'column' }));
     by('guns').forEach((r, i) => out.set(r, { wait: at(-cfg.guns, -S.side * (half + 50 + (i >> 1) * 90) * (i % 2 ? -1 : 1)), formation: 'line' }));
+    for (const p of out.values()) { p.wait = ashore(p.wait, d); if (p.turn) p.turn = ashore(p.turn, d); if (p.go) p.go = ashore(p.go, d); }
     return out;
   }
   const letGo = (r, p) => { if (S.gone[r.id]) return; order(r, p.go, 'line', p.facing ?? S.angle); S.gone[r.id] = elapsed; };
@@ -163,7 +171,9 @@
     }
     const c = centre(horse[0]), near = r => dist(centre(r), c) < cfg.ride, enemy = activeGroupsV06('france').filter(near);
     const prey = enemy.find(r => kind(r) === 'artillery') || enemy.find(r => shaky(r) || r.cohesionPhase === 'wavering') || (S.phase === 'storm' && enemy.filter(r => r.formation !== 'square' && !r.housePost && !r.fortPost).sort((a, b) => dist(centre(a), c) - dist(centre(b), c))[0]);
-    if (!prey || prey.formation === 'square') return;
+    // The fight has moved on and there is nothing to charge here: along with it, on their wing.
+    if (!prey) { const f = by('line').concat(by('flank')).filter(r => !shaky(r)).map(centre); if (S.phase === 'storm' && f.length) { const m = centroid(f), d = dir(); if (dist(m, c) > cfg.along) { const p = aiOffset(m, d, -170, S.side * 200); order(horse[0], ashore(p, d), 'column', S.angle); } } return; }
+    if (prey.formation === 'square') return;
     const p = centre(prey); S.charge = { at: elapsed }; stats.charges++;
     for (const r of horse) { order(r, p, 'column', Math.atan2(p.y - c.y, p.x - c.x)); for (const u of men(r)) u.chargeTimer = Math.max(u.chargeTimer || 0, 8); }
     say('horse' + S.charged++, 'Britse ruiters vallen aan! Vorm een carré.', horse);

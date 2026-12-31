@@ -157,7 +157,8 @@ function registerTrafficV068(reg, c) {
     forcedColumn:true,
     joinedAt:elapsed
   };
-  state.queue.push(reg.id);
+  // Whoever stands on the deck goes first: nobody else can come over it before he is off.
+  if (groupTouchesCrossingV068(reg, c)) state.queue.unshift(reg.id); else state.queue.push(reg.id);
 }
 
 // Changing a march order releases the logical holder immediately, but its
@@ -219,7 +220,19 @@ function promoteTrafficQueuesV068() {
   }
 }
 
+// A group that has come to the end of its way holds no bridge any more, on it or past it. It used to keep
+// it for ever, deaf to new orders, with a whole army waiting behind it.
+function releaseParkedV068() {
+  for (const reg of regiments) {
+    const info = reg.crossingTrafficV068; if (!info || reg.destroyed) continue;
+    if (reg.path?.length) { info.parkedAt = null; continue; }
+    if (info.parkedAt == null) { info.parkedAt = elapsed; continue; }
+    if (elapsed - info.parkedAt > 1.5) cancelTrafficForRegV068(reg);
+  }
+}
+
 function prepareCrossingTrafficV068() {
+  releaseParkedV068();
   cleanTrafficQueuesV068();
   for (const reg of regiments) {
     if (!formalTrafficEligibleV068(reg)) continue;

@@ -72,6 +72,8 @@ test('a great attack: draw up, guns, then the line, last horse; and it survives 
   const errors = await open(page);
   await field(page, 3, 4);
   const r = await page.evaluate(() => {
+    // A line that holds out until the horse has had its turn: the order of the attack is what counts here.
+    for (const u of units) if (!u.dead && u.side === 'france') u.hp = u.maxHp *= 3;
     const P = __BATTLE_PLAN_V1__, seen = [], first = {}; let kinds = null, early = null, saved = null;
     for (let i = 0; i < 2200; i++) {
       __RTS_DEBUG__.tick(.1); const p = P.state(), s = P.stats();
