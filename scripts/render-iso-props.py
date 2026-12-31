@@ -1324,7 +1324,19 @@ for _name, _yaw in iso_town_buildings.YAW.items():
 # How the other nations build (into graphics-lab/assets/iso/nations).
 import iso_nation_buildings  # noqa: E402
 import iso_nations  # noqa: E402
-iso_nation_buildings.register(sys.modules[__name__] if __name__ in sys.modules else sys.modules["__main__"])
+
+
+class ThisModule:                  # this very module, also when another script loads it
+    def __getattr__(self, name):
+        if name in globals():
+            return globals()[name]
+        raise AttributeError(name)
+
+    def __setattr__(self, name, value):
+        globals()[name] = value
+
+
+iso_nation_buildings.register(ThisModule())
 
 
 def normal_override() -> bpy.types.Material:
