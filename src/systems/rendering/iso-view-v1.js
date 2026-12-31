@@ -3394,7 +3394,7 @@
   let inner = global.renderStableFrameV1;
   function stableFrame(drawGame, now) {
     if (!assetState.ready) return;
-    if (!view.on) { grade.hide(); global.__LIT_WINDOWS_V1__?.hide(); hideFog(); sky.style.display = 'none'; topLayer.hide(); global.__ISO_GL_SCENE_V1__?.show(false); return typeof inner === 'function' ? inner(drawGame, now) : drawGame(); }
+    if (!view.on) { grade.hide(); global.__FALLING_WEATHER_V1__?.hide(); global.__LIT_WINDOWS_V1__?.hide(); hideFog(); sky.style.display = 'none'; topLayer.hide(); global.__ISO_GL_SCENE_V1__?.show(false); return typeof inner === 'function' ? inner(drawGame, now) : drawGame(); }
     // The game is drawn in the iso view only: the 2D renderer does not run at all
     // (its effect lists are capped where they are filled; exploring is simulation).
     if (global.__FRAME_WARP_V1__?.hold()) return;
@@ -3650,6 +3650,7 @@
       }
       view.stats.rainDrops = drops;view.stats.snowFlakes=flakes;view.stats.precipitationParticles=n;
     } else view.stats.rainDrops = view.stats.snowFlakes = view.stats.precipitationParticles = 0;
+    if (LIGHT) global.__FALLING_WEATHER_V1__?.draw({ after: topLayer.el, rain: view.overview ? 0 : w.rain, snow: seasonState()?.snow || 0, wind: global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.()?.x ?? .4, now, width: W, height: H });
   }
   // ---- trenches (regiment-orders-v1): a rounded cut in the ground whose far
   // wall shows its depth, the parapet of thrown-up earth towards the enemy,

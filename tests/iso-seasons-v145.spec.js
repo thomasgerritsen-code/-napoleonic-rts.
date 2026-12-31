@@ -13,6 +13,7 @@ async function open(browser,{mobile=true,viewport={width:844,height:390},gpu=fal
 async function attach(name,data){const p=test.info().outputPath(name+'.png');fs.writeFileSync(p,Buffer.from(data.split(',')[1],'base64'));await test.info().attach(name,{path:p,contentType:'image/png'});}
 
 test('four distinct seasons return to the original spring without altering the battle or weather',async({browser})=>{
+ test.setTimeout(300000); // some 700 whole pictures, painted by the processor alone on the CI machine
  const {context,page,errors}=await open(browser);try{
   const r=await page.evaluate(()=>{
    const battle=()=>JSON.stringify({units:units.map(u=>[u.id,u.type,u.x,u.y,u.hp,u.dead]),buildings:buildings.map(b=>[b.id,b.x,b.y,b.hp,b.dead]),resources:resources.map(r=>[r.id,r.x,r.y,r.amount])});
@@ -62,7 +63,7 @@ test('the compact season label fits phone orientations and resets along with sno
    const r=await page.evaluate(()=>{const b=document.getElementById('day-night-indicator'),a=b.getBoundingClientRect(),o=document.getElementById('isoOverviewToggle').getBoundingClientRect();return{season:b.dataset.season,text:b.textContent,right:a.right,bottom:a.bottom,overlap:a.left<o.right&&a.right>o.left&&a.top<o.bottom&&a.bottom>o.top,budget:window.__MOBILE_RENDER_BUDGET_V1__.state()};});
    expect(r.season).toBe('winter');expect(r.text).toContain('Winter');expect(r.right).toBeLessThanOrEqual(viewport.width);expect(r.overlap).toBe(false);expect(r.budget.renderDpr).toBe(1.5);
   }
-  await page.locator('#mobileMenuBtn').click();await page.getByRole('button',{name:'Nieuwe slag',exact:true}).click();
+  await page.locator('#mobileMenuBtn').click();await page.getByRole('button',{name:'Nieuwe slag',exact:true}).click();await page.getByRole('button',{name:'Slag opgeven?',exact:true}).click();
   const reset=await page.evaluate(()=>seasonFrame());expect(reset.seasons.key).toBe('spring');expect(reset.seasons.year).toBe(1);expect(reset.seasonalProps.bytes).toBe(0);expect(reset.wetTracks.count).toBe(0);
   await expect(page.locator('#day-night-indicator')).toContainText('Lente');expect(errors).toEqual([]);
  }finally{await context.close();}
