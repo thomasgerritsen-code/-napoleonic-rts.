@@ -61,7 +61,7 @@
     if (e.target !== canvas || !e.isPrimary || drawing() || !buildMode && root.__PLAYABILITY_CONTROLS_V1__?.rallyAt?.(e.clientX, e.clientY)) return;   // the rally flag is dragged as before
     eat(e); if (document.activeElement !== body) document.activeElement?.blur?.();
     menu(false); map(false);
-    one = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, kind: 'wait', grip: !buildMode && near(e.clientX, e.clientY), anchor: screenToWorld(e.clientX, e.clientY), vx: 0, vy: 0, at: performance.now() };
+    one = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, kind: 'wait', ghost: !!buildMode && !!root.__BUILD_GHOST_V1__?.grip(e.clientX, e.clientY), grip: !buildMode && near(e.clientX, e.clientY), anchor: screenToWorld(e.clientX, e.clientY), vx: 0, vy: 0, at: performance.now() };
     clearTimeout(timer);
     if (!buildMode) timer = setTimeout(() => {
       if (one?.kind !== 'wait') return;
@@ -77,10 +77,13 @@
       clearTimeout(timer);
       // Near a fort the walls and embrasures light up under the finger (fort-place-v1).
       if (one.grip && root.__FORT_PLACE_V1__ && nearFort()) { const { sx, sy } = one; giveAway(sx, sy); return; }
+      // The silhouette of what is being built comes along with the finger.
+      if (one.ghost) one.kind = 'ghost'; else
       one.kind = one.grip ? 'carry' : 'pan'; stats[one.grip ? 'carries' : 'pans']++;
       if (one.kind === 'carry') navigator.vibrate?.(10);
     }
     if (one.kind === 'pan') pan(e.clientX, e.clientY);
+    if (one.kind === 'ghost') root.__BUILD_GHOST_V1__.moveTo(e.clientX, e.clientY, true);
     one.x = e.clientX; one.y = e.clientY;
     if (one.kind === 'carry') ring(one);
   }, true);
@@ -89,7 +92,7 @@
     eat(e); clearTimeout(timer); const { kind, vx, vy, at, sx, sy } = one, x = e.clientX, y = e.clientY;
     if (kind === 'wait') tap(sx, sy, e.timeStamp);
     else if (kind === 'pan') { if (performance.now() - at < 60) letGlide(vx, vy); }
-    else if (Math.hypot(x - sx, y - sy) > GRIP) order(x, y);
+    else if (kind === 'carry' && Math.hypot(x - sx, y - sy) > GRIP) order(x, y);
     one = null; ring(null);
   }, true);
   function cancel() { clearTimeout(timer); one = null; ring(null); }
@@ -97,7 +100,7 @@
 
   const nearFort = () => { const f = root.__FIELDWORKS_V1__?.works?.() || []; const c = centroid(chosen()); return f.some(w => w.side === 'france' && Math.hypot(w.x - c.x, w.y - c.y) < 700); };
   function tap(x, y, now) {
-    stats.taps++; const w = screenToWorld(x, y), hit = !buildMode && unitAt(w.x, w.y, 'france');
+    stats.taps++; if (buildMode && root.__BUILD_GHOST_V1__?.tap(x, y)) return; const w = screenToWorld(x, y), hit = !buildMode && unitAt(w.x, w.y, 'france');
     if (hit?.regimentId && lastTap?.reg && now - lastTap.at < DOUBLE && Math.hypot(x - lastTap.x, y - lastTap.y) < 34) { lastTap = null; allInSight(); return; }
     lastTap = { at: now, x, y, reg: hit?.regimentId };
     send('pointerdown', x, y); send('pointerup', x, y);
@@ -177,7 +180,7 @@
   new MutationObserver(() => body.classList.toggle('phone-placing', !buildHintEl.classList.contains('hidden'))).observe(buildHintEl, { attributes: true, attributeFilter: ['class'] });
 
   // Soldiers: the orders that matter at once, the formations and the finer orders each on a page.
-  const FIRST = /^(halt|bayonet|charge|artillery-mode|create-regiment|create-cavalry-regiment|create-battery|crew-gun|select-nearby-infantry|assign-officer|reinforce-regiment|fort-hold|fort-man|burn-wood|ship-\w+)$/;
+  const FIRST = /^(halt|bayonet|charge|artillery-mode|create-regiment|create-cavalry-regiment|create-battery|crew-gun|select-nearby-infantry|assign-officer|reinforce-regiment|fort-hold|house-take|house-bar|fort-man|burn-wood|ship-\w+)$/;
   let page = '', pickedKey = '';
   const actions = actionsEl, open = {};
   for (const [id, label, rank] of [['formatie', 'Opstelling', 99000], ['meer', 'Meer', 99900]]) {

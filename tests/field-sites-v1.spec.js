@@ -24,7 +24,7 @@ for (const [name, device] of [['computer', null], ['phone', devices['Pixel 7']]]
     expect(no).toEqual({ n: 0, wood: 1100, text: 'Hier kun je niet bouwen: kies een akker die oplicht.' });
     await page.evaluate(s => { camera.x = s.x; camera.y = s.y; }, s); await page.waitForTimeout(400);
     const at = await page.evaluate(s => { let px = innerWidth / 2, py = innerHeight / 2; for (let i = 0; i < 40; i++) { const w = screenToWorld(px, py); px += (s.x - w.x) * camera.zoom; py += (s.y - w.y) * camera.zoom * .5; } return { x: px, y: py }; }, s);
-    if (device) await page.touchscreen.tap(at.x, at.y); else await page.mouse.click(at.x, at.y);
+    if (device) { await page.touchscreen.tap(at.x, at.y); await page.locator('#buildGhostBar .go').tap(); } else await page.mouse.click(at.x, at.y);
     await expect.poll(() => page.evaluate(() => { const b = buildings.find(q => q.type === 'farm'); return b && [b.x, b.y, economies.france.wood]; })).toEqual([s.x, s.y, 920]);
     expect(await page.evaluate(() => { const b = buildings.find(q => q.type === 'farm'); return S.free(S.of(b)); })).toBe(false);
     expect(errors).toEqual([]);

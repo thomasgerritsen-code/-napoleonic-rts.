@@ -79,7 +79,7 @@ test('"Verover het fort": the garrison holds a house in the yard; three regiment
     regs.forEach((q, k) => { const m = regimentMembers(q), c = centroid(m); m.forEach(u => { u.x += f.x - 150 - c.x; u.y += f.y - 60 + k * 70 - c.y; u.targetX = u.x; u.targetY = u.y; u.morale = 100; }); q.path = null; });
     applyDamage = (base => (v, ...a) => v.side === 'france' ? undefined : base(v, ...a))(applyDamage); // the door is measured here, not the luck of the volleys
     selectedUnits.clear(); regs.forEach(q => regimentMembers(q).forEach(u => selectedUnits.add(u))); issueMove(h.x, h.y); const told = statusEl.textContent, bayonets = regimentMembers(regs[0]).some(u => u.attackMode === 'bayonet');
-    run(40, () => { P.inside(h).forEach(u => { u.hp = 100; u.morale = 100; }); return P.stats().forced; }); run(1); const forced = P.stats().forced, after = P.inside(h).length, bare = regs.some(q => regimentMembers(q).some(u => u.attackMode === 'bayonet'));
+    run(40, () => { P.inside(h).forEach(u => { u.hp = 100; u.morale = 100; }); return P.stats().forced; }); run(1); const forced = P.stats().forced, after = P.inside(h).filter(u => u.side !== 'france').length, bare = regs.some(q => regimentMembers(q).some(u => u.attackMode === 'bayonet'));
     P.batter(h, 5000); return { side: f.side, many, held, told, bayonets, forced, after, bare, ruin: P.state(h).ruin };
   });
   expect(r).toMatchObject({ side: 'britain', many: 1, bayonets: true, forced: 1, after: 0, bare: false, ruin: true }); expect(r.held).toBeGreaterThan(20); expect(r.told).toContain('forceren'); expect(errors).toEqual([]);
@@ -94,4 +94,35 @@ test('a regiment sent across the yard goes round a house instead of sticking to 
     return { indoors, past: c.x > X + hx + hw };
   });
   expect(r).toEqual({ indoors: 0, past: true }); expect(errors).toEqual([]);
+});
+
+test('a tap on the wall or the roof counts, the button takes the outlined house, and a barred door holds three times as long', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    camera.zoom = 1; let hit = 0, asked = 0; for (const h of P.houses) { camera.x = h.x; camera.y = h.y; const s = worldToScreen(h.x, h.y); for (const up of [0, 15, 30]) { const w = screenToWorld(s.x, s.y - up); asked++; if (P.pointedAt(w.x, w.y)) hit++; } }
+    // By the button.
+    fr.housePost = null; fr.path = null; for (const u of men(fr)) { u.x = u.targetX = H.x + (u.id % 6) * 9 - 60; u.y = u.targetY = H.y - 120 - (u.id % 5) * 9; } choose(fr); updateHud(true);
+    const aim = __HOUSE_ORDERS_V1__.aim()?.id, b = actionsEl.querySelector('[data-action="house-take"]'); b.click(); const post = fr.housePost?.id;
+    const h = P.find(post); run(60, () => P.state(h)?.cut >= 1); updateHud(true);
+    const bar = actionsEl.querySelector('[data-action="house-bar"]'), label = bar.innerText; bar.click(); run(30, () => P.state(h).bar >= 1); const barred = P.state(h).bar, held = P.inside(h).length;
+    // How long the door stands against the same men, open and barred.
+    applyDamage = () => {}; const br = make('britain', 30, h.x - 60, h.y + 60), stand = () => men(br).forEach((u, i) => { const d = P.door(h); u.x = u.targetX = d.x + (i % 6) * 5 - 12; u.y = u.targetY = d.y + (i / 6 | 0) * 4 - 8; u.morale = 100; });
+    const holds = v => { P.state(h).door = 0; P.state(h).bar = v; fr.housePost.bar = v > 0; const n = P.stats().forced; let t = 0; while (t < 200 && P.stats().forced === n) { stand(); __RTS_DEBUG__.tick(.1); t += .1; if (P.state(h).door > .5) break; } return t; };
+    const closed = holds(1), plain = holds(0); men(br).forEach(u => { u.dead = true; });
+    // A shell knocks part of it down; leaving takes a while.
+    P.state(h).bar = 1; fr.housePost.bar = true; P.batter(h, 1); const shot = P.state(h).bar; P.state(h).bar = 1; choose(fr); issueMove(h.x - 500, h.y - 300); run(1); const first = P.inside(h).length; run(9); return { share: hit / asked, same: aim === post, label, barred, held, ratio: closed / plain, shot, first, last: P.inside(h).length };
+  });
+  expect(r.share).toBeGreaterThan(.95); expect(r.same).toBe(true); expect(r.label).toContain('Barricaderen'); expect(r.barred).toBe(1); expect(r.held).toBeGreaterThan(8);
+  expect(r.ratio).toBeGreaterThan(2.4); expect(r.shot).toBeLessThan(.9); expect(r.first).toBe(r.held); expect(r.last).toBe(0); expect(errors).toEqual([]);
+});
+
+test('the regiment that breaks the door in takes the house itself', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    for (const u of units) u.dead = true; const br = make('britain', 14, H.x + 20, H.y - 90); P.take(br, H, Math.PI); run(40, () => P.inside(H).length > 11); const before = P.inside(H).length, d = P.door(H);
+    window.fr = make('france', 34, d.x + Math.cos(d.facing) * 90, d.y + Math.sin(d.facing) * 90); applyDamage = (base => (v, ...a) => v.side === 'france' ? undefined : base(v, ...a))(applyDamage);
+    choose(fr); issueMove(H.x, H.y - 20); const told = statusEl.textContent; run(90, () => P.inside(H).some(u => u.side === 'france')); run(12);
+    return { before, told, taken: P.stats().taken, ours: P.inside(H).filter(u => u.side === 'france').length, theirs: P.inside(H).filter(u => u.side === 'britain').length, bayonets: men(fr).some(u => u.attackMode === 'bayonet') };
+  });
+  expect(r.before).toBeGreaterThan(8); expect(r.told).toContain('forceren'); expect(r).toMatchObject({ taken: 1, theirs: 0, bayonets: false }); expect(r.ours).toBeGreaterThan(8); expect(errors).toEqual([]);
 });
