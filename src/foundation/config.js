@@ -291,7 +291,7 @@
     render: OPEN_MAP ? Object.freeze({ mobileDprCap:1.5, desktopDprCap:2, desktopMaxBackingPixels:4200000 }) : null,
     // Hand grenades (open map only): who throws, reach (px), burst radius and harm, a man's pause between throws (s).
     grenades: OPEN_MAP ? Object.freeze({ kinds:Object.freeze(['grenadier', 'guard']), minRange:45, maxRange:135, spread:16, flightMin:0.7, flightMax:1.2,
-      cooldown:16, radius:46, damage:34, shock:24, maxScorches:60 }) : null,
+      cooldown:45, radius:30, damage:24, shock:12, maxScorches:60 }) : null,
     // Wounded, stretcher teams and the field hospital (open map only).
     medics: OPEN_MAP ? Object.freeze({ types:Object.freeze(['infantry', 'officer', 'drummer']), woundedShare:0.45, bleedOutSeconds:90, healSeconds:30,
       // Four teams; empty they hurry, laden they go steadily (px/s).

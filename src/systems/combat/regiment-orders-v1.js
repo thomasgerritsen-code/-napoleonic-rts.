@@ -304,7 +304,11 @@
       stats.flanked = (stats.flanked || 0) + 1;
     }
     const reg = regOf(victim);
-    if (isBraced(reg)) { stats.reduced++; return baseDamage(victim, damage * cfg.defendDamage, shock * cfg.defendShock); }
+    if (isBraced(reg)) {
+      // Kneeling helps against balls, not against the bayonet of a man who has come through them.
+      const by = combatDamageSource, steel = by?.type === 'infantry' && Number.isFinite(by.x) && Math.hypot(by.x - victim.x, by.y - victim.y) < 40;
+      stats.reduced++; return baseDamage(victim, steel ? damage : damage * cfg.defendDamage, shock * cfg.defendShock);
+    }
     return baseDamage(victim, damage, shock);
   };
   if (typeof fire === 'function') {

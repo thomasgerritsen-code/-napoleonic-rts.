@@ -37,7 +37,7 @@ for (const [name, device] of [['a phone', devices['iPhone 13 landscape']], ['a c
   p = await man('foe'); expect(await free(p)).toBe(true); await at(p, { button: 'right' }); await run(8, 120);
   await expect(title).toHaveText('Je kunt spelen!');
   expect(await page.evaluate(() => [gameOver, regimentMembers(getRegiment(__TUTORIAL_V1__.state().mine)).filter(u => !u.dead).length > 18])).toEqual([false, true]);
-  await press('#lesson [data-do="play"]'); await expect.poll(() => new URL(page.url()).searchParams.has('leer')).toBe(false);
+  await press('#lesson [data-do="play"]'); await expect.poll(() => new URL(page.url()).searchParams.has('leer')).toBe(false); expect(new URL(page.url()).searchParams.get('vijand')).toBe('rustig');
   expect(errors).toEqual([]); await context.close();
 });
 

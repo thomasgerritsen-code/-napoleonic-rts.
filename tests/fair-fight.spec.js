@@ -18,7 +18,24 @@ test('equal lines, equal chances: neither side wins them all, with the British c
     }
     return {sum,wins};
   });
-  console.log(JSON.stringify(r));
   expect(r.wins.france).toBeGreaterThan(0);expect(r.wins.britain).toBeGreaterThan(0);
   expect(r.sum.france/Math.max(1,r.sum.britain)).toBeGreaterThan(.45);expect(r.sum.britain/Math.max(1,r.sum.france)).toBeGreaterThan(.45);
+});
+
+test('grenadiers beat an equal regiment of the line more often than not, but never for nothing',async({page})=>{
+  await page.goto('/play.html?view=iso&test=fair');await page.waitForFunction(()=>window.__REGIMENT_ORDERS_V1__&&window.__GRENADES_V1__&&window.__NERVE_V1__&&document.readyState==='complete');
+  const r=await page.evaluate(()=>{
+    requestAnimationFrame=()=>0;window.__NRTS_HUMAN_BRITAIN__=true;for(const n of ['aiMilitaryOrder','aiDevelop','aiCommanderMilitaryOrderV1','aiOrderReg'])window[n]=()=>{};
+    let seed=5;Math.random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};const X=2300,Y=3500,out=[];
+    const inf=(s,x,f,kind)=>{const u=[];for(let i=0;i<24;i++){const m=createUnit(s,'infantry',x+i%6*16,Y+(i/6|0)*16);if(kind)__TROOPS_V1__.applyTroop(m,kind);u.push(m);}u.push(createUnit(s,'officer',x,Y-20),createUnit(s,'drummer',x+20,Y-20));const q=createRegiment(s,u);orderGroupPathV06(q,x,Y,'line',f);return q;};
+    for(let n=0;n<5;n++){
+      resetGame();const me=n%2?'britain':'france',A=inf(me,X-150,0,'grenadier'),B=inf(me==='france'?'britain':'france',X+250,Math.PI);
+      const run=k=>{for(let i=0;i<k;i++){__REGIMENT_ORDERS_V1__.trenches().length=0;RTS_SIM.step(.1);}},left=q=>q.destroyed?0:regimentMembers(q).length;run(60);
+      for(let t=0;t<90&&!A.destroyed&&!B.destroyed;t++){if(t%8===0&&(!A.cohesionPhase||A.cohesionPhase==='steady')){const a=centroid(regimentMembers(A)),b=centroid(regimentMembers(B)),d=Math.hypot(b.x-a.x,b.y-a.y),w=Math.atan2(b.y-a.y,b.x-a.x);if(d>175)orderGroupPathV06(A,a.x+Math.cos(w)*(d-150),a.y+Math.sin(w)*(d-150),'line',w);}run(10);}
+      out.push([left(A),left(B)]);
+    }
+    return out;
+  });
+  expect(r.reduce((n,q)=>n+q[0],0)).toBeGreaterThan(r.reduce((n,q)=>n+q[1],0));
+  for(const [own] of r)expect(own).toBeLessThan(24);
 });
