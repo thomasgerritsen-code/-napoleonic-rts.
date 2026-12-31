@@ -9,7 +9,9 @@
     for (const side of ['france','britain']) {
       const home = buildings.find(b => !b.dead && b.side === side && b.type === 'towncenter');
       if (!home) continue;
-      Object.assign(economies[side], {food:cfg.food, wood:cfg.wood, iron:cfg.iron});
+      // A formidable opponent begins with more in store (start menu, NRTS_CONFIG.ai).
+      const more = side === 'britain' ? root.NRTS_CONFIG.ai.startStock : 0;
+      Object.assign(economies[side], {food:cfg.food + more, wood:cfg.wood + more, iron:cfg.iron});
       root.__STOREHOUSE_V1__?.found(side);
       const dir = side === 'france' ? 1 : -1;
       const layout=[];

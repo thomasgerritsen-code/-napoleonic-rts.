@@ -904,3 +904,10 @@ loop, wollig, met licht van linksboven) en `veil` (wat er na een paar tellen van
 tweede overgaan; een musket geeft eerst een korte vlam en een straal. Waar wolk over wolk ligt wordt elke wolk
 dunner, zodat de mannen zichtbaar blijven. Waar de rook is en hoe hij drijft blijft in
 `battlefield-atmosphere-v1.js`. Kosten bij het maximum aan rook: ongeveer een halve milliseconde per beeld.
+
+## Sterkte van de tegenstander (`?vijand=rustig|geducht`)
+
+Te kiezen in het startmenu, alleen in singleplayer op de open kaart (`FOES` in `src/foundation/config.js`, uitkomst in
+`NRTS_CONFIG.ai`). Rustig: hooguit 56 man, eerste aanval na zeven minuten, daarna minder vaak. Geducht: meer regimenten,
+600 extra hout en voedsel bij het begin, eerder en vaker aanvallen. Gewoon is wat het was. Mannen, musketten en moreel
+zijn op elke stand gelijk. Een bewaarde slag onthoudt zijn tegenstander.

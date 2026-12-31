@@ -55,7 +55,18 @@ function aiTrainingBuildings(buildingType){
     .sort((a,b)=>a.queue.length-b.queue.length || (a.production||0)-(b.production||0) || a.id-b.id);
 }
 
+// A calm opponent (NRTS_CONFIG.ai.mostMen) keeps its army small; without the setting there is no limit.
+function aiArmyFull(){
+  const most=Number(AI_PRODUCTION_CFG.mostMen)||0;if(!most)return false;
+  let men=0;for(const u of livingUnits('britain'))if(u.type!=='worker')men++;
+  for(const b of livingBuildings('britain'))for(const q of b.queue||[])if(q.type!=='worker')men++;
+  // Men at sea are off the field, not gone.
+  for(const s of window.__SHIPS_V1__?.ships()||[])if(!s.dead&&s.side==='britain')men+=s.cargo?.men.length||0;
+  return men>=most;
+}
+
 function aiQueue(type, buildingType) {
+  if(type!=='worker'&&aiArmyFull()){aiSetProductionAction(`queue-blocked:${type}`,'army-full');return false;}
   const candidates=aiTrainingBuildings(buildingType);
   if (!candidates.length) {
     aiSetProductionAction(`queue-blocked:${type}`,`no-${buildingType}-capacity`);

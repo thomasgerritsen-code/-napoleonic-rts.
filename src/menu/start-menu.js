@@ -27,6 +27,19 @@
   for(const m of maps)m.addEventListener('change',()=>{try{localStorage.setItem(KEY,mapId());}catch{}chooseMap();if(warmState.started)warmMap();});
   chooseMap();
 
+  // How strong the computer plays (NRTS_CONFIG.ai, singleplayer only), remembered as well.
+  const foes=[...document.querySelectorAll('input[name="vijand"]')],FOE_KEY='nrts-vijand';
+  const FOES={rustig:'Rustig: een klein leger dat laat en zelden aanvalt. Goed om te bouwen en te oefenen.',gewoon:'Gewoon: de eerste aanval komt na een paar minuten.',geducht:'Geducht: een groot leger met meer voorraad, dat vroeg en vaak aanvalt.'};
+  const setFoe=(url,foe)=>{if(foe==='rustig'||foe==='geducht')url.searchParams.set('vijand',foe);else url.searchParams.delete('vijand');};
+  function chooseFoe(){
+    const foe=foes.find(f=>f.checked)?.value,link=document.getElementById('startSingleplayer'),url=new URL(link.href);
+    setFoe(url,foe);link.href=url.href;document.getElementById('foeStory').textContent=FOES[foe]||'';
+  }
+  let foeWanted=params.get('vijand');try{foeWanted=foeWanted||localStorage.getItem(FOE_KEY);}catch{}
+  const foeKnown=foes.find(f=>f.value===foeWanted);if(foeKnown)foeKnown.checked=true;
+  for(const f of foes)f.addEventListener('change',()=>{try{localStorage.setItem(FOE_KEY,f.value);}catch{}chooseFoe();});
+  chooseFoe();
+
   // Battles that were left (saved-game-v1.js): the last one large, the others below it.
   const shelf=window.NRTS_SAVED_GAMES,saved=document.getElementById('startSaved');
   const MAPS={rivierdal:'Het Rivierdal',bergpas:'De Bergpas',eilanden:'De Eilanden'};
@@ -35,11 +48,11 @@
     const d=new Date(at),now=new Date(),days=Math.round((new Date(now).setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);
     return `${days<=0?'vandaag':days===1?'gisteren':d.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})} om ${d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}`;
   }
-  const story=s=>[MAPS[s.map]||'Slag',`${Math.max(1,Math.round(s.elapsed/60))} min gespeeld`,s.regiments?`${s.regiments} ${s.regiments===1?'regiment':'regimenten'}`:'',when(s.at)].filter(Boolean).join(' · ');
+  const story=s=>[MAPS[s.map]||'Slag',`${Math.max(1,Math.round(s.elapsed/60))} min gespeeld`,s.foe==='rustig'?'rustige vijand':s.foe==='geducht'?'geduchte vijand':'',s.regiments?`${s.regiments} ${s.regiments===1?'regiment':'regimenten'}`:'',when(s.at)].filter(Boolean).join(' · ');
   function battle(s){
     const url=new URL(document.getElementById('startSingleplayer').href);
     if(s.map==='rivierdal')url.searchParams.delete('kaart');else url.searchParams.set('kaart',s.map);
-    url.searchParams.set('hervat',s.id);return url.href;
+    setFoe(url,s.foe);url.searchParams.set('hervat',s.id);return url.href;
   }
   function showSaved(){
     const list=shelf?.list()||[];saved.replaceChildren();saved.hidden=!list.length;

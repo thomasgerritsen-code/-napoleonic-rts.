@@ -15,7 +15,7 @@
       location.replace(game.href);
     }
   </script>
-  <link rel="stylesheet" href="src/menu/start-menu.css?build=bewaar1" />
+  <link rel="stylesheet" href="src/menu/start-menu.css?build=vijand1" />
 </head>
 <body>
   <main class="start-screen" aria-labelledby="game-title">
@@ -36,6 +36,13 @@
       <label><input type="radio" name="kaart" value="bergpas"><img src="src/menu/map-bergpas.webp" alt="" width="360" height="120"><span><b>De Bergpas</b> — steile bergen; wie de passen houdt, houdt het land.</span></label>
       <label><input type="radio" name="kaart" value="eilanden"><img src="src/menu/map-eilanden.webp" alt="" width="360" height="120"><span><b>De Eilanden</b> — zee ertussen; bouw een haven en breng je leger per schip over.</span></label>
       <p>De kaart geldt voor singleplayer, multiplayer en het testveld.</p>
+    </fieldset>
+    <fieldset class="start-foes" aria-label="Sterkte van de tegenstander">
+      <legend>Tegenstander</legend>
+      <label><input type="radio" name="vijand" value="rustig"><span>Rustig</span></label>
+      <label><input type="radio" name="vijand" value="gewoon" checked><span>Gewoon</span></label>
+      <label><input type="radio" name="vijand" value="geducht"><span>Geducht</span></label>
+      <p id="foeStory"></p>
     </fieldset>
     <nav class="start-modes" aria-label="Spelvorm kiezen">
       <a class="mode-card" id="startSingleplayer" href="play.html?view=iso&amp;mode=singleplayer&amp;v=147">
@@ -80,6 +87,6 @@
   <script src="src/foundation/update-check.js?build=upd1"></script>
   <script src="src/foundation/version.js?build=147menu"></script>
   <script src="src/systems/save/saved-games-store.js?build=bewaar1"></script>
-  <script src="src/menu/start-menu.js?build=bewaar1"></script>
+  <script src="src/menu/start-menu.js?build=vijand1"></script>
 </body>
 </html>
