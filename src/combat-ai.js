@@ -107,8 +107,11 @@ function fire(unit, enemy) {
   spawnSmoke(unit.x + Math.cos(unit.facing) * 9, unit.y + Math.sin(unit.facing) * 9, unit.type === 'artillery' ? 10 : 4);
 }
 
+// How many men have taken to their heels: whoever keeps a list of them sees by this that it grew.
+let routsBegun = 0;
 function routeUnit(u) {
   if (u.routing || u.type === 'worker') return;
+  routsBegun++;
   u.routing = true; u.task = null; u.attackMode = 'fire'; u.chargeTimer = 0;
   u.targetX = u.side === 'france' ? 35 : WORLD.width - 35;
   u.targetY = Math.max(50, Math.min(WORLD.height - 50, u.y + (Math.random() - 0.5) * 300));
@@ -122,16 +125,17 @@ function moveToward(u, tx, ty, dt, speed = TYPES[u.type].speed) {
   return d <= 4;
 }
 
-// What a living officer and drummer do for the men's hearts. The list of living members is the same
-// one until somebody falls: found once for the list, not once for every man in it.
+// What a living officer and drummer do for the men's hearts. The two are looked up once a step for
+// the regiment; every man in it then only asks whether they still live.
 const supportMemo = new WeakMap();
-function supportOf(reg, mates) {
-  let m = supportMemo.get(mates);
-  if (!m || m.officer !== reg.officerId || m.drummer !== reg.drummerId || m.men !== mates.length) {
-    const has = id => mates.some(u => u.id === id);
-    supportMemo.set(mates, m = { officer: reg.officerId, drummer: reg.drummerId, men: mates.length, value: (has(reg.officerId) ? 0.55 : -0.5) + (has(reg.drummerId) ? 0.45 : 0) });
+function supportOf(reg) {
+  const ids = reg.memberIds;
+  let m = supportMemo.get(reg);
+  if (!m || m.at !== elapsed || m.officerId !== reg.officerId || m.drummerId !== reg.drummerId || m.ids !== ids || m.count !== ids.length) {
+    const mates = regimentMembers(reg), find = id => mates.find(u => u.id === id);
+    supportMemo.set(reg, m = { at: elapsed, ids, count: ids.length, officerId: reg.officerId, drummerId: reg.drummerId, officer: find(reg.officerId), drummer: find(reg.drummerId) });
   }
-  return m.value;
+  return (m.officer && !m.officer.dead ? 0.55 : -0.5) + (m.drummer && !m.drummer.dead ? 0.45 : 0);
 }
 
 function updateUnit(u, dt) {
@@ -144,8 +148,7 @@ function updateUnit(u, dt) {
   }
 
   const reg = u.regimentId ? getRegiment(u.regimentId) : null;
-  const mates = reg ? regimentMembers(reg) : null;
-  const regSupport = reg ? supportOf(reg, mates) : 0;
+  const regSupport = reg ? supportOf(reg) : 0;
   const near = nearestEnemyEntity(u, 180);
   if (!u.routing) {
     u.morale = Math.min(100, u.morale + (near ? 0.2 : 1.2 + regSupport) * dt);

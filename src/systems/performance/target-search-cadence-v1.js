@@ -20,19 +20,23 @@
     if (e.dead || e.routing) return false;
     // Buildings are measured to their walls by the building layer: allow their size.
     const slack = e.kind === 'building' ? Math.max(e.w || 0, e.h || 0) / 2 : 0;
-    return Math.hypot(e.x - u.x, e.y - u.y) <= range + slack;
+    // Plainly near or far by the squares; only at the very edge by the exact length.
+    const dx = e.x - u.x, dy = e.y - u.y, d2 = dx * dx + dy * dy, r = range + slack, r2 = r * r;
+    return d2 < r2 * .999999 || (d2 <= r2 * 1.000001 && Math.hypot(dx, dy) <= r);
   };
   function nearestOnCadence(unit, range) {
     if (!unit || !Number.isFinite(range) || range < CONTACT) return inner(unit, range);
     stats.asked++;
     let byRange = memo.get(unit);
-    if (!byRange) memo.set(unit, byRange = new Map());
-    const hit = byRange.get(range);
+    // A man asks for two or three reaches: a short list is quicker than a table.
+    if (!byRange) memo.set(unit, byRange = []);
+    let hit = null; for (let i = 0; i < byRange.length; i++) if (byRange[i].range === range) { hit = byRange[i]; break; }
     if (hit && elapsed >= hit.at && elapsed - hit.at < HOLD && Math.abs(hit.x - unit.x) + Math.abs(hit.y - unit.y) <= MOVED && valid(unit, hit.e, range)) {
       stats.held++; return hit.e;
     }
     const e = inner(unit, range);
-    byRange.set(range, { e, at: elapsed, x: unit.x, y: unit.y });
+    if (!hit) byRange.push(hit = { range, e: null, at: 0, x: 0, y: 0 });
+    hit.e = e; hit.at = elapsed; hit.x = unit.x; hit.y = unit.y;
     return e;
   }
   nearestEnemyEntity = nearestOnCadence;

@@ -33,6 +33,8 @@
     const own={x:march.anchorX,y:march.anchorY};let best=null;
     for(const other of regiments){
       if(!other||other.destroyed||other.side===reg.side||groupKindV06(other)==='artillery')continue;
+      // Most are far off: that is seen by where the regiment marches, before its men are counted.
+      const m=other.marchV063;if(m&&Math.hypot(m.anchorX-own.x,m.anchorY-own.y)>LOOK)continue;
       const c=groupCenterV070(other);if(!c)continue;
       const dx=c.x-own.x,dy=c.y-own.y,d=Math.hypot(dx,dy);
       if(d>LOOK||d<1||(dx*Math.cos(heading)+dy*Math.sin(heading))<d*.4)continue;

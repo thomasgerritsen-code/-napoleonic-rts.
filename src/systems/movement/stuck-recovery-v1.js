@@ -58,15 +58,34 @@
       const y0=Math.floor((Math.min(a.y,b.y)-margin)/obstacleCell),y1=Math.floor((Math.max(a.y,b.y)+margin)/obstacleCell);
       if(x0===x1&&y0===y1)nearby=villageCellRects.get(cellKey(x0,y0))||emptyVillages;
       else{
-        const ids=new Set();
-        for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)
-          for(const id of villageGrid.get(cellKey(x,y))||emptyVillages)ids.add(id);
-        nearby=[...ids].sort((a,b)=>a-b).map(i=>all[i]);
+        // Open field in every cell, or houses in one of them only: nothing to put together.
+        let filled=0,only=0;
+        for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const key=cellKey(x,y);if(villageGrid.has(key)){filled++;only=key;}}
+        if(filled<2)nearby=filled?villageCellRects.get(only):emptyVillages;
+        else{
+          const ids=new Set();
+          for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)
+            for(const id of villageGrid.get(cellKey(x,y))||emptyVillages)ids.add(id);
+          nearby=[...ids].sort((a,b)=>a-b).map(i=>all[i]);
+        }
       }
     }
     stats.obstacleQueries=(stats.obstacleQueries||0)+1;stats.obstacleCandidates=(stats.obstacleCandidates||0)+nearby.length;
     // Player buildings stay live: placing, moving or destroying one is visible immediately.
     const own=gameplayObstacles(a,b,pad);return own.length?nearby.concat(own):nearby;
+  }
+  // Nothing at all to walk round between a man and his goal, nor within a few paces (LOOSE)
+  // of the way? Then every question of his step has the same answer, and is asked once.
+  const LOOSE=10;
+  function openField(ax,ay,bx,by,pad){
+    if(!(Number.isFinite(ax)&&Number.isFinite(ay)&&Number.isFinite(bx)&&Number.isFinite(by)))return false;
+    villageObstacles();
+    const margin=pad*Math.SQRT2+LOOSE;
+    const x0=Math.floor((Math.min(ax,bx)-margin)/obstacleCell),x1=Math.floor((Math.max(ax,bx)+margin)/obstacleCell);
+    const y0=Math.floor((Math.min(ay,by)-margin)/obstacleCell),y1=Math.floor((Math.max(ay,by)+margin)/obstacleCell);
+    if((x1-x0+1)*(y1-y0+1)>16)return false;
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(villageGrid.has(cellKey(x,y)))return false;
+    return !gameplayObstacles({x:ax,y:ay},{x:bx,y:by},pad+LOOSE).length;
   }
   nrts.events.on('game:reset',()=>{villageSource=null;});
   function toLocal(p,o){const c=Math.cos(o.angle||0),s=Math.sin(o.angle||0),dx=p.x-o.x,dy=p.y-o.y;return{x:dx*c+dy*s,y:-dx*s+dy*c};}
@@ -215,7 +234,7 @@
   }
   moveToward=function moveTowardWithLocalAvoidanceV2(u,tx,ty,dt,speed=TYPES[u.type].speed){
     if(!u||u.dead||!(dt>0))return previousMoveToward(u,tx,ty,dt,speed);
-    const pad=Math.max(clearance,(TYPES[u.type]?.radius||0)+2),finalTarget=sanitizedTarget({x:tx,y:ty},pad);
+    const pad=Math.max(clearance,(TYPES[u.type]?.radius||0)+2),open=!u.localAvoidanceV2&&openField(u.x,u.y,tx,ty,pad),finalTarget=open?{x:tx,y:ty}:sanitizedTarget({x:tx,y:ty},pad);
     let state=u.localAvoidanceV2||null;
     // On the way round a house on this bank the bridge is not asked for: that would start it afresh.
     const way=(state?null:crossingLeg(u,finalTarget))||finalTarget;
@@ -231,7 +250,7 @@
         else{u.localAvoidanceV2=null;state=null;stats.detourResumes++;}
       }
     }
-    if(!state){
+    if(!state&&!(open&&way===finalTarget)){
       const route=localWaypoint(u,way,u);
       if(route.waypoint){state={...route.waypoint,waypoints:route.waypoints,blockerId:route.blocker?.id||null,startedAt:elapsed,progressAt:elapsed,progressX:u.x,progressY:u.y,finalX:finalTarget.x,finalY:finalTarget.y};u.localAvoidanceV2=state;stats.localDetours++;}
     }
@@ -239,7 +258,7 @@
     const arrived=previousMoveToward(u,state?state.x:finalTarget.x,state?state.y:finalTarget.y,dt,speed);
     // Damped followers carry velocity around corners. Guard the actual swept step
     // as well as the route; discard wall-directed momentum after a correction.
-    const hit=firstBlocker(before,u,null,pad);
+    const hit=open&&Math.abs(u.x-before.x)<=LOOSE&&Math.abs(u.y-before.y)<=LOOSE?null:firstBlocker(before,u,null,pad);
     // A unit that stands on (or inside) an obstacle's margin - stopped beside a
     // wall, or pushed there by a crowd - slides along the wall instead: the part
     // of its step that goes towards the wall is dropped, the part along it kept.

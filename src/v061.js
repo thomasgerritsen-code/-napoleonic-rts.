@@ -12,8 +12,9 @@ function artilleryBatteryForUnitV061(unit) {
 }
 
 function isArtilleryCrewV061(unit) {
+  if (unit?.type !== 'infantry') return false;
   const reg = artilleryBatteryForUnitV061(unit);
-  return !!reg && unit.type === 'infantry' && (reg.crewIds || []).includes(unit.id);
+  return !!reg && (reg.crewIds || []).includes(unit.id);
 }
 
 function batteryMovingV061(reg, cannon) {

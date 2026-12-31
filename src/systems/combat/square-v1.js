@@ -29,6 +29,8 @@
   const inSquare=e=>!e.routing&&(e.type==='infantry'||e.type==='officer'||e.type==='drummer')&&regOf(e)?.formation==='square';
   // The hedge itself is the musketeers on the faces; officer and drummer stand inside.
   const onFace=e=>e.type==='infantry'&&inSquare(e);
+  // Mostly nobody stands in square: then no rider need look round for one.
+  const anySquare=()=>{for(let i=0;i<regiments.length;i++){const r=regiments[i];if(r.formation==='square'&&!r.destroyed)return true;}return false;};
   const horse=e=>e.type==='cavalry'&&!e.routing;
   function steadiness(reg){
     let sum=0,n=0;for(const u of regimentMembers(reg)){if(u.dead||u.routing)continue;sum+=u.morale??100;n++;}
@@ -61,6 +63,7 @@
   }
   // The square this horse is at, the man nearest it, and its once-per-approach decision.
   function approach(u){
+    if(!anySquare()){approaches.delete(u);return null;}
     const e=nearestEnemy(u.x,u.y,u.side,REACH+120,onFace),reg=e&&regOf(e);
     const g=reg&&shape(reg),d=g?Math.hypot(g.x-u.x,g.y-u.y):Infinity;
     if(!g||d>g.r+REACH){approaches.delete(u);return null;}
@@ -94,7 +97,7 @@
     const result=baseUnit.apply(this,arguments);
     if(u?.type!=='cavalry'||u.dead)return result;
     let at=null;
-    if(u.routing){const e=nearestEnemy(u.x,u.y,u.side,REACH+120,onFace),reg=e&&regOf(e);
+    if(u.routing){const e=anySquare()&&nearestEnemy(u.x,u.y,u.side,REACH+120,onFace),reg=e&&regOf(e);
       // A fleeing horse does not run onto the bayonets either.
       if(reg&&steadiness(reg)>.4){const g=shape(reg);at={g,e,d:Math.hypot(g.x-u.x,g.y-u.y)};}}
     else{at=approach(u);if(!at?.a.refuse)at=null;}
