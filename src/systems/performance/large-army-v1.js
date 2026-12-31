@@ -16,7 +16,8 @@
   const membersByRegiment = new Map();
   // Where each unit stands in units this step (dead ones too: units are never
   // removed during a battle), and each regiment's living members as last found.
-  const unitSlot = new Map(), regimentSlot = new Map();
+  const unitSlot = new Map(), regimentEntry = new Map();
+  let lastEntry = null;
   let memberMemo = new WeakMap(), frameNo = 0;
   const getRegimentBeforePerformanceV12 = getRegiment;
   const regimentMembersBeforePerformanceV12 = regimentMembers;
@@ -46,20 +47,21 @@
 
   // The ground a side's buildings stand on (or everyone's, side 'all'), as one box measured
   // again every step: a man in the field far from any of them need not go down the list.
-  // Measured to their walls, with room for one that grows within the step.
-  const builtBoxes = { frame: -1, count: -1, last: null, france: null, britain: null, all: null };
+  // Measured to their walls, with room for one that grows within the step. Everyone's is the box
+  // of each side by itself: one box round both would hold all the open field between the towns.
+  const builtBoxes = { frame: -1, count: -1, last: null, france: null, britain: null, other: null };
   function buildingsNear(side, minX, minY, maxX, maxY) {
     const B = builtBoxes, last = buildings[buildings.length - 1];
     if (B.frame !== frameNo || B.count !== buildings.length || B.last !== last) {
       B.frame = frameNo; B.count = buildings.length; B.last = last;
-      for (const k of ['france', 'britain', 'all']) B[k] = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const b of buildings) for (const box of [B[b.side], B.all]) {
-        if (!box) continue; const w = (b.w || 0) / 2 + 120, h = (b.h || 0) / 2 + 120;
+      for (const k of ['france', 'britain', 'other']) B[k] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const b of buildings) {
+        const box = b.side === 'france' || b.side === 'britain' ? B[b.side] : B.other, w = (b.w || 0) / 2 + 120, h = (b.h || 0) / 2 + 120;
         if (b.x - w < box[0]) box[0] = b.x - w; if (b.y - h < box[1]) box[1] = b.y - h; if (b.x + w > box[2]) box[2] = b.x + w; if (b.y + h > box[3]) box[3] = b.y + h;
       }
     }
-    const box = B[side] || B.all;
-    return maxX >= box[0] && minX <= box[2] && maxY >= box[1] && minY <= box[3];
+    const meets = box => maxX >= box[0] && minX <= box[2] && maxY >= box[1] && minY <= box[3];
+    return side === 'france' || side === 'britain' ? meets(B[side]) : meets(B.france) || meets(B.britain) || meets(B.other);
   }
   global.__BUILDINGS_NEAR_V1__ = buildingsNear;
 
@@ -75,11 +77,10 @@
     unitSlot.clear(); frameNo++;
     for (let i = 0; i < units.length; i++) unitSlot.set(units[i].id, i);
 
-    regimentSlot.clear();
+    regimentEntry.clear(); lastEntry = null;
     for (let i = 0; i < regiments.length; i++) {
       const reg = regiments[i];
-      regimentSlot.set(reg, i);
-      if (!reg.destroyed) regimentById.set(reg.id, reg);
+      if (!reg.destroyed) { regimentById.set(reg.id, reg); regimentEntry.set(reg.id, { id: reg.id, reg, slot: i }); }
     }
 
     for (const unit of units) {
@@ -97,8 +98,8 @@
       bounds.minX=Math.min(bounds.minX,cx);bounds.maxX=Math.max(bounds.maxX,cx);
       bounds.minY=Math.min(bounds.minY,cy);bounds.maxY=Math.max(bounds.maxY,cy);
       let bucket = sideGrid.get(key);
-      if (!bucket) sideGrid.set(key, bucket = []);
-      bucket.push(unit);
+      if (!bucket) { sideGrid.set(key, bucket = []); bucket.atX = []; bucket.atY = []; }
+      bucket.push(unit); bucket.atX.push(unit.x); bucket.atY.push(unit.y);
     }
   }
 
@@ -107,7 +108,7 @@
   nrts.events.on('game:reset', () => {
     regimentById.clear();
     membersByRegiment.clear();
-    unitSlot.clear(); regimentSlot.clear(); memberMemo = new WeakMap();
+    unitSlot.clear(); regimentEntry.clear(); lastEntry = null; memberMemo = new WeakMap();
     combatGrid.france.clear();
     combatGrid.britain.clear();
     livingUnitCount = 0;
@@ -117,10 +118,11 @@
   });
 
   getRegiment = function getRegimentCached(id) {
-    const reg = regimentById.get(id);
+    // One man's update asks for the same regiment a dozen times running: the last answer is kept at hand.
+    const entry = lastEntry !== null && lastEntry.id === id ? lastEntry : regimentEntry.get(id), reg = entry?.reg;
     // Guard commands executed between two simulation ticks after a reset.
     // Still in the list where this step found it (else look it up as before).
-    if (reg && !reg.destroyed && (regiments[regimentSlot.get(reg)] === reg || regiments.includes(reg))) return reg;
+    if (reg && !reg.destroyed && (regiments[entry.slot] === reg || regiments.includes(reg))) { lastEntry = entry; return reg; }
     return getRegimentBeforePerformanceV12(id);
   };
 
@@ -179,18 +181,20 @@
       const far = Math.max(0, Math.hypot(ox, oy) - STRAY), c = cells[n] || (cells[n] = {});
       c.far = far * far; c.bucket = bucket; c.rank = n++;
     }
-    let bestRank = Infinity;
+    // Who stood farther at the start of the step than he can have strayed is passed over by that alone.
+    let bestRank = Infinity, within = (maxRange + STRAY) ** 2;
     for (let k = 0; k < n; k++) {
       let m = k; for (let j = k + 1; j < n; j++) if (cells[j].far < cells[m].far) m = j;
       const c = cells[m]; cells[m] = cells[k]; cells[k] = c;
       if (c.far > bestD2) break;
-      const bucket = c.bucket;
+      const bucket = c.bucket, atX = bucket.atX, atY = bucket.atY;
       for (let i = 0; i < bucket.length; i++) {
+        const sx = atX[i] - unit.x, sy = atY[i] - unit.y; if (sx * sx + sy * sy > within) continue;
         const other = bucket[i];
         if (other.dead || other.routing || other.type === 'worker') continue;
         const dx = other.x - unit.x, dy = other.y - unit.y, d2 = dx * dx + dy * dy;
         if (other.concealR2 && d2 > other.concealR2) continue;      // a hidden sharpshooter
-        if (d2 < bestD2 || (best && d2 === bestD2 && c.rank < bestRank)) { bestD2 = d2; best = other; bestRank = c.rank; }
+        if (d2 < bestD2 || (best && d2 === bestD2 && c.rank < bestRank)) { bestD2 = d2; best = other; bestRank = c.rank; within = (Math.sqrt(d2) + STRAY + 1e-6) ** 2; }
       }
     }
 

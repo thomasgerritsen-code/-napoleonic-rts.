@@ -23,21 +23,24 @@
   };
 
   // Is there still an enemy regiment before the front it holds? (For a loose man it does not hurry either.)
+  // (Nobody moves while the fronts are looked over: the middle of each regiment is worked out once.)
+  const middles = new Map();
+  function middleOf(reg) { let c = middles.get(reg); if (!c) middles.set(reg, c = centroid(regimentMembers(reg))); return c; }
   function busy(reg, way) {
     const m = reg.marchV063; if (!Number.isFinite(m?.anchorX)) return false;
     return regiments.some(foe => {
-      if (foe.destroyed || foe.side === reg.side) return false; const c = centroid(regimentMembers(foe)), dx = c.x - m.anchorX, dy = c.y - m.anchorY;
+      if (foe.destroyed || foe.side === reg.side) return false; const c = middleOf(foe), dx = c.x - m.anchorX, dy = c.y - m.anchorY;
       return Math.hypot(dx, dy) < cfg.reach && Math.abs(wrap(Math.atan2(dy, dx) - way)) <= cfg.arc;
     });
   }
   // It faces the middle of the regiment it fights, not one man on the wing of it.
   function aim(reg, e) {
     const foe = e.enemyGroupId && getRegiment(e.enemyGroupId), m = reg.marchV063; if (!foe || foe.destroyed || !Number.isFinite(m?.anchorX)) return e.heading;
-    const c = centroid(regimentMembers(foe)), dx = c.x - m.anchorX, dy = c.y - m.anchorY; return Math.hypot(dx, dy) > 50 ? Math.atan2(dy, dx) : e.heading;
+    const c = middleOf(foe), dx = c.x - m.anchorX, dy = c.y - m.anchorY; return Math.hypot(dx, dy) > 50 ? Math.atan2(dy, dx) : e.heading;
   }
   const baseEngage = refreshEngagementStatesV069;
   refreshEngagementStatesV069 = function engageOnOneFront() {
-    baseEngage();
+    baseEngage(); middles.clear();
     for (const reg of regiments) {
       const e = reg.engagementV069;
       if (reg.destroyed || !e || e.mode !== 'fire' || reg.formation !== 'line' || !nerve.full(reg)) { if (!e || e.mode !== 'fire') { const f = fronts.get(reg); if (f && elapsed - f.at > cfg.forget) fronts.delete(reg); } continue; }

@@ -88,10 +88,9 @@ issueMoveWithFacingV06 = function issueMoveWithFacingV070(x, y, finalFacing = nu
 };
 
 function groupCenterV070(reg) {
-  const members = regimentMembers(reg).filter(u => !u.dead && !u.routing);
-  if (!members.length) return null;
-  const anchor = groupAnchorV068(reg);
-  return anchor || centroid(members);
+  const standing = u => !u.dead && !u.routing, members = regimentMembers(reg);
+  if (!members.some(standing)) return null;
+  return groupAnchorV068(reg) || centroid(members.filter(standing));
 }
 
 function projectedExtentV070(reg, center, angle) {

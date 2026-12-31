@@ -121,16 +121,50 @@
   const REACH2=(2*Math.max(...Object.values(TYPES).map(t=>Number(t.radius)||7))+2)**2;
   let overlapPass=0;
   const exactCells=typeof navRebuilds==='number'&&typeof NAV_CELL==='number';
+  // The box the men of one bucket stand in now. A bucket whose box is out of
+  // reach holds nobody to push: it is passed over whole (most of the nine are).
+  // Where each of them stands is also kept in two plain rows of numbers, bucket
+  // after bucket: that the most are out of reach is seen without looking them up.
+  const REACH=Math.sqrt(REACH2)+1e-6;
+  let atX=new Float64Array(1024),atY=new Float64Array(1024);
+  function boxBuckets(){
+    if(units.length>atX.length){atX=new Float64Array(units.length*2);atY=new Float64Array(units.length*2);}
+    let n=0;
+    for(const b of navBuckets.values()){
+      b.from=n;
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      for(let i=0;i<b.length;i++){const m=b[i],x=m.x,y=m.y;atX[n]=x;atY[n]=y;m.overlapSlot=n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+      b.x0=x0;b.y0=y0;b.x1=x1;b.y1=y1;
+    }
+  }
+  // A man just shoved: his place is written down again, and the box grows with him.
+  function shoved(m){
+    if(!exactCells||m.navRebuild!==navRebuilds)return;
+    atX[m.overlapSlot]=m.x;atY[m.overlapSlot]=m.y;
+    const b=navColumns.get(m.navCx)?.get(m.navCy);if(!b)return;
+    if(m.x<b.x0)b.x0=m.x;if(m.x>b.x1)b.x1=m.x;if(m.y<b.y0)b.y0=m.y;if(m.y>b.y1)b.y1=m.y;
+  }
   resolveUnitOverlaps=function resolveUnitOverlapsFormationTrafficV132(){
-    const visited=exactCells?null:new Set(),near=[],pass=++overlapPass;
+    if(exactCells)boxBuckets();
+    const visited=exactCells?null:new Set(),pass=++overlapPass;
     for(const u of units){
       if(!u||u.dead)continue;
       if(exactCells){ u.overlapPass=pass; u.overlapCx=Math.floor(u.x/NAV_CELL); u.overlapCy=Math.floor(u.y/NAV_CELL); }
       const ru=Number(TYPES[u.type]?.radius)||7;
-      for(const other of (typeof nearbyNavUnitsInto==='function'?nearbyNavUnitsInto(u,near):nearbyNavUnits(u))){
+      for(let cell=0;cell<(exactCells?9:1);cell++){
+      let men;
+      if(exactCells){
+        // The nine cells in the order nearbyNavUnits hands them out.
+        men=navColumns.get(u.overlapCx+(cell/3|0)-1)?.get(u.overlapCy+cell%3-1);
+        if(!men||men.x0-u.x>REACH||u.x-men.x1>REACH||men.y0-u.y>REACH||u.y-men.y1>REACH)continue;
+      }else men=nearbyNavUnits(u);
+      const from=exactCells?men.from:0;
+      for(let at=0;at<men.length;at++){
+        if(exactCells){const ax=atX[from+at]-u.x,ay=atY[from+at]-u.y;if(ax*ax+ay*ay>REACH2)continue;}
+        const other=men[at];
         if(!other||other.dead||other===u)continue;
         // Out of reach whatever the two are: most neighbours are.
-        const ax=other.x-u.x,ay=other.y-u.y;if(ax*ax+ay*ay>REACH2)continue;
+        if(!exactCells){const ax=other.x-u.x,ay=other.y-u.y;if(ax*ax+ay*ay>REACH2)continue;}
         if(exactCells){
           if(other.overlapPass===pass&&u.navRebuild===navRebuilds&&Math.abs(u.navCx-other.overlapCx)<=1&&Math.abs(u.navCy-other.overlapCy)<=1)continue;
         }else{
@@ -168,6 +202,7 @@
               installBridgeYield(yielding,priority);
               if(priority===regA){other.x+=nx*overlap*.18;other.y+=ny*overlap*.18;}
               else{u.x-=nx*overlap*.18;u.y-=ny*overlap*.18;}
+              shoved(u);shoved(other);
               stats.overlapCorrections++;
               continue;
             }
@@ -181,6 +216,7 @@
               const fixedU=anchored(u),fixedOther=anchored(other);
               if(!fixedU){const k=fixedOther?.16:.08;u.x-=nx*overlap*k;u.y-=ny*overlap*k;}
               if(!fixedOther){const k=fixedU?.16:.08;other.x+=nx*overlap*k;other.y+=ny*overlap*k;}
+              shoved(u);shoved(other);
               stats.overlapCorrections++;
               continue;
             }
@@ -199,8 +235,10 @@
           u.x-=nx*correction;u.y-=ny*correction;
           other.x+=nx*correction;other.y+=ny*correction;
         }
+        shoved(u);shoved(other);
         if(typeof navStats!=='undefined')navStats.overlapCorrections++;
         stats.overlapCorrections++;
+      }
       }
     }
     if(typeof syncAllBatteryCrewV061==='function')syncAllBatteryCrewV061(0);
