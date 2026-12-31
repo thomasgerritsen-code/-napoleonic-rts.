@@ -53,3 +53,5 @@ body.phone-ui.phone-placing .bottombar { display: none !important; }
 @media (orientation: portrait) { body.phone-ui.phone-soldiers .bottombar.hud .actions.menu-v1.tiles.orders { flex-wrap: wrap; } body.phone-ui.phone-soldiers.period .actions.menu-v1.tiles.orders button { flex: 1 0 22%; min-width: 0; max-width: 32%; } }
 body.phone-ui .actions.menu-v1 .phone-work { --cap: #7aa34a; background: linear-gradient(180deg, #5f7d45, #3f5730) !important; }
 body.phone-ui .actions.menu-v1 .phone-work::before { content: "" !important; background: linear-gradient(135deg, #f0d796 0 0) 50% 50% / 100% 3px no-repeat, linear-gradient(#f0d796 0 0) 50% 50% / 3px 100% no-repeat; }
+body.phone-ui #alarms { top: calc(58px + env(safe-area-inset-top)); } body.phone-ui #alarms button { font-size: .84rem; white-space: nowrap; }
+body.phone-ui.alarm-on #mobileMapBtn { border-color: #ff7a55 !important; box-shadow: 0 0 0 2px rgba(255, 92, 62, .55); }

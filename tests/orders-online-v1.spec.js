@@ -3,7 +3,7 @@ const { startMatch } = require('./helpers/online-match');
 test.use({ trace: 'off' });
 // Buttons and taps that once worked on the local field only: in an online match the server carries them out.
 test('online the British player digs in his camp, sends his wounded to hospital and burns a French house', async ({ browser }) => {
-  test.setTimeout(150_000); const { b, sim, errors, close } = await startMatch(browser);
+  test.setTimeout(150_000); const { a, b, sim, errors, close } = await startMatch(browser);
   try {
     const X = 3700, Y = 2300;
     await sim.evaluate(([X, Y]) => {
@@ -30,6 +30,8 @@ test('online the British player digs in his camp, sends his wounded to hospital 
     await b.evaluate(ids => { const h = buildings.find(q => q.id === ids.house); selectedBuilding = null; selectedUnits.clear(); for (const u of regimentMembers(regiments.find(r => r.id === ids.torch))) selectedUnits.add(u); issueMove(h.x, h.y); }, ids);
     await expect.poll(() => sim.evaluate(() => buildings.find(q => q.id === probe.house)?.burning > 0), { timeout: 50_000 }).toBe(true);
     await expect.poll(() => b.evaluate(ids => buildings.find(q => q.id === ids.house)?.burning > 0, ids)).toBe(true);
+    // The French player looks elsewhere, and is told.
+    await expect.poll(() => a.evaluate(() => [...__ALARM_V1__.notes().map(n => n.text), statusEl.textContent].join()), { timeout: 10_000 }).toContain('woning');
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
