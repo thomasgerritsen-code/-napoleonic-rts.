@@ -12,7 +12,7 @@
   const advanceStep=Math.max(12,Number(cfg.memberAdvanceStep)||28);
   const releasePadding=Math.max(35,Number(cfg.memberReleasePadding)||90);
   const releaseMemberMargin=Math.max(14,Number(cfg.memberReleaseMargin)||24);
-  const stats={drawnIn:0,waded:0,corrections:0,resumes:0,preventedEarlyReleases:0,acceptedLocalAxisReleases:0,waterRecoveries:0,postReleaseGuards:0,motionGuards:0,memoryReleases:0,forwardCorrections:0,regiments:new Set()};
+  const stats={walkedRound:0,drawnIn:0,waded:0,corrections:0,resumes:0,preventedEarlyReleases:0,acceptedLocalAxisReleases:0,waterRecoveries:0,postReleaseGuards:0,motionGuards:0,memoryReleases:0,forwardCorrections:0,regiments:new Set()};
 
   function legalSegment(u,point){
     return point&&Number.isFinite(point.x)&&Number.isFinite(point.y)&&
@@ -40,6 +40,8 @@
       return null;
     }
 
+    // Beside the deck, on the bank he came from: back to the entrance, not over the parapet.
+    if(besideDeck(c,info,current)){const entry=roundToEntry(u,c,info,current,safeHalf);if(entry)return entry;}
     const centeredPerp=Math.max(-safeHalf*.35,Math.min(safeHalf*.35,current.perp));
     if(currentOutsideSafeLane){
       let point=crossingPointArchitectureV2(c,current.along,centeredPerp);
@@ -141,6 +143,7 @@
     const safeHalf=Math.max(8,c.width/2-radius-laneClearance);
     const centeredPerp=Math.max(-safeHalf*.25,Math.min(safeHalf*.25,local.perp));
     const maxAlong=c.length/2+releasePadding;
+    if(besideDeck(c,memory,local)){const entry=roundToEntry(u,c,memory,local,safeHalf);if(entry)return entry;}
     for(const step of [advanceStep,Math.max(16,advanceStep*.65),10,5]){
       const along=Math.max(-maxAlong,Math.min(maxAlong,local.along+direction*step));
       for(const perp of [centeredPerp,0]){
@@ -149,7 +152,23 @@
       }
     }
     const centered=crossingPointArchitectureV2(c,Math.max(-maxAlong,Math.min(maxAlong,local.along)),0);
-    return legalSegment(u,centered)?centered:{x:u.x,y:u.y};
+    if(legalSegment(u,centered))return centered;
+    return roundToEntry(u,c,memory,local,safeHalf)||{x:u.x,y:u.y};
+  }
+  // On the bank beside the bridge, with water or the parapet between him and the deck: back to where it begins.
+  const besideDeck=(c,memory,local)=>c.type!=='ford'&&Math.abs(local.along)<c.length/2&&Math.abs(local.perp)>c.width/2;
+  function roundToEntry(u,c,memory,local,safeHalf){
+    for(const back of [12,50,90])for(const perp of [0,Math.sign(local.perp)*safeHalf*.6]){
+      const point=crossingPointArchitectureV2(c,memory.initialSide*(c.length/2+back),perp);
+      if(legalSegment(u,point)&&Math.hypot(point.x-u.x,point.y-u.y)>1){stats.walkedRound++;return point;}
+    }
+    // A bend of the river lies between: the way along the bank (dry-route-v1), looked up once in a while.
+    const kept=u.bridgeRoundV1;
+    if(kept&&elapsed>=kept.at&&elapsed-kept.at<2&&Math.hypot(kept.x-u.x,kept.y-u.y)>8&&legalSegment(u,kept))return{x:kept.x,y:kept.y};
+    if(kept&&elapsed>=kept.at&&elapsed-kept.at<.5)return null;
+    const entry=crossingPointArchitectureV2(c,memory.initialSide*(c.length/2+50),0),net=global.__DRY_ROUTE_V1__?.way(u,entry,260);
+    const next=net?.filter(p=>legalSegment(u,p)).pop();u.bridgeRoundV1={x:next?.x??u.x,y:next?.y??u.y,at:elapsed};
+    if(!next)return null;stats.walkedRound++;return{x:next.x,y:next.y};
   }
 
   // Drawn up beside a river, part of a line would stand in it or beyond it. As long as the
@@ -188,7 +207,10 @@
       stats.memoryReleases++;
       return false;
     }
-    if(!inWater&&!targetBlocked)return false;
+    // The guard below had nowhere to send him and left him his own place as his goal: that is
+    // wedged, not arrived. (Such men stood by the bridge for good while their regiment formed up.)
+    const held=!!u.bridgeFollowerSafetyV1?.motionGuard&&Math.hypot(u.targetX-u.x,u.targetY-u.y)<1.5;
+    if(!inWater&&!targetBlocked&&!held)return false;
 
     if(inWater){
       const rescue=crossingPointArchitectureV2(c,Math.max(-c.length/2-releaseMemberMargin,Math.min(c.length/2+releaseMemberMargin,local.along)),0);
@@ -198,7 +220,7 @@
     // last steps to the middle of the way across, or he would hold up his regiment for good.
     const w=u.bridgeWedgedV1;
     if(!w||Math.hypot(w.x-u.x,w.y-u.y)>4||elapsed<w.at)u.bridgeWedgedV1={x:u.x,y:u.y,at:elapsed,then:elapsed};
-    else if(elapsed-w.at>2){
+    else if(elapsed-w.at>2&&!(besideDeck(c,memory,local)&&roundToEntry(u,c,memory,local,8))){
       const mid=crossingPointArchitectureV2(c,Math.max(-c.length/2-12,Math.min(c.length/2+12,local.along)),0);
       const d=Math.hypot(mid.x-u.x,mid.y-u.y),step=Math.min(d,Math.max(0,Math.min(.1,elapsed-w.then))*45);
       w.then=elapsed;
@@ -240,9 +262,15 @@
     return previousMoveToward(u,safe.x,safe.y,dt,speed);
   };
 
-  const api=Object.freeze({drawnIn,
+  // Where a man beside the bridge, on the bank he came from, should walk to first (or null).
+  function wayRound(u,c,initialSide){
+    const local=crossingLocalArchitectureV2(c,u.x,u.y);if(!besideDeck(c,null,local))return null;
+    const side=Math.sign(bankSideV067(u.x,u.y));if(side&&side!==initialSide)return null;
+    return roundToEntry(u,c,{initialSide},local,8);
+  }
+  const api=Object.freeze({drawnIn,wayRound,
     version:'bridge-follower-safety-v1.3',deckCorridor:true,fordCorridor:true,formationResume:true,memberReleaseGate:true,directionalMemoryRelease:true,localAxisReleaseCompatible:true,waterStragglerRecovery:true,postReleaseGuard:true,motionGuard:true,forwardProgressGuard:true,
-    stats:()=>({corrections:stats.corrections,resumes:stats.resumes,preventedEarlyReleases:stats.preventedEarlyReleases,acceptedLocalAxisReleases:stats.acceptedLocalAxisReleases,waterRecoveries:stats.waterRecoveries,postReleaseGuards:stats.postReleaseGuards,motionGuards:stats.motionGuards,memoryReleases:stats.memoryReleases,forwardCorrections:stats.forwardCorrections,regiments:stats.regiments.size}),
+    stats:()=>({walkedRound:stats.walkedRound,corrections:stats.corrections,resumes:stats.resumes,preventedEarlyReleases:stats.preventedEarlyReleases,acceptedLocalAxisReleases:stats.acceptedLocalAxisReleases,waterRecoveries:stats.waterRecoveries,postReleaseGuards:stats.postReleaseGuards,motionGuards:stats.motionGuards,memoryReleases:stats.memoryReleases,forwardCorrections:stats.forwardCorrections,regiments:stats.regiments.size}),
     config:Object.freeze({deckClearance,advanceStep,releasePadding,releaseMemberMargin})
   });
   global.__BRIDGE_FOLLOWER_SAFETY_V1__=api;

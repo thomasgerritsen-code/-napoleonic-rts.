@@ -927,3 +927,14 @@ en formeert, net als infanterie die terugwijkt. Hoeveel elk verlies het hart kos
 - Een kanon dat nog wordt opgesteld schiet niet, en dat kost ook geen munitie.
 - Het beeld: een waaier van stofwolkjes die van de loop af loopt (`drawSprays`). Online gaan die en de laatste
   veertig kogelgaten mee in het beeld dat de server stuurt (`shot`).
+
+## Marsen langs en over de rivier (`dry-route-v1.js`)
+
+- Na elk marsbevel wordt elk stuk van de route nagekeken: loopt het door water, dan komt er een route over land
+  en bruggen voor in de plaats (`mend`).
+- Staat een regiment of een man náást een brug, met water tussen hem en het dek, dan loopt hij langs de oever naar
+  het begin van de brug (`beside` voor het regiment, `wayRound` in `bridge-follower-safety-v1.js` voor de man).
+- De aanvoerder wordt nooit meer op het dek gezet als het regiment er alleen maar naast staat
+  (`stabilizeBridgeAnchor` in `march-lab-live-v253.mjs`). Verhalen: `dry-route-v1.spec.js`.
+- Op het dek geldt de richting van de overtocht, niet de dichtstbijzijnde oever (`crossingUnderWay` in
+  `river-crossing-recovery-v1.js`); anders schuift een kanon eeuwig heen en weer over het midden.

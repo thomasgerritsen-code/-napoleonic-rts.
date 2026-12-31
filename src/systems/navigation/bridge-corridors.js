@@ -301,6 +301,7 @@ if (NRTS_NAV_V2_ACTIVE) {
       if ((reg.navigationV2.bridgeStallSeconds||0)<NRTS_NAV_V2_BRIDGE.stallSeconds) continue;
       if (elapsed-(reg.navigationV2.bridgeLastRecoveryAt||-999)<0.5) continue;
 
+      if (window.__DRY_ROUTE_V1__?.beside(reg,prior.c,info)) { reg.navigationV2.bridgeStallSeconds=0; reg.navigationV2.bridgeLastRecoveryAt=elapsed; continue; }
       const target=nextBridgeRecoveryTargetV2(prior.c,info,march);
       prependBridgeRecoveryWaypointV2(reg,target);
       march.marchFacing=Math.atan2(target.y-march.anchorY,target.x-march.anchorX);
