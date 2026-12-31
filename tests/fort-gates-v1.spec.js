@@ -46,15 +46,16 @@ test('horses and a gun take the gate as well', async ({ page }) => {
   expect(Math.hypot(r.path[0] - 330, r.path[1])).toBeLessThan(60);
 });
 
-test('a breach serves as a way through; a closed wall is climbed', async ({ page }) => {
+test('a ring closed without a gate gets one, and a breach serves as a way through', async ({ page }) => {
   await open(page, false);
   const r = await page.evaluate(() => {
-    const us = soldiers('infantry', 6), G = __FORT_GATES_V1__, from = { x: X, y: Y }, to = { x: X, y: Y - 300 }; __RTS_DEBUG__.tick(.3);
-    const none = G.way('france', from, to), climbed = go(us, 0, -300);
+    const us = soldiers('infantry', 6), G = __FORT_GATES_V1__, from = { x: X, y: Y }, to = { x: X, y: Y - 300 };
+    const none = G.way('france', from, to); for (let i = 0; i < 10; i++) __RTS_DEBUG__.tick(.1); const gates = F.works().filter(s => s.type === 'fieldgate').length, out = go(us, 0, -300);
+    for (const s of F.works()) if (s.type === 'fieldgate') s.type = 'fieldwall'; for (const s of F.works()) s.gateless = 1;
     F.works().filter(s => Math.abs(s.y - Y) < 40 && s.x > X).forEach(s => F.batter(s, 9999)); __RTS_DEBUG__.tick(.3);
-    const via = G.way('france', from, to); return { none, climbed, via: via && via[0].x > X + 100, back: go(us, 0, 0), foe: G.way('britain', from, to) };
+    const via = G.way('france', from, to); return { none, gates, out, via: via && via[0].x > X + 100, back: go(us, 0, 0), foe: G.way('britain', from, to) };
   });
-  expect(r.none).toBeNull(); expect(r.climbed.there).toBe(true); expect(r.climbed.onWall).toBeGreaterThan(0);
+  expect(r.none).toBeNull(); expect(r.gates).toBe(1); expect(r.out.there).toBe(true); expect(r.out.viaGate).toBeGreaterThan(0); expect(r.out.onWall).toBeLessThan(8);
   expect(r.via).toBe(true); expect(r.back.there).toBe(true); expect(r.back.onWall).toBeLessThan(40); expect(r.foe).toBeNull();
 });
 

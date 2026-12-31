@@ -94,8 +94,8 @@
     return 0;
   }
   F.ext.ladder = u => ladders.length ? rungs(u) : 0;
-  // Which walls hold a regiment: stone ones, their gates and embrasures, as long as they stand.
-  F.ext.holds = (u, s) => !!u.regimentId && !u.routing && !s.palisade && !s.siege && (s.type === 'fieldwall' || s.type === 'fieldgate' || s.type === 'fieldbattery' || s.type === 'forttower') && F.stands(s);
+  // Which walls hold a regiment: stone and palisade, their gates and embrasures, as long as they stand.
+  F.ext.holds = (u, s) => !!u.regimentId && !u.routing && !s.siege && (s.type === 'fieldwall' || s.type === 'fieldgate' || s.type === 'fieldbattery' || s.type === 'forttower') && F.stands(s);
   // One at the wall without a ladder goes along it to the nearest, or to a breach close by.
   F.ext.aside = (u, step) => {
     let best = null, bd = cfg.along; for (const l of ladders) if (l.side === u.side && ready(l)) { const d = dist(u, l); if (d < bd) { bd = d; best = l; } }

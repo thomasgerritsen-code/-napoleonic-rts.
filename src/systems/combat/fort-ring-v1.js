@@ -71,6 +71,23 @@
   // Bushes and trees that only dress the land make room for a fort.
   const covers = (x, y) => { for (const line of refresh()) if (yard(line) && inside(line, x, y)) return true; return false; };
 
+  // A ring without a way in would shut everybody in or out: the last piece laid becomes a gate, there where the headquarters lies.
+  function openUp() {
+    let made = 0;
+    for (const line of refresh()) {
+      if (!line.closed || line.area < cfg.least || line.pieces.some(s => s.type === 'fieldgate' || s.type === 'fieldbattery' && s.ruin || !s.complete || s.ruin || s.gateless)) continue;
+      const hall = buildings.find(b => b.type === 'towncenter' && b.side === line.side && !b.dead), turn = (a, b) => { const d = Math.abs(a - b) % Math.PI; return Math.min(d, Math.PI - d); }; let best = null, bd = Infinity;
+      line.pieces.forEach((s, i) => {
+        const t = line.pieces[(i + 1) % line.pieces.length]; if (s.type !== 'fieldwall' || t.type !== 'fieldwall' || turn(s.angle, t.angle) > .12) return;
+        // Not in a corner: the pieces beside it run on in the same line where there are any.
+        const n = line.pieces.length, p = line.pieces[(i - 1 + n) % n], q = line.pieces[(i + 2) % n], d = (hall ? dist(hall, s) : i) + (turn(p.angle, s.angle) > .12 ? 200 : 0) + (turn(q.angle, t.angle) > .12 ? 200 : 0); if (d < bd) { bd = d; best = [s, t]; }
+      });
+      if (!best) { for (const s of line.pieces) s.gateless = 1; continue; }
+      const [s, t] = best, g = { x: (s.x + t.x) / 2, y: (s.y + t.y) / 2, angle: s.angle, length: s.length + t.length - 2 }; F.takeOut(best); F.make(line.side, 'fieldgate', g.x, g.y, g.angle, g.length, true); made++;
+      if (line.side === 'france') statusEl.textContent = 'De ring is dicht: je mannen hebben er een poort in gemaakt, anders kan niemand erin of eruit.';
+    }
+    return made;
+  }
   // ---- earth behind the walls of a closed ring ----
   function heap() {
     const works = F.works(), had = new Map(); let gone = null;
@@ -94,7 +111,7 @@
   updateBuildings = function updateBuildingsWithRings(dt) {
     baseBuildings(dt);
     if (!F.works().length || F.online() || (clock += dt) < 0.5) return;
-    clock = 0; heap();
+    clock = 0; openUp(); heap();
   };
 
   const api = Object.freeze({ version: '1.0', config: cfg, lines: refresh, place: id => { refresh(); return where.get(id) || null; }, yard, inside, covers, stats: () => { refresh(); return { ...stats }; } });
