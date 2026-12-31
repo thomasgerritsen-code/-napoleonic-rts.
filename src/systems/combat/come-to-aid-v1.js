@@ -1,7 +1,7 @@
 'use strict';
 // ---------- Come to aid v1 (open map, NRTS_CONFIG.aid) ----------
 // A regiment of the player that stands idle goes to the help of a neighbour in a fight: it takes
-// a free place beside it, within musket range of the same enemy. (It used to look on while the
+// the free wing beside it, so that the line grows longer; no wing free, it stays the reserve. (It used to look on while the
 // computer brought all its regiments to bear on one.) It never goes far from where it was put,
 // not over water, and not at all when it was told to halt, to defend or to man a work. Any new
 // order goes before. Idle horse rides at enemy riders who fall upon a neighbour, or into the flank
@@ -11,25 +11,37 @@
   const cfg = root.NRTS_CONFIG?.aid; if (!cfg) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => installComeToAidV1(root), { once: true }); return; }
   if (root.__COME_TO_AID_V1__) return;
-  const stats = { sent: 0, turned: 0, rode: 0, returned: 0 }; let idle = new WeakMap(), homes = new WeakMap(), halted = new WeakSet(), own = 0, beat = 0;
+  const stats = { sent: 0, turned: 0, rode: 0, returned: 0 }; let idle = new WeakMap(), homes = new WeakMap(), halted = new WeakSet(), legs = new Map(), own = 0, beat = 0;
   const men = reg => regimentMembers(reg).filter(u => !u.dead && !u.routing), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const human = side => side === 'france' || !!root.__NRTS_HUMAN_BRITAIN__;
   const bound = reg => reg.defend || reg.trenchId || reg.trenchClaim || reg.fortPost || reg.housePost || reg.careAt || halted.has(reg) || reg.formation === 'square' ||
     reg.crossingTrafficV068 || !['steady', 'ready', '', undefined, null].includes(reg.cohesionPhase);
 
-  // A free place at musket range round the enemy, nearest first.
-  function place(reg, c, foe, home, centres) {
-    const straight = Math.atan2(c.y - foe.y, c.x - foe.x);
-    for (const turn of [0, .5, -.5, 1, -1]) {
-      const p = { x: foe.x + Math.cos(straight + turn) * cfg.range, y: foe.y + Math.sin(straight + turn) * cfg.range };
-      if (dist(p, home) > cfg.leash || p.x < 60 || p.y < 60 || p.x > WORLD.width - 60 || p.y > WORLD.height - 60) continue;
-      if (waterAtV067(p.x, p.y) || segmentCrossesBlockedWaterV067(c.x, c.y, p.x, p.y) || root.__STUCK_RECOVERY_V2__?.segmentBlocked(c, p)) continue;
-      let free = true; for (const [r, q] of centres) if (r !== reg && r.side === reg.side && dist(q, p) < cfg.apart) { free = false; break; }
-      if (free) return p;
+  // How far a line reaches to each side of its centre, across the way it looks.
+  const reach = (reg, c, way) => { let most = 40; const nx = -Math.sin(way), ny = Math.cos(way); for (const u of men(reg)) most = Math.max(most, Math.min(140, Math.abs((u.x - c.x) * nx + (u.y - c.y) * ny))); return most; };
+  // Where a regiment is going, or where it stands.
+  const goal = (r, q) => { const leg = legs.get(r); if (leg) return leg; const p = r.path; return p?.length ? p[p.length - 1] : q; };
+  // Not straight through a regiment of its own, or through the enemy.
+  const past = (reg, c, p, centres) => {
+    const dx = p.x - c.x, dy = p.y - c.y, l2 = dx * dx + dy * dy || 1;
+    for (const [r, q] of centres) { if (r === reg) continue; const t = ((q.x - c.x) * dx + (q.y - c.y) * dy) / l2; if (t > .1 && t < 1 && Math.hypot(c.x + dx * t - q.x, c.y + dy * t - q.y) < cfg.berth) return false; }
+    return true;
+  };
+  const open = (reg, c, p, home, centres) => dist(p, home) <= cfg.leash && p.x > 60 && p.y > 60 && p.x < WORLD.width - 60 && p.y < WORLD.height - 60 && !waterAtV067(p.x, p.y) && dry(c, p) && past(reg, c, p, centres);
+  // The line of the neighbour made longer: beside it on the nearest wing that is free, a little forward and
+  // turned in, never among its men. No wing free: it stays where it is, as the reserve, until one is.
+  function wing(reg, c, friend, foe, home, centres) {
+    const at = centres.get(friend), to = Math.atan2(foe.y - at.y, foe.x - at.x), look = friend.facing ?? to, way = Math.cos(to - look) > .6 ? look : to, fx = Math.cos(way), fy = Math.sin(way), out = reach(friend, at, way) + 75 + cfg.gap; let best = null;
+    for (const side of [-1, 1]) {
+      const p = { x: at.x - fy * side * out + fx * cfg.forward, y: at.y + fx * side * out + fy * cfg.forward, a: way - side * cfg.turnIn }; p.d = dist(p, c);
+      // First to behind that wing, out of the fire, then straight up into the line.
+      const lag = Math.abs((c.x - p.x) * -fy + (c.y - p.y) * fx), back = (p.x - c.x) * fx + (p.y - c.y) * fy; if (lag > 45 && back > 0) p.leg = { x: p.x - fx * Math.min(back, cfg.behind), y: p.y - fy * Math.min(back, cfg.behind) };
+      if (best && best.d <= p.d || dist(p, foe) > cfg.fire || !open(reg, c, p.leg || p, home, centres)) continue;
+      let free = true; for (const [r, q] of centres) if (r !== reg && (dist(q, p) < cfg.apart || r.side === reg.side && dist(goal(r, q), p) < cfg.apart)) { free = false; break; }
+      if (free) best = p;
     }
-    return null;
+    return best;
   }
-
   // Fired on from the side while it stands: it turns on the spot, also when it was told to hold.
   function face(reg, c, fights, centres) {
     const s = idle.get(reg);
@@ -81,31 +93,33 @@
       if (foe) { busy.add(r); fights.push([r, foe]); }
     }
     for (const [reg, c] of centres) if (human(reg.side) && groupKindV06(reg) === 'infantry') face(reg, c, fights, centres);
+    for (const [reg, p] of legs) { const c = centres.get(reg); if (!c || bound(reg) || reg.destroyed) legs.delete(reg); else if (dist(c, p.leg) < 20 || !reg.path) { command(reg, p, p.a); legs.delete(reg); } }
     for (const [reg, c] of centres) {
       if (!human(reg.side)) continue; const kind = groupKindV06(reg);
       if (kind === 'cavalry') ride(reg, c, centres, fights); if (kind !== 'infantry') continue;
       const s = idle.get(reg);
       if (!s || dist(s, c) > 6 || reg.engagementV069) { idle.set(reg, { x: c.x, y: c.y, since: elapsed }); continue; }
       if (elapsed - s.since < cfg.wait || busy.has(reg) || bound(reg)) continue;
-      let best = null;
+      const help = [];
       for (const [friend, foe] of fights) {
-        if (friend === reg || friend.side !== reg.side || dist(centres.get(friend), c) > cfg.see) continue;
-        const d = dist(centres.get(foe), c); if (d < cfg.see + 100 && (!best || d < best.d)) best = { d, foe, friend };
+        if (friend === reg || friend.side !== reg.side || dist(centres.get(friend), c) > cfg.see || dist(centres.get(friend), centres.get(foe)) > cfg.near) continue;
+        const d = dist(centres.get(foe), c); if (d < cfg.see + 100) help.push({ d, foe, friend });
       }
-      if (!best) continue;
-      const home = homes.get(reg) || c, at = centres.get(best.foe), p = place(reg, c, at, home, centres); if (!p) continue;
-      command(reg, p, Math.atan2(at.y - p.y, at.x - p.x));
+      const home = homes.get(reg) || c; let best = null, p = null;
+      for (const h of help.sort((a, b) => a.d - b.d)) if ((p = wing(reg, c, h.friend, centres.get(h.foe), home, centres))) { best = h; break; }
+      if (!p) continue;
+      command(reg, p.leg || p, p.a); if (p.leg) legs.set(reg, p);
       homes.set(reg, home); centres.set(reg, p); idle.delete(reg); stats.sent++;
       tell(reg, best.friend);
     }
   }
 
   const baseOrder = orderGroupPathV06;
-  orderGroupPathV06 = function orderEndsAid(reg, ...a) { if (!own && reg) { homes.delete(reg); halted.delete(reg); idle.delete(reg); } return baseOrder(reg, ...a); };
+  orderGroupPathV06 = function orderEndsAid(reg, ...a) { if (!own && reg) { homes.delete(reg); legs.delete(reg); halted.delete(reg); idle.delete(reg); } return baseOrder(reg, ...a); };
   const baseHalt = haltSelectedRegiments;
-  haltSelectedRegiments = function haltHoldsBack(...a) { const regs = selectedRegiments(), out = baseHalt(...a); for (const r of regs) halted.add(r); return out; };
+  haltSelectedRegiments = function haltHoldsBack(...a) { const regs = selectedRegiments(), out = baseHalt(...a); for (const r of regs) { halted.add(r); legs.delete(r); } return out; };
   const baseUpdate = update;
   update = function updateComeToAid(dt) { baseUpdate(dt); if (gameOver || elapsed < beat) return; beat = elapsed + cfg.every; look(); };
-  root.NRTS.events.on('game:reset', () => { idle = new WeakMap(); homes = new WeakMap(); halted = new WeakSet(); beat = 0; for (const k of Object.keys(stats)) stats[k] = 0; });
+  root.NRTS.events.on('game:reset', () => { idle = new WeakMap(); homes = new WeakMap(); halted = new WeakSet(); legs.clear(); beat = 0; for (const k of Object.keys(stats)) stats[k] = 0; });
   root.__COME_TO_AID_V1__ = Object.freeze({ stats: () => ({ ...stats }) });
 })(window);
