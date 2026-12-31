@@ -9,7 +9,7 @@
   const foot = u => u.type === 'infantry' && !u.dead && !u.routing;
   // Kneels: in square, braced for defence, or with the enemy close by.
   function ready(reg, x, y) {
-    if (reg.formation === 'square' || root.__REGIMENT_ORDERS_V1__?.isBraced?.(reg)) return true;
+    if (reg.formation === 'square' || reg.defend && root.__REGIMENT_ORDERS_V1__?.isBraced?.(reg)) return true;
     if (reg.formation !== 'line' || reg.skirmish) return false;
     const grid = combatBuckets[opposite(reg.side)], c = COMBAT_CELL; if (!grid) return false;
     for (let i = Math.floor((x - ALERT) / c); i <= Math.floor((x + ALERT) / c); i++) for (let j = Math.floor((y - ALERT) / c); j <= Math.floor((y + ALERT) / c); j++)

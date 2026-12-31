@@ -127,13 +127,14 @@ kaart precies zoals hij is (37 wegen, 224 huizen).
 
 `src/systems/combat/regiment-orders-v1.js`, aan met `NRTS_CONFIG.regimentOrders`.
 
-- **Verdedigende houding** (knop **🛡 Verdedig** of toets **V**): een regiment dat stilstaat
-  in linie of carré graaft zich na 4 seconden in: het lijdt dan 30% minder verlies,
-  verliest bijna de helft minder moraal per treffer en herlaadt 15% sneller. Bij een
-  verplaatsing vervalt het voordeel; waar het weer stilstaat bouwt het zich opnieuw op.
-  In de iso-weergave staat er een schild boven het regiment: open terwijl het zich
-  ingraaft, gevuld zodra het ingegraven is. De Britse commandant graaft zijn regimenten
-  in zolang hij verdedigt of hergroepeert.
+- **Schrap staan** (vanzelf, beide partijen): een regiment te voet of een batterij die stilstaat in linie of carré staat
+  na 4 seconden schrap: 30% minder verlies, bijna de helft minder moraalverlies per treffer, 15% sneller laden. Bij een
+  verplaatsing vervalt het; waar het weer stilstaat bouwt het zich opnieuw op. (Eerst had alleen wie verdedigde dit: de
+  Britse commandant vanzelf, de speler pas na een druk op de knop. Gelijke legers eindigden daardoor met 35 man tegen 8;
+  `tests/fair-fight.spec.js` bewaakt dat het gelijk op blijft gaan.)
+- **Verdedig** (knop of toets **V**; de Britse commandant zolang hij verdedigt of hergroepeert): het regiment houdt zijn
+  plek, knielt, gaat geen buren te hulp en graaft een loopgraaf. Boven het regiment staat een schild: open zolang het
+  nog niet schrap staat, daarna gevuld.
 - **Fortdelen** (`fieldworks-v1.js`, tekening in `fieldworks-art-v1.js`, beelden uit
   `scripts/render-iso-fieldworks.py` (zelfde Blender-studio als huizen en torens), getallen in
   `NRTS_CONFIG.fieldworks`): met boeren geselecteerd *Muur* kiezen en een lijn slepen;

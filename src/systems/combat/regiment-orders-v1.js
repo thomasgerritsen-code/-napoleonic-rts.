@@ -1,13 +1,12 @@
 'use strict';
 // ---------- Regiment orders v1 (open map: ?view=iso) ----------
 // Two orders for the player's regiments:
-//   - Defend (button, or V): a regiment that stands still in line or square
-//     braces after braceSeconds - kneeling ranks, prepared volleys. While braced
-//     it takes defendDamage of the losses, defendShock of the morale shock, and
-//     reloads in defendReload of the time. Moving loses the advantage; it builds
-//     up again where the regiment halts. The British commander braces its
-//     regiments while it defends or regroups.
-//   - Trenches: a braced line goes on to dig a trench along its front (digSeconds,
+//   - Standing fast (no order needed, either side): foot or guns that stand still in line or square
+//     brace after braceSeconds. While braced a regiment takes defendDamage of the losses,
+//     defendShock of the morale shock, and reloads in defendReload of the time. Moving loses the
+//     advantage; it builds up again where the regiment halts.
+//   - Defend (button, or V; the British commander while he defends or regroups): it kneels, holds its place and digs in.
+//   - Trenches: a defending line goes on to dig a trench along its front (digSeconds,
 //     slower under fire). A finished trench stays on the field; men standing in it
 //     - of either side - take trenchDamage of the losses and trenchShock of the
 //     morale shock. Any regiment that halts by an empty finished trench steps
@@ -26,28 +25,46 @@
   // Longer musket reach on the open map: men open fire at the distance the range ring shows.
   if (cfg.infantryRange && TYPES.infantry) TYPES.infantry.range = cfg.infantryRange;
   const trenches = [];
-  const isBraced = reg => !!(reg && !reg.destroyed && reg.defend && reg.bracedAt != null && elapsed - reg.bracedAt >= cfg.braceSeconds);
+  const isBraced = reg => !!(reg && !reg.destroyed && reg.bracedAt != null && elapsed - reg.bracedAt >= cfg.braceSeconds);
   const regOf = u => (u && u.kind === 'unit' && u.regimentId && typeof getRegiment === 'function') ? getRegiment(u.regimentId) : null;
 
   // ---- bracing: standing still in line or square ----
+  // Every formed regiment of foot and every battery that has stood still for a few seconds is braced, on both sides. It
+  // used to need the defensive stance, which the British commander had by himself and the player only by a button:
+  // equal lines then ended with 35 men against 8. The stance is now for digging in, and for staying put.
   const baseRefresh = refreshRegiment;
+  // Under orders to leave: a braced line fires at will, and so never got away from the spot. One that halts on its way
+  // forward, to fight, braces like any other.
+  const leaving = (reg, c) => !!reg.leavingFor && (Math.hypot(reg.leavingFor.x - c.x, reg.leavingFor.y - c.y) > 60 || (reg.leavingFor = null));
+  if (typeof orderGroupPathV06 === 'function') {
+    const baseOrder = orderGroupPathV06;
+    orderGroupPathV06 = function orderGroupPathOutOfStance(reg, x, y, ...rest) {
+      const m = reg && !reg.destroyed ? regimentMembers(reg) : [], c = m.length ? centroid(m) : null, way = reg?.facing ?? 0, r = baseOrder(reg, x, y, ...rest);
+      if (c && r !== false) {
+        const dx = x - c.x, dy = y - c.y, d = Math.hypot(dx, dy);
+        reg.leavingFor = d > 60 && dx * Math.cos(way) + dy * Math.sin(way) < d * .5 ? { x, y } : null;
+        if (reg.leavingFor) reg.bracedAt = null;
+      }
+      return r;
+    };
+  }
   refreshRegiment = function refreshRegimentWithStance(reg) {
     baseRefresh(reg);
     if (!reg || reg.destroyed) return;
     if (reg.side === 'britain' && !global.__NRTS_HUMAN_BRITAIN__ && typeof AI_COMMANDER_V1 !== 'undefined') reg.defend = AI_COMMANDER_V1.state === 'DEFEND' || AI_COMMANDER_V1.state === 'REGROUP';
     if (trenches.length) manTrenches(reg);
-    if (!reg.defend) { reg.bracedAt = null; return; }
+    if (groupKindV06(reg) === 'cavalry') { reg.bracedAt = null; return; }
     // Once a second: has the regiment moved, and is it formed to receive?
     if (reg.stanceCheckAt != null && elapsed - reg.stanceCheckAt < 1) return;
     reg.stanceCheckAt = elapsed;
     const m = regimentMembers(reg); if (!m.length) return;
     const c = centroid(m), last = reg.stanceLast;
     reg.stanceLast = c;
-    const still = last && Math.hypot(c.x - last.x, c.y - last.y) < 8 && !m.some(u => u.routing);
+    const still = last && Math.hypot(c.x - last.x, c.y - last.y) < 8 && !leaving(reg, c) && !m.some(u => u.routing);
     const formed = reg.formation === 'line' || reg.formation === 'square';
     if (still && formed) { if (reg.bracedAt == null) reg.bracedAt = elapsed; }
     else reg.bracedAt = null;
-    if (still && reg.formation === 'line') trenchWork(reg, m, c);
+    if (reg.defend && still && reg.formation === 'line') trenchWork(reg, m, c);
   };
 
   // ---- trenches ----
@@ -336,7 +353,7 @@
     for (const r of regs) { r.defend = on; r.bracedAt = null; r.stanceLast = null; r.stanceCheckAt = null; }
     stats.toggles++;
     statusEl.textContent = on
-      ? `${regs.length > 1 ? regs.length + ' regimenten verdedigen' : regs[0].name + ' verdedigt'}: in linie of carré stilstaand na ${cfg.braceSeconds} s ingegraven - ${Math.round((1 - cfg.defendDamage) * 100)}% minder verlies, minder moraalverlies, sneller herladen.`
+      ? `${regs.length > 1 ? regs.length + ' regimenten houden' : regs[0].name + ' houdt'} hier stand en ${regs.length > 1 ? 'graven' : 'graaft'} in linie een loopgraaf.`
       : `Verdedigende houding opgeheven.`;
     actionSignature = ''; updateHud(true);
     return on;
@@ -372,8 +389,8 @@
       if (!regs.length) return;
       if (!actionsEl.querySelector('[data-action="defend-stance"]')) {
         const on = regs.every(r => r.defend);
-        const b = makeDynamicButton('defend-stance', on ? 'Verdedigt<br><small>uit · V</small>' : 'Verdedig<br><small>houding · V</small>');
-        b.title = 'Verdedigende houding: in linie of carré stilstaand graaft het regiment zich in - minder verlies, minder moraalverlies, sneller herladen.';
+        const b = makeDynamicButton('defend-stance', on ? 'Graaft zich in<br><small>uit · V</small>' : 'Verdedig<br><small>ingraven · V</small>');
+        b.title = 'Op deze plek standhouden: de linie graaft een loopgraaf en gaat geen buren te hulp. Schrap staan (minder verlies, sneller laden) doet elk regiment vanzelf zodra het stilstaat.';
         actionsEl.appendChild(b);
       }
       const t = regs.length === 1 ? ownTrench(regs[0]) : null;

@@ -340,26 +340,26 @@ test('iso view: the British attack in waves on a clock, and buildings can be sho
   expect(errors).toEqual([]);
 });
 
-test('iso view: a regiment in the defensive stance braces when it stands, and then loses less', async ({ page }) => {
+test('iso view: a regiment that stands still braces by itself, and then loses less than one on the move', async ({ page }) => {
   const errors = await openGame(page, 'test=iso-defend&view=iso');
   await page.waitForFunction(() => window.__REGIMENT_ORDERS_V1__, null, { timeout: 60_000 });
   const r = await page.evaluate(() => {
     const make = y => { const us = []; for (let i = 0; i < 14; i++) us.push(createUnit('france', 'infantry', 900 + (i % 7) * 20, y + (i < 7 ? 0 : 18)));
       us.push(createUnit('france', 'officer', 880, y)); us.push(createUnit('france', 'drummer', 880, y + 10)); return createRegiment('france', us); };
     const a = make(1300), b = make(1500);
-    selectWholeRegiment(a);
-    const on = window.__REGIMENT_ORDERS_V1__.toggleDefend();
     const beforeBrace = window.__REGIMENT_ORDERS_V1__.isBraced(a);
     window.__RTS_DEBUG__.tick(7);
-    const braced = window.__REGIMENT_ORDERS_V1__.isBraced(a);
+    const both = window.__REGIMENT_ORDERS_V1__.isBraced(b), a0 = centroid(regimentMembers(b));
+    orderGroupPathV06(b, a0.x + 400, a0.y, 'line', 0); for (let i = 0; i < 30; i++) window.__RTS_DEBUG__.tick(.1);
+    const moving = window.__REGIMENT_ORDERS_V1__.isBraced(b), braced = window.__REGIMENT_ORDERS_V1__.isBraced(a);
     const ua = regimentMembers(a).find(u => u.type === 'infantry'), ub = regimentMembers(b).find(u => u.type === 'infantry');
     const ha = ua.hp, hb = ub.hp;
     applyDamage(ua, 20); applyDamage(ub, 20);
-    return { on, beforeBrace, braced, lostA: ha - ua.hp, lostB: hb - ub.hp };
+    selectWholeRegiment(a); const on = window.__REGIMENT_ORDERS_V1__.toggleDefend();
+    return { on, both, moving, beforeBrace, braced, lostA: ha - ua.hp, lostB: hb - ub.hp };
   });
   expect(r.on).toBe(true);
-  expect(r.beforeBrace).toBe(false);
-  expect(r.braced).toBe(true);
+  expect(r).toMatchObject({ beforeBrace: false, braced: true, both: true, moving: false });
   expect(r.lostA).toBeLessThan(r.lostB * 0.8);
   expect(errors).toEqual([]);
 });
