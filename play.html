@@ -19,8 +19,8 @@
   <link rel="stylesheet" href="v05.css" />
   <link rel="stylesheet" href="v06.css" />
   <link rel="stylesheet" href="v062.css" />
-  <link rel="stylesheet" href="period-hud.css?build=smal1" />
-  <link rel="stylesheet" href="phone.css?build=keten1" />
+  <link rel="stylesheet" href="period-hud.css?build=alarm1" />
+  <link rel="stylesheet" href="phone.css?build=alarm1" />
 </head>
 <body>
 <div id="app">
@@ -30,7 +30,7 @@
     <div class="resources"><span>🇫🇷 🍞 <strong id="food">0</strong></span><span>🪵 <strong id="wood">0</strong></span><span>⛏️ <strong id="iron">0</strong></span><span>👥 <strong id="population">0/0</strong></span></div>
     <div id="status">Ontwikkel je leger.</div><button id="resetBtn" type="button">Nieuwe slag</button>
   </header>
-  <aside class="hud help"><a id="mainMenuButton" class="game-menu-link" href="./">Hoofdmenu</a><strong>Besturing</strong><span>Slepen: selecteren · Shift+slepen: toevoegen</span><span>Klik groepslid: selecteer hele groep</span><span>Rechtsklik: lopen of verzamelen</span><span>1/2/3: linie, colonne of carré</span><span>Tab / Shift+Tab: volgend / vorig regiment</span><span>F: camera centreren op selectie</span><span>Q/E: groep 15° draaien</span><span>F3: test- en debugpaneel</span><span>Minimap: camera verplaatsen</span><span>WASD / pijltjes: camera verplaatsen</span><span>Muiswiel: in-/uitzoomen</span></aside>
+  <aside class="hud help"><a id="mainMenuButton" class="game-menu-link" href="./">Hoofdmenu</a><strong>Besturing</strong><span>Slepen: selecteren · Shift+slepen: toevoegen</span><span>Klik groepslid: selecteer hele groep</span><span>Rechtsklik: lopen of verzamelen</span><span>Spatie: naar de laatste aanval</span><span>1/2/3: linie, colonne of carré</span><span>Tab / Shift+Tab: volgend / vorig regiment</span><span>F: camera centreren op selectie</span><span>Q/E: groep 15° draaien</span><span>F3: test- en debugpaneel</span><span>Minimap: camera verplaatsen</span><span>WASD / pijltjes: camera verplaatsen</span><span>Muiswiel: in-/uitzoomen</span></aside>
   <aside class="hud objective"><strong>Britse ontwikkeling</strong><span id="aiEconomy">Economie: —</span><span id="aiBuildings">Gebouwen: —</span><span id="aiRegiments">Regimenten: —</span><span id="aiPlan">Plan: opbouwen</span></aside>
   <section class="hud bottombar">
     <div class="selection-panel"><span class="label">Selectie</span><strong id="selectionTitle">Niets geselecteerd</strong><span id="selectionDetails">Selecteer troepen of een gebouw.</span></div>
@@ -44,7 +44,7 @@
 <script src="src/foundation/version.js?build=147menu"></script>
 <script src="src/foundation/runtime.js?build=rust1"></script>
 <script src="src/foundation/light-mode.js?build=licht1"></script>
-<script src="src/foundation/config.js?build=keten1"></script>
+<script src="src/foundation/config.js?build=alarm1"></script>
 <script src="src/maps/battle-maps.js?build=online2"></script>
 <script src="src/foundation/contracts.js"></script>
 <script src="src/foundation/legacy-manifest.js"></script>
@@ -305,7 +305,7 @@
 <script src="src/systems/rendering/shrubs-v1.js?build=struik1"></script>
 <script src="src/systems/rendering/crumble-v1.js?build=tent1"></script>
 <script src="src/systems/rendering/trench-art-v1.js?build=graaf1"></script>
-<script src="src/systems/rendering/iso-view-v1.js?build=vest1"></script>
+<script src="src/systems/rendering/iso-view-v1.js?build=alarm1"></script>
 <script src="src/systems/rendering/iso-gl-scene-v1.js?build=vacht1"></script>
 <script src="src/systems/performance/adaptive-resolution-v1.js?build=autores1"></script>
 <script src="src/systems/input/action-menu-v1.js?build=keten1"></script>
@@ -332,6 +332,7 @@
 <script src="src/systems/input/phone-controls-v1.js?build=tel5"></script>
 <script src="src/systems/ui/period-hud-v1.js?build=vlot2"></script>
 <script src="src/systems/ui/player-text-v1.js?build=veld1"></script>
+<script src="src/systems/ui/alarm-v1.js?build=alarm1"></script>
 <script>window.RTS_VERSION_INFO?.apply();</script>
 <script src="src/systems/morale/stragglers-v1.js?build=army4"></script>
 <script src="src/systems/morale/nerve-v1.js?build=linie1"></script>

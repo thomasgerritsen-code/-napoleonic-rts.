@@ -4019,6 +4019,7 @@
     // The plants shown within so far of a place, and none of them behind it.
     plants: (x, y, w, h) => (view.woodTrees || []).filter(tr => Math.abs(tr.x - x) < w && tr.y > y - 20 && tr.y < y + h && !hidesBuilding(tr, tr.kind, tr.scale)).length,
     plantKinds: () => (view.woodTrees || []).reduce((n, tr) => (n[tr.kind] = (n[tr.kind] || 0) + 1, n), {}),
+    sound: () => labAudio.ctl,
     mapSources: () => ({ data: view.mapData, ground: view.ground }),
     hasProp: name => !!view.props[name],
     prop: kind => view.props[kind],

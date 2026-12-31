@@ -256,6 +256,9 @@
       firstRainSeconds:105, cloudLeadSeconds:25, rainMinSeconds:65, rainMaxSeconds:100, dryMinSeconds:150, dryMaxSeconds:240,
       misfire:0.3, mudSlow:0.18, mudSlowGuns:0.3 }) : null,
     // One-button regiments: fill up from the nearest free men; auto-regiment at the barracks (open map only).
+    // Notes about attacks out of sight (alarm-v1): seconds between looks, before a quiet place is told again and that a note stays;
+    // one fight within near px, its enemy within reach.
+    alarm: Object.freeze({ every:.5, calm:22, shows:10, near:620, reach:950 }),
     // What a soldier eats from the store of his side; hungry men lose courage down to the floor (rations-v1).
     rations: OPEN_MAP ? Object.freeze({ foodPerMinute:2, grace:20, moralePerSecond:.5, floor:60 }) : null,
     // Setting fire (arson-v1): men needed and how near (px), man-seconds of work and the most hands that count; strength at the

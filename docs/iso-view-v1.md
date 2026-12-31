@@ -871,3 +871,10 @@ ruitergevecht breekt een regiment nu na echte verliezen (`nerve-v1`, `horse`).
   (hooguit 40 per brand) en wie ertussen staat verbrandt. Het hout is daarna weg.
 - **Weer:** regen dooft, natte grond en sneeuw remmen. Alle getallen staan in `NRTS_CONFIG.arson`.
 - Online rekent de server; de tekening leest `burning` en `scorched` uit de momentopname.
+
+## Alarm buiten beeld (`alarm-v1.js`)
+
+Worden eigen mannen, gebouwen of muren aangevallen waar je niet kijkt, dan komt er een briefje bovenin en een
+ring op de kaart; een tik of de spatiebalk brengt je erheen. De module kijkt alleen (twee keer per seconde, kracht
+nu tegen kracht toen) en werkt daardoor ook op het beeld van een online partij. Eén gevecht wordt één keer gemeld,
+tot het er `NRTS_CONFIG.alarm.calm` seconden stil was; alleen iets ergers (brand, bres, verwoest) wordt opnieuw gemeld.
