@@ -901,5 +901,6 @@ Dezelfde tekst verschijnt nu even op een strook papier onder de balk (`NRTS_CONF
 
 Rook van musketten, kanonnen en springende granaten heeft twee soorten plaatjes, één keer berekend: `billow` (vers uit de
 loop, wollig, met licht van linksboven) en `veil` (wat er na een paar tellen van over is). `drawSmoke` laat de eerste in de
-tweede overgaan; een musket geeft eerst een korte vlam en een straal. Waar de rook is en hoe hij drijft blijft in
+tweede overgaan; een musket geeft eerst een korte vlam en een straal. Waar wolk over wolk ligt wordt elke wolk
+dunner, zodat de mannen zichtbaar blijven. Waar de rook is en hoe hij drijft blijft in
 `battlefield-atmosphere-v1.js`. Kosten bij het maximum aan rook: ongeveer een halve milliseconde per beeld.
