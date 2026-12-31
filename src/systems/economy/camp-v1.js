@@ -124,7 +124,7 @@
       el.disabled = !canAfford('france', BUILDINGS[TYPE].cost);
     }
     const b = chosen(); let dig = actionsEl.querySelector('[data-action="camp-fort"]');
-    if (!b || online() || works(b).length || !root.__FORT_EARTH_V1__) { dig?.remove(); return; }
+    if (!b || works(b).length || !root.__FORT_EARTH_V1__) { dig?.remove(); return; }
     if (!dig) { dig = makeDynamicButton('camp-fort', ''); delete dig.dataset.dynamic; actionsEl.appendChild(dig); }
     const p = plan(b), html = `Veldfort eromheen<br><small>${root.__FIELDWORKS_V1__.costText(p.cost)}</small>`; if (dig.innerHTML !== html) dig.innerHTML = html;
     dig.disabled = !!p.problem; dig.title = p.problem ? `Kan hier niet: ${p.problem}.` : 'Boeren graven een aarden wal rond de tenten, met de ingang naar huis. Daarna bouw je het uit met een gracht, geschut en palissaden.';

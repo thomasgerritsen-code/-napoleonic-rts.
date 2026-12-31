@@ -1,24 +1,10 @@
 const { test, expect } = require('@playwright/test');
-const { readyPlayers } = require('./helpers/online-ready');
-const { createServer } = require('../server/index');
+const { startMatch } = require('./helpers/online-match');
 test.use({ trace: 'off' });
 // A complete fortress in an online match: one a side, whole in both views, and known to the enemy once he has seen it.
 test('a player raises a fortress online, mans it, and the enemy finds it standing there', async ({ browser }) => {
-  test.setTimeout(170_000); let app, sim; const contexts = [], errors = [];
-  const host = { healthy: () => true, close: async () => {}, create: async () => {
-    const context = await browser.newContext(); contexts.push(context); await context.addInitScript(() => { window.__NRTS_SERVER__ = true; });
-    sim = await context.newPage(); sim.on('pageerror', e => errors.push(e.message));
-    await sim.goto(`http://127.0.0.1:${app.address.port}/play.html?view=iso&test=fortress-authority`); await sim.waitForFunction(() => window.__FORTRESS_V1__ && window.__ONLINE_SIM_V1__);
-    return { close: () => context.close(), advance: (commands, running, snapshot, seconds, epochs) => sim.evaluate(v => JSON.parse(JSON.stringify(__ONLINE_SIM_V1__.advanceTransport(v.commands, v.running, v.snapshot, v.seconds, v.epochs))), { commands, running, snapshot, seconds, epochs }) };
-  } };
+  test.setTimeout(170_000); const { a, b, sim, errors, close } = await startMatch(browser);
   try {
-    app = await createServer({ port: 0, bind: '127.0.0.1', simulationHost: host, allowedOrigins: 'http://127.0.0.1:4173' });
-    const ca = await browser.newContext({ viewport: { width: 1000, height: 700 } }), cb = await browser.newContext({ viewport: { width: 1000, height: 700 } }); contexts.push(ca, cb);
-    const a = await ca.newPage(), b = await cb.newPage(); for (const p of [a, b]) p.on('pageerror', e => errors.push(e.message));
-    const ws = encodeURIComponent(`ws://127.0.0.1:${app.address.port}/multiplayer`);
-    await a.goto('/?view=iso&server=' + ws); await a.click('#startMultiplayer'); await a.click('#onlineHost'); await expect.poll(() => a.inputValue('#onlineRoom'), { timeout: 40_000 }).toMatch(/^[A-Z2-9]{8}$/);
-    await b.goto(await a.inputValue('#onlineInvite')); await readyPlayers(a, b);
-    for (const p of [a, b]) { await p.waitForFunction(() => __ONLINE_MATCH_V1__.phase === 'playing'); await p.evaluate(() => document.getElementById('onlineLobby').close()); }
     const X = 4900, Y = 2350;
     await sim.evaluate(([X, Y]) => {
       const V = __FORTRESS_V1__; for (let i = resources.length - 1; i >= 0; i--) if (V.inward(resources[i].x - X, resources[i].y - Y) > -190) resources.splice(i, 1);
@@ -61,5 +47,5 @@ test('a player raises a fortress online, mans it, and the enemy finds it standin
     await sim.evaluate(() => { scout.x = scout.targetX = 700; scout.y = scout.targetY = 900; }); await a.waitForTimeout(700);
     expect(await a.evaluate(() => [__FORTRESS_V1__.forts().length, __FORTRESS_V1__.plan({ x: 2600, y: 3600 }, { x: 2600, y: 3600 }).problem || ''])).toEqual([1, expect.not.stringContaining('al een vesting')]);
     expect(errors).toEqual([]);
-  } finally { await app?.close(); await Promise.all(contexts.map(c => c.close().catch(() => {}))); }
+  } finally { await close(); }
 });
