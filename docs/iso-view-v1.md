@@ -977,3 +977,9 @@ ze waren. Het geldt voor voetvolk, ruiters en kanonnen, van beide partijen.
 ### Tablet en lage laptop
 
 `period-hud.css` geeft een tablet (aanraken, minstens 700 px breed en hoog) zoveel kolommen tegels als er passen, en een laag laptopscherm (tot 700 px hoog) lage knoppen met het plaatje naast de tekst. Alle gebouwen staan zo in één keer in beeld; `tests/phone-tiles.spec.js` bewaakt dat.
+
+### Vloeiend in een groot gevecht
+
+- **Alleen het gevulde deel van een soldatenplaatje.** Een soldaat vult ongeveer een derde van zijn cel. `iso-sprite-boxes.js` (geschreven door `scripts/make-sprite-boxes.py`) geeft per soort blad en beweging het kader dat getekend wordt. Na een nieuw of gewijzigd blad: het script opnieuw draaien; `tests/sprite-boxes-v1.spec.js` faalt als er iets buiten zijn kader steekt.
+- **Regen, sneeuw en seizoen kleuren de bodem in stroken.** Elk stapje natter schilderde de hele bodem opnieuw, elke seconde een hapering. Zo'n klein stapje gaat nu in tien stroken, één per beeld (`freshenGround`); een grote sprong gaat nog in één keer.
+- **Routes zoeken.** `segmentCrossesBlockedWaterV067` slaat punten over die zeker droog zijn (`drySamplesV067`, exact).

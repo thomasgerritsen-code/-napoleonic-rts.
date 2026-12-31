@@ -32,10 +32,10 @@ for (const map of ['rivierdal', 'bergpas']) test(`${map}: a lake for each side, 
 test('troops and peasants go round a lake and draw up on its bank', async ({ page }) => {
   const errors = await open(page, 'rivierdal');
   const out = await page.evaluate(() => {
-    const reg = regiment(lake.x - 40, top_ - 150), man = createUnit('france', 'worker', lake.x, top_ - 60); let wet = 0;
+    const reg = regiment(lake.x - 40, top_ - 150), man = createUnit('france', 'worker', lake.x, top_ - 60); let wet = 0, came = false;
     man.targetX = lake.x; man.targetY = bottom + 60; orderGroupPathV06(reg, lake.x, bottom + 170, 'line');
-    go(60, () => { if ([man, ...regimentMembers(reg)].some(u => L.off(u.x, u.y) < 0)) wet++; });
-    const c = centroid(regimentMembers(reg)), there = Math.hypot(c.x - lake.x, c.y - bottom - 170) < 40, came = Math.hypot(man.x - lake.x, man.y - bottom - 60) < 20;
+    go(60, () => { if ([man, ...regimentMembers(reg)].some(u => L.off(u.x, u.y) < 0)) wet++; came ||= Math.hypot(man.x - lake.x, man.y - bottom - 60) < 20; });   // (the regiment drawing up beside him may edge him aside again)
+    const c = centroid(regimentMembers(reg)), there = Math.hypot(c.x - lake.x, c.y - bottom - 170) < 40;
     orderGroupPathV06(reg, lake.x, lake.y, 'line'); go(20);
     return { wet, there, came, dry: regimentMembers(reg).every(u => L.off(u.x, u.y) > 0), bridge: man.waterCrossingIdV067 || null };
   });

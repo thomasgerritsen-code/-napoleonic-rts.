@@ -114,6 +114,15 @@ function riverFarV067(x,y,reach){
   const lo=riverRowV067(y);
   return x<riverWindowV067.min[lo]-reach||x>riverWindowV067.max[lo]+reach;
 }
+// How many of the next points along a line, 12 px apart, cannot lie in the river either. Exact:
+// the search looks at the river up to riverSpanV067 above and below a point, so within that
+// reach its distance is the true one, and a step brings the water no nearer than its own length.
+const riverSpanV067=(()=>{
+  const p=RIVER_SMOOTH_POINTS_V296;let span=Infinity;
+  for(let i=7;i<p.length;i++)span=Math.min(span,p[i].y-p[i-7].y);
+  return span;
+})();
+function drySamplesV067(distance){return Math.max(0,Math.floor((Math.min(distance,riverSpanV067)-RIVER_NAV_HALF_WIDTH_V067-1)/12));}
 function crossingPassageContainsV067(c,x,y){
   const dx=x-c.x,dy=y-c.y,cos=Math.cos(c.angle),sin=Math.sin(c.angle);
   const along=dx*cos+dy*sin,perp=-dx*sin+dy*cos;
@@ -165,7 +174,7 @@ function segmentWaterCrossingV067(ax,ay,bx,by){
     const t=i/samples,x=ax+(bx-ax)*t,y=ay+(by-ay)*t;
     if(riverFarV067(x,y,RIVER_NAV_HALF_WIDTH_V067))continue;
     const raw=riverHitV067(x,y);
-    if(!raw||raw.distance>RIVER_NAV_HALF_WIDTH_V067)continue;
+    if(!raw||raw.distance>RIVER_NAV_HALF_WIDTH_V067){if(raw)i+=drySamplesV067(raw.distance);continue;}
     touchesRiver=true;
     const c=WATER_CROSSINGS_V067.find(item=>crossingPassageContainsV067(item,x,y));
     if(c)crossing=c;else blocked=true;
@@ -190,8 +199,9 @@ function segmentCrossesBlockedWaterV067(ax,ay,bx,by){
   const distance=Math.hypot(bx-ax,by-ay),samples=Math.max(1,Math.ceil(distance/12));
   let blocked=false;
   for(let i=0;i<=samples;i++){
-    const t=i/samples,x=ax+(bx-ax)*t,y=ay+(by-ay)*t,raw=riverHitV067(x,y);WATER_SEGMENT_STATS_V1.samples++;
-    if(raw&&raw.distance<=RIVER_NAV_HALF_WIDTH_V067&&!WATER_CROSSINGS_V067.some(c=>crossingPassageContainsV067(c,x,y))){blocked=true;break;}
+    const t=i/samples,x=ax+(bx-ax)*t,y=ay+(by-ay)*t;if(riverFarV067(x,y,RIVER_NAV_HALF_WIDTH_V067))continue;
+    const raw=riverHitV067(x,y);WATER_SEGMENT_STATS_V1.samples++;if(raw&&raw.distance>RIVER_NAV_HALF_WIDTH_V067){i+=drySamplesV067(raw.distance);continue;}
+    if(raw&&!WATER_CROSSINGS_V067.some(c=>crossingPassageContainsV067(c,x,y))){blocked=true;break;}
   }
   if(WATER_SEGMENT_CACHE_V1.size>=512)WATER_SEGMENT_CACHE_V1.delete(WATER_SEGMENT_CACHE_V1.keys().next().value);
   WATER_SEGMENT_CACHE_V1.set(key,blocked);return blocked;

@@ -119,3 +119,22 @@ test('powder smoke is a lit, woolly cloud with nothing cut off at its edge, and 
   expect(r.billow.edge).toBeLessThan(6); expect(r.veil.edge).toBeLessThan(6); expect(r.billow.light).toBeGreaterThan(r.billow.shade + 8);
   expect(r.veil.mass).toBeLessThan(r.billow.mass); expect(r.same).toBe(true); expect(r.other).toBe(true);
 });
+
+test('a shower soaks the ground band by band, and leaves the same picture as painting it whole',async({page})=>{
+  test.setTimeout(120_000);await page.setViewportSize({width:900,height:500});
+  await page.goto('/play.html?view=iso&test=ground-bands');
+  await page.waitForFunction(()=>window.__ISO_ASSETS_READY__===true,null,{timeout:90_000});
+  const r=await page.evaluate(async()=>{
+    paused=true;const wait=async n=>{for(let i=0;i<n;i++)await new Promise(r=>requestAnimationFrame(r));},stats=()=>({...__ISO_VIEW_V1__.stats()});
+    const base=CanvasRenderingContext2D.prototype.drawImage;let last=null;
+    CanvasRenderingContext2D.prototype.drawImage=function(i,...a){if(this.canvas.id==='game'&&a.length===2&&i.width>canvas.width)last=i;return base.call(this,i,...a);};
+    const shot=()=>{const c=document.createElement('canvas');c.width=last.width;c.height=last.height;const g=c.getContext('2d');base.call(g,last,0,0);return g.getImageData(0,0,c.width,c.height).data;};
+    camera.zoom=1.4;camera.x=2000;camera.y=2000;__WEATHER_V1__.setWetness(.30);await wait(60);
+    const a=stats();__WEATHER_V1__.setWetness(.32);await wait(40);const b=stats(),A=shot();
+    camera.zoom*=1+1e-9;await wait(30);const B=shot();let bad=0;for(let i=0;i<A.length;i+=4)if(Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])>12)bad++;
+    const c=stats();__WEATHER_V1__.setWetness(1);await wait(3);const d=stats();
+    return{whole:b.groundBakes-a.groundBakes,bands:(b.groundFresh||0)-(a.groundFresh||0),bad:bad/(A.length/4),jump:d.groundBakes-c.groundBakes};
+  });
+  console.log('GROUND_BANDS',JSON.stringify(r));
+  expect(r.whole).toBe(0);expect(r.bands).toBeGreaterThanOrEqual(8);expect(r.bad).toBeLessThan(.001);expect(r.jump).toBeGreaterThan(0);
+});
