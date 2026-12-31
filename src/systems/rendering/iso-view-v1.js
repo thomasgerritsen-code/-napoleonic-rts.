@@ -21,6 +21,8 @@
   // Scale: a line's files stand 18 px apart in the game and 0.8 m apart in the lab.
   const PPM = 22.5, SQ = 0.5, SPRITE_PPM = 128 / 3.1, LIFT = 0.866;
   const DIRS = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
+  // Which country stands on a side (nations-v1): its sheets and its buildings.
+  const NATIONS = global.__NATIONS_V1__, NP = [...new Set([NATIONS.sides.france.prefix, NATIONS.sides.britain.prefix])], WHOLE = NP.filter(p => p === 'fr' || p === 'br');
   const presentation = global.__UNIT_PRESENTATION_V1__;
   const buildingPresentation = global.__BUILDING_PRESENTATION_V1__;
   const atmosphere = global.__BATTLEFIELD_ATMOSPHERE_V1__;
@@ -343,10 +345,11 @@
     const tip = document.createElement('p'), kinds = Object.values(global.NRTS_CONFIG?.troops?.kinds || {}).filter(k => k.pro && k.con), kind = kinds[Math.floor(performance.now()) % (kinds.length || 1)];
     if (kind) { const b = document.createElement('b'); b.textContent = kind.label; tip.className = 'loading-tip'; tip.append(b, `Sterk: ${kind.pro}.`, document.createElement('br'), `Zwak: ${kind.con}.`); }
     panel.append(label, progress, tip); document.body.appendChild(panel); canvas.setAttribute('aria-busy', 'true');
-    const first = [() => load('fr', INFANTRY), () => load('br', INFANTRY)];
-    for (const p of ['fr', 'br']) first.push(() => load(p + 'o', ['officer']), () => load(p + 'd', ['drummer']),
+    const first = NP.map(p => () => load(p, INFANTRY));
+    for (const p of NP) first.push(() => load(p + 'o', ['officer']), () => load(p + 'd', ['drummer']),
       () => load(p + 'c', ['cavalry', 'cavfight']), () => load(p + 'g', ['gun']), () => load(p + 'a', ['gunner', 'gunner2']));
-    first.push(loadProps, loadVillage, loadGround, () => load('frw', ['worker']), () => load('brw', ['worker']));
+    first.push(loadProps, loadVillage, loadGround, loadNationProps, () => load('frw', ['worker']), () => load('brw', ['worker']));
+    if (NP.includes('ot')) first.push(() => load('otw', ['worker']));
     assetState.total = first.length; progress.max = first.length; progress.value = 0;
     let index = 0;
     try {
@@ -366,10 +369,10 @@
     // in for them, as they do until variations arrive), only the troop types.
     // Troop types' own sheets (grenadiers, horse, guns) come when such a unit
     // first appears on the field (want, below), not all at the start.
-    const looks = LIGHT ? ['fr', 'br']
-      : ['fr', 'br'].flatMap(p => ['', '2', '3', '4', '5'].map(l => p + l)).concat(global.NRTS_CONFIG?.troops ? ['fr6', 'fr7', 'br6'] : []);
-    const horse = LIGHT ? [] : ['fr', 'br'].flatMap(p => [p + 'c2', p + 'co']).concat(global.NRTS_CONFIG?.troops ? ['frck', 'frcl', 'brcg'] : []);
-    const guns = !LIGHT && global.NRTS_CONFIG?.troops ? ['fr', 'br'].flatMap(p => Object.values(GUN_MODEL).map(m => [p + 'g' + m, 'gun' + m])) : [];
+    const looks = LIGHT ? NP
+      : NP.flatMap(p => (WHOLE.includes(p) ? ['', '2', '3', '4', '5'] : ['', '4', '5']).map(l => p + l)).concat(global.NRTS_CONFIG?.troops ? ['fr6', 'fr7', 'br6'].filter(k => NP.includes(k.slice(0, 2))) : []);
+    const horse = LIGHT ? [] : WHOLE.flatMap(p => [p + 'c2', p + 'co']).concat(global.NRTS_CONFIG?.troops ? ['frck', 'frcl', 'brcg'].filter(k => NP.includes(k.slice(0, 2))) : []);
+    const guns = !LIGHT && global.NRTS_CONFIG?.troops ? WHOLE.flatMap(p => Object.values(GUN_MODEL).map(m => [p + 'g' + m, 'gun' + m])) : [];
     // Base digging and wildlife first; cosmetic uniform variations follow in two bounded streams.
     const extra = (LIGHT ? [] : looks).map(k => () => loadSheet(k, 'dig').then(part => { view.atlases[k + ':dig'] = indexAtlas([part]); }))
       .concat(global.NRTS_CONFIG?.wildlife && !LIGHT ? [() => load('wds', ['stag']), () => load('wdh', ['hind']), () => load('wrb', ['rabbit'])] : [])
@@ -395,6 +398,19 @@
       .map(([kind, meta]) => loadImage(ASSETS + 'iso/props/' + meta.image).then(image => { view.props[kind] = { ...meta, image }; if (!plantKinds.has(kind)) global.__SNOW_COVER_V1__?.register(image, kind); }))))
       // The other shrubs (shrubs-v1); without their sheet the plain bush stands in their place.
       .then(() => global.__SHRUBS_V1__?.load(ASSETS + 'iso/shrubs/', loadImage, view.props).catch(() => { for (const k of global.__SHRUBS_V1__.KINDS) view.props[k] = view.props.bush; }));
+  }
+  // The buildings of the countries in this battle (scripts/iso_nation_buildings.py); without one of them the common picture stands.
+  function loadNationProps() {
+    if (NP.every(p => p === 'fr')) return null;
+    const dir = ASSETS + 'iso/nations/';
+    return fetch(dir + 'props.json').then(r => r.json()).then(m => Promise.all(Object.entries(m.props).filter(([kind]) => NATIONS.wantsProp(kind))
+      .map(([kind, meta]) => loadImage(dir + meta.image).then(image => { view.props[kind] = { ...meta, image, nation: true }; global.__SNOW_COVER_V1__?.register(image, kind); }))))
+      .catch(error => console.warn('iso: gebouwen van het land', error));
+  }
+  // The picture of a building for whoever owns it.
+  function propFor(base, owner) {
+    const kind = NATIONS.building(base, owner); if (view.props[kind]) return kind;
+    const other = base + '_' + NATIONS.near(owner); return view.props[other] ? other : view.props[base] ? base : kind;
   }
   // The whole battlefield rendered in Blender (scripts/render-iso-gamemap.py).
   function loadGround() {
@@ -970,7 +986,7 @@
         labAudio.charging.add(u.id);
         if (u.type === 'cavalry' && now >= labAudio.trumpetAt) { A.trumpet(panOf(sx(u.x))); labAudio.trumpetAt = now + 4; }
         else if (u.type !== 'cavalry' && now >= labAudio.sayAt) {
-          A.say(u.side === 'france' ? 'En avant! À la baïonnette!' : 'Charge!', u.side === 'france' ? 'fr-FR' : 'en-GB'); labAudio.sayAt = now + 6;
+          A.say(NATIONS.of(u).charge, NATIONS.of(u).voice); labAudio.sayAt = now + 6;
         }
       } else if (!charging && was) labAudio.charging.delete(u.id);
     }
@@ -979,7 +995,7 @@
       const last = labAudio.regFired.get(id) ?? -99;
       if (at > last + 8 && now - at < 0.5 && now >= labAudio.sayAt) {
         const reg = typeof getRegiment === 'function' ? getRegiment(id) : null;
-        if (reg) { A.say(reg.side === 'france' ? 'Joue! Feu!' : 'Present! Fire!', reg.side === 'france' ? 'fr-FR' : 'en-GB'); labAudio.sayAt = now + 6; }
+        if (reg) { A.say(NATIONS.of(reg).fire, NATIONS.of(reg).voice); labAudio.sayAt = now + 6; }
       }
       if (at > last) labAudio.regFired.set(id, at);
     }
@@ -1282,9 +1298,11 @@
   // companies' uniforms (looks 4 and 5); on the open map the line keeps to the
   // three line looks, elsewhere a few men of each company are mixed in.
   const lookOf = u => {
-    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br', h = hash(u.id, 7), kinds = !!global.__TROOPS_V1__;
-    const key = u.troop === 'grenadier' ? p + '4' : u.troop === 'voltigeur' ? p + '5'
-      : u.troop === 'sharpshooter' ? (p === 'fr' ? 'fr8' : 'br6') : u.troop === 'guard' || u.troop === 'rifle' ? p + '6' : u.troop === 'sapper' ? p + '7'
+    const p = NATIONS.prefix(u), h = hash(u.id, 7), kinds = !!global.__TROOPS_V1__;
+    const key = !WHOLE.includes(p) ? p + (u.troop === 'grenadier' || u.troop === 'guard' || u.troop === 'sapper' ? '4' : u.troop === 'voltigeur' || u.troop === 'sharpshooter' || u.troop === 'rifle' ? '5' : !kinds && h < .2 ? h < .1 ? '4' : '5' : '')
+      : u.troop === 'grenadier' ? p + '4' : u.troop === 'voltigeur' ? p + '5'
+      : u.troop === 'sharpshooter' ? (p === 'fr' ? 'fr8' : 'br6') : p === 'fr' && u.troop === 'rifle' ? 'fr5' : p === 'br' && (u.troop === 'guard' || u.troop === 'sapper') ? 'br4'
+      : u.troop === 'guard' || u.troop === 'rifle' ? p + '6' : u.troop === 'sapper' ? p + '7'
       : !kinds && h < 0.1 ? p + '4' : !kinds && h < 0.2 ? p + '5' : p + ['', '2', '3'][Math.floor(hash(u.id, 13) * 3)];
     // A troop type's uniform comes when first needed (lichte modus); the line's variations do not.
     if ((LIGHT || key === 'fr8') && u.troop && key !== p && !view.atlases[key]) want(key, INFANTRY);
@@ -1311,24 +1329,27 @@
     load(key, kinds).catch(error => { assetState.failed++; console.warn('iso: troepensoort', key, error); });
   }
   const gunKey = (u, p) => {
+    if (!WHOLE.includes(p)) return p + 'g';
     const m = GUN_MODEL[u.troop], k = p + 'g' + (m || '');
     if (m && !view.atlases[k]) want(k, ['gun' + m]);
     return view.atlases[k] ? k : p + 'g';
   };
   const mountedKey = (u, p) => {
     if (u.type !== 'officer' || u.troop !== 'mounted') return null;
+    if (!WHOLE.includes(p)) return p + 'c';
     if (!view.atlases[p + 'co']) want(p + 'co', ['cavalry', 'cavfight']);
     return view.atlases[p + 'co'] ? p + 'co' : null;
   };
   function cavalryKey(u, p) {
-    const coat = u.troop === 'cuirassier' ? (view.atlases[p + 'ck'] || LIGHT ? 'k' : '2') : u.troop === 'lancer' ? 'l' : u.troop === 'greys' ? 'g'
+    if (!WHOLE.includes(p)) return p + 'c';
+    const coat = p === 'br' && u.troop === 'cuirassier' || p === 'fr' && u.troop === 'greys' ? LIGHT ? '' : '2' : p === 'br' && u.troop === 'lancer' ? '' : u.troop === 'cuirassier' ? (view.atlases[p + 'ck'] || LIGHT ? 'k' : '2') : u.troop === 'lancer' ? 'l' : u.troop === 'greys' ? 'g'
       : u.troop === 'hussar' || LIGHT ? '' : (hash(u.id, 5) < 0.5 ? '' : '2');
     if (coat && !view.atlases[p + 'c' + coat]) want(p + 'c' + coat, ['cavalry', 'cavfight']);
     return mountedKey(u, p) || (view.atlases[p + 'c' + coat] ? p + 'c' + coat : p + 'c');
   }
   // The horse of rider `id` in the plain sheets, which paint every one of them chestnut: 0 as painted,
   // else 10 for a bay, 20 a black, 30 a grey, 40 a sorrel (iso-gl-scene-v1). His own for life, and after it.
-  const PLAIN_HORSE = /^(fr|br)c$/;
+  const PLAIN_HORSE = /^(fr|br|pr|at|ru|ot)c$/;
   const coatOf = (id, key) => { if (!PLAIN_HORSE.test(key)) return 0; const h = hash(id, 23); return h < .34 ? 0 : h < .64 ? 10 : h < .76 ? 20 : h < .84 ? 30 : 40; };
   // The march frame of one who is no unit (bearers, drivers), by the ground he has covered.
   const strides = new WeakMap();
@@ -1338,7 +1359,7 @@
   }
   // Animation for one live unit: [atlas key, animation, frame].
   function frameFor(u, m, now) {
-    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br'; let d = DIRS[m.dir];
+    const p = NATIONS.prefix(u); let d = DIRS[m.dir];
     if (global.__CHARGE_STUMBLE_V1__?.down(u)) {
       const age = elapsed - u.chargeFallAt, duration = u.chargeFallUntil - u.chargeFallAt;
       const f = fallOf(u, DIRS[dirOf(u.chargeFallFacing || 0)]);
@@ -1367,7 +1388,7 @@
       return [key, 'idle_' + d, Math.floor(now / 0.7 + hash(u.id, 3) * 2) % 2];
     }
     if (u.type === 'worker') {
-      const key = p + 'w';
+      const key = NATIONS.look(p, 'w');
       if (m.moving) return [key, 'march_' + d, step(MARCH_STRIDE, 6)];
       const builder=buildingPresentation?.worker(u,now);
       if(u.task==='build'&&buildingPresentation&&!builder)return [key,'idle_'+d,Math.floor(now/.7+hash(u.id,2))%2];
@@ -1481,7 +1502,7 @@
     return off > 2.2 ? (h < .7 ? 'die' : 'diefwd') : off < .9 ? 'diefwd' : 'dieside';
   }
   function fallOf(u, d) {
-    const p = (u.nativeSide || u.side) === 'france' ? 'fr' : 'br', fall = fallWay(u) + '_' + d;
+    const p = NATIONS.prefix(u), fall = fallWay(u) + '_' + d;
     if (u.type === 'cavalry') return { key: cavalryKey(u, p), anim: 'die_' + d };
     if (mountedKey(u, p)) return { key: mountedKey(u, p), anim: 'die_' + d };
     if (u.type === 'artillery' || u.type === 'worker') return null;
@@ -1492,8 +1513,8 @@
   const thrownKey = key => key.replace(/[2o]$/, '') + 'f';
   // His horse keeps its colour: a black for the French second coat and the cuirassiers,
   // a grey for the British one and the Scots Greys, a bay for everyone else.
-  const looseKey = key => key.slice(0, 2) + 'ch' + (/[2kg]$/.test(key) ? '2' : '');
-  const PARTS = /^(frc[2klo]?|brc[2go]?)$/;   // riders with sheets for both
+  const looseKey = key => (WHOLE.includes(key.slice(0, 2)) ? key.slice(0, 2) : 'fr') + 'ch' + (/[2kg]$/.test(key) ? '2' : '');
+  const PARTS = /^(frc[2klo]?|brc[2go]?|(pr|at|ru|ot)c)$/;   // riders with sheets for both
   const looseWanted = new Set(), looseDone = new Set();
   function wantLoose(key) {
     if (LIGHT || !assetState.ready || assetState.background) return;
@@ -1551,7 +1572,7 @@
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
       lying++;
       list.push({ gpu: true, y: w.y - 0.5, area: [X - 60 * k0, Y - 60 * k0, X + 60 * k0, Y + 30 * k0], draw: () => {
-        const hurt = w.up && hurtAtlas((w.u?.nativeSide || w.side) === 'france' ? 'fr' : 'br'), crept = w.crept || 0;
+        const hurt = w.up && hurtAtlas(NATIONS.prefix(w.u?.nativeSide || w.side)), crept = w.crept || 0;
         if (!hurt || crept < 14) bloodPool(X, Y, t - w.iso.t0, hash(w.id, 7));
         if (hurt) drawSprite(hurt, w.way + '_' + DIRS[dirOf(w.facing || 0)], w.going ? Math.floor(crept / HURT_STEP[w.way] + hash(w.id, 9) * 6) % 6 : 0, X, Y, k);
         else drawSprite(view.atlases[w.iso.key], w.iso.anim, Math.min(3, Math.floor((t - w.iso.t0) / DIE_FRAME)), X, Y, k);
@@ -1568,7 +1589,7 @@
       const carried = tm.state === 'carry' && tm.target, c = Math.cos(tm.facing), sn = Math.sin(tm.facing), half = 0.95 * PPM;
       const ends = [[tm.x - c * half, tm.y - sn * half], [tm.x + c * half, tm.y + sn * half]].sort((a, b) => a[1] - b[1]);
       list.push({ y: tm.y, area: [X - 70 * k0, Y - 80 * k0, X + 70 * k0, Y + 40 * k0], draw: () => {
-        const p = (tm.nativeSide || tm.side) === 'france' ? 'fr' : 'br', d = DIRS[dirOf(tm.facing)], atlas = view.atlases[p + 'w'];
+        const d = DIRS[dirOf(tm.facing)], atlas = view.atlases[NATIONS.look(NATIONS.prefix(tm), 'w')];
         const anim = (tm.moving ? 'march_' : 'idle_') + d, f = tm.moving ? footstep(tm) : Math.floor(t / 0.7 + tm.id) % 2;
         drawSprite(atlas, anim, f, sx(ends[0][0]), gy(ends[0][0], ends[0][1]), k);
         // The stretcher at the bearers' hands: two poles and the canvas between.
@@ -1587,7 +1608,7 @@
   // ---- the ammunition carts (army-supply-v1, supply-art-v1) ----
   function supplyDrawables(list, t, k) {
     const driver = LIGHT ? null : c => {
-      const a = c.facing + 0.42, x = c.x + Math.cos(a) * 2.1 * PPM, y = c.y + Math.sin(a) * 2.1 * PPM, atlas = view.atlases[(c.nativeSide || c.side) === 'france' ? 'frw' : 'brw'];
+      const a = c.facing + 0.42, x = c.x + Math.cos(a) * 2.1 * PPM, y = c.y + Math.sin(a) * 2.1 * PPM, atlas = view.atlases[NATIONS.look(NATIONS.prefix(c), 'w')];
       list.push({ gpu: true, y, draw: () => drawSprite(atlas, (c.moving ? 'march_' : 'idle_') + DIRS[dirOf(c.facing)], c.moving ? footstep(c) : Math.floor(t / 0.7 + c.id) % 2, sx(x), gy(x, y), k) });
     };
     st().carts = global.__SUPPLY_ART_V1__?.draw(list, { sx, gy, z: z(), k, dir: dirOf, draw: drawImage, driver, load: loadImage, folder: ASSETS + 'iso/field/', seen: seenTeam, t }) || 0;
@@ -1660,7 +1681,7 @@
     const R = global.__BATTLE_REMAINS_V1__; if (!R) return;
     R.update(elapsed); let n = 0;
     for (const h of R.horses()) {
-      const X = sx(h.x), Y = gy(h.x, h.y), atlas = view.atlases[h.sheet || (h.side === 'france' ? 'frch' : 'brch')];
+      const X = sx(h.x), Y = gy(h.x, h.y), atlas = view.atlases[h.sheet || (NATIONS.near(h) + 'ch')];
       if (!atlas || X < -80 || X > innerWidth + 80 || Y < -40 || Y > innerHeight + 90) continue;
       if (typeof isVisibleToFrance === 'function' && !isVisibleToFrance({ side: 'wild', x: h.x, y: h.y })) continue;
       const [anim, f] = R.frame(h, elapsed);
@@ -1758,7 +1779,6 @@
   const WIDE = { towncenter: 2.7, mine: 2.3, lumbercamp: 2.3, storehouse: 2.5, foundry: 2.5, camp: 1.7, hunt: 1.9, fishery: 2.2, harbour: 2.3, ranch: 1.8, quarry: 2.6, goldmine: 2.6, market: 2.1, mill: 2.6, smithy: 2.1, sawmill: 2.4, church: 2.3 };      // drawn width against the footprint: these stand in a yard of their own
   const TRADE_BUILDINGS = new Set(['camp', 'hunt', 'fishery', 'harbour', 'ranch', 'quarry', 'goldmine', 'market', 'mill', 'smithy', 'sawmill', 'church']);      // in iso/trades, fetched with the first of them
   const HOUSE_PROP = { 2: 'farmhouse', 3: 'farmhouse' };
-  const SIDED_PROPS = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store', 'camp', 'sawmill']);
   // Two tiny cached overlays; upgraded towers still use the GPU sprite batch.
   const towerWorks = new Map();
   function towerWorksSprite(level) {
@@ -1784,7 +1804,7 @@
   const buildingScale = (b, prop) => b.type === 'tower' ? spriteK() * 0.55 : b.type === 'hospital' ? spriteK() * 0.7 : b.w * z() * (WIDE[b.type] || 1.45) * (b.houseLevel > 1 ? .95 + b.houseLevel * .15 : 1) / prop.w;
   // The picture of a building about to be placed (build-ghost-v1).
   function ghostArt(g) {
-    const base = BUILDING_PROP[g.type]; if (!base) return null; const ours = buildings.find(b => b.side === 'france'), kind = SIDED_PROPS.has(base) ? base + '_' + ((ours?.nativeSide || 'france') === 'france' ? 'fr' : 'br') : base;
+    const base = BUILDING_PROP[g.type]; if (!base) return null; const ours = buildings.find(b => b.side === 'france'), kind = propFor(base, ours || 'france');
     const prop = view.props[kind]; if (!prop) { if (TRADE_BUILDINGS.has(g.type)) loadTrades(); return null; }
     const k = buildingScale(g, prop); return { image: prop.image, x: sx(g.x) - prop.pivot.x * k, y: gy(g.x, g.y) - prop.pivot.y * k, w: prop.w * k, h: prop.h * k };
   }
@@ -1793,7 +1813,7 @@
     if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) return null;
     const margin=Math.max(180,b.w*z()*2,b.h*z()*3),cx=sx(b.x),cy=gy(b.x,b.y);
     if(cx < -margin || cx > innerWidth+margin || cy < -margin || cy > innerHeight+margin)return null;
-    const base = b.type === 'house' && b.houseLevel > 1 ? HOUSE_PROP[b.houseLevel] : BUILDING_PROP[b.type] || 'cottage', kind = SIDED_PROPS.has(base) ? base + '_' + ((b.nativeSide || b.side) === 'france' ? 'fr' : 'br') : base;
+    const base = b.type === 'house' && b.houseLevel > 1 ? HOUSE_PROP[b.houseLevel] : BUILDING_PROP[b.type] || 'cottage', kind = propFor(base, b);
     let prop = view.props[kind]; if (!prop) { if (TRADE_BUILDINGS.has(b.type)) loadTrades(); return null; }
     const crumble = global.__CRUMBLE_V1__;
     if (b.type === 'mill' && b.complete && !(crumble?.step(b) > 0)) prop = view.props['windmill' + Math.floor(elapsed * 3.2 + b.id) % 6] || prop;      // the sails turn
@@ -3250,7 +3270,7 @@
       m.parapet = null;
       // An officer on foot, while his men are quiet, walks a few paces along
       // his line, stops, and walks back (drawing only: his place is unchanged).
-      const pacing = u.type === 'officer' && !mountedKey(u, (u.nativeSide || u.side) === 'france' ? 'fr' : 'br') && !m.moving && !u.routing && !deck && !sunk &&
+      const pacing = u.type === 'officer' && !mountedKey(u, NATIONS.prefix(u)) && !m.moving && !u.routing && !deck && !sunk &&
         !(u.meleeActionUntil > elapsed) && t - (view.regFire.get(u.regimentId) ?? -99) >= 6;
       m.paceK = (m.paceK || 0) + ((pacing ? 1 : 0) - (m.paceK || 0)) * (1 - Math.exp(-dt / .4));
       m.pace = null;
@@ -3297,10 +3317,10 @@
       const rr = (u.type === 'cavalry' ? 0.95 : u.type === 'artillery' ? 1.1 : 0.42) * PPM * z(), ring = rings[u.side] || rings.britain;
       // (Down in a ditch it would lie on the grass before it.)
       if (!inDitch) ring.moveTo(X + rr, Y), ring.ellipse(X, Y, rr, rr * SQ, 0, 0, Math.PI * 2);
-      list.push({ gpu: !crest && !lip && (u.type !== 'worker' || !!view.atlases[((u.nativeSide || u.side) === 'france' ? 'fr' : 'br') + 'w']), y: key, unit: { x: X, y: Y - lift, wy: key, u }, draw: () => {
+      list.push({ gpu: !crest && !lip && (u.type !== 'worker' || !!view.atlases[NATIONS.look(NATIONS.prefix(u), 'w')]), y: key, unit: { x: X, y: Y - lift, wy: key, u }, draw: () => {
         if (crest) { ctx.save(); const dy = CREST_OVERHANG * PPM * LIFT * z(); clipBelowLine(crest.map(q => [q[0], q[1] + dy])); }
         else if (lip) { ctx.save(); clipAboveLip(lip); }
-        if (u.type === 'worker' && !view.atlases[((u.nativeSide || u.side) === 'france' ? 'fr' : 'br') + 'w']) { drawWorker(u, m); if (crest || lip) ctx.restore(); return; }
+        if (u.type === 'worker' && !view.atlases[NATIONS.look(NATIONS.prefix(u), 'w')]) { drawWorker(u, m); if (crest || lip) ctx.restore(); return; }
         const [key, anim, f] = frameFor(u, m, t);
         // Until its atlas has loaded a unit is simply not drawn yet.
         const buildPose=u.type==='worker'&&!m.moving?buildingPresentation?.worker(u,t):null;

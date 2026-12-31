@@ -266,7 +266,11 @@
     const { g, at, H, s } = c, a = at(0.5, true, H + 1), b = at(0.5, false, H + 1), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, h = 1.9 * LIFT * PPM, w = 17, d = 10.5;
     g.strokeStyle = '#d8d2c4'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h); g.stroke();
     const wave = u => Math.sin(u * 5) * 0.9, band = (u0, u1, v0, v1, tone) => { g.fillStyle = tone; g.beginPath(); for (let k = 0; k <= 5; k++) { const u = u0 + (u1 - u0) * k / 5; g.lineTo(x + u * w, y - h + v0 * d + wave(u)); } for (let k = 5; k >= 0; k--) { const u = u0 + (u1 - u0) * k / 5; g.lineTo(x + u * w, y - h + v1 * d + wave(u)); } g.fill(); };
-    if ((s.nativeSide || s.side) === 'france') ['#24315c', '#efeee8', '#b02a2e'].forEach((tone, k) => band(k / 3, (k + 1) / 3, 0, 1, tone));
+    const N = root.__NATIONS_V1__, p = N ? N.prefix(s) : (s.nativeSide || s.side) === 'france' ? 'fr' : 'br';
+    if (p === 'ru') ['#efeee8', '#2a4a8c', '#b3262b'].forEach((tone, k) => band(0, 1, k / 3, (k + 1) / 3, tone));
+    else if (p === 'ot') { band(0, 1, 0, 1, '#b3262b'); band(0.3, 0.44, 0.25, 0.75, '#f4f1e8'); band(0.56, 0.66, 0.4, 0.6, '#f4f1e8'); }
+    else if (p === 'pr' || p === 'at') { band(0, 1, 0, 1, p === 'pr' ? '#efece2' : '#e2b02e'); if (p === 'pr') { band(0, 1, 0, 0.13, '#1a1a1c'); band(0, 1, 0.87, 1, '#1a1a1c'); } band(0.45, 0.55, 0.22, 0.76, '#1a1a1c'); band(0.32, 0.68, 0.32, 0.52, '#1a1a1c'); }
+    else if (p === 'fr') ['#24315c', '#efeee8', '#b02a2e'].forEach((tone, k) => band(k / 3, (k + 1) / 3, 0, 1, tone));
     else { band(0, 1, 0, 1, '#22336b'); band(0, 1, 0.34, 0.66, '#f2efe6'); band(0.4, 0.6, 0, 1, '#f2efe6'); band(0, 1, 0.42, 0.58, '#c0282d'); band(0.45, 0.55, 0, 1, '#c0282d'); }
   }
 

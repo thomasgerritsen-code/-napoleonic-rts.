@@ -27,7 +27,7 @@
     if (!s.complete && s.construction < 0.5) return [`bank:${i}`];
     const out = [`body:${i}`], low = q => q && (q.ruin || !q.complete && q.construction < 0.5);
     if (low(f.pieces[(i + 1) % n]) || low(f.pieces[(i + n - 1) % n])) out.push(`cut:${i}`);
-    if (i === gate) { out.push(`front:${i}`, `${s.open ? 'open' : 'shut'}:${i}`); if (s.complete) out.push(`${(s.nativeSide || s.side) === 'france' ? 'flag_fr' : 'flag_br'}:${i}`); }
+    if (i === gate) { out.push(`front:${i}`, `${s.open ? 'open' : 'shut'}:${i}`); if (s.complete) out.push(`flag_${(root.__NATIONS_V1__ ? root.__NATIONS_V1__.near(s) : (s.nativeSide || s.side) === 'france' ? 'fr' : 'br')}:${i}`); }
     else if (s.complete) out.push(`${s.hp < s.maxHp * 0.6 ? 'worn' : 'front'}:${i}`);
     return out;
   }

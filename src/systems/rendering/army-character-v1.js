@@ -58,7 +58,9 @@
   let sheets = null;
   function cloth(side) {
     const c = document.createElement('canvas'); c.width = 60; c.height = 48; const g = c.getContext('2d');
-    if (side === 'france') { ['#27386f', '#e9e2cf', '#9c2f2c'].forEach((q, i) => { g.fillStyle = q; g.fillRect(i * 20, 0, 20, 48); });
+    const N = root.__NATIONS_V1__, p = N?.prefix(side);
+    if (N && p !== 'fr' && p !== 'br') { N.flag(g, side, 0, 0, 60, 48); g.strokeStyle = '#c39a45'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, 57, 45); }
+    else if (p ? p === 'fr' : side === 'france') { ['#27386f', '#e9e2cf', '#9c2f2c'].forEach((q, i) => { g.fillStyle = q; g.fillRect(i * 20, 0, 20, 48); });
       g.strokeStyle = '#c39a45'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, 57, 45); g.fillStyle = '#b58c3c'; for (const y of [17, 23, 29]) g.fillRect(23, y, 14, 2);
     } else {
       const cross = (q, w, diagonal) => { g.strokeStyle = q; g.lineWidth = w; g.beginPath(); if (diagonal) { g.moveTo(0, 0); g.lineTo(60, 48); g.moveTo(60, 0); g.lineTo(0, 48); } else { g.moveTo(30, 0); g.lineTo(30, 48); g.moveTo(0, 24); g.lineTo(60, 24); } g.stroke(); };
@@ -75,7 +77,7 @@
         const x0 = f * W + POLE, ph = f / FRAMES * Math.PI * 2;
         g.fillStyle = '#4b3622'; g.fillRect(x0 - 1.5, 10, 3, H - 14); g.fillStyle = '#7c5b38'; g.fillRect(x0 - 1.5, 10, 1.2, H - 14);
         g.fillStyle = '#c8a24c';
-        if (side === 'france') { g.fillRect(x0 - 3.5, 8, 7, 3); g.beginPath(); g.moveTo(x0, 8); g.lineTo(x0 - 7, 0); g.lineTo(x0 - 1.5, 3); g.lineTo(x0, 1); g.lineTo(x0 + 1.5, 3); g.lineTo(x0 + 7, 0); g.closePath(); g.fill(); }
+        if (root.__NATIONS_V1__ ? root.__NATIONS_V1__.prefix(side) === 'fr' : side === 'france') { g.fillRect(x0 - 3.5, 8, 7, 3); g.beginPath(); g.moveTo(x0, 8); g.lineTo(x0 - 7, 0); g.lineTo(x0 - 1.5, 3); g.lineTo(x0, 1); g.lineTo(x0 + 1.5, 3); g.lineTo(x0 + 7, 0); g.closePath(); g.fill(); }
         else { g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + 3, 7); g.lineTo(x0, 11); g.lineTo(x0 - 3, 7); g.closePath(); g.fill(); }
         for (let i = 0; i < 60; i++) {
           const q = i / 60, wave = Math.sin(q * 6.5 - ph) * 4 * q, slope = Math.cos(q * 6.5 - ph), x = x0 + 1.5 + i * .97, y = 13 + wave + q * q * 9;

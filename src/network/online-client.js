@@ -18,10 +18,11 @@
   const el=id=>document.getElementById(id),status=text=>{el('onlineStatus').textContent=text;};
   el('onlineServer').value=endpointDefault;el('onlineRoom').value=params.get('room')||'';el('onlineName').value=storage.get('localStorage','nrts-player-name')||'';
   // The page has the ground of one map; another one is another page (which takes up the room, or the hosting, by itself).
+  const LAND=root.__NATIONS_V1__,LANDS=[LAND.sides.france.id,LAND.sides.britain.id];
   const MAPS=root.__BATTLE_MAPS__.filter(m=>m.online),ground=root.__BATTLE_MAP__?.id||MAPS[0].id;
   for(const m of MAPS)el('onlineMap').add(new Option(m.name,m.id,false,m.id===ground));
-  function toMap(id,extra){const url=new URL(location.href);if(id===MAPS[0].id)url.searchParams.delete('kaart');else url.searchParams.set('kaart',id);for(const k of ['host','room'])url.searchParams.delete(k);for(const [k,v] of Object.entries(extra))url.searchParams.set(k,v);location.replace(url.href);}
-  const playerRows=new Map();for(const faction of ['france','britain']){const p=document.createElement('p');p.dataset.side=faction;el('onlinePlayers').appendChild(p);playerRows.set(faction,p);}
+  function toMap(id,extra,lands){const url=new URL(location.href);if(id===MAPS[0].id)url.searchParams.delete('kaart');else url.searchParams.set('kaart',id);if(lands)LAND.write(url,...lands);for(const k of ['host','room'])url.searchParams.delete(k);for(const [k,v] of Object.entries(extra))url.searchParams.set(k,v);location.replace(url.href);}
+  const playerRows=new Map();for(const faction of ['france','britain']){const p=document.createElement('p');p.dataset.side=faction;p.dataset.names='';el('onlinePlayers').appendChild(p);playerRows.set(faction,p);}
   let socket=null,retry=null,readyTimer=null,pingTimer=null,pendingPing=null,pingNonce=0,generation=0,seq=0,retryDelay=500,ended=false,baseline=null,credentials=null,endpoint='',room='',side=null,lastTick=-1,lastErrorSeq=0,loadedSent=false,myReady=false,readyPending=false,pauseDialogOpened=false;
   const online={active:false,phase:'offline',view:null,lastReceivedAt:0,side:null,round:1,ping:null,roomInfo:null,frame:(now,dt)=>root.__ONLINE_VIEW_V1__.frame(now,dt),send,requestRematch,
     stats:()=>({phase:online.phase,side,room,round:online.round,tick:lastTick,seq,ping:online.ping,connected:socket?.readyState===WebSocket.OPEN})};
@@ -60,7 +61,7 @@
     el('onlineConnect').hidden=online.active&&!!credentials;
     const full=info?.players.every(p=>p.name);for(const node of [el('onlineInvite'),el('onlineCopy'),document.querySelector('label[for="onlineInvite"]')])node.hidden=!!full;el('onlineSend').hidden=!!full||!navigator.share;
     for(const faction of ['france','britain']){
-      const p=info?.players.find(p=>p.side===faction),flag=faction==='france'?'🇫🇷 Frankrijk':'🇬🇧 Groot-Brittannië';
+      const p=info?.players.find(p=>p.side===faction),flag=`${LAND.sides[faction].flag} ${LAND.sides[faction].name}`;
       const connected=p&&(faction===side?live():live()?p.connected:null);
       const state=!p?.name?'Wacht op speler':connected===null?'Verbinding onbekend':!connected?'Niet verbonden':info?.phase==='playing'?'Speelt':info?.phase==='finished'?(p.rematch?'Wil opnieuw spelen':'Slag afgelopen'):info?.phase==='restarting'?'Nieuwe slag laden…':p.ready?'Gereed':p.loaded?'Niet gereed':'Kaart laden…';
       playerRows.get(faction).textContent=`${flag} · ${p?.name||'—'} · ${state}`;
@@ -133,7 +134,7 @@
   function connect(mode){
     const mine=++generation;stopTimers();baseline=null;loadedSent=false;readyPending=false;online.ping=null;
     const ws=direct()?root.NRTS_PEER_MATCH.open(mode,room,side):new WebSocket(endpoint);socket=ws;
-    ws.onopen=()=>{if(mine!==generation)return;status('Verbonden. Kamer wordt voorbereid…');ws.send(JSON.stringify({type:mode,protocol:1,...(room?{room}:{}),...(mode==='resume'?{token:credentials.token}:{name:el('onlineName').value}),...(mode==='create'?{map:ground}:{})}));};
+    ws.onopen=()=>{if(mine!==generation)return;status('Verbonden. Kamer wordt voorbereid…');ws.send(JSON.stringify({type:mode,protocol:1,...(room?{room}:{}),...(mode==='resume'?{token:credentials.token}:{name:el('onlineName').value}),...(mode==='create'?{...(LAND.usual?{}:{lands:LANDS}),map:ground}:{})}));};
     ws.onmessage=e=>{
       if(mine!==generation)return;let msg;try{msg=JSON.parse(e.data);}catch(_){ws.close();return;}
       if(msg.type==='welcome'){
@@ -141,13 +142,14 @@
         if((msg.round??1)!==online.round)newRound(msg.round??1);
         storage.set('sessionStorage',sessionKey(),JSON.stringify(credentials));
         const map=msg.map||MAPS[0].id;
-        if(map!==ground){
+        const lands=msg.lands||['frankrijk','brittannie'];
+        if(map!==ground||lands.join()!==LANDS.join()){
           ended=true;generation++;stopTimers();if(!MAPS.some(m=>m.id===map)){online.active=false;controls();message('version-mismatch');ws.close();return;}
-          storage.set('localStorage','nrts-player-name',msg.name||'');status('De kaart van deze slag laden…');ws.close();toMap(map,{room,...(direct()?{}:{server:endpoint})});return;
+          storage.set('localStorage','nrts-player-name',msg.name||'');status('De kaart van deze slag laden…');ws.close();toMap(map,{room,...(direct()?{}:{server:endpoint})},lands);return;
         }
         el('onlineGround').textContent=`Kaart: ${MAPS.find(m=>m.id===ground).name}`;el('onlineName').value=msg.name||el('onlineName').value;
         storage.set('localStorage','nrts-player-name',el('onlineName').value);el('onlineRoom').value=room;el('onlineShare').hidden=false;
-        const invite=new URL(location.href);invite.hash='';invite.search='';invite.searchParams.set('view','iso');invite.searchParams.set('mode','multiplayer');invite.searchParams.set('v','147lobby');if(ground!==MAPS[0].id)invite.searchParams.set('kaart',ground);if(!direct())invite.searchParams.set('server',endpoint);invite.searchParams.set('room',room);el('onlineInvite').value=invite.href;
+        const invite=new URL(location.href);invite.hash='';invite.search='';invite.searchParams.set('view','iso');invite.searchParams.set('mode','multiplayer');invite.searchParams.set('v','147lobby');if(ground!==MAPS[0].id)invite.searchParams.set('kaart',ground);LAND.write(invite,...LANDS);if(!direct())invite.searchParams.set('server',endpoint);invite.searchParams.set('room',room);el('onlineInvite').value=invite.href;
         const current=new URL(location.href);if(!direct())current.searchParams.set('server',endpoint);
         // (A host who reloads his page has lost the match: he comes back to the lobby, not to his own dead room.)
         if(!direct()||side!=='france')current.searchParams.set('room',room);history.replaceState(null,'',current.href);el('onlineKeepOpen').hidden=!(direct()&&side==='france');awake();

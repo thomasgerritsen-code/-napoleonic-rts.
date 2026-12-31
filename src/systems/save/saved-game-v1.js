@@ -97,7 +97,7 @@
   let id = null, at = 0, last = 0, busy = null, ended = false;
   const newId = () => `slag-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
   function about() {
-    return { id: id ||= newId(), at: Date.now(), map: root.__BATTLE_MAP__?.id || 'rivierdal', foe: root.NRTS_CONFIG?.ai?.level || 'gewoon', elapsed: Math.round(elapsed), regiments: regiments.filter(r => r.side === 'france' && !r.destroyed).length };
+    return { id: id ||= newId(), at: Date.now(), map: root.__BATTLE_MAP__?.id || 'rivierdal', foe: root.NRTS_CONFIG?.ai?.level || 'gewoon', ...(root.__NATIONS_V1__ && !root.__NATIONS_V1__.usual ? { land: root.__NATIONS_V1__.sides.france.id, tegen: root.__NATIONS_V1__.sides.britain.id } : {}), elapsed: Math.round(elapsed), regiments: regiments.filter(r => r.side === 'france' && !r.destroyed).length };
   }
   function save(force = false) {
     if (busy || !kind() || !force && elapsed < cfg.after || elapsed === last) return busy || Promise.resolve(false);

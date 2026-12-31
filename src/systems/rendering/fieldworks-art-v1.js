@@ -8,6 +8,7 @@
   const HALF = 6, SUN = 0.345 * 22.5;   // px of shadow per metre of height, to the lower right
   const ROUND = new Set(['forttower', 'fieldguerite']), RIM = Array.from({ length: 14 }, (_, k) => [Math.cos(k * Math.PI / 7), Math.sin(k * Math.PI / 7)]);
   const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15, fieldmagazine: 1.7, fieldpost: 1.7, fieldbarricade: 0.7, fieldearth: 0.6, fieldlookout: 3.2, fieldguerite: 3.4 };
+  const N = root.__NATIONS_V1__, near = s => N ? N.near(s) : (s.nativeSide || s.side) === 'britain' ? 'br' : 'fr';
   let set = null, loading = null;
   function poly(g, pts, fill) { g.fillStyle = fill; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
   // A sheet marked `late` is fetched when first drawn.
@@ -21,10 +22,10 @@
   const away = s => (s.outer < 0) !== !!(Math.floor(Math.round(s.angle / Math.PI * set.headings) / set.headings) & 1);
   function frameOf(s) {
     if (s.type === 'pier') return s.heavy ? ['heavy', 'heavypier'] : ['wall', 'pier'];
-    if (s.type === 'forttower' && s.level > 1 && !s.ruin) { const sheet = (s.nativeSide || s.side) === 'britain' ? 'tower_br' : 'tower_fr'; return [sheet, sheet + s.level]; }
-    if (s.type === 'forttower') return ['tower', s.ruin ? 'towerruin' : s.complete ? (s.nativeSide || s.side) === 'britain' ? 'tower_br' : 'tower_fr' : s.construction < 0.4 ? 'towerlow' : 'towermid'];
+    if (s.type === 'forttower' && s.level > 1 && !s.ruin) { const sheet = near(s) === 'br' ? 'tower_br' : 'tower_fr'; return [sheet, sheet + s.level]; }
+    if (s.type === 'forttower') return ['tower', s.ruin ? 'towerruin' : s.complete ? near(s) === 'br' ? 'tower_br' : 'tower_fr' : s.construction < 0.4 ? 'towerlow' : 'towermid'];
     if (s.type === 'fieldmagazine') return ['yard', s.ruin ? 'magazineruin' : s.construction < 0.6 ? 'magazinelow' : 'magazine'];
-    if (s.type === 'fieldpost') return ['yard', s.ruin ? 'postruin' : s.construction < 0.6 ? 'postlow' : (s.nativeSide || s.side) === 'britain' ? 'post_br' : 'post_fr'];
+    if (s.type === 'fieldpost') return ['yard', s.ruin ? 'postruin' : s.construction < 0.6 ? 'postlow' : near(s) === 'br' ? 'post_br' : 'post_fr'];
     if (s.type === 'lookoutfront') return ['sniper', 'lookoutfront'];
     if (s.type === 'fieldlookout' || s.type === 'fieldguerite') { const f = s.type.slice(5); return ['sniper', s.ruin ? f + 'ruin' : s.complete || s.construction > 0.7 ? f : f + 'low']; }
     if (s.type === 'ditchbridge') return ['bridge', 'bridge'];

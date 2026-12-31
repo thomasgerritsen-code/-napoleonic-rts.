@@ -41,6 +41,8 @@ sys.path.insert(0, str(HERE))
 from iso_blender_common import (SPRITE_PX_PER_M, camera, empty, material, part,  # noqa: E402
                                 setup_render, shadow_catcher)
 
+import iso_nations  # noqa: E402
+
 _spec = importlib.util.spec_from_file_location("iso_infantry", HERE / "render-iso-infantry.py")
 infantry = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(infantry)
@@ -66,6 +68,7 @@ UNIFORM = {
                 "turnback": "#d8c38a", "breeches": "#8c9095", "pompom": "#f1ebdd", "strap": "#24315c",
                 "cloth": "#24315c", "lace": "#d8c38a"},
 }
+UNIFORM.update(iso_nations.CAVALRY)
 RECOLOUR = {"coat": ("coat", "chest", "tails", "upperarm", "forearm"), "lapel": ("lapel",), "collar": ("collar",),
             "cuff": ("cuff",), "turnback": ("turnback",), "breeches": ("waist", "thigh"),
             "pompom": ("pompom", "plume"), "lace": ("lace",), "strap": ("strap",)}
@@ -243,6 +246,8 @@ def build_rider(side: str, horse: dict, role: str = "trooper", kind: str = "ligh
     for obj in bpy.data.objects:
         if obj.name.split(".")[0] in STRIPPED:
             obj.hide_render = True
+    if side in iso_nations.NEW:
+        iso_nations.undress(("slungroll", "gaitertop"))
     colours = dict(KINDS[kind].get("uniform", UNIFORM[side]))
     if role == "trumpeter":
         colours["coat"] = colours["lapel"] = TRUMPETER_COAT[side]
@@ -252,6 +257,8 @@ def build_rider(side: str, horse: dict, role: str = "trooper", kind: str = "ligh
         for key, names in RECOLOUR.items():
             if base in names and obj.type == "MESH" and key in mats:
                 obj.data.materials[0] = mats[key]
+    if side in iso_nations.NEW and role == "trooper":
+        iso_nations.dress_rider(side, rig)
     # Riding boots up to the knee instead of gaiters.
     boot = material("#141414", 0.3, pattern="plain")
     for obj in bpy.data.objects:
@@ -276,7 +283,10 @@ def build_rider(side: str, horse: dict, role: str = "trooper", kind: str = "ligh
         sh_l = rig["joints"]["L"][0]
         for sh in (sh_r, sh_l):
             part("cyl", (0.075, 0.05, 0.09), (0, 0, 0.0), gold, sh, name="epaulette")
-        part("cyl", (0.1, 0.03, 0.105), (0, 0, 0.245), gold, rig["head"], name="shakoband")
+        if side in iso_nations.NEW:
+            iso_nations.dress_officer(side, rig, gold)
+        else:
+            part("cyl", (0.1, 0.03, 0.105), (0, 0, 0.245), gold, rig["head"], name="shakoband")
         part("cyl", (0.17, 0.1, 0.16), (0, 0, 0.02), material("#c9a33c" if side == "france" else "#8f1d2c", 0.7,
              pattern="cloth"), torso, name="sash")
     head = rig["head"]
@@ -583,7 +593,7 @@ def main(argv: list[str]) -> int:
         hide_tree(horse["root"])
         if args.kind == "lancer":
             hide_tree(rider["sabre"])   # his lance flies from his hand
-    prefix = ("fr" if args.side == "france" else "br") + "c" + suffix
+    prefix = iso_nations.PREFIX[args.side] + "c" + suffix
     out = Path(args.out).resolve() / "cavalry" / f"{args.side}{suffix}"
     out.mkdir(parents=True, exist_ok=True)
     states = LOOSE if args.loose else THROWN if args.thrown else STATES

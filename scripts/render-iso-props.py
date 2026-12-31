@@ -664,7 +664,9 @@ def build_hospital(root, side):
     fx, fy, fz = 2.6, 2.0, 4.6
     part("cyl", (0.05, 5.0, 0.035), (fx, fy, 2.5), M("#d8d2c4", "plain", 0.5), root, name="pole")
     fw, fh = 1.5, 1.0
-    if side == "fr":
+    if side in iso_nation_buildings.SIDE:
+        iso_nations.banner(root, iso_nation_buildings.SIDE[side], fx, fy, fz + fh / 2, fw, fh)
+    elif side == "fr":
         for i, c in enumerate(("#24315c", "#efeee8", "#b02a2e")):
             part("box", (fw / 3, 0.05, fh), (fx + fw / 6 + i * fw / 3, fy, fz), M(c, "cloth", 0.9), root, name="stripe")
     else:
@@ -1317,6 +1319,11 @@ YAW = {"markethall": -24, "church": -28, "smithy": 26, "woodpile": -24, "market"
 
 for _name, _yaw in iso_town_buildings.YAW.items():
     YAW[f"{_name}_fr"], YAW[f"{_name}_br"] = _yaw, -_yaw
+
+# How the other nations build (into graphics-lab/assets/iso/nations).
+import iso_nation_buildings  # noqa: E402
+import iso_nations  # noqa: E402
+iso_nation_buildings.register(sys.modules[__name__] if __name__ in sys.modules else sys.modules["__main__"])
 
 
 def normal_override() -> bpy.types.Material:

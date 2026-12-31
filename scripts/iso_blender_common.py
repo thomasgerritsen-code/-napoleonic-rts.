@@ -43,6 +43,11 @@ def sock(collection, identifier):
 
 
 # --- materials ---------------------------------------------------------------
+# Set by the figures (iso_figure.py): dirt and shadow gather where cloth meets leather, and
+# worn cloth is never one even colour. At sixty pixels tall that is what parts a man's limbs.
+CREVICES = False
+
+
 _materials: dict[str, bpy.types.Material] = {}
 
 
@@ -179,6 +184,34 @@ def material(hex_color: str, rough: float = 0.8, metal: float = 0.0, pattern: st
         bump(b.outputs["Factor"], 0.35)
     else:
         raise ValueError(pattern)
+    if CREVICES and metal < 0.5:
+        socket = bsdf.inputs["Base Color"]
+        col = socket.links[0].from_socket if socket.links else tuple(socket.default_value)
+        if pattern == "cloth":
+            worn = noise(9 * scale, 2.0, 0.5)
+            tint = mix(worn.outputs["Factor"], (0.8, 0.8, 0.82, 1), (1.18, 1.17, 1.13, 1))
+            mul = nt.nodes.new("ShaderNodeMix")
+            mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+            sock(mul.inputs, "Factor_Float").default_value = 1
+            nt.links.new(col, sock(mul.inputs, "A_Color"))
+            nt.links.new(tint, sock(mul.inputs, "B_Color"))
+            col = sock(mul.outputs, "Result_Color")
+        ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        ao.samples = 4
+        ao.inputs["Distance"].default_value = 0.09
+        dark = nt.nodes.new("ShaderNodeMapRange")
+        nt.links.new(ao.outputs["AO"], dark.inputs["Value"])
+        for name, v in (("From Min", 0.15), ("From Max", 0.8), ("To Min", 0.38), ("To Max", 1.0)):
+            dark.inputs[name].default_value = v
+        mul = nt.nodes.new("ShaderNodeMix")
+        mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+        sock(mul.inputs, "Factor_Float").default_value = 1
+        if isinstance(col, tuple):
+            sock(mul.inputs, "A_Color").default_value = col
+        else:
+            nt.links.new(col, sock(mul.inputs, "A_Color"))
+        nt.links.new(dark.outputs["Result"], sock(mul.inputs, "B_Color"))
+        nt.links.new(sock(mul.outputs, "Result_Color"), socket)
     _materials[key] = m
     return m
 
@@ -197,10 +230,10 @@ def part(kind, size, loc, mat, parent=None, rot=(0, 0, 0), name="part", smooth=T
     """kind: box (x,y,z), cyl (r, depth[, r_top]), ball (r[, sx, sy, sz]), ico (r)."""
     # Built in memory rather than with bpy.ops, whose cost grows with the scene.
     bm = bmesh.new()
-    scale = size if kind == "box" else size[1:] if kind in ("ico", "ball") and len(size) == 4 else (1, 1, 1)
-    if kind == "box":
+    scale = size if kind in ("box", "soft") else size[1:] if kind in ("ico", "ball") and len(size) == 4 else (1, 1, 1)
+    if kind in ("box", "soft"):
         bmesh.ops.create_cube(bm, size=1)
-        smooth = False
+        smooth = kind == "soft"
     elif kind == "cyl":
         bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segments, radius1=size[0],
                               radius2=size[2] if len(size) > 2 else size[0], depth=size[1])
@@ -210,6 +243,8 @@ def part(kind, size, loc, mat, parent=None, rot=(0, 0, 0), name="part", smooth=T
         bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=max(8, segments // 2 + 2), radius=size[0])
     # Scale goes into the mesh so procedural textures are measured in real metres.
     bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
+    if kind == "soft":      # a box with its edges worn round
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(size) * 0.32, segments=2, profile=0.6, affect="EDGES")
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()

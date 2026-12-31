@@ -18,7 +18,7 @@
       if (!v.seen(c)) continue;
       const X = v.sx(c.x), Y = v.gy(c.x, c.y), r = 110 * Math.max(.6, v.z);
       if (X < -r || X > innerWidth + r || Y < -r || Y > innerHeight + r) continue;
-      const image = sheet(v.folder, (c.nativeSide || c.side) === 'france' ? 'fr' : 'br', v.load); if (!image) continue;
+      const image = sheet(v.folder, (root.__NATIONS_V1__ ? root.__NATIONS_V1__.near(c) : (c.nativeSide || c.side) === 'france' ? 'fr' : 'br'), v.load); if (!image) continue;
       const s = set.scale * v.k, f = c.moving ? 1 + Math.floor(v.t * 6 + c.id) % set.walk : 0, row = v.dir(c.facing);
       list.push({ gpu: true, y: c.y, draw: () => v.draw(image, f * set.w, row * set.h, set.w, set.h, X - set.px * s, Y - set.py * s, set.w * s, set.h * s) });
       v.driver?.(c); n++;

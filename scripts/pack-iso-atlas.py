@@ -44,6 +44,7 @@ from infantry_atlas_png import PngError, read_rgba, write_rgba  # noqa: E402
 
 CELL_W, CELL_H = 176, 128
 PIVOT = {"x": 88, "y": 108}
+TIP = 12  # so many pixels on a frame's edge are a tip that may run out there
 ALPHA_FLOOR = 16  # render/denoise speckle below ~6% opacity is cleared
 DIRECTIONS = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 SHEETS = {
@@ -60,6 +61,11 @@ MUZZLE_STATE = {"infantry": "fire", "combat": "kfire"}
 SIDES = {side + v: prefix + v for side, prefix in (("france", "fr"), ("britain", "br")) for v in ("", "2", "3", "4", "5")}
 # Nation-specific looks: Old Guard (france6), sappers (france7), 95th Rifles (britain6).
 SIDES.update({"france6": "fr6", "france7": "fr7", "britain6": "br6"})
+
+
+# The other nations (iso_nations.py): the line, its grenadiers (4) and its light troops (5).
+NATIONS = {"prussia": "pr", "austria": "at", "russia": "ru", "ottoman": "ot"}
+SIDES.update({side + v: prefix + v for side, prefix in NATIONS.items() for v in ("", "4", "5")})
 
 
 def frame_names(prefix: str, states) -> list[tuple[str, str, int, int]]:
@@ -98,6 +104,8 @@ CAV_SIDES = {side + v: prefix + "c" + v for side, prefix in (("france", "fr"), (
 CAV_SIDES.update({"francek": "frck", "francel": "frcl", "britaing": "brcg"})
 LOOSE_SIDES = {"franceh": "frch", "britainh": "brch", "franceh2": "frch2", "britainh2": "brch2"}
 THROWN_SIDES = {"francef": "frcf", "britainf": "brcf", "francekf": "frckf", "francelf": "frclf", "britaingf": "brcgf"}
+CAV_SIDES.update({side: prefix + "c" for side, prefix in (("prussia", "pr"), ("austria", "at"), ("russia", "ru"), ("ottoman", "ot"))})
+THROWN_SIDES.update({side + "f": prefix + "cf" for side, prefix in (("prussia", "pr"), ("austria", "at"), ("russia", "ru"), ("ottoman", "ot"))})
 CAV_SIDES.update({**LOOSE_SIDES, **THROWN_SIDES})
 # Artillery: kind -> (folder piece, sprite letter, states, cell, pivot)
 ARTILLERY = {
@@ -123,6 +131,15 @@ WILDLIFE = {"stag": ("stag", "wds", DEER_STATES, (176, 176), ROLE_PIVOT),
 def downsample(rgba: bytes, w: int, h: int, n: int) -> bytes:
     """Average n x n blocks with premultiplied alpha (supersampled renders)."""
     ow, oh = w // n, h // n
+    try:
+        import numpy as np
+        px = np.frombuffer(rgba, np.uint8).reshape(oh, n, ow, n, 4).astype(np.float64)
+        al = px[..., 3:4]
+        a, c = al.sum(axis=(1, 3)), (px[..., :3] * al).sum(axis=(1, 3))
+        mean = np.concatenate([np.divide(c, a, out=np.zeros_like(c), where=a > 0), a / (n * n)], axis=2)
+        return np.rint(mean).astype(np.uint8).tobytes()
+    except ImportError:
+        pass
     out = bytearray(ow * oh * 4)
     area = n * n
     for oy in range(oh):
@@ -145,6 +162,24 @@ def downsample(rgba: bytes, w: int, h: int, n: int) -> bytes:
 
 def clean(rgba: bytes, name: str, cell=(CELL_W, CELL_H)) -> bytes:
     cw, ch = cell
+    try:
+        import numpy as np
+        px = np.frombuffer(rgba, np.uint8).reshape(ch, cw, 4).copy()
+        px[px[..., 3] < ALPHA_FLOOR] = 0
+        if not px[..., 3].any():
+            raise PngError(f"{name}: empty frame")
+        edges = [int((e > 0).sum()) for e in (px[0, :, 3], px[-1, :, 3], px[:, 0, 3], px[:, -1, 3])]
+        if 0 < max(edges) <= TIP:
+            # The tip of a plume or of a spade: it runs out softly over the last pixels.
+            for k, part in ((0, 0.0), (1, 0.4), (2, 0.75)):
+                for e in (px[k], px[-1 - k], px[:, k], px[:, -1 - k]):
+                    e[:, 3] = (e[:, 3] * part).astype(np.uint8)
+            px[px[..., 3] < ALPHA_FLOOR] = 0
+        elif max(edges):
+            raise PngError(f"{name}: sprite touches the frame edge (clipped)")
+        return px.tobytes()
+    except ImportError:
+        pass
     buf = bytearray(rgba)
     for i in range(3, len(buf), 4):
         if buf[i] < ALPHA_FLOOR:
@@ -247,9 +282,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--kinds", nargs="*", help="pack only these sheet kinds (e.g. dig)")
     args = ap.parse_args(argv)
     try:
-        jobs = [(side, kind) for side in SIDES for kind in SHEETS]
+        # Wounded men on their way to the rear wear the line's coat.
+        jobs = [(side, kind) for side in SIDES for kind in SHEETS if kind != "hurt" or side[-1].isalpha()]
         jobs += [(side, role) for side in ("france", "britain") for role in ROLES if side == "france" or role not in COUNTRY]
         jobs += [(side, kind) for side in ("france", "britain") for kind in ARTILLERY]
+        # The other nations: their own officer, drummer, gun and gunners; only the Ottomans their own peasants.
+        jobs += [(side, kind) for side in NATIONS for kind in ("officer", "drummer", "gun", "gunner", "gunner2")] + [("ottoman", "worker")]
         jobs += [(side, kind) for side in CAV_SIDES for kind in CAVALRY 
                  if kind == ("loose" if side in LOOSE_SIDES else "thrown" if side in THROWN_SIDES else kind)
                  and (kind not in ("loose", "thrown") or side in LOOSE_SIDES or side in THROWN_SIDES)]
