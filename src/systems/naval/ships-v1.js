@@ -15,11 +15,11 @@
     transport: Object.freeze({ label: 'Transportschip', hp: 460, speed: 74, turn: .8, half: 130, hold: 44, cost: Object.freeze({ wood: 220 }), time: 32 }),
     frigate: Object.freeze({ label: 'Fregat', hp: 950, speed: 88, turn: .7, half: 170, hold: 0, cost: Object.freeze({ wood: 380, food: 120 }), time: 55, guns: 6, reload: 7, sea: 520, shore: 350, ball: 52 })
   });
-  const cfg = Object.freeze({ most: 6, sight: 560, deep: 125, anchor: 118, board: .16, gather: 250, patience: 25, repair: 9, hit: 105 });
+  const cfg = Object.freeze({ most: 6, sight: 560, deep: 125, anchor: 118, board: .16, gather: 250, patience: 25, idle: 60, repair: 9, hit: 105 });
   const HARBOUR = 'harbour';
   BUILDINGS[HARBOUR] = { w: 96, h: 66, hp: 620, label: 'Haven', cost: { wood: 200 } };
   let ships = [], passages = [], drowned = [], nextShip = 1, chosen = null, clock = 0;
-  const stats = { built: 0, sunk: 0, boarded: 0, landed: 0, broadsides: 0, crossings: 0, ai: 0 };
+  const stats = { built: 0, sunk: 0, boarded: 0, landed: 0, broadsides: 0, crossings: 0, ai: 0, fetched: 0, given: 0 };
   root.NRTS?.events?.on?.('game:reset', () => { ships = []; passages = []; drowned = []; chosen = null; clock = 0; });
   // Kept in a saved battle (saved-game-v1).
   (root.__SAVED_PARTS__ ||= []).push(['ships', () => ({ drowned, nextShip }), s => { drowned = s.drowned; nextShip = s.nextShip; }]);
@@ -137,7 +137,7 @@
       if (p.ship) continue;
       let best = null, bd = Infinity;
       for (const s of ships) if (!s.dead && s.side === p.side && s.type === 'transport' && !s.cargo && (s.job === 'idle' || s === p.wish && !busy(s))) { const d = dist(s, p.beach.anchor) - (s === p.wish ? 1e5 : 0); if (d < bd) { bd = d; best = s; } }
-      if (best) { p.ship = best; sail(best, p.beach.anchor, 'fetch'); }
+      if (best) { p.ship = best; p.sent = elapsed; p.lying = null; sail(best, p.beach.anchor, 'fetch'); }
     }
   }
   function stepPassages() {
@@ -145,11 +145,22 @@
     assignShips();
     for (const p of [...passages]) {
       const s = p.ship; if (!s || s.job !== 'fetch' || s.way.length) continue;
-      const men = manOf(p).filter(u => !u.routing), near = men.filter(u => dist(u, p.beach) < cfg.gather).length; if (!near) continue;
+      const men = manOf(p).filter(u => !u.routing), near = men.filter(u => dist(u, p.beach) < cfg.gather).length;
+      if (!near) {
+        // She lies off an empty beach. After a while the order is given once more, after a second while she is let go:
+        // a regiment told off to hold a house in the meantime kept one of the three British ships for the whole game.
+        p.lying ??= elapsed; const keeps = p.side === 'britain' && !root.__NRTS_HUMAN_BRITAIN__ && p.reg?.housePost;
+        const c = men.length ? centroid(men) : null, coming = c && p.at && dist(c, p.beach) < p.at - 20; if (coming || !p.at) p.at = c ? dist(c, p.beach) : 1e9; if (coming) p.lying = elapsed;
+        if (keeps || elapsed - p.lying > cfg.idle * (p.again ? 1 : .5)) {
+          if (keeps || p.again) { cancel(p); stats.given++; say(p.side, 'De troepen kwamen niet op het strand; het transportschip wacht niet langer.'); }
+          else { p.again = true; p.lying = elapsed; if (p.reg) order(p.reg, p.beach.x, p.beach.y, 'column', Math.atan2(-p.beach.in.y, -p.beach.in.x)); else loose(men, p.beach.x, p.beach.y, 'column'); }
+        }
+        continue;
+      }
       p.ready ??= elapsed; if (near < men.length * .9 && elapsed - p.ready < cfg.patience) continue;
       // Off the field: a regiment in boats takes no orders and holds no line.
       passages = passages.filter(q => q !== p);
-      if (p.reg) { const i = regiments.indexOf(p.reg); if (i >= 0) regiments.splice(i, 1); p.reg.path = null; }
+      if (p.reg) { for (const u of regimentMembers(p.reg)) if (u.routing) u.regimentId = null; const i = regiments.indexOf(p.reg); if (i >= 0) regiments.splice(i, 1); p.reg.path = null; }
       s.cargo = { reg: p.reg, ids: p.reg ? [...p.reg.memberIds] : null, waiting: men, men: [], to: p.to, side: p.side }; s.beach = p.beach; s.job = 'load'; s.clock = 0; s.since = elapsed;
       for (const u of men) { selectedUnits.delete(u); u.task = null; }
       say(p.side, `${p.reg ? p.reg.name : 'De troepen'} ${p.reg ? 'gaat' : 'gaan'} aan boord.`);
@@ -188,7 +199,8 @@
       if (to) order(reg, to.x, to.y, to.formation, to.facing);
     } else if (men.length && to) loose(men, to.x, to.y, 'line');
     say(s.side, `${c.reg ? c.reg.name + ' is' : 'De troepen zijn'} geland.`);
-    s.cargo = null; s.job = 'idle';
+    for (const u of men) u.landedAt = elapsed;
+    s.cargo = null; s.job = 'idle'; if (s.side === 'britain') takeBack(s);
   }
 
   // ---- damage ----
@@ -327,6 +339,8 @@
   orderGroupPathV06 = Object.assign(function orderOverSea(reg, x, y, formation = reg?.formation, facing = null, ...rest) {
     const men = reg && !reg.destroyed ? regimentMembers(reg) : []; if (!men.length || !Number.isFinite(x + y)) return orderOn(reg, x, y, formation, facing, ...rest);
     const c = centroid(men), own = nearestIsle(c.x, c.y), g = goal(reg.side, x, y, own), old = passageOf(reg);
+    // Held up on the way to the beach it is set going again (stuck-recovery) with that same beach as its goal: the ship still comes.
+    if (old && g.isle === own && Math.hypot(x - old.beach.x, y - old.beach.y) < 60) return orderOn(reg, x, y, formation, facing, ...rest);
     if (g.isle === own) { if (old) { if (reg.side === 'britain' && attacking()) return true; cancel(old); } return orderOn(reg, g.x, g.y, formation, facing, ...rest); }
     if (reg.side === 'britain' && !root.__NRTS_HUMAN_BRITAIN__) {
       // Overseas between two attacks: stand where they are. And no crossing without a ship.
@@ -449,7 +463,7 @@
     if (!port) { if (barracks && e.wood >= BUILDINGS[HARBOUR].cost.wood) { if (aiBuild(HARBOUR)) stats.ai++; } return false; }
     if (port.complete && !yard) {
       const carriers = own.filter(s => s.type === 'transport').length, guns = own.length - carriers, regs = activeRegiments('britain').length;
-      if (carriers < Math.min(3, 1 + Math.floor(regs / 2))) { if (!lay(port, 'transport')) saving = carriers < 2 && e.wood > KINDS.transport.cost.wood * .4; } else if (guns < (elapsed > 900 ? 2 : elapsed > 420 ? 1 : 0)) lay(port, 'frigate');
+      if (carriers < Math.min(4, 1 + Math.floor(regs / 2))) { if (!lay(port, 'transport')) saving = carriers < 2 && (e.wood > KINDS.transport.cost.wood * .4 || regs >= 5); } else if (guns < (elapsed > 900 ? 2 : elapsed > 420 ? 1 : 0)) lay(port, 'frigate');
     }
     for (const s of own) {
       if (busy(s)) continue;
@@ -462,7 +476,40 @@
       else if (charge && dist(charge, s) > 420) sail(s, { x: charge.x, y: charge.y });
       else if (s.job === 'idle' && attacking() && C.target) { const b = beachNear(nearestIsle(C.target.x, C.target.y), C.target); if (b && dist(b.anchor, s) > 250 && dist(b, C.target) < 700) sail(s, b.anchor); }
     }
-    return saving;
+    fetchHome(); return saving;
+  }
+  // After a landing that failed: between two attacks the ships fetch who is left over there, the men without
+  // a regiment and the regiments below half their strength. (They stood on the beach for the rest of the game.)
+  let fetchedAt = 0;
+  const strays = home => units.filter(u => u.side === 'britain' && !u.dead && !u.regimentId && !u.routing && u.type !== 'worker' && !(elapsed - u.landedAt < 240) && nearestIsle(u.x, u.y) !== home && !passageOf(null, [u]));
+  // A ship that has just put her men ashore goes back empty: whoever is left over near by goes with her.
+  function takeBack(s) {
+    const tc = !root.__NRTS_HUMAN_BRITAIN__ && !root.__NRTS_SERVER__ && aiBritishTC(); if (!tc) return; const home = nearestIsle(tc.x, tc.y), isle = nearestIsle(s.x, s.y); if (isle === home) return;
+    const near = strays(home).filter(u => nearestIsle(u.x, u.y) === isle && dist(u, s) < 1500), first = near.sort((a, b) => dist(a, s) - dist(b, s))[0]; if (!first) return;
+    const part = near.filter(u => dist(u, first) < 700).slice(0, 12);
+    if (book('britain', null, part, { ...landNear(tc.x, tc.y + 260, home), isle: home, formation: 'line', facing: null })) { const p = passageOf(null, part); p.wish = p.ship = s; p.sent = elapsed; sail(s, p.beach.anchor, 'fetch'); stats.fetched++; }
+  }
+  // And only men on his own island make up his new regiments and gun crews.
+  const atHome = list => { const tc = !root.__NRTS_HUMAN_BRITAIN__ && list.length ? aiBritishTC() : null; if (!tc) return list; const home = nearestIsle(tc.x, tc.y); return list.filter(u => nearestIsle(u.x, u.y) === home); };
+  const free = freeUnits, bare = uncrewedArtilleryV06;
+  freeUnits = function freeUnitsAtHome(side, ...a) { const list = free(side, ...a); return side === 'britain' ? atHome(list) : list; };
+  uncrewedArtilleryV06 = function uncrewedAtHome(side, ...a) { const list = bare(side, ...a); return side === 'britain' ? atHome(list) : list; };
+  function fetchHome() {
+    if (elapsed < fetchedAt - 9) fetchedAt = 0;
+    if (elapsed < fetchedAt || attacking()) return; fetchedAt = elapsed + 8;
+    const tc = aiBritishTC(); if (!tc) return; const home = nearestIsle(tc.x, tc.y), to = { ...landNear(tc.x, tc.y + 260, home), isle: home, formation: 'line', facing: null };
+    let free = afloat('britain').filter(s => s.type === 'transport' && s.job === 'idle' && !s.cargo).length - passages.filter(p => p.side === 'britain' && !p.ship).length;
+    const abroad = p => nearestIsle(p.x, p.y) !== home;
+    for (const reg of activeRegiments('britain')) {
+      if (free <= 0) return; const men = regimentMembers(reg); if (!men.length || men.length > (reg.initialStrength || 26) / 2 || passageOf(reg)) continue;
+      if (abroad(centroid(men)) && book('britain', reg, null, to)) { free--; stats.fetched++; }
+    }
+    const left = strays(home);
+    while (left.length && free > 0) {
+      const first = left[0], isle = nearestIsle(first.x, first.y), part = left.filter(u => nearestIsle(u.x, u.y) === isle && dist(u, first) < 900).slice(0, 24);
+      for (const u of part) left.splice(left.indexOf(u), 1);
+      if (book('britain', null, part, to)) { free--; stats.fetched++; }
+    }
   }
   const develop = aiDevelop; aiDevelop = function aiDevelopWithFleet(...a) { return fleet() ? undefined : develop(...a); };
   // Every other attack goes for the French island itself, not for one of the posts.
