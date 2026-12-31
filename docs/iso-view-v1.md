@@ -960,6 +960,10 @@ helling); de weg moet minstens 3% en één seconde schelen, anders gaat het regi
 Op de weg loopt het vanzelf in marscolonne van vier rijen. Marsen korter dan 420 px blijven zoals
 ze waren. Het geldt voor voetvolk, ruiters en kanonnen, van beide partijen.
 
+## Rokende schoorstenen (`hearth-smoke-v1.js`)
+
+Stadhuis, kazerne, huizen, geschutsgieterij, smederij en de dorpshuizen roken, ook in de lichte modus. De pluim is één keer getekend als lus van 32 plaatjes (houtrook, en donkere kolenrook voor smederij en gieterij); een schoorsteen kost daarna één plaatje per beeld, met hoogstens 24 tegelijk. De schoorsteentoppen staan als deel van het gebouwplaatje in `TOPS`: na een nieuw plaatje daar nameten. In de winter roken alle huizen, anders ongeveer vier op de vijf. Een gebouw dat kapotgeschoten is of brandt heeft zijn eigen rook; uitgezoomd en in Overzicht zijn ze weg. In de uitgebreide weergave houden de dorpshuizen hun losse wolkjes. Alleen weergave. Test: `tests/hearth-smoke-v1.spec.js`.
+
 ## Lopen in plaats van glijden (unit-presentation-v1)
 
 - De looppas (`march`, 6 beelden) is opnieuw gerenderd met een lange pas: dijen 36° naar voren en
