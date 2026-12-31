@@ -9,7 +9,7 @@ const roadSegmentsV066 = [];
 const roadBucketsV066 = new Map();
 
 function roadBucketKeyV066(gx, gy) {
-  return `${gx},${gy}`;
+  return gx*65536+gy;
 }
 
 for (const road of ACTIVE_ROAD_NETWORK_V2) {
