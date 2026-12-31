@@ -217,6 +217,10 @@
     close.textContent = page ? '‹' : '✕'; close.setAttribute('aria-label', page ? 'Terug' : 'Loslaten');
     if (badge.hidden !== !n) badge.hidden = !n; if (badge.textContent !== String(n)) badge.textContent = String(n);
   }
+  // Ten thousand and more in short (12k): the strip has room for four figures each, and the last in it is the size of the army.
+  const strip = document.querySelector('.topbar .resources');
+  const inShort = () => { if (body.classList.contains('phone-ui')) for (const s of strip.querySelectorAll('strong')) if (/^\d{5,}$/.test(s.textContent)) s.textContent = Math.floor(s.textContent / 1000) + 'k'; };
+  if (strip) new MutationObserver(inShort).observe(strip, { childList: true, characterData: true, subtree: true });   // several modules write in it
   const base = updateHud; updateHud = function updateHudOnPhone(...args) { const r = base.apply(this, args); menuPages(); return r; };
 
   // What stood round the edges is in one menu; the old buttons do the work.
