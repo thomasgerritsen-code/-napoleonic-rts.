@@ -154,6 +154,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--part", default="0/1")
+    ap.add_argument("--out", default=str(ART / "snow"))
     ap.add_argument("--light", action="store_true", help="only the light mode's sheets, out of the full ones")
     args = ap.parse_args(argv)
     if args.light:
@@ -166,8 +167,8 @@ def main(argv: list[str]) -> int:
     jobs = [("prop", k) for k in P if k not in PLANTS] + [("house", k) for k in V["kinds"]]
     part, of = map(int, args.part.split("/"))
     jobs = [j for i, j in enumerate(jobs) if i % of == part and (not args.only or j[1] in args.only or j[0] + ":" + j[1] in args.only)]
-    out = ART / "snow"
-    out.mkdir(exist_ok=True)
+    out = Path(args.out)
+    out.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
         for sort, kind in jobs:
