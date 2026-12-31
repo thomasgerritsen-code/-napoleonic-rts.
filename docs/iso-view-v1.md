@@ -890,3 +890,9 @@ Bewaard worden de lijsten van de wereld (verwijzingen als lijst plus plaats), de
 een module zelf aanmeldt: **houd je nieuwe toestand in een module bij, voeg dan
 `(root.__SAVED_PARTS__ ||= []).push([naam, bewaren, terugzetten])` toe.** Routes worden niet bewaard: wie marcheerde
 krijgt zijn order opnieuw. Verandert de vorm van oude gegevens, hoog dan `FORMAT` op.
+
+## Meldingen (`message-line-v1.js`)
+
+Wat het spel antwoordt staat in `#status`; op een smalle balk was daar niets van te lezen en op de telefoon stond hij uit.
+Dezelfde tekst verschijnt nu even op een strook papier onder de balk (`NRTS_CONFIG.messageLine`). Tekorten noemen met
+`shortageText(cost)` hoeveel er van wat ontbreekt en waar het vandaan komt.

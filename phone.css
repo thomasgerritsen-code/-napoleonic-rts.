@@ -55,3 +55,4 @@ body.phone-ui .actions.menu-v1 .phone-work { --cap: #7aa34a; background: linear-
 body.phone-ui .actions.menu-v1 .phone-work::before { content: "" !important; background: linear-gradient(135deg, #f0d796 0 0) 50% 50% / 100% 3px no-repeat, linear-gradient(#f0d796 0 0) 50% 50% / 3px 100% no-repeat; }
 body.phone-ui #alarms { top: calc(58px + env(safe-area-inset-top)); } body.phone-ui #alarms button { font-size: .84rem; white-space: nowrap; }
 body.phone-ui.alarm-on #mobileMapBtn { border-color: #ff7a55 !important; box-shadow: 0 0 0 2px rgba(255, 92, 62, .55); }
+body.phone-ui #messageLine { top: calc(58px + env(safe-area-inset-top)); padding: 5px 12px; font-size: .84rem; background: linear-gradient(170deg, #f3e7c6f2, #e6d5aaf2); }

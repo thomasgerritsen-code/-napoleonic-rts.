@@ -170,7 +170,7 @@
     if (!t) { if (reg?.side === 'france') statusEl.textContent = 'Dit regiment staat niet in een voltooide loopgraaf.'; return false; }
     const to = (t.level || 1) + 1, next = levels[to];
     if (!next || t.upgrade) return false;
-    if (!canAfford(reg.side, next.cost)) { if (reg.side === 'france') statusEl.textContent = `Niet genoeg grondstoffen: ${costText(next.cost)} nodig.`; return false; }
+    if (!canAfford(reg.side, next.cost)) { if (reg.side === 'france') statusEl.textContent = shortageText(next.cost); return false; }
     pay(reg.side, next.cost);
     t.upgrade = { to, progress: 0, by: reg.id };
     stats.upgradesStarted = (stats.upgradesStarted || 0) + 1;

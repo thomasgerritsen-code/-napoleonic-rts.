@@ -260,6 +260,8 @@
     savedGame: OPEN_MAP ? Object.freeze({ every:45, after:20 }) : null,
     // Notes about attacks out of sight (alarm-v1): seconds between looks, before a quiet place is told again and that a note stays;
     // one fight within near px, its enemy within reach.
+    // The answers of the game below the top bar (message-line-v1): seconds on screen, and how soon the same words are not repeated.
+    messageLine: Object.freeze({ least:3, most:8, perLetter:.055, again:4 }),
     alarm: Object.freeze({ every:.5, calm:22, shows:10, near:620, reach:950 }),
     // What a soldier eats from the store of his side; hungry men lose courage down to the floor (rations-v1).
     rations: OPEN_MAP ? Object.freeze({ foodPerMinute:2, grace:20, moralePerSecond:.5, floor:60 }) : null,

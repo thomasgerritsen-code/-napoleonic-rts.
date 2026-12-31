@@ -224,3 +224,11 @@ body.period #battleProgress { color: #5a3f12; }
 @keyframes alarm-in { from { opacity: 0; transform: translateY(-8px); } }
 @media (pointer: coarse), (max-width: 860px) { #alarms { top: 102px; } #alarms button { min-height: 44px; } #alarms button + button { display: none; } }
 @media (prefers-reduced-motion: reduce) { #alarms button { animation: none; } }
+/* What the game answers (message-line-v1): a strip of paper below the bar, for a moment. */
+body.message-line .topbar #status { visibility: hidden; }
+#messageLine { position: fixed; z-index: 20; top: calc(var(--topbar-end, 54px) + 8px); left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: clamp(300px, calc(100vw - 720px), 640px); padding: 7px 16px; pointer-events: none;
+  border: 1px solid #a98c52; border-radius: 3px; background: linear-gradient(170deg, #f3e7c6, #e6d5aa); color: #3a2a17; font: 600 .95rem/1.25 Georgia, serif; text-align: center; text-wrap: balance; box-shadow: 0 3px 12px rgba(0, 0, 0, .4); animation: alarm-in .18s ease-out; }
+#messageLine[hidden] { display: none; }
+body.message-on #alarms { margin-top: 48px; }
+@media (pointer: coarse), (max-width: 860px) { #messageLine { top: 102px; max-width: calc(100vw - 24px); } }
+@media (prefers-reduced-motion: reduce) { #messageLine { animation: none; } }
