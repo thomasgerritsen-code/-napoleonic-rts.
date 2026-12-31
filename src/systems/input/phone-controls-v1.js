@@ -224,7 +224,10 @@
   const ITEMS = [['isoOverviewToggle', 'Overzicht'], ['territoriesButton', 'Gebieden'], ['householdPanel', 'Huishouding'], ['topdown-audio-toggle', 'Geluid'], ['multiplayerButton', 'Online kamer'], ['resetBtn', 'Nieuwe slag'], ['mainMenuButton', 'Hoofdmenu']];
   for (const [id, label] of ITEMS) {
     const b = make('button', { type: 'button', textContent: label }); b.dataset.for = id;
-    b.addEventListener('click', () => { menu(false); if (id === 'householdPanel') root.__HOUSEHOLD_V1__.open(); else document.getElementById(id)?.click(); }); list.append(b);
+    b.addEventListener('click', () => {
+      // Asked first (input.js): the menu stays open for the answer.
+      if (id === 'resetBtn') { const own = document.getElementById(id); own?.click(); if (own?.classList.contains('sure')) { b.textContent = own.textContent; setTimeout(() => { b.textContent = label; }, 4000); } else { b.textContent = label; menu(false); } return; }
+      menu(false); if (id === 'householdPanel') root.__HOUSEHOLD_V1__.open(); else document.getElementById(id)?.click(); }); list.append(b);
   }
   body.append(sheet);
   function menu(on) {

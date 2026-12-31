@@ -1586,7 +1586,8 @@
   // A sheet is fetched when one of its kind first comes into view; in light mode one coat of cow and sheep does.
   const ruralAsked = new Set();
   function ruralSheet(L, a) {
-    const [key, kind] = L.sheet(a.kind, LIGHT), atlas = view.atlases[key];
+    const plate = L.sheet(a.kind, LIGHT); if (!plate) return null;   // no picture of him: he is left out, the rest is drawn
+    const [key, kind] = plate, atlas = view.atlases[key];
     // The light mode has the battle on screen first; the villagers come out a moment later.
     if (!atlas && kind && assetState.ready && !ruralAsked.has(key) && !(LIGHT && a.trade && performance.now() < 12000)) {
       ruralAsked.add(key); load(key, [kind]).catch(error => console.warn('iso: blad', key, error));

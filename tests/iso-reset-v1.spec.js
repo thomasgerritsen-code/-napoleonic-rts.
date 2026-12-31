@@ -30,6 +30,7 @@ test('Nieuwe slag starts the British commander and attack clock afresh, then sen
   expect(played.rebalanced).toBeGreaterThan(0);
 
   await page.getByRole('button', { name: 'Nieuwe slag', exact: true }).click();
+  await page.getByRole('button', { name: 'Slag opgeven?', exact: true }).click();   // a battle under way: asked first
   const fresh = await page.evaluate(() => ({
     elapsed, pressure: window.__AI_PRESSURE_V1__.stats(), commander: { ...AI_COMMANDER_V1 },
     sameCommander: AI_COMMANDER_V1 === window.__resetCommander
