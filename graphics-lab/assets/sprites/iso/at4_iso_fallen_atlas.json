@@ -2476,10 +2476,6 @@
    "x": 88,
    "y": 108
   },
-  "source": "scripts/render-iso-infantry.py (Blender, original procedural model)",
-  "half": {
-   "image": "at4_iso_fallen_atlas_half.webp",
-   "scale": 0.5
-  }
+  "source": "scripts/render-iso-infantry.py (Blender, original procedural model)"
  }
 }

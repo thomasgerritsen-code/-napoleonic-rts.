@@ -844,10 +844,6 @@
    "x": 112,
    "y": 152
   },
-  "source": "scripts/render-iso-cavalry.py (Blender, original procedural model)",
-  "half": {
-   "image": "atcf_iso_thrown_atlas_half.webp",
-   "scale": 0.5
-  }
+  "source": "scripts/render-iso-cavalry.py (Blender, original procedural model)"
  }
 }

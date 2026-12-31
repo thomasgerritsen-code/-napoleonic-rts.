@@ -3692,10 +3692,6 @@
    "x": 88,
    "y": 108
   },
-  "source": "scripts/render-iso-artillery.py (Blender, original procedural model)",
-  "half": {
-   "image": "pra_iso_gunner2_atlas_half.webp",
-   "scale": 0.5
-  }
+  "source": "scripts/render-iso-artillery.py (Blender, original procedural model)"
  }
 }

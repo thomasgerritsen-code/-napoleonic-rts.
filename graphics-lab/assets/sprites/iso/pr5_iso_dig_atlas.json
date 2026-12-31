@@ -2276,10 +2276,6 @@
    "x": 88,
    "y": 108
   },
-  "source": "scripts/render-iso-infantry.py (Blender, original procedural model)",
-  "half": {
-   "image": "pr5_iso_dig_atlas_half.webp",
-   "scale": 0.5
-  }
+  "source": "scripts/render-iso-infantry.py (Blender, original procedural model)"
  }
 }

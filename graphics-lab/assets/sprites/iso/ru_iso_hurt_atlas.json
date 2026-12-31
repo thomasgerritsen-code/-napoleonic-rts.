@@ -4892,10 +4892,6 @@
    "x": 88,
    "y": 108
   },
-  "source": "scripts/render-iso-infantry.py (Blender, original procedural model)",
-  "half": {
-   "image": "ru_iso_hurt_atlas_half.webp",
-   "scale": 0.5
-  }
+  "source": "scripts/render-iso-infantry.py (Blender, original procedural model)"
  }
 }
