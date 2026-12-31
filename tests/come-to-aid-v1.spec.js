@@ -42,3 +42,11 @@ test('an idle regiment 500 away comes to help; one told to defend does not', asy
   });
   expect(r.came).toBeGreaterThan(120); expect(r.kept).toBeLessThan(20);
 });
+test('two helpers make the line longer, one on each wing, and do not walk into their neighbour', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const line = foot('france', 3700, 2300); foot('britain', 3860, 2300); const a = foot('france', 3460, 2240), b = foot('france', 3460, 2360);
+    run(14); const c = at(line); return { sent: __COME_TO_AID_V1__.stats().sent, north: at(a).y - c.y, south: at(b).y - c.y, ahead: Math.max(at(a).x, at(b).x) - c.x };
+  });
+  expect(r.sent).toBe(2); expect(r.north).toBeLessThan(-85); expect(r.south).toBeGreaterThan(85); expect(r.ahead).toBeLessThan(70);
+});
