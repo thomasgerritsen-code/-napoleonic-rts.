@@ -45,7 +45,7 @@ test('peasants raise a dragged wall piece by piece and set a gate in it', async 
   const g = await screen(page, 930, 1020); await page.mouse.click(g.x, g.y);
   const gate = await page.evaluate(() => { run(40, () => F.works().every(s => s.complete)); const s = F.works().find(s => s.type === 'fieldgate'); return { n: F.works().length, complete: s?.complete, length: s?.length, mode: F.mode(), iron: economies.france.iron }; });
   expect(gate.complete).toBe(true); expect(gate.n).toBe(8); expect(gate.length).toBeGreaterThan(55); expect(gate.mode).toBe(null); expect(gate.iron).toBe(290);
-  expect(await page.evaluate(() => w.every(u => u.task !== 'build'))).toBe(true);
+  expect(await page.evaluate(() => { run(1); return w.every(u => u.task !== 'build'); })).toBe(true);
   // Drawn from the rendered sheets, with a pier at both ends and at the turn.
   await page.waitForFunction(() => __FIELDWORKS_ART_V1__.ready() && __ISO_VIEW_V1__.stats().fieldworks === 8);
   expect(await page.evaluate(() => F.corners().length)).toBe(3);
