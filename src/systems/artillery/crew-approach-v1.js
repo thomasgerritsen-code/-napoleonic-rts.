@@ -14,8 +14,11 @@
   function stagingPoint(cannon,index){
     const facing=Number.isFinite(cannon.facing)?cannon.facing:0;
     const ox=-stagingBack,oy=index===0?-stagingLateral:stagingLateral;
-    const cos=Math.cos(facing),sin=Math.sin(facing);
-    return{x:cannon.x+ox*cos-oy*sin,y:cannon.y+ox*sin+oy*cos};
+    const place=turn=>{const cos=Math.cos(facing+turn),sin=Math.sin(facing+turn);return{x:cannon.x+ox*cos-oy*sin,y:cannon.y+ox*sin+oy*cos};};
+    const own=place(0);if(typeof waterAtV067!=='function'||!waterAtV067(own.x,own.y))return own;
+    // On the bank that place can lie in the river, where nobody ever gets: the nearest dry one round the gun.
+    for(let k=1;k<=6;k++)for(const turn of index===0?[k,-k]:[-k,k]){const p=place(turn*Math.PI/6);if(!waterAtV067(p.x,p.y))return p;}
+    return own;
   }
 
   const previousCanOperate=canArtilleryOperateV06;

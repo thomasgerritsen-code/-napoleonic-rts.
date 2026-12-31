@@ -66,13 +66,13 @@
   // Later systems extend resetGame to clear their own battle state. Resolve
   // the current function when clicked instead of capturing the early version.
   // A battle that has been going for a minute is not thrown away at one touch: the button asks first.
-  const again = document.getElementById('resetBtn'), label = again.textContent; let sure = 0;
+  { const again = document.getElementById('resetBtn'), label = again.textContent; let sure = 0;
   const settle = () => { clearTimeout(sure); sure = 0; again.textContent = label; again.classList.remove('sure'); };
   again.addEventListener('click', () => {
     if (elapsed < 60 || gameOver || sure) { settle(); resetGame(); return; }
     again.textContent = 'Slag opgeven?'; again.classList.add('sure'); sure = setTimeout(settle, 4000);
     statusEl.textContent = 'Tik nog een keer op "Slag opgeven?" om opnieuw te beginnen.';
-  });
+  }); }
 
   // ---------- Test/debug hooks ----------
   const TEST_MANUAL_SIMULATION = new URLSearchParams(location.search).has('test');

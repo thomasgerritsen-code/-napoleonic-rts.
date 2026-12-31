@@ -7,7 +7,7 @@
   if (!root.NRTS_CONFIG?.fieldworks) return;    // the open map only
   if (document.readyState !== 'complete') { addEventListener('load', () => installDryRouteV1(root), { once: true }); return; }
   if (root.__DRY_ROUTE_V1__ || typeof orderGroupPathV06 !== 'function' || typeof segmentCrossesBlockedWaterV067 !== 'function') return;
-  const NET = 40, MOST = 2600, stats = { looked: 0, wet: 0, mended: 0, failed: 0, freed: 0 };
+  const NET = 40, MOST = 2600, stats = { looked: 0, wet: 0, mended: 0, failed: 0, freed: 0, ashore: 0 };
   const wet = (a, b) => segmentCrossesBlockedWaterV067(a.x, a.y, b.x, b.y), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
   // A* over points NET apart, from a to b; null when there is no way within `room` of the leg.
@@ -85,15 +85,35 @@
   function straight(path) {   // without the loops: a point that comes back later is where the route goes on
     const out = []; for (let i = 0; i < path.length; i++) { let j = i; for (let k = path.length - 1; k > i; k--) if (far(path[i], path[k]) < 4) { j = k; break; } out.push(path[j]); i = j; } return out;
   }
+  // A gun swings wide and can end with a wheel over the edge of the bank, where no step is allowed
+  // any more: it is put back on the nearest dry spot.
+  function ashore(gun) {
+    for (let r = 4; r <= 90; r += 4) for (let k = 0; k < 16; k++) {
+      const x = gun.x + Math.cos(k * Math.PI / 8) * r, y = gun.y + Math.sin(k * Math.PI / 8) * r; if (waterAtV067(x, y)) continue;
+      gun.x = x; gun.y = y; stats.ashore++; return;
+    }
+  }
+  // Against the rail of a bridge, bound for a point aslant: to the middle of the deck and straight off it first.
+  function offDeck(reg, here, rest) {
+    if (reg.artilleryBridgeHoldV068) return false;
+    const c = WATER_CROSSINGS_V067.find(b => { const q = crossingLocalV068(b, here.x, here.y); return b.type === 'bridge' && Math.abs(q.along) < b.length / 2 + 20 && Math.abs(q.perp) < b.width / 2 + 6; }); if (!c) return false;
+    const q = crossingLocalV068(c, here.x, here.y), info = reg.crossingTrafficV068, side = info?.crossingId === c.id ? -info.initialSide : Math.sign(crossingLocalV068(c, rest[0].x, rest[0].y).along) || 1, end = side * (c.length / 2 + 105);   // it turns some 60 before a point
+    const out = crossingPointV068(c, end, 0), turn = crossingPointV068(c, end - side * 60, 0), on = side * q.along < c.length / 2 - 10 ? [crossingPointV068(c, q.along + side * 8, 0)] : [], path = mend(turn, rest) || rest;
+    reg.path = [...on, out, ...path].map(p => ({ x: p.x, y: p.y })); reg.pathIndex = 0; stats.freed++; setGroupWaypointV06(reg); return true;
+  }
   function free(reg) {
-    const m = reg.marchV063; if (!m?.v064 || !reg.path?.length || !Number.isFinite(m.anchorX)) { stood.delete(reg); return; }
-    const here = { x: m.anchorX, y: m.anchorY }, was = stood.get(reg);
+    const m = reg.marchV063, gun = reg.path?.length && groupKindV06(reg) === 'artillery' ? regimentMembers(reg).find(u => u.type === 'artillery') : null;
+    if (!gun && (!m?.v064 || !reg.path?.length || !Number.isFinite(m.anchorX))) { stood.delete(reg); return; }
+    if (gun && waterAtV067(gun.x, gun.y)) ashore(gun);
+    const here = gun ? { x: gun.x, y: gun.y } : { x: m.anchorX, y: m.anchorY }, was = stood.get(reg);
     if (!was || elapsed < was.at || far(was, here) > 6) { stood.set(reg, { ...here, at: elapsed }); return; }
     if (elapsed - was.at < 3 || waterAtV067(here.x, here.y)) return;
-    const rest = reg.path.slice(reg.pathIndex || 0); if (!rest.length || !wet(here, rest[0])) return;
+    const rest = reg.path.slice(reg.pathIndex || 0); if (gun && rest.length && offDeck(reg, here, rest)) { stood.set(reg, { ...here, at: elapsed }); return; }
+    if (!rest.length || !wet(here, rest[0])) return;
     stood.set(reg, { ...here, at: elapsed });
     const path = mend(here, straight(rest)); if (!path) { stats.failed++; return; }
     reg.path = path; reg.pathIndex = 0; stats.freed++; root.NRTS_BRIDGE_ROUTE_RESOLVER_V2?.reseed?.(reg);
+    if (gun) setGroupWaypointV06(reg);
   }
   // Wedged beside the deck of bridge c: round by its entrance, over its middle, and on from the other
   // bank. True when it took the matter in hand; the older recoveries then leave the route alone.
