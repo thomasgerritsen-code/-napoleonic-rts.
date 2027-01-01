@@ -103,3 +103,17 @@ test('on a phone wounded men, a trench and a whole fort stay a handful of copies
   expect(v.sprites).toBeGreaterThan(80); expect(v.fallbacks).toBe(0); expect(v.uploads).toBe(0); expect(v.copies).toBeLessThanOrEqual(3); expect(v.bytes).toBeLessThan(v.budget);
   await context.close();
 });
+
+test('a layer with nothing on it is not laid over the field', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await page.goto('/play.html?view=iso&test=1&licht=1&gl=1');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && document.readyState === 'complete' && window.__FORT_PLACE_V1__ && window.__FACING_ARROW_V1__);
+  const shown = id => page.evaluate(id => document.getElementById(id).style.display !== 'none', id);
+  expect(await shown('fort-place-layer')).toBe(false);
+  expect(await shown('facing-arrow-layer')).toBe(false);
+  const fx = await page.evaluate(() => {
+    const S = window.__ISO_GL_SCENE_V1__, out = [], frame = draw => { S.beginFrame(innerWidth, innerHeight, 1, performance.now()); S.show(true); if (draw) { S.fxCtx.fillStyle = '#fff'; S.fxCtx.fillRect(5, 5, 9, 9); } S.settleFx(); return [S.fx.style.display !== 'none', S.fxCtx.getImageData(8, 8, 1, 1).data[3]]; };
+    for (let i = 0; i < 25; i++) frame(false); out.push(frame(false)); out.push(frame(true)); out.push(frame(false)); for (let i = 0; i < 25; i++) frame(false); out.push(frame(false)); return out;
+  });
+  expect(fx).toEqual([[false, 0], [true, 255], [true, 0], [false, 0]]);
+});

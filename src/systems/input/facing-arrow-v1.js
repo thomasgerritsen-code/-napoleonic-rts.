@@ -13,7 +13,7 @@
   const layer = document.createElement('canvas');
   layer.id = 'facing-arrow-layer';
   layer.dataset.overlay = 'facing-arrow';   // the iso view hides other canvases, not overlays
-  layer.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:5';
+  layer.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:5;display:none';   // shown only with an arrow on it
   document.body.appendChild(layer);
   const g = layer.getContext('2d');
   // drag: { id, sx, sy, x, y, live } in client pixels; fade: the last order while it fades.
@@ -100,6 +100,7 @@
       const t = (performance.now() - fade.at) / cfg.fadeMs;
       if (t >= 1) fade = null; else arrow(fade, 1 - t);
     }
+    layer.style.display = drag?.live || fade ? 'block' : 'none';
     cancelAnimationFrame(frame);
     if (fade) frame = requestAnimationFrame(paint);
   }
