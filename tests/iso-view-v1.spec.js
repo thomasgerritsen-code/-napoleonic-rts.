@@ -1278,6 +1278,34 @@ test('iso view: sharp sprites - sheets drawn magnified load at full size, unseen
   expect(errors).toEqual([]);
 });
 
+test('iso view: a phone gets sharp figures too, cut close together and the same as in the sheet', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }), page = await context.newPage();
+  try {
+    const errors = await openGame(page, 'test=iso-sharp-phone&view=iso&licht=1');
+    await page.waitForFunction(() => window.__ISO_VIEW_V1__?.stats().sprites > 0, null, { timeout: 60_000 });
+    await page.evaluate(() => { for (let i = 0; i < 6; i++) createUnit('france', 'infantry', 2300 + i * 20, 1700); camera.x = 2350; camera.y = 1700; camera.zoom = 1.4; });
+    await page.waitForFunction(() => ['fr', 'fr2', 'fr3'].some(k => window.__ISO_VIEW_V1__.sharpFigure(k, 'idle_s', 0)), null, { timeout: 40_000 });
+    const r = await page.evaluate(async () => {
+      const V = window.__ISO_VIEW_V1__, key = ['fr', 'fr2', 'fr3'].find(k => V.sharpFigure(k, 'idle_s', 0)), out = [], im = new Image();
+      im.src = V.sharpFigure(key, 'idle_s', 0).full; await im.decode(); let info = null;
+      const read = (image, a, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(image, ...a, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+      for (const [anim, f] of [['idle_s', 0], ['idle_ne', 1], ['march_w', 5], ['march_se', 2]]) {
+        const q = V.sharpFigure(key, anim, f); if (!q) continue; info = q; const w = 30, h = 50, a = read(q.image, q.at, w, h), b = read(im, q.from, w, h); let off = 0, solid = 0;
+        for (let i = 0; i < a.length; i += 4) { if (b[i + 3] > 200) solid++; off += Math.abs(a[i + 3] - b[i + 3]) + Math.abs(a[i] * a[i + 3] - b[i] * b[i + 3]) / 255; }
+        // Everything of the figure lies inside what was cut out.
+        const c = document.createElement('canvas'); c.width = q.cell.w; c.height = q.cell.h; const g = c.getContext('2d'); g.drawImage(im, q.cell.x, q.cell.y, q.cell.w, q.cell.h, 0, 0, q.cell.w, q.cell.h);
+        g.clearRect(q.from[0] - q.cell.x, q.from[1] - q.cell.y, q.from[2], q.from[3]); const rest = g.getImageData(0, 0, q.cell.w, q.cell.h).data; let left = 0; for (let i = 3; i < rest.length; i += 4) if (rest[i] > 8) left++;
+        out.push({ anim, off: off / (w * h), solid, left });
+      }
+      const s = V.stats(); return { out, mb: info.mb, whole: info.wholeMB, sharp: s.sharpMB, budget: s.sharpBudgetMB };
+    });
+    expect(r.out.length).toBeGreaterThan(2);
+    for (const q of r.out) { expect(q.solid, q.anim).toBeGreaterThan(100); expect(q.off, q.anim).toBeLessThan(12); expect(q.left, q.anim).toBe(0); }
+    expect(r.mb).toBeLessThan(r.whole * .45); expect(r.sharp).toBeLessThanOrEqual(r.budget); expect(r.budget).toBeLessThanOrEqual(60); expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
 test('iso view: grenadiers throw grenades that burst among the enemy', async ({ page }) => {
   test.setTimeout(150_000);
   const errors = await openGame(page, 'test=iso-grenades&view=iso');

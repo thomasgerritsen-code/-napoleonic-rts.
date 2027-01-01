@@ -277,23 +277,43 @@
     return fetch(dir + prefix + '_iso_' + kind + '_atlas.json').then(r => { if (!r.ok) throw new Error('iso: atlas ' + prefix + ' ' + kind); return r.json(); })
       .then(sheet => { const half = !HD && sheet.meta.half;
         return loadImage(dir + (half ? half.image : sheet.meta.image)).then(image => ({ sheet, image, boxes: global.__ISO_SPRITE_BOXES__?.[kind], scale: half ? half.scale : 1,
-          fullSrc: half ? dir + sheet.meta.image : null, halfImage: image, halfScale: half ? half.scale : 1 })); });
+          fullSrc: half ? dir + sheet.meta.image : null, halfScale: half ? half.scale : 1 })); });
   }
   // Sharp sprites where they are seen: the half-size sheets are light enough for a
   // phone, but drawn larger than they are (most of all zoomed in) they look soft.
-  // A sheet that is drawn magnified gets its full-size image in the background; one
-  // not drawn magnified for a while (unseen, or seen from far) goes back to half size. All full sheets together would take
-  // well over a gigabyte, so a budget keeps the sharp ones to those on screen.
+  // A sheet that is drawn magnified gets its full-size figures in the background, cut out of the
+  // empty cells around them (iso-sprite-boxes) and laid close together: that takes a third of the
+  // room. A phone keeps them a little smaller, hardly more than the half-size sheet takes: sharp enough for its screen. The big picture itself is let
+  // go at once. One not drawn magnified for a while (unseen, or seen from far) goes again; a budget
+  // keeps them to those on screen, and who asked his browser to save data keeps the half-size ones.
   const SHARP_AT = 1.12, SHARP_IDLE_MS = 20000;
-  // Phones retain the decoded half-size sheets at every zoom. Automatically
-  // loading HD sheets during play adds decode stalls and up to 240 MiB of RAM.
-  // Explicit ?hd still loads the full-size artwork through the existing loader.
-  const SHARP_BUDGET = (MOBILE_RENDER ? 0 : 640) * 2 ** 20;
+  const SHARP_BUDGET = (navigator.connection?.saveData ? 0 : MOBILE_RENDER ? 60 : 240) * 2 ** 20, SHARP_WIDTH = 1024, CLOSE = MOBILE_RENDER ? .85 : 1;
   const sharp = { parts: new Set(), bytes: 0, loading: 0, loaded: 0, dropped: 0, sweptAt: 0, now: 0 };
-  const bytesOf = part => part.sheet.meta.size.w * part.sheet.meta.size.h * 4;
+  // Where every motion goes: a strip of its frames beside each other, the strips in rows, the tall ones first.
+  function closePlan(part) {
+    if (part.plan) return part.plan;
+    const at = {}, strips = Object.entries(part.sheet.animations).map(([anim, names]) => {
+      const fr = part.sheet.frames[names[0]].frame, b = part.boxes?.[anim] || [0, 0, fr.w, fr.h]; const step = Math.ceil(b[2] * CLOSE) + 2; return { anim, names, b, step, w: step * names.length, h: Math.ceil(b[3] * CLOSE) + 2 };
+    }).sort((a, b) => b.h - a.h || b.w - a.w);
+    const width = Math.max(SHARP_WIDTH, ...strips.map(q => q.w)); let x = 0, y = 0, row = 0;
+    for (const q of strips) { if (x + q.w > width) { x = 0; y += row; row = 0; } at[q.anim] = { x: x + 1, y: y + 1, b: q.b, step: q.step, names: q.names }; x += q.w; row = Math.max(row, q.h); }
+    return part.plan = { at, width, height: y + row };
+  }
+  const bytesOf = part => { const p = closePlan(part); return p.width * p.height * 4; };
+  const breathe = () => new Promise(done => setTimeout(done));
+  async function layClose(part) {
+    const image = await loadImage(part.fullSrc), plan = closePlan(part), c = document.createElement('canvas'); c.width = plan.width; c.height = plan.height;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; let t = performance.now();
+    for (const q of Object.values(plan.at)) {
+      q.names.forEach((name, i) => { const fr = part.sheet.frames[name].frame, b = q.b; g.drawImage(image, fr.x + b[0], fr.y + b[1], b[2], b[3], q.x + i * q.step, q.y, b[2] * CLOSE, b[3] * CLOSE); });
+      if (performance.now() - t > 4) { await breathe(); t = performance.now(); }
+    }
+    // On the graphics chip before the first man is drawn with it.
+    const S = global.__ISO_GL_SCENE_V1__; if (S?.active()) for (const next = S.warm(c); next();) await breathe();
+    return c;
+  }
   function sharpen(part, now) {
-    if (sharp.loading >= 1) return;
-    part.sharpening = true;
+    if (sharp.loading >= 1 || part.noSharp || !SHARP_BUDGET) return;
     const need = bytesOf(part);
     // Make room: the sheets least recently drawn (not in the last two seconds) go back to half size.
     if (sharp.bytes + need > SHARP_BUDGET) {
@@ -301,16 +321,16 @@
         if (sharp.bytes + need <= SHARP_BUDGET || now - q.used < 2000) break;
         soften(q);
       }
-      if (sharp.bytes + need > SHARP_BUDGET) { part.sharpening = false; return; }
+      if (sharp.bytes + need > SHARP_BUDGET) return;
     }
-    sharp.bytes += need; sharp.loading++;
-    loadImage(part.fullSrc).then(image => { part.image = image; part.scale = 1; sharp.parts.add(part); sharp.loaded++; })
-      .catch(() => { sharp.bytes -= need; })
+    part.sharpening = true; sharp.bytes += need; sharp.loading++;
+    layClose(part).then(image => { part.close = image; sharp.parts.add(part); sharp.loaded++; })
+      .catch(() => { sharp.bytes -= need; part.noSharp = true; })
       .finally(() => { sharp.loading--; part.sharpening = false; });
   }
   function soften(part) {
     if (!sharp.parts.delete(part)) return;
-    part.image = part.halfImage; part.scale = part.halfScale; sharp.bytes -= bytesOf(part); sharp.dropped++;
+    part.close.width = part.close.height = 0; part.close = null; sharp.bytes -= bytesOf(part); sharp.dropped++;
   }
   function sweepSharp(now) {
     if (now - sharp.sweptAt < 5000) return;
@@ -1111,16 +1131,16 @@
     const src = atlas && atlas.byAnim.get(anim), name = src && src.sheet.animations[anim] && src.sheet.animations[anim][f];
     if (!name) { view.stats.missing++; if (view.missingNames.size < 20) view.missingNames.add((atlas ? '' : 'noatlas:') + anim); return false; }
     const fr = src.sheet.frames[name].frame, p = src.sheet.meta.pivot, s = src.scale || 1;
-    if (src.fullSrc && !MOBILE_RENDER) {
-      // 'used': last drawn magnified (larger than its half-size image would be sharp).
-      const now = sharp.now, magnified = k * (canvas.width / innerWidth) / src.halfScale > SHARP_AT;
-      if (magnified) { src.used = now; if (s < 1 && !src.sharpening) sharpen(src, now); }
-    }
+    // 'used': last drawn magnified (larger than its half-size image would be sharp).
+    const magnified = src.fullSrc && k * (canvas.width / innerWidth) / src.halfScale > SHARP_AT;
+    if (magnified) { src.used = sharp.now; if (!src.close && !src.sharpening) sharpen(src, sharp.now); }
     const kx = k * (pose?.scaleX || 1), ky = k * (pose?.scaleY || 1);
     glFrame.wear += 10;      // (MAN in iso-gl-scene-v1)
     // Only the part of the cell with the figure in it (iso-sprite-boxes): the rest is empty, and two thirds of the work.
     const box = src.boxes?.[anim];
-    if (box) drawImage(src.image, (fr.x + box[0]) * s, (fr.y + box[1]) * s, box[2] * s, box[3] * s, x + (box[0] - p.x) * kx, y + (box[1] - p.y) * ky, box[2] * kx, box[3] * ky);
+    if (magnified && src.close) {
+      const q = src.plan.at[anim], b = q.b; drawImage(src.close, q.x + f * q.step, q.y, b[2] * CLOSE, b[3] * CLOSE, x + (b[0] - p.x) * kx, y + (b[1] - p.y) * ky, b[2] * kx, b[3] * ky);
+    } else if (box) drawImage(src.image, (fr.x + box[0]) * s, (fr.y + box[1]) * s, box[2] * s, box[3] * s, x + (box[0] - p.x) * kx, y + (box[1] - p.y) * ky, box[2] * kx, box[3] * ky);
     else drawImage(src.image, fr.x * s, fr.y * s, fr.w * s, fr.h * s, x - p.x * kx, y - p.y * ky, fr.w * kx, fr.h * ky);
     glFrame.wear -= 10; return true;
   }
@@ -4187,6 +4207,9 @@
   global.__ISO_VIEW_V1__ = Object.freeze({
     version: 'iso-view-v1', optIn: 'view=iso',
     isOn: () => view.on, setOn, setOverview, atlasKeys: () => Object.keys(view.atlases), lookOf,
+    // For tests: a figure as its sheet has it, and as it lies among the sharp ones (null until they are in).
+    sharpFigure: (key, anim, f) => { const q = view.atlases[key]?.byAnim.get(anim); if (!q?.close) return null; const s = q.plan.at[anim], b = s.b, fr = q.sheet.frames[s.names[f]].frame;
+      return { image: q.close, full: q.fullSrc, scale: CLOSE, mb: bytesOf(q) / 2 ** 20, wholeMB: q.sheet.meta.size.w * q.sheet.meta.size.h * 4 / 2 ** 20, at: [s.x + f * s.step, s.y, b[2] * CLOSE, b[3] * CLOSE], from: [fr.x + b[0], fr.y + b[1], b[2], b[3]], cell: fr }; },
     // The colour grading layers over the canvas (CSS backgrounds; '' when off).
     grade: () => grade.state(),
     animsOf: key => [...(view.atlases[key]?.byAnim.keys() || [])],
