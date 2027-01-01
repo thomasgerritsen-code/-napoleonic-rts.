@@ -188,7 +188,7 @@
 // the commander issues ATTACK/FLANK orders and therefore adds no per-frame scan.
 (() => {
   const script=document.createElement('script');
-  script.src='src/systems/ai/front-reserve-cohesion-v143.js?build=orde1';
+  script.src='src/systems/ai/front-reserve-cohesion-v143.js?build=vuur1';
   script.defer=true;
   document.head.appendChild(script);
 })();
