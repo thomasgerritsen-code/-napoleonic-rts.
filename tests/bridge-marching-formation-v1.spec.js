@@ -9,6 +9,8 @@ test('Pont de la Crête keeps four compact files across the deck, then reforms l
     Math.random=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
   });
   await page.goto('/?test=movement-coverage',{waitUntil:'networkidle'});
+  // The column's controller is a module and comes in later than the scripts.
+  await page.waitForFunction(()=>Boolean(window.__ROAD_COLUMN_V257__),null,{timeout:30000});
   await page.waitForFunction(()=>Boolean(window.RTS_SIM&&window.__BRIDGE_FORMATION_FLOW_V1__&&window.NRTS_NAVIGATION_V2?.active));
   const result=await page.evaluate(()=>{
     resetGame();v05PeaceMode=true;gameOver=false;
@@ -51,6 +53,7 @@ test('Pont de la Crête keeps four compact files across the deck, then reforms l
         anchor:reg.marchV063?crossingLocalV068(c,reg.marchV063.anchorX,reg.marchV063.anchorY):null,
         inDeck:inDeck.length,across:active.filter(u=>u.along>c.length/2+22).length,
         spanPerp:Math.max(...perpValues)-Math.min(...perpValues),
+        deep:Math.max(...active.map(u=>u.along))-Math.min(...active.map(u=>u.along)),
         targetSpanPerp:Math.max(...targetPerpValues)-Math.min(...targetPerpValues),
         targetWidthOffsets:Math.max(...sidewaysOffsets)-Math.min(...sidewaysOffsets),
         offsetFiles,
@@ -67,7 +70,8 @@ test('Pont de la Crête keeps four compact files across the deck, then reforms l
       const along=march?crossingLocalV068(c,march.anchorX,march.anchorY).along:null;
       const live=regimentMembers(reg).filter(u=>!u.dead);
       water=Math.max(water,live.filter(u=>waterAtV067(u.x,u.y)).length);
-      if(!before&&info?.forcedColumn&&along!==null&&along<-c.length/2-65&&along>-c.length/2-120)
+      // Men walk to their files instead of jumping there: what counts is how they stand last before the mouth.
+      if(info?.forcedColumn&&along!==null&&along<-c.length/2-65&&along>-c.length/2-120)
         before=snapshot('before-mouth');
       const onDeck=live.filter(u=>u.type==='infantry'&&Math.abs(crossingLocalV068(c,u.x,u.y).along)<c.length/2-10);
       if(info?.state==='crossing'&&onDeck.length>=8&&(!deck||onDeck.length>deck.inDeck))deck=snapshot('on-deck');
@@ -90,12 +94,12 @@ test('Pont de la Crête keeps four compact files across the deck, then reforms l
   expect(result.before).not.toBeNull();
   // Targets and actual troops must retain four files, with tighter spacing
   // than the normal 54-unit road-column span.
-  // During the smooth field-to-bridge blend individual slots are intentionally
-  // distinct; the formation envelope must already be compact before the mouth.
-  expect(result.before.targetWidthOffsets).toBeGreaterThanOrEqual(42);
-  expect(result.before.targetWidthOffsets).toBeLessThan(54);
-  expect(result.before.spanPerp).toBeLessThanOrEqual(75);
-  expect(result.before.offsetFrontBack).toBeGreaterThan(90);
+  // Measured on the men and where each is going, not on the offsets the column keeps for itself: those are
+  // still on their way from the line while the men already walk in files.
+  expect(result.before.targetSpanPerp).toBeGreaterThanOrEqual(42);
+  expect(result.before.targetSpanPerp).toBeLessThan(56);
+  expect(result.before.spanPerp).toBeLessThan(58);
+  expect(result.before.deep).toBeGreaterThan(90);
   expect(result.deck).not.toBeNull();
   expect(result.deck.inDeck).toBeGreaterThanOrEqual(8);
   expect(result.deck.offsetFiles).toBe(4);

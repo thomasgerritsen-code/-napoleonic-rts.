@@ -6,6 +6,8 @@ test('iPhone bridge approach: a player regiment forms four readable ranks before
   page.on('pageerror',e=>errors.push(e.message));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/?test=movement-coverage',{waitUntil:'networkidle'});
+  // The column's controller is a module and comes in later than the scripts.
+  await page.waitForFunction(()=>Boolean(window.__ROAD_COLUMN_V257__),null,{timeout:30000});
   await page.waitForFunction(()=>Boolean(window.RTS_SIM&&window.__BRIDGE_FORMATION_FLOW_V1__));
   const result=await page.evaluate(()=>{
     resetGame();window.__RTS_DEBUG__.setPeaceMode(true);gameOver=false;
@@ -24,7 +26,7 @@ test('iPhone bridge approach: a player regiment forms four readable ranks before
     issueMoveWithFacingV06(2050,900,null);
     const infantry=made.filter(u=>u.type==='infantry');
     let peakError=0,maxWater=0,firstBridge=null,stageSamples=0,goodStages=0,stagedAt=null,arrivedAt=null;
-    let firstStagingFourFiles=null,firstStagingError=null,stagingDelayFrames=0;
+    let lastStagingFourFiles=null,lastStagingError=null,stagingDelayFrames=0;
     const samples=[];
     for(let i=0;i<3300;i++){
       window.RTS_SIM.step(.05);
@@ -44,7 +46,7 @@ test('iPhone bridge approach: a player regiment forms four readable ranks before
         const inStaging=info?.forcedColumn && local && local.along<-(crossing.length/2+30)&&local.along>-(crossing.length/2+180);
         if(inStaging){
           stageSamples++;
-          if(firstStagingFourFiles===null){firstStagingFourFiles=fourFiles;firstStagingError=meanError;}
+          lastStagingFourFiles=fourFiles;lastStagingError=meanError;
           if(meanError<22&&fourFiles)goodStages++;
           if(!stagedAt&&meanError<22&&fourFiles)stagedAt=elapsed;
           if(march.speedV064<=6)stagingDelayFrames++;
@@ -58,7 +60,7 @@ test('iPhone bridge approach: a player regiment forms four readable ranks before
       if(!march){arrivedAt=elapsed;break;}
     }
     return{count:made.length,alive:made.filter(u=>!u.dead).length,maxWater,
-      peakError,stageSamples,goodStages,stagedAt,firstStagingFourFiles,firstStagingError,stagingDelayFrames,
+      peakError,stageSamples,goodStages,stagedAt,lastStagingFourFiles,lastStagingError,stagingDelayFrames,
       firstBridge,arrivedAt,samples,
       final:made.map(u=>({id:u.id,type:u.type,x:u.x,y:u.y,dead:u.dead}))};
   });
@@ -67,7 +69,10 @@ test('iPhone bridge approach: a player regiment forms four readable ranks before
   expect(result.count).toBe(14);
   expect(result.maxWater).toBe(0);
   expect(result.stageSamples).toBeGreaterThan(5);
-  expect(result.firstStagingFourFiles).toBe(true);
+  // They walk to their files in about a second; before the mouth all stand in them.
+  expect(result.lastStagingFourFiles).toBe(true);
+  expect(result.lastStagingError).toBeLessThan(6);
+  expect(result.stagedAt).toBeLessThan(2);
   expect(result.goodStages / result.stageSamples).toBeGreaterThanOrEqual(.70);
   expect(result.stagedAt).not.toBeNull();
   expect(result.firstBridge).not.toBeNull();
