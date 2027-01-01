@@ -130,10 +130,10 @@
   updateBuildings = function updateBuildingsWithTroops(dt) {
     const heads = [];
     for (const b of buildings) if (!b.dead && b.queue?.length) heads.push([b, b.queue[0]]);
-    const before = new Set(units.map(u => u.id));
+    const before = units.length;
     const r = baseUpdateBuildings(dt);
-    if (units.length !== before.size) {
-      const fresh = units.filter(u => !before.has(u.id) && !u.dead);
+    if (units.length !== before) {
+      const fresh = units.slice(before).filter(u => !u.dead);
       for (const [b, head] of heads) {
         if (b.queue[0] === head || !head.troop) continue;
         const u = fresh.filter(q => q.type === head.type && q.side === b.side && !q.troop)

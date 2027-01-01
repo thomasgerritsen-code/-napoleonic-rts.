@@ -44,7 +44,7 @@ function riverCurveXAtYV296(y){
   // Additional gentle internal bend only on long rural reaches; do not
   // shift known bridge nodes or their immediate approach sections.
   const longReach=Math.min(1,Math.max(0,(dy-145)/260));
-  const nearestCrossing=Math.min(...WATER_CROSSINGS_V067.map(c=>Math.abs(yy-c.y)));
+  let nearestCrossing=Infinity;for(const c of WATER_CROSSINGS_V067)nearestCrossing=Math.min(nearestCrossing,Math.abs(yy-c.y));
   const safety=Math.min(1,Math.max(0,(nearestCrossing-95)/100));
   return base+8*longReach*safety*Math.sin(2*Math.PI*t)*Math.sin((lo+1)*1.731);
 }
