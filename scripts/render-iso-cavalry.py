@@ -49,7 +49,7 @@ infantry = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(infantry)
 
 CELL, PIVOT = (224, 192), (112, 152)
-STATES = [("idle", 2), ("walk", 6), ("trot", 6), ("gallop", 6), ("slash", 3), ("rear", 2), ("die", 4)]
+STATES = [("idle", 2), ("walk", 6), ("trot", 6), ("gallop", 6), ("slash", 3), ("rear", 2), ("die", 4), ("rest", 5)]
 THROWN = [("thrown", 4)]
 LOOSE = [("idle", 2), ("graze", 2), ("walk", 6), ("gallop", 6)]
 # Squadron roles: the officer has gold lace and epaulettes; the trumpeter rides a
@@ -471,6 +471,22 @@ def pose(horse, rider, state, frame, frames, direction) -> None:
         neck.rotation_euler = Euler((rad((-38, -46)[frame]), 0, 0))
         tail.rotation_euler = Euler((rad(170), rad((-10, 10)[frame]), 0))
         leg(horse, "HL", 4, 6, -4)
+        return
+    if state == "rest":
+        # A horse that stands long: nose halfway down, nose to the grass, a look to either side, a hoof that paws.
+        down, turn = ((-88, 0), (-128, 0), (-40, 34), (-36, -32), (-54, 8))[frame]
+        neck.rotation_euler = Euler((rad(down), 0, rad(turn)))
+        head.rotation_euler = Euler((rad((-84, -52, HEAD_TILT + 6, HEAD_TILT - 4, HEAD_TILT)[frame]), 0, 0))
+        tail.rotation_euler = Euler((rad((168, 172, 158, 172, 164)[frame]), rad((-6, 4, 24, -26, 14)[frame]), 0))
+        leg(horse, "HL", *((4, 6, -4) if frame != 3 else (0, 0, 0)))
+        if frame == 3:
+            leg(horse, "HR", 5, 8, -5)
+        if frame == 4:
+            leg(horse, "FR", 42, -58, 20)
+        # His rider gives the reins, or looks where the horse looks.
+        el_l.rotation_euler = Euler((rad((40, 24, 58, 58, 52)[frame]), 0, 0))
+        torso.rotation_euler = Euler((rad((-4, -9, 2, 0, -2)[frame]), 0, 0))
+        rider["head"].rotation_euler = Euler((rad((-6, -10, 0, 0, -8)[frame]), 0, rad((0, 12, 38, -36, 0)[frame])))
         return
     if state == "walk":
         # Four-beat walk: left hind, left fore, right hind, right fore.
