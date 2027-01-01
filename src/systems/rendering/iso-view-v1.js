@@ -998,48 +998,8 @@
     issueMove = hooked;
   }
 
-  // ---- sound from the Graphics Lab on top of the game's own (shots, guns, drums) ----
-  // Hooves under galloping horse, a trumpet when horse charges, spoken commands when
-  // a regiment opens fire or goes in with the bayonet. Follows the game's sound button.
-  const labAudio = { ctl: null, hoofAt: 0, sayAt: 0, trumpetAt: 0, charging: new Set(), regFired: new Map() };
-  (function loadLabAudio() {
-    const s = document.createElement('script'); s.src = 'graphics-lab/iso-audio.js?v=iso1';
-    s.onload = () => { if (global.NRTSIsoAudio) labAudio.ctl = global.NRTSIsoAudio.create(); };
-    document.head.appendChild(s);
-  })();
-  const panOf = x => Math.max(-1, Math.min(1, (x - innerWidth / 2) / (innerWidth / 2)));
-  function soundTick(now) {
-    const A = labAudio.ctl; if (!A) return;
-    const on = !!global.__TOPDOWN_AUDIO_V265__?.enabled?.();
-    if (on !== A.isOn()) A.setOn(on);
-    if (!on) return;
-    const onScreen = u => { const X = sx(u.x), Y = gy(u.x, u.y); return X > 0 && X < innerWidth && Y > 0 && Y < innerHeight; };
-    // Hooves: one beat stream for the galloping horse in view.
-    const gallop = units.filter(u => !u.dead && u.type === 'cavalry' && onScreen(u) && (view.info.get(u.id)?.speed || 0) > 4.2);
-    if (gallop.length && now >= labAudio.hoofAt) {
-      const c = centroid(gallop); A.hooves(panOf(sx(c.x)), Math.min(1, 0.4 + gallop.length * 0.05)); labAudio.hoofAt = now + 0.12;
-    }
-    for (const u of units) {
-      if (u.dead || !onScreen(u)) continue;
-      const charging = u.chargeTimer > 0, was = labAudio.charging.has(u.id);
-      if (charging && !was) {
-        labAudio.charging.add(u.id);
-        if (u.type === 'cavalry' && now >= labAudio.trumpetAt) { A.trumpet(panOf(sx(u.x))); labAudio.trumpetAt = now + 4; }
-        else if (u.type !== 'cavalry' && now >= labAudio.sayAt) {
-          A.say(NATIONS.of(u).charge, NATIONS.of(u).voice); labAudio.sayAt = now + 6;
-        }
-      } else if (!charging && was) labAudio.charging.delete(u.id);
-    }
-    // A regiment opening fire after a quiet spell: the order is heard.
-    for (const [id, at] of view.regFire) {
-      const last = labAudio.regFired.get(id) ?? -99;
-      if (at > last + 8 && now - at < 0.5 && now >= labAudio.sayAt) {
-        const reg = typeof getRegiment === 'function' ? getRegiment(id) : null;
-        if (reg) { A.say(NATIONS.of(reg).fire, NATIONS.of(reg).voice); labAudio.sayAt = now + 6; }
-      }
-      if (at > last) labAudio.regFired.set(id, at);
-    }
-  }
+  // ---- sound: the view tells soundscape-v1 what it sees happen ----
+  const SOUND = global.__SOUNDSCAPE_V1__;
 
   // ---- panning: the game pans in top-down distances; the iso ground is half as
   // high on screen, so vertical panning by keys or one finger is doubled here.
@@ -1319,8 +1279,9 @@
   // Muzzle smoke, a little ahead of the man at shoulder height; a cloud for a gun.
   function onShot(u, m, now) {
     const a = u.facing || 0, gun = u.type === 'artillery';
-    if (u.type === 'cavalry' || u.type === 'drummer' || u.type === 'worker' || u.attackMode === 'bayonet') return;
-    if (u.side !== 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(u)) return;
+    if (u.type === 'drummer' || u.type === 'worker' || u.side !== 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(u)) return;
+    const blade = u.type === 'cavalry' || u.attackMode === 'bayonet'; SOUND?.shot(u, blade ? 'steel' : gun ? 'cannon' : 'musket', true);
+    if (blade) return;
     global.__LIGHTING_V1__?.flash(u.x, u.y, u.type, now); global.__NIGHT_FIRE_V1__?.shot(u.x, u.y, a, gun, now);
     const reach = gun ? 2.4 : 1.1, height = gun ? 0.9 : 1.45, n = gun ? 6 : 1;
     for (let i = 0; i < n; i++) {
@@ -1463,7 +1424,8 @@
         const job = b ? 'build' : u.task === 'farm' ? 'farm' : r?.type === 'iron' || u.task === 'larder' && (u.preferredResourceType === 'stone' || u.preferredResourceType === 'gold') ? 'mine' : r?.type === 'food' ? 'farm' : 'work';
         const at = r || b, wd = at ? DIRS[dirOf(Math.atan2(at.y - u.y, at.x - u.x))] : d;
         const anim = view.atlases[key]?.byAnim.has(job + '_e') ? job : 'work';
-        return [key, anim + '_' + wd, anim==='build'&&builder?builder.frame:Math.floor(now / (anim === 'build' ? 0.22 : 0.3) + hash(u.id, 3) * 4) % 4];
+        const f = anim==='build'&&builder?builder.frame:Math.floor(now / (anim === 'build' ? 0.22 : 0.3) + hash(u.id, 3) * 4) % 4;
+        SOUND?.work(u, anim, f); return [key, anim + '_' + wd, f];
       }
       return [key, 'idle_' + d, Math.floor(now / 0.7 + hash(u.id, 2) * 2) % 2];
     }
@@ -1809,7 +1771,7 @@
         // Smoke from the burst, and the bang.
         for (let i = 0; i < 6; i++) { const s = hash(b.x + i, b.y); view.smoke.push({ wx: b.x + (s - 0.5) * 30 * big, wy: b.y + (hash(i, b.x) - 0.5) * 20 * big, h: (0.4 + s * 0.6) * (big * 2 - 1), born: now, life: 2.5 + s * 2, size: 0.5 + s * 0.4, seed: s }); }
         if (view.smoke.length > SMOKE_MAX) view.smoke.splice(0, view.smoke.length - SMOKE_MAX);
-        try { labAudio.ctl?.cannon?.(panOf(X), true); } catch (_) {}
+        SOUND?.play('cannon', { x: b.x, y: b.y, gain: .3 + .25 * big, rate: 1.5 / big, gap: .05 });
       }
       marks.fire(ctx, X, Y, PPM * z(), 5 * big, age / 0.5, hash(b.x, b.y));
     }
@@ -3608,7 +3570,7 @@
     topLayer.end(!!ghost || choosing || !!laying || pits || view.stats.territories > 0 || view.stats.villages > 0 || view.stats.precipitationParticles > 0 || view.stats.nightLayer);
     drawDragBox();
     drawFacingArrow();
-    soundTick(t);
+    SOUND?.tick(t, view.info);
     if (now - view.miniAt > 200 && typeof drawMinimap === 'function') { view.miniAt = now; try { drawMinimap(); } catch (_) {} }
   }
 
@@ -4273,7 +4235,7 @@
     // The plants shown within so far of a place, and none of them behind it.
     plants: (x, y, w, h) => (view.woodTrees || []).filter(tr => Math.abs(tr.x - x) < w && tr.y > y - 20 && tr.y < y + h && !hidesBuilding(tr, tr.kind, tr.scale)).length,
     plantKinds: () => (view.woodTrees || []).reduce((n, tr) => (n[tr.kind] = (n[tr.kind] || 0) + 1, n), {}),
-    sound: () => labAudio.ctl,
+    sound: () => SOUND,
     mapSources: () => ({ data: view.mapData, ground: view.ground }),
     hasProp: name => !!view.props[name],
     prop: kind => view.props[kind],
@@ -4282,7 +4244,7 @@
       wetTracks: wetTracks.stats(), groundDetail:groundDetail.stats(), seasonalProps: global.__SEASONAL_PROPS_V1__?.stats(), buildingPresentation:buildingPresentation?.stats(),
       fogGeometryPoints: (fogGeometry.seen?.cells.size || 0) + (fogGeometry.sight?.points.length || 0) / 3,
       sharpSheets: sharp.parts.size, sharpMB: Math.round(sharp.bytes / 2 ** 20), sharpBudgetMB: SHARP_BUDGET / 2 ** 20, sharpLoading: sharp.loading,
-      workerSprites: !!view.atlases.frw, digSprites: !!view.atlases['fr:dig'] && !!view.atlases['br:dig'], labAudio: !!labAudio.ctl, overview: !!view.overview, detailed: detailed(), villageKinds: view.village ? Object.keys(view.village.kinds).length : 0,
+      workerSprites: !!view.atlases.frw, digSprites: !!view.atlases['fr:dig'] && !!view.atlases['br:dig'], labAudio: !!SOUND, overview: !!view.overview, detailed: detailed(), villageKinds: view.village ? Object.keys(view.village.kinds).length : 0,
       relief: view.relief ? view.relief.maxM : 0, heightSight: !!view.heightSight, villageHouses: villageHouses().length, openMap: global.__OPEN_MAP_V1__?.after || null, dressingItems: view.dressing ? view.dressing.length : 0, ppm: PPM, zoom: camera.zoom, missingNames: [...view.missingNames] }),
     tracks: () => wetTracks.snapshot(),
     atmosphere: () => ({ smoke:view.smoke.map(s=>({...s,...atmosphere.smokeProfile(s,performance.now()/1000)})), hits:view.impacts.map(p=>({...p})) }),
