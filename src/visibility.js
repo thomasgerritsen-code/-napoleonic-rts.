@@ -108,7 +108,6 @@ function drawMinimap() {
 
 minimap.addEventListener('click', e => {
   const rect = minimap.getBoundingClientRect();
-  camera.x = Math.max(0, Math.min(WORLD.width, (e.clientX - rect.left) / rect.width * WORLD.width));
-  camera.y = Math.max(0, Math.min(WORLD.height, (e.clientY - rect.top) / rect.height * WORLD.height));
-  clampCamera();
+  lookAtPlace(Math.max(0, Math.min(WORLD.width, (e.clientX - rect.left) / rect.width * WORLD.width)),
+    Math.max(0, Math.min(WORLD.height, (e.clientY - rect.top) / rect.height * WORLD.height)));
 });

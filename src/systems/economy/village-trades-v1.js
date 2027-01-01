@@ -131,6 +131,6 @@
     const html = `<strong>Dorpen die voor ons werken: ${own.length} van ${villages.length}</strong>${rows.join('')}<small>Per minuut, met de kar naar je opslag. Bezet een dorp met soldaten om het voor je te laten werken; ze rusten er uit en krijgen er patronen.</small>`;
     if (html !== shown) { shown = html; box.innerHTML = html; }
   }
-  box.addEventListener('click', e => { const b = e.target.closest('[data-village]'); if (!b) return; e.stopPropagation(); const v = villages[+b.dataset.village]; camera.x = v.x; camera.y = v.y; if (typeof clampCamera === 'function') clampCamera(); });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-village]'); if (!b) return; e.stopPropagation(); const v = villages[+b.dataset.village]; lookAtPlace(v.x, v.y); });
   setInterval(draw, 500);
 })(window);

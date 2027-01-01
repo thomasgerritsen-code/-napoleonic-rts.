@@ -63,7 +63,7 @@
       const p = miniPoint(q.x, q.y); g.fillStyle = q.owner === 'france' ? '#4f86f0' : q.owner === 'britain' ? '#ef5a48' : '#f3dc92'; g.strokeStyle = '#1b130b'; g.lineWidth = 1.2 * m;
       g.beginPath(); g.moveTo(p.x, p.y - 5 * m); g.lineTo(p.x + 5 * m, p.y); g.lineTo(p.x, p.y + 5 * m); g.lineTo(p.x - 5 * m, p.y); g.closePath(); g.fill(); g.stroke();
     }
-    const w = innerWidth / camera.zoom / WORLD.width * minimap.width, h = innerHeight / camera.zoom / .5 / WORLD.height * minimap.height, c = miniPoint(camera.x, camera.y);
+    const w = innerWidth / camera.zoom / WORLD.width * minimap.width, h = innerHeight / camera.zoom / .5 / WORLD.height * minimap.height, c = miniPoint(camera.x, screenToWorld(innerWidth / 2, innerHeight / 2).y);   // the ground in the middle of the screen, hills and all
     for (const [width, style] of [[3.4, 'rgba(27,19,11,.8)'], [1.6, '#fff0b8']]) { g.strokeStyle = style; g.lineWidth = width * m; g.strokeRect(c.x - w / 2, c.y - h / 2, w, h); }
   }
   if (art && typeof drawMinimap === 'function' && minimap) {

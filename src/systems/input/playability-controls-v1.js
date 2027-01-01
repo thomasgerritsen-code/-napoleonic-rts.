@@ -41,9 +41,7 @@
       statusEl.textContent = 'Selecteer eerst een regiment, eenheid of gebouw om erop te focussen.';
       return false;
     }
-    camera.x = x;
-    camera.y = y;
-    clampCamera();
+    lookAtPlace(x, y);
     statusEl.textContent = 'Camera gecentreerd op selectie.';
     return true;
   }
@@ -64,9 +62,7 @@
     actionSignature = '';
     updateHud(true);
     const c = centroid(regimentMembers(reg));
-    camera.x = c.x;
-    camera.y = c.y;
-    clampCamera();
+    lookAtPlace(c.x, c.y);
     statusEl.textContent = `${reg.name} geselecteerd · ${formationLabel(reg.formation)}.`;
     return true;
   }

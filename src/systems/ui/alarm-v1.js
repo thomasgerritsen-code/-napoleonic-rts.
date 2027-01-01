@@ -85,7 +85,7 @@
 
   function go(p) {
     if (!p) return false; stats.followed++;
-    camera.x = p.x; camera.y = p.y; if (typeof clampCamera === 'function') clampCamera();
+    lookAtPlace(p.x, p.y);
     notes = notes.filter(n => n !== p); draw(); return true;
   }
   function draw() {

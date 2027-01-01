@@ -154,7 +154,7 @@
   actionsEl.addEventListener('click', e => {
     const a = e.target.closest('button')?.dataset.action, goods = a?.startsWith('build-') && goodsOf(a.slice(6)); if (!goods || buildMode !== a.slice(6)) return;
     const s = nearest(goods, camera.x, camera.y); if (!s) { say(`Op deze kaart is geen vrije ${goods === 'gold' ? 'goudader' : 'steengrond'} meer.`); return; }
-    if (Math.abs(s.x - camera.x) * camera.zoom > innerWidth * .42 || Math.abs(s.y - camera.y) * camera.zoom > innerHeight * .5) { camera.x = s.x; camera.y = s.y; clampCamera(); }
+    const p = worldToScreen(s.x, s.y); if (Math.abs(p.x - innerWidth / 2) > innerWidth * .42 || Math.abs(p.y - innerHeight / 2) > innerHeight * .25) lookAtPlace(s.x, s.y);
   });
   // The two stores in the top bar, from the moment there is something to show.
   const bar = document.querySelector('.topbar .resources'), chips = {}, ART = {

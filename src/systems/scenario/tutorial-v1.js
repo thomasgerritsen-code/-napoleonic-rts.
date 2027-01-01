@@ -18,7 +18,7 @@
 
   const home = () => buildings.find(b => !b.dead && b.side === 'france' && b.type === 'towncenter');
   const mid = reg => centroid(regimentMembers(reg).filter(u => !u.dead));
-  const look = (x, y) => { camera.x = x; camera.y = y; clampCamera(); };
+  const look = (x, y) => lookAtPlace(x, y);
   let mine = null, foe = null, flag = null, start = null;
   // Open ground near the village for the lesson: a straight lane of 620 m without water, wood or
   // house. The regiment starts at one end; the pennant and later the foe stand further along.
