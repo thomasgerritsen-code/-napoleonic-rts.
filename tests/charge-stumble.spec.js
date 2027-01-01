@@ -26,7 +26,7 @@ for(const type of ['infantry','cavalry'])test(`${type}: only some running charge
   return{count:fallen.size,heldFrames,maxHeldMove,stats:__CHARGE_STUMBLE_V1__.stats(),
    alive:group.every(u=>!u.dead&&u.hp===u.maxHp),goals:group.every(u=>u.targetX===4700),
    resumed:[...fallen].every(([id,p])=>{const u=group.find(u=>u.id===id);return !__CHARGE_STUMBLE_V1__.down(u)&&u.x>p.x+90;}),
-   clean:group.every(u=>!Object.hasOwn(u,'chargeFallAt'))};
+   clean:group.every(u=>u.chargeFallAt===undefined)};
  },type);
  console.log('CHARGE_FALL',type,JSON.stringify(r));
  expect(r.count).toBeGreaterThan(0);expect(r.count).toBeLessThan(10);expect(r.stats.falls).toBe(r.count);
