@@ -3161,7 +3161,9 @@
       const v = { sx, gy, dpr, part: at, left: wx(at[0]), right: wx(at[2]), top: wy(at[1]) - 120, bottom: wy(at[3]) + 700 };
       if (crops && z() > .5) { crops.load(view.ground.dir + 'crops.png'); view.stats.crops = crops.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }); }
       if (ready) view.stats.roadDetail = global.__ROAD_DETAIL_V1__?.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }, view.mapData?.roads) || 0;
-      drawSeasonGround(groundG); if (ready) drawLeafLitter(groundG, at); drawWetTint(groundG);
+      if (ready) view.stats.shoreDetail = global.__SHORE_DETAIL_V1__?.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }, view.ground) || 0;
+      drawSeasonGround(groundG); if (ready) global.__SHORE_DETAIL_V1__?.draw(groundG, z(), { ...v, strength: seasonState()?.snow || 0 }, view.ground, true);
+      if (ready) drawLeafLitter(groundG, at); drawWetTint(groundG);
       if (scrub && z() > .6) { scrub.load(view.ground.dir + 'scrub.bin'); view.stats.scrub = scrub.draw(groundG, z(), { ...v, k: spriteK(), image: plantImage, props: view.props }); }
       else view.stats.scrub = 0;
     } finally { groundG.restore(); }

@@ -56,12 +56,12 @@
     return c;
   }
   // From the painted map: [where grass grows, where the earth is bare] as see-through masks a
-  // quarter its size (water is neither). null when the browser will not let the picture be read.
+  // quarter its size (water is neither, nor is the pale foam of the surf). null when the browser will not let the picture be read.
   function covers(img) {
     try {
       const w = Math.round(img.width / 4), h = Math.round(img.height / 4), out = [sheet(w, h), sheet(w, h)], cs = out.map(c => c.getContext('2d')), clamp = v => Math.max(0, Math.min(1, v));
       cs[0].drawImage(img, 0, 0, w, h); const grass = cs[0].getImageData(0, 0, w, h), bare = cs[1].createImageData(w, h), G = grass.data, B = bare.data;
-      for (let i = 0; i < G.length; i += 4) { const r = G[i], gr = G[i + 1], b = G[i + 2], k = (r - gr) / (r + gr + 1), dry = (b - r) / (b + r + 1) < -.015; G[i + 3] = dry ? 255 * clamp((.045 - k) / .05) : 0; B[i + 3] = dry ? 255 * clamp((k - .045) / .04) : 0; }
+      for (let i = 0; i < G.length; i += 4) { const r = G[i], gr = G[i + 1], b = G[i + 2], k = (r - gr) / (r + gr + 1), dry = (b - r) / (b + r + 1) < -.015; G[i + 3] = dry ? 255 * clamp((.045 - k) / .05) * clamp((165 - b) / 25) : 0; B[i + 3] = dry ? 255 * clamp((k - .045) / .04) : 0; }
       cs[0].putImageData(grass, 0, 0); cs[1].putImageData(bare, 0, 0); return out;
     } catch (_) { return null; }
   }
