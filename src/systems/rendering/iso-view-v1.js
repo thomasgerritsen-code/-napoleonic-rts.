@@ -3567,7 +3567,7 @@
     drawHoofDust(t);
     drawBirds(t);
     // Back to the game canvas for what lies over the scene.
-    glFrame.mode = ''; ctx = mainCtx;
+    glFrame.mode = ''; ctx = mainCtx; if (glOn) S.settleFx();
     drawFog();
     // Over the fog layer: territory flags, rain and snow, the night (desktop).
     const top = topLayer.begin();

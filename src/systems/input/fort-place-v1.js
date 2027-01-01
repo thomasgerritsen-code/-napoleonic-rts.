@@ -14,7 +14,7 @@
   if (!F || !P || !M || root.__FORT_PLACE_V1__ || typeof canvas === 'undefined') return;
   const stats = { drags: 0, walls: 0, guns: 0, nests: 0, yard: 0 }, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const layer = document.createElement('canvas'); layer.id = 'fort-place-layer'; layer.dataset.overlay = 'fort-place';
-  layer.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:auto'; canvas.after(layer);      // over the field, under every panel
+  layer.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:auto;display:none'; canvas.after(layer);      // over the field, under every panel
   const g = layer.getContext('2d'), touches = new Set(); let carry = null, swallow = 0;
 
   const troops = () => [...selectedUnits].filter(u => !u.dead && !u.routing && u.side === 'france' && (u.type === 'infantry' || u.type === 'artillery' || u.type === 'officer' || u.type === 'drummer'));
@@ -85,10 +85,12 @@
   for (const type of ['mousemove', 'mouseup', 'click']) addEventListener(type, e => { if (e.target === canvas && (carry?.live || performance.now() < swallow)) eat(e); }, true);
 
   // ---- what one sees while dragging ----
+  // Out of the page while there is nothing on it: a phone lays every full-screen layer over the field, empty or not.
   function paint() {
+    layer.style.display = carry?.live ? 'block' : 'none'; if (!carry?.live) { layer.width = layer.height = 1; return; }
     const r = devicePixelRatio || 1, w = innerWidth, h = innerHeight;
     if (layer.width !== Math.round(w * r) || layer.height !== Math.round(h * r)) { layer.width = Math.round(w * r); layer.height = Math.round(h * r); layer.style.width = w + 'px'; layer.style.height = h + 'px'; }
-    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); if (!carry?.live) return;
+    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
     const guns = gunsChosen(), foot = footChosen(), to = carry.to;
     for (const d of P.decks()) {
       if (d.side !== 'france' || !(d.type === 'platform' ? guns : foot)) continue;

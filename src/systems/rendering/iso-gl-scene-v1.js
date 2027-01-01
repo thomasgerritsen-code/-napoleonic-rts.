@@ -36,6 +36,16 @@
   fx.id = 'iso-fx'; fx.dataset.overlay = 'iso'; fx.setAttribute('aria-hidden', 'true');
   fx.style.cssText = 'position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none';
   game.insertAdjacentElement('afterend', el); el.insertAdjacentElement('afterend', fx);
+  // Cleared only after something was drawn on it, and out of the page while there is nothing on it: a phone
+  // lays every full-screen layer over the field again for each frame, empty or not.
+  let fxUsed = false, fxShown = false, fxEmpty = 0;
+  for (const name of ['fill', 'stroke', 'fillRect', 'strokeRect', 'drawImage', 'fillText', 'strokeText', 'putImageData']) {
+    const base = fxCtx[name]; fxCtx[name] = function () { fxUsed = true; return base.apply(fxCtx, arguments); };
+  }
+  function settleFx() {
+    fxEmpty = fxUsed ? 0 : fxEmpty + 1; const on = fxUsed || fxShown && fxEmpty < 20;      // not on and off between two puffs
+    if (on !== fxShown) { fxShown = on; fx.style.display = on ? 'block' : 'none'; }
+  }
   // Hand drawing inside the scene goes here first (never shown).
   const scratch = document.createElement('canvas'), scratchCtx = scratch.getContext('2d');
 
@@ -128,14 +138,14 @@
     if (scratch.width !== el.width || scratch.height !== el.height) { scratch.width = el.width; scratch.height = el.height; }
     gl.viewport(0, 0, el.width, el.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     if (frame % 30 === 0) textures.forEach((entry, key) => { if (!entry.warm && now - entry.usedAt > 20000) drop(key, entry); });
-    fxCtx.setTransform(1, 0, 0, 1, 0, 0); fxCtx.clearRect(0, 0, fx.width, fx.height); fxCtx.setTransform(scale, 0, 0, scale, 0, 0);
+    fxCtx.setTransform(1, 0, 0, 1, 0, 0); if (fxUsed) { fxCtx.clearRect(0, 0, fx.width, fx.height); fxUsed = false; } fxCtx.setTransform(scale, 0, 0, scale, 0, 0);
     scratchCtx.setTransform(scale, 0, 0, scale, 0, 0);
     return true;
   }
   function show(on) {
     const d = on ? 'block' : 'none';
     if (el.style.display !== d) el.style.display = d;
-    if (fx.style.display !== d) fx.style.display = d;
+    if (!on && fxShown) { fxShown = false; fx.style.display = 'none'; }
   }
   function drop(key, entry) {
     const { slot } = entry, layer = layers.get(slot.layer), free = slots.get(layer.kind);
@@ -297,7 +307,7 @@
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
   }
   root.__ISO_GL_SCENE_V1__ = Object.freeze({ lean,
-    active, beginFrame, draw, warm, flush, insert, show, scratch, scratchCtx, fx, fxCtx, layer: el,
+    active, beginFrame, draw, warm, flush, insert, show, settleFx, scratch, scratchCtx, fx, fxCtx, layer: el,
     // Off and on again in a running game (comparisons, a fallback switch); only where it was enabled.
     setPaused(on) { paused = !!on; },
     stats: () => ({ ...stats, active: active(), enabled, mobile, textureCount: textures.size, budget })
