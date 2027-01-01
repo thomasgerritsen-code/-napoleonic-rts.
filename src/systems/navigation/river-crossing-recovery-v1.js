@@ -41,7 +41,7 @@
     const blocked=blockedTargetCrossingContext(reg,u);if(blocked)return blocked;
     if(groupContext&&Math.hypot(u.x-groupContext.c.x,u.y-groupContext.c.y)<=nearRadius)return groupContext;
     if(prior?.crossingId){const remembered=WATER_CROSSINGS_V067.find(c=>c.id===prior.crossingId);if(remembered&&Math.hypot(u.x-remembered.x,u.y-remembered.y)<=nearRadius)return{c:remembered,info:inferredInfo(reg,remembered,u.x,u.y),remembered:true};}
-    let best=null;for(const c of WATER_CROSSINGS_V067){const d=Math.hypot(u.x-c.x,u.y-c.y);if(d<=unitContextRadius&&(!best||d<best.d))best={c,d};}return best?{c:best.c,info:inferredInfo(reg,best.c,u.x,u.y),inferred:true}:null;
+    let best=null,bestD=Infinity;for(let i=0;i<WATER_CROSSINGS_V067.length;i++){const c=WATER_CROSSINGS_V067[i],dx=u.x-c.x,dy=u.y-c.y;if(dx>unitContextRadius||dx<-unitContextRadius||dy>unitContextRadius||dy<-unitContextRadius)continue;const d=Math.hypot(dx,dy);if(d<=unitContextRadius&&(!best||d<bestD)){best=c;bestD=d;}}return best?{c:best,info:inferredInfo(reg,best,u.x,u.y),inferred:true}:null;
   }
   function local(c,x,y){return typeof crossingLocalV068==='function'?crossingLocalV068(c,x,y):crossingLocalArchitectureV2(c,x,y);}
   function point(c,along,perp=0){return typeof crossingPointV068==='function'?crossingPointV068(c,along,perp):crossingPointArchitectureV2(c,along,perp);}

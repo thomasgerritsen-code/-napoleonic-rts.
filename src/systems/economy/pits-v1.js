@@ -97,13 +97,16 @@
   function dig(goods, reach) {
     const type = typeOf(goods);
     const home = buildings.find(b => b.side === 'britain' && b.type === 'towncenter' && !b.dead); if (!home) return;
-    const mine = buildings.find(b => b.side === 'britain' && b.type === type && !b.dead), own = livingUnits('britain').filter(u => u.type === 'worker' && u.task !== 'build' && !u.larderId), hands = own.filter(u => !u.carry);
+    const mine = buildings.find(b => b.side === 'britain' && b.type === type && !b.dead), own = livingUnits('britain').filter(u => u.type === 'worker' && u.task !== 'build');
+    // Those without a trade first; when the farms and the shops have them all, two are called away from there.
+    const idle = own.filter(u => !u.larderId && !u.carry), hands = [...own.filter(u => u.larderId && !u.carry && u.larderId !== mine?.id && !goodsOf(buildings.find(b => b.id === u.larderId)?.type)), ...idle].slice(-Math.max(2, idle.length));
     if (mine && !mine.complete) { if (!units.some(u => !u.dead && u.task === 'build' && u.buildingTarget === mine)) for (const u of hands.slice(-2)) Object.assign(u, { task: 'build', buildingTarget: mine, targetX: mine.x, targetY: mine.y }); return true; }
     // Stone enough: his masons go and cut wood, until it runs low again.
     if (mine && goods === 'stone' && economies.britain.stone > cfg.aiPlenty) { for (const u of root.__LARDER_V1__.handsAt(mine)) if (!u.carry) Object.assign(u, { task: null, larderId: null }); return false; }
     if (mine && goods === 'stone' && economies.britain.stone > cfg.aiPlenty / 2) return false;
     if (mine) return own.length > 5 && hands.length > 0 && root.__LARDER_V1__.handsAt(mine).length < 2 && root.__LARDER_V1__.assign(hands[hands.length - 1], mine);
     const s = nearest(goods, home.x, home.y); if (!s || own.length < 7 || hands.length < 2 || Math.hypot(s.x - home.x, s.y - home.y) > reach || !canAfford('britain', KINDS[type].cost) || economies.britain.wood < KINDS[type].cost.wood + (goods === 'stone' && economies.britain.stone < cfg.aiShort ? 0 : 200)) return false;
+    for (const u of hands.slice(-2)) if (u.larderId) Object.assign(u, { task: null, larderId: null });
     if (constructBuilding('britain', type, s.x, s.y, hands.slice(-2))) { stats.ai++; return true; }
     return false;
   }

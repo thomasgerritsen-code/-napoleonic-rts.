@@ -36,13 +36,13 @@
   // Buildings stand square (angle 0), so with a point or segment only those whose
   // box, grown by the pad, overlaps the segment's box can block it.
   function gameplayObstacles(a=null,b=a,pad=clearance){
-    const out=[],bounded=a&&b&&[a.x,a.y,b.x,b.y,pad].every(Number.isFinite);
+    const bounded=a&&b&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Number.isFinite(b.x)&&Number.isFinite(b.y)&&Number.isFinite(pad);let out=emptyVillages;
     const minX=bounded?Math.min(a.x,b.x)-pad:0,maxX=bounded?Math.max(a.x,b.x)+pad:0,minY=bounded?Math.min(a.y,b.y)-pad:0,maxY=bounded?Math.max(a.y,b.y)+pad:0;
     if(bounded&&global.__BUILDINGS_NEAR_V1__&&!global.__BUILDINGS_NEAR_V1__('all',minX,minY,maxX,maxY))return out;
     for(const g of buildings){
       if(g.dead||g.type==='farm')continue;
       if(bounded&&(g.x+g.w*.5<minX||g.x-g.w*.5>maxX||g.y+g.h*.5<minY||g.y-g.h*.5>maxY))continue;
-      out.push({id:`g:${g.id}`,x:g.x,y:g.y,w:g.w,h:g.h,angle:0,kind:'gameplay'});
+      if(out===emptyVillages)out=[];out.push({id:`g:${g.id}`,x:g.x,y:g.y,w:g.w,h:g.h,angle:0,kind:'gameplay'});
     }
     return out;
   }
@@ -91,7 +91,7 @@
   function toLocal(p,o){const c=Math.cos(o.angle||0),s=Math.sin(o.angle||0),dx=p.x-o.x,dy=p.y-o.y;return{x:dx*c+dy*s,y:-dx*s+dy*c};}
   function toWorld(p,o){const c=Math.cos(o.angle||0),s=Math.sin(o.angle||0);return{x:o.x+p.x*c-p.y*s,y:o.y+p.x*s+p.y*c};}
   function insideExpanded(p,o,pad=clearance){const q=toLocal(p,o);return Math.abs(q.x)<o.w*.5+pad&&Math.abs(q.y)<o.h*.5+pad;}
-  function segmentAabbHitLocal(a,b,hw,hh){let t0=0,t1=1;const dx=b.x-a.x,dy=b.y-a.y,tests=[[-dx,a.x+hw],[dx,hw-a.x],[-dy,a.y+hh],[dy,hh-a.y]];for(const[p,q]of tests){if(Math.abs(p)<1e-9){if(q<0)return false;continue;}const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r;}else{if(r<t0)return false;if(r<t1)t1=r;}}return t0<=t1&&t1>=0&&t0<=1;}
+  function segmentAabbHitLocal(a,b,hw,hh){let t0=0,t1=1;const dx=b.x-a.x,dy=b.y-a.y;for(let side=0;side<4;side++){const p=side===0?-dx:side===1?dx:side===2?-dy:dy,q=side===0?a.x+hw:side===1?hw-a.x:side===2?a.y+hh:hh-a.y;if(Math.abs(p)<1e-9){if(q<0)return false;continue;}const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r;}else{if(r<t0)return false;if(r<t1)t1=r;}}return t0<=t1&&t1>=0&&t0<=1;}
   function segmentHitsObstacle(a,b,o,pad=clearance){
     const la=toLocal(a,o),lb=toLocal(b,o),hw=o.w*.5+pad,hh=o.h*.5+pad;
     if(Math.abs(la.x)<hw&&Math.abs(la.y)<hh){

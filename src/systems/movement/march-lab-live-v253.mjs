@@ -429,7 +429,7 @@ function guardPhysicalWater(state,reg){
         u.arrivedAtTarget=false;
         stats.waterCorrections++;
       }
-    }else state.lastSafe.set(u.id,{x:u.x,y:u.y});
+    }else{const safe=state.lastSafe.get(u.id);if(safe){safe.x=u.x;safe.y=u.y;}else state.lastSafe.set(u.id,{x:u.x,y:u.y});}
   }
 }
 const originalUpdate=update;

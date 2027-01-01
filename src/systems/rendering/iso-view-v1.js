@@ -60,7 +60,17 @@
   // ('dirty'), and that is laid into the WebGL layer before the next sprite.
   // Each time that is a copy to the graphics chip, so hand drawings that follow
   // each other go together ('area': the part of the screen they cover).
-  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null, wear: 0 };
+  // From the back to the front. The things drawn are of many makes, and asking each for its depth a dozen
+  // times while sorting was the dearest part: it is asked once, and cards of one make are sorted.
+  const cards = [], hand = [];
+  const nearer = (p, q) => p.y < q.y ? -1 : p.y > q.y ? 1 : 0;
+  function byDepth(list) {
+    const n = list.length; hand.length = n;
+    for (let i = 0; i < n; i++) { const c = cards[i] || (cards[i] = { y: .5, d: null }); c.y = list[i].y; c.d = list[i]; hand[i] = c; }
+    hand.sort(nearer);
+    for (let i = 0; i < n; i++) { list[i] = hand[i].d; hand[i].d = null; }
+  }
+  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null, wear: 0, dpr: 0 };
   function glSprite(image, args) {
     if (glFrame.dirty) glNote(glFrame.current);
     if (glFrame.scene.draw(image, args, ctx.globalAlpha, glBefore, glFrame.wear)) return true;
@@ -135,7 +145,7 @@
   function layScenery(image, ...args) {
     if (glFrame.mode === 'scene' && !glFrame.hand) {
       // The scaled-down copy the scenery cache keeps (sharp, and a smaller texture).
-      const pick = global.__STATIC_SPRITE_CACHE_V1__?.pick?.(ctx, image, ...args);
+      const pick = global.__STATIC_SPRITE_CACHE_V1__?.pickArgs(ctx, image, args, glFrame.dpr);
       if (glSprite(pick ? pick.image : image, pick ? pick.args : args)) return;
     }
     if (gpu?.draw(ctx, image, ...args)) return;
@@ -887,9 +897,12 @@
   const bridgeKind = b => b.material === 'stone' ? 'bridge_stone' : 'bridge_wood';
   // Height of the deck (game px) under a ground point, and the bridge; null off every bridge.
   function deckAt(wx, wy) {
-    for (const b of crossings()) {
+    const all = crossings();
+    for (let i = 0; i < all.length; i++) {
+      const b = all[i], dx = wx - b.x, dy = wy - b.y, far = (b.length + b.width) / 2;
+      if (dx > far || dx < -far || dy > far || dy < -far) continue;
       const [len, deck, ramp] = BRIDGE_DECKS[bridgeKind(b)], f = b.length / (len * PPM);
-      const c = Math.cos(b.angle || 0), s = Math.sin(b.angle || 0), dx = wx - b.x, dy = wy - b.y;
+      const c = Math.cos(b.angle || 0), s = Math.sin(b.angle || 0);
       const u = Math.abs(dx * c + dy * s), v = Math.abs(-dx * s + dy * c);
       if (u < b.length / 2 && v < b.width / 2) return { b, h: deck * f * PPM * Math.min(1, (b.length / 2 - u) / (ramp * f * PPM)) };
     }
@@ -3431,11 +3444,11 @@
     }
     if (C) for (const [id, men] of companies) { const reg = getRegiment(id), man = reg && !reg.destroyed && C.bearerOf(reg, men); if (man) bearers.add(man.id); }
     // Men who fell (or left the list) since the last frame.
-    for (const [id, m] of view.info) {
-      if (seen.has(id)) continue;
+    view.info.forEach((m, id) => {
+      if (seen.has(id)) return;
       if (m.alive && !m.u.embarked && visible(m.u) && (!global.__ONLINE_MATCH_V1__?.active || m.u.dead)) addCorpse(m, t);
       view.info.delete(id);
-    }
+    });
     for (const c of view.corpses) {
       const age = t - c.t0, fly = c.far && age < .6 ? 1 - age / .6 : 0, back = c.far * fly * fly;
       const X = sx(c.x - Math.cos(c.dir) * back), Y = gy(c.x, c.y - Math.sin(c.dir) * back) - Math.sin(fly * Math.PI) * c.up * LIFT * PPM * z();
@@ -3489,7 +3502,7 @@
     drawSelection();
     drawOrders(t);
     ctx.fillStyle = 'rgba(58,92,190,.26)'; ctx.fill(rings.france); ctx.fillStyle = 'rgba(190,52,42,.26)'; ctx.fill(rings.britain);
-    list.sort((p, q) => p.y - q.y);
+    byDepth(list);
     const men = list.filter(d => d.unit), covered = new Map();
     // The men by screen cell, for the see-through test: a crown or roof looks
     // only at the men in the cells its picture covers, not at every man.
@@ -3503,7 +3516,7 @@
     // drawing through the scratch canvas, in the same painter's order.
     const S = global.__ISO_GL_SCENE_V1__, glOn = !!S?.active() && S.beginFrame(innerWidth, innerHeight, canvas.width / Math.max(1, innerWidth), performance.now());
     S?.show(glOn); view.stats.glScene = glOn;
-    if (glOn) { glFrame.scene = S; glFrame.mode = 'scene'; ctx = S.scratchCtx; watchScratch(ctx); }
+    if (glOn) { glFrame.scene = S; glFrame.mode = 'scene'; glFrame.dpr = Math.fround(canvas.width / Math.max(1, innerWidth)); ctx = S.scratchCtx; watchScratch(ctx); }
     const drawOne = d => {
       if (!d.box) { d.draw(); return; }
       // Scenery with a soldier behind it (inside its picture) turns see-through. A building stays as it is, or it would

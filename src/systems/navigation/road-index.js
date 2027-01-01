@@ -31,18 +31,20 @@ for (const road of ACTIVE_ROAD_NETWORK_V2) {
   }
 }
 
+const NO_ROADS_V2=[];
 roadNetworkAtV066 = function roadNetworkAtArchitectureV2(x,y) {
   const gx=Math.floor(x/ROAD_INDEX_CELL_V066), gy=Math.floor(y/ROAD_INDEX_CELL_V066);
-  const candidates=roadBucketsV066.get(roadBucketKeyV066(gx,gy)) || [];
-  let best=null;
+  const candidates=roadBucketsV066.get(roadBucketKeyV066(gx,gy)) || NO_ROADS_V2;
+  if (!candidates.length) return null;
+  let best=null, bestScore=0, bestSeg=null;
   for (const seg of candidates) {
     const hit=closestPointOnSegmentV066(x,y,seg.a,seg.b);
     if (hit.distance > seg.road.width/2) continue;
     const priority=ROAD_CLASS_PRIORITY_V066[seg.road.roadClass] || 0;
     const score=hit.distance/Math.max(1,seg.road.width/2)-priority*.08;
-    if (!best || score<best.score) best={...hit,road:seg.road,segmentIndex:seg.segmentIndex,score};
+    if (!best || score<bestScore) { best=hit; bestScore=score; bestSeg=seg; }
   }
-  return best;
+  return best && {...best,road:bestSeg.road,segmentIndex:bestSeg.segmentIndex,score:bestScore};
 };
 
 window.NRTS_ROAD_INDEX_V2 = Object.freeze({
