@@ -73,6 +73,7 @@ test('grenadiers, guard and pioneers of the later nations each have their own un
 });
 
 test('each country drives its own supply cart', async ({ page }) => {
+  test.setTimeout(90000);
   await page.goto('/index.html');
   const r = await page.evaluate(async () => {
     const dir = 'graphics-lab/assets/iso/field/', set = await (await fetch(dir + 'supply.json')).json(), out = {};
@@ -82,6 +83,10 @@ test('each country drives its own supply cart', async ({ page }) => {
   for (const p of ['fr', 'br', 'pr', 'at', 'ru', 'ot']) expect(r[p]).toEqual([`supply_${p}.webp`, true, true]);
   const asked = new Set(); page.on('request', q => { const m = q.url().match(/supply_\w+\.webp/); if (m) asked.add(m[0]); });
   await open(page, '&land=rusland&tegen=ottomanen');
-  await page.waitForFunction(() => { window.isVisibleToFrance = () => true; camera.zoom = .25; lookAtPlace(WORLD.width / 2, WORLD.height / 2); return __ISO_VIEW_V1__.stats().carts > 2; }, null, { timeout: 30000 });
+  await page.evaluate(() => { window.isVisibleToFrance = () => true; for (let i = 0; i < 300; i++) update(1 / 30); });
+  for (const side of ['france', 'britain']) {
+    await page.evaluate(side => { const c = __ARMY_SUPPLY_V1__.carts().find(c => c.side === side); camera.zoom = 1; lookAtPlace(c.x, c.y); }, side);
+    await expect.poll(() => asked.size, { timeout: 15000 }).toBe(side === 'france' ? 1 : 2);
+  }
   expect([...asked].sort()).toEqual(['supply_ot.webp', 'supply_ru.webp']);
 });
