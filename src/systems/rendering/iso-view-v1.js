@@ -1456,7 +1456,7 @@
     if (crewIds.has(u.id)) {
       if (m.moving) return [p + 'a', 'march_' + d, step(MARCH_STRIDE, 6)];
       const gun = view.gunFire.get(u.regimentId) ?? -99, t = now - gun;
-      if (t < 2.4 && hash(u.id, 9) < 0.5) return [p + 'a', 'ram_' + d, Math.floor(t / 0.3) % 4];
+      if (t < 2.4 && hash(u.id, 9) < 0.5 && !global.__GUN_TEAM_V1__) return [p + 'a', 'ram_' + d, Math.floor(t / 0.3) % 4];
       if (t < 2.4) return [p + 'a', 'load_' + d, Math.floor(t / 0.6) % 2];
       return [p + 'a', (hash(u.id, 11) < 0.5 ? 'ready_' : 'idle_') + d, Math.floor(now / 0.8 + hash(u.id, 2)) % 2];
     }
@@ -1606,6 +1606,24 @@
     g.fillStyle = 'rgb(250,248,240)'; g.beginPath(); g.arc(16, 16, 15.5, 0, 7); g.fill();
     g.fillStyle = 'rgb(150,20,20)'; g.fillRect(13, 6, 6, 20); g.fillRect(6, 13, 20, 6);
     return c;
+  }
+  // The men round a gun besides the two the game knows (gun-team-v1), and the chest behind it.
+  function gunTeamDrawables(list, t, k) {
+    const team = global.__GUN_TEAM_V1__; view.stats.gunTeam = 0; if (!team || z() < .45 || view.overview) return; const guns = [];
+    for (const reg of regiments) {
+      if (reg.destroyed || reg.kind !== 'artillery') continue; const members = regimentMembers(reg), u = members.find(v => v.type === 'artillery'); if (!u || u.side !== 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(u)) continue;
+      const X = sx(u.x), Y = gy(u.x, u.y); if (X < -160 || X > innerWidth + 160 || Y < -120 || Y > innerHeight + 200) continue;
+      const m = view.info.get(u.id); if (!m) continue;
+      guns.push({ id: u.id, u, x: u.x, y: u.y, facing: u.facing || 0, moving: !!m.moving, since: t - (view.gunFire.get(reg.id) ?? -99), crew: members.length - 1, ok: !(m.stand > 1) && !u.embarked && !u.shelteredIn && !deckAt(u.x, u.y) });
+    }
+    const open = (x, y) => !(typeof waterAtV067 === 'function' && waterAtV067(x, y)) && !deckAt(x, y), { men, chests } = team.update(guns, t);
+    for (const c of chests) { if (!open(c.x, c.y)) continue; const X = sx(c.x), Y = gy(c.x, c.y), q = z();
+      list.push({ gpu: true, y: c.y, draw: () => { const was = ctx.globalAlpha; ctx.globalAlpha = was * c.alpha; drawImage(team.chestPicture(), X - 15 * q, Y - 18 * q, 30 * q, 24 * q); ctx.globalAlpha = was; } }); }
+    for (const m of men) {
+      if (!open(m.x, m.y)) continue; const X = sx(m.x), Y = gy(m.x, m.y), key = NATIONS.prefix(m.gun.u) + 'a', d = DIRS[dirOf(m.facing)], own = m.who * 1.7 + m.gun.id;
+      const anim = m.walking ? 'march_' : m.does + '_', f = m.walking ? Math.floor(m.step / (MARCH_STRIDE * PPM / 6)) % 6 : m.does === 'ram' ? Math.floor(t / .28) % 4 : Math.floor(t / .7 + own) % 2;
+      list.push({ gpu: true, y: m.y, draw: () => { const was = ctx.globalAlpha; ctx.globalAlpha = was * m.alpha; glFrame.wear = coatOf(Math.round(own * 10), key); if (drawSprite(view.atlases[key], anim + d, f, X, Y, k)) view.stats.gunTeam++; glFrame.wear = 0; ctx.globalAlpha = was; } });
+    }
   }
   function medicsDrawables(list, t, k) {
     const M = global.__MEDICS_V1__; if (!M) return;
@@ -3434,6 +3452,7 @@
       list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { if (!fly) bloodPool(X, Y, age, hash(c.x, c.y)); glFrame.wear = coatOf(c.id, c.key); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); glFrame.wear = 0; } });
     }
     st.corpses = view.corpses.length;
+    gunTeamDrawables(list, t, k);
     medicsDrawables(list, t, k); supplyDrawables(list, t, k);
     global.__CAMPFIRES_V1__?.parts(list, elapsed, { at: (x, y) => [sx(x), gy(x, y)], k: spriteK(), now: t, draw: (alpha, image, ...a) => { const was = ctx.globalAlpha; ctx.globalAlpha = was * alpha; layScenery(image, ...a); ctx.globalAlpha = was; },
       seen: (side, x, y) => side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance({ side, x, y }) });
@@ -4198,7 +4217,7 @@
   global.NRTS?.events?.on?.('game:reset', () => {
     // Unit ids restart at one; no animation, corpse or shot may refer to the
     // previous battle. Keep the loaded artwork and static terrain caches.
-    for (const map of [view.info, view.regFire, view.gunFire, view.towerFired, view.trenchLips, view.trenchCrests]) map.clear();
+    global.__GUN_TEAM_V1__?.reset(); for (const map of [view.info, view.regFire, view.gunFire, view.towerFired, view.trenchLips, view.trenchCrests]) map.clear();
     global.__BATTLE_REMAINS_V1__?.reset();
     view.corpses.length = view.smoke.length = view.impacts.length = 0;
     groundDetail.reset(); detailRelief = null;
