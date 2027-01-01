@@ -21,6 +21,7 @@ States in 8 directions, 224x192 cells with the hooves' centre at (112,152):
 --kind renders a period regiment instead of the light trooper:
   cuirassier (France): steel cuirass, crested helmet with horsehair mane, black horse;
   lancer (France): Polish lancer of the Guard in a czapka, with a pennoned lance;
+  both also for Prussia, Austria, Russia (Cossack) and the Ottomans (sipahi, deli);
   greys (Britain): Royal North British Dragoons in bearskins on grey horses.
 
   python scripts/render-iso-cavalry.py --side france --out art/frames/iso-proof
@@ -91,6 +92,12 @@ KINDS = {
                           "turnback": "#24315c", "breeches": "#8c9095", "strap": "#b3262b",
                           "cloth": "#24315c", "lace": "#d8b54a", "pompom": "#f1ebdd"}},
 }
+def regiment(side: str, kind: str) -> dict:
+    """The uniform and horse of a period regiment; the later nations have theirs in iso_nations."""
+    own = iso_nations.HORSE_KINDS.get(kind, {}).get(side)
+    return {**KINDS[kind], "side": side, "uniform": own, "horse": own["horse"]} if own else KINDS[kind]
+
+
 HEADGEAR = ("shako", "lid", "visor", "plate", "chinscale", "plume", "band", "pompom", "cord")
 HIP_Z = 1.02
 HEAD_TILT = -112   # head relative to the neck, degrees about X
@@ -132,13 +139,13 @@ def draped(name, rx, rz, angle, y0, y1, mat, parent, point=0.0, zc=0.2):
 
 def build_horse(side: str, variant: int, role: str = "trooper", kind: str = "light") -> dict:
     coat_hex, dark_hex = GREY if (side == "britain" and variant == 2) or role == "trumpeter" else COATS[variant]
-    if "horse" in KINDS[kind]:
-        coat_hex, dark_hex = KINDS[kind]["horse"]
+    if "horse" in regiment(side, kind):
+        coat_hex, dark_hex = regiment(side, kind)["horse"]
     coat = material(coat_hex, 0.55, pattern="skin")
     dark = material(dark_hex, 0.6, pattern="skin")
     hoof = material("#1a1714", 0.5, pattern="plain")
     leather = material("#3a2414", 0.5, pattern="plain")
-    colours = KINDS[kind].get("uniform", UNIFORM[side])
+    colours = regiment(side, kind).get("uniform", UNIFORM[side])
     cloth = material(colours["cloth"], 0.85, pattern="cloth")
     lace = material(GOLD if role == "officer" else colours["lace"], 0.4 if role == "officer" else 0.7,
                     0.7 if role == "officer" else 0.0, pattern="plain")
@@ -248,7 +255,7 @@ def build_rider(side: str, horse: dict, role: str = "trooper", kind: str = "ligh
             obj.hide_render = True
     if side in iso_nations.NEW:
         iso_nations.undress(("slungroll", "gaitertop"))
-    colours = dict(KINDS[kind].get("uniform", UNIFORM[side]))
+    colours = {k: v for k, v in regiment(side, kind).get("uniform", UNIFORM[side]).items() if k != "horse"}
     if role == "trumpeter":
         colours["coat"] = colours["lapel"] = TRUMPETER_COAT[side]
     mats = {k: material(v, 0.8, pattern="cloth") for k, v in colours.items()}
@@ -257,7 +264,7 @@ def build_rider(side: str, horse: dict, role: str = "trooper", kind: str = "ligh
         for key, names in RECOLOUR.items():
             if base in names and obj.type == "MESH" and key in mats:
                 obj.data.materials[0] = mats[key]
-    if side in iso_nations.NEW and role == "trooper":
+    if side in iso_nations.NEW and role == "trooper" and kind == "light":
         iso_nations.dress_rider(side, rig)
     # Riding boots up to the knee instead of gaiters.
     boot = material("#141414", 0.3, pattern="plain")
@@ -294,7 +301,9 @@ def build_rider(side: str, horse: dict, role: str = "trooper", kind: str = "ligh
         for obj in bpy.data.objects:
             if obj.name.split(".")[0] in HEADGEAR and obj.parent == head:
                 obj.hide_render = True
-    if kind == "cuirassier":
+    if side in iso_nations.NEW and kind != "light":
+        iso_nations.dress_horseman(side, kind, rig, horse["steel"])
+    elif kind == "cuirassier":
         # Steel cuirass (breast and back plates) and the crested helmet with a
         # black horsehair mane and a red plume.
         steel = horse["steel"]
@@ -580,7 +589,7 @@ def main(argv: list[str]) -> int:
     camera(CELL[0] * ss, CELL[1] * ss, SPRITE_PX_PER_M * ss, (PIVOT[0] * ss, PIVOT[1] * ss))
     reach = 1.85 if args.loose else 1.6   # a stretched neck throws a longer shadow
     shadow_catcher("ground", [(reach * math.cos(a / 32 * math.tau), reach * math.sin(a / 32 * math.tau)) for a in range(32)])
-    if KINDS[args.kind].get("side", args.side) != args.side:
+    if regiment(args.side, args.kind).get("side", args.side) != args.side:
         ap.error(f"{args.kind} rides for {KINDS[args.kind]['side']}")
     horse = build_horse(args.side, args.variant, args.role, args.kind)
     rider = None if args.loose else build_rider(args.side, horse, args.role, args.kind)

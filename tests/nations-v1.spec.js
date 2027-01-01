@@ -41,7 +41,7 @@ test('another country brings its soldiers, buildings and names', async ({ page }
   });
   expect(r.props).toEqual(Array(6).fill(true)); expect(r.foreign).toBe(false);
   expect(r.status).toBe('De Ottomanen vallen je Pruisische linie aan.'); expect(r.page).toBeNull();
-  expect(r.looks).toEqual(['pr', 'pr', 'pr4', 'pr4', 'pr5', 'frw', 'prc', 'prg']);
+  expect(r.looks).toEqual(['pr', 'pr', 'pr4', 'pr4', 'pr5', 'frw', 'prck', 'prg']);
   expect(r.troop).toBe('Fuseliers'); expect(r.sides).toEqual(['britain', 'france']);
   expect(failed).toEqual([]);
 });
@@ -50,4 +50,16 @@ test('with the names turned round every text turns once', async ({ page }) => {
   await open(page, '&land=brittannie&tegen=frankrijk');
   const text = await page.evaluate(() => new Promise(done => { statusEl.textContent = 'Britse ruiters, Franse linie, Frankrijk'; setTimeout(() => done(statusEl.textContent), 100); }));
   expect(text).toBe('Franse ruiters, Britse linie, Groot-Brittannië');
+});
+
+for (const [land, tegen, a, b] of [['pruisen', 'oostenrijk', 'pr', 'at'], ['rusland', 'ottomanen', 'ru', 'ot']]) test(`${land} and ${tegen} have their own cuirassiers and lancers`, async ({ page }) => {
+  const failed = [], errors = []; page.on('response', r => { if (r.status() >= 400) failed.push(new URL(r.url()).pathname); }); page.on('pageerror', e => errors.push(e.message));
+  await open(page, `&land=${land}&tegen=${tegen}`);
+  await page.evaluate(() => {
+    paused = true; units.length = 0; camera.x = 3700; camera.y = 2300; camera.zoom = 1;
+    window.riders = ['france', 'britain'].flatMap((side, i) => ['cuirassier', 'lancer', 'hussar'].map((troop, j) => { const u = createUnit(side, 'cavalry', 3600 + j * 90, 2260 + i * 80); u.troop = troop; return u; }));
+  });
+  // Their sheets come once such a rider is in sight; until then he rides as light horse.
+  await expect.poll(() => page.evaluate(() => riders.map(u => __ISO_VIEW_V1__.frameOf(u.id)?.[0])), { timeout: 30000 }).toEqual([a + 'ck', a + 'cl', a + 'c', b + 'ck', b + 'cl', b + 'c']);
+  expect(failed).toEqual([]); expect(errors).toEqual([]);
 });
