@@ -20,7 +20,7 @@
   }
   let mirrors = 0;
   const headOf = a => ((Math.round(a / (Math.PI / 8)) % 16) + 16) % 16;
-  const F = () => root.__SHIPS_V1__, side = s => root.__NATIONS_V1__ ? root.__NATIONS_V1__.near(s) : (s.nativeSide || s.side) === 'france' ? 'fr' : 'br';
+  const F = () => root.__SHIPS_V1__, side = s => root.__NATIONS_V1__ ? root.__NATIONS_V1__.prefix(s) : (s.nativeSide || s.side) === 'france' ? 'fr' : 'br';
   // The picture that suits her heading as it looks on the ground, which the view squeezes: headings are worked out in the plane.
   function picture(name, V, x, y, a, scale, draw, bob = 0, sink = 0, heel = 0, turned = null) {
     const s = sheet(name); if (!s) return null;
