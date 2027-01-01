@@ -24,7 +24,7 @@
 
   const paceOf = kind => TYPES[kind]?.speed || TYPES.infantry.speed;
   const onRoad = (road, kind) => kind === 'artillery' ? roadSpeedV066(kind, road) / paceOf(kind) : cfg.roadMultipliers[road.roadClass] || cfg.roadMultipliers.secondary;
-  const built = (x, y) => { for (const b of buildings) if (!b.dead && b.type !== 'farm' && Math.abs(x - b.x) < b.w / 2 + 24 && Math.abs(y - b.y) < b.h / 2 + 24) return true; return false; };
+  const built = (x, y) => { for (const b of root.__BUILDINGS_AROUND_V1__?.(x, y, 25) || buildings) if (!b.dead && b.type !== 'farm' && Math.abs(x - b.x) < b.w / 2 + 24 && Math.abs(y - b.y) < b.h / 2 + 24) return true; return false; };
   // What a straight line costs, in paces over open grass; a road met on the way counts as road.
   function line(a, b, kind, limit = Infinity) {
     const d = dist(a, b); if (d < 1) return 0; if (segmentCrossesBlockedWaterV067(a.x, a.y, b.x, b.y)) return Infinity;

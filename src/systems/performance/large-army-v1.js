@@ -66,6 +66,30 @@
   }
   global.__BUILDINGS_NEAR_V1__ = buildingsNear;
 
+  // The buildings that may have a wall within `reach` of a spot, in the order of the list. Most steps ask for
+  // the few round one man, so the list is kept by cell; looked over once a step and made anew only when a building
+  // came, went, moved or grew. With room for one that grows within the step; further than AROUND: the whole list.
+  const AROUND = 100, AROUND_CELL = 128, AROUND_ROOM = AROUND + 40, NONE = Object.freeze([]), around = { frame: -1, last: null, marks: [], cells: new Map() };
+  function buildingsAround(x, y, reach) {
+    if (!(reach <= AROUND) || !Number.isFinite(x) || !Number.isFinite(y)) return buildings;
+    const A = around, n = buildings.length;
+    if (A.frame !== frameNo || A.marks.length !== n * 5 || A.last !== buildings[n - 1]) {
+      const m = A.marks; let same = m.length === n * 5; A.frame = frameNo; A.last = buildings[n - 1];
+      for (let i = 0, k = 0; same && i < n; i++) { const b = buildings[i]; same = m[k++] === b && m[k++] === b.x && m[k++] === b.y && m[k++] === b.w && m[k++] === b.h; }
+      if (!same) {
+        m.length = 0; A.cells.clear();
+        for (const b of buildings) {
+          m.push(b, b.x, b.y, b.w, b.h); const w = (b.w || 0) / 2 + AROUND_ROOM, h = (b.h || 0) / 2 + AROUND_ROOM;
+          for (let cy = Math.floor((b.y - h) / AROUND_CELL); cy <= Math.floor((b.y + h) / AROUND_CELL); cy++) for (let cx = Math.floor((b.x - w) / AROUND_CELL); cx <= Math.floor((b.x + w) / AROUND_CELL); cx++) {
+            const key = (cx + 32768) * 65536 + cy + 32768, list = A.cells.get(key); if (list) list.push(b); else A.cells.set(key, [b]);
+          }
+        }
+      }
+    }
+    return A.cells.get((Math.floor(x / AROUND_CELL) + 32768) * 65536 + Math.floor(y / AROUND_CELL) + 32768) || NONE;
+  }
+  global.__BUILDINGS_AROUND_V1__ = buildingsAround;
+
   function prepareFrameIndexes() {
     combatGrid.france.clear();
     combatGrid.britain.clear();

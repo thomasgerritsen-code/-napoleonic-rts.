@@ -197,7 +197,7 @@ function makePlayerArtilleryBatteryV06() {
 function pathCellV06(x, y) { return { x: Math.max(0, Math.min(Math.ceil(WORLD.width / PATH_CELL) - 1, Math.floor(x / PATH_CELL))), y: Math.max(0, Math.min(Math.ceil(WORLD.height / PATH_CELL) - 1, Math.floor(y / PATH_CELL))) }; }
 function pathKeyV06(c) { return `${c.x},${c.y}`; }
 function pathCenterV06(c) { return { x: c.x * PATH_CELL + PATH_CELL / 2, y: c.y * PATH_CELL + PATH_CELL / 2 }; }
-function pathBlockedV06(c) { const p = pathCenterV06(c); return buildings.some(b => !b.dead && b.type !== 'farm' && Math.abs(p.x - b.x) < b.w / 2 + 80 && Math.abs(p.y - b.y) < b.h / 2 + 80); }
+function pathBlockedV06(c) { const p = pathCenterV06(c); return (window.__BUILDINGS_AROUND_V1__?.(p.x, p.y, 81) || buildings).some(b => !b.dead && b.type !== 'farm' && Math.abs(p.x - b.x) < b.w / 2 + 80 && Math.abs(p.y - b.y) < b.h / 2 + 80); }
 function heuristicV06(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 // What the ground of a cell costs is asked again and again by the orders of one moment (the
 // commander's, or the player's to several regiments): it is remembered for a second of the battle.

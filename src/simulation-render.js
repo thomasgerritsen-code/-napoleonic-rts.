@@ -94,8 +94,8 @@ function isWorldVisible(x, y, padding = 0) {
     clampCamera();
 
     hudRefreshAccumulator += dt;
-    // Ten times a second; five in a battle so big that the steps are eased (fixed-step). A tap refreshes it at once.
-    const hudInterval = window.__SIM_PACE_V1__?.stats().eased ? HUD_REFRESH_INTERVAL * 2 : HUD_REFRESH_INTERVAL;
+    // Ten times a second; five in the light mode or a battle so big that the steps are eased (fixed-step). A tap refreshes it at once.
+    const hudInterval = window.__LIGHT_MODE__?.on || window.__SIM_PACE_V1__?.stats().eased ? HUD_REFRESH_INTERVAL * 2 : HUD_REFRESH_INTERVAL;
     if (hudRefreshAccumulator >= hudInterval) {
       hudRefreshAccumulator %= hudInterval;
       updateHud();

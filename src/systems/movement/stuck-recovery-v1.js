@@ -39,7 +39,8 @@
     const bounded=a&&b&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Number.isFinite(b.x)&&Number.isFinite(b.y)&&Number.isFinite(pad);let out=emptyVillages;
     const minX=bounded?Math.min(a.x,b.x)-pad:0,maxX=bounded?Math.max(a.x,b.x)+pad:0,minY=bounded?Math.min(a.y,b.y)-pad:0,maxY=bounded?Math.max(a.y,b.y)+pad:0;
     if(bounded&&global.__BUILDINGS_NEAR_V1__&&!global.__BUILDINGS_NEAR_V1__('all',minX,minY,maxX,maxY))return out;
-    for(const g of buildings){
+    const list=bounded&&global.__BUILDINGS_AROUND_V1__?.((minX+maxX)/2,(minY+maxY)/2,Math.max(maxX-minX,maxY-minY)/2+1)||buildings;
+    for(const g of list){
       if(g.dead||g.type==='farm')continue;
       if(bounded&&(g.x+g.w*.5<minX||g.x-g.w*.5>maxX||g.y+g.h*.5<minY||g.y-g.h*.5>maxY))continue;
       if(out===emptyVillages)out=[];out.push({id:`g:${g.id}`,x:g.x,y:g.y,w:g.w,h:g.h,angle:0,kind:'gameplay'});

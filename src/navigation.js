@@ -59,12 +59,15 @@ function navigationVector(u, tx, ty) {
   let vx = dx / d, vy = dy / d;
 
   // Local separation: prevents large groups from collapsing into a single point.
-  let sx = 0, sy = 0, taken = false;
+  let sx = 0, sy = 0, taken = false; const ownRadius = TYPES[u.type].radius;
   for (const other of nearbyNavUnitsInto(u, NAV_VECTOR_NEAR)) {
     if (other === u || other.dead) continue;
     const ox = u.x - other.x, oy = u.y - other.y;
+    const own = u.regimentId && u.regimentId === other.regimentId, desired = ownRadius + TYPES[other.type].radius + (own ? 2 : 7);
+    // Too far off to matter below: a comrade beyond the push, another man beyond the look ahead.
+    const reach = own ? desired * 1.35 : desired + 65;
+    if (ox >= reach || ox <= -reach || oy >= reach || oy <= -reach) continue;
     const od = Math.hypot(ox, oy);
-    const desired = TYPES[u.type].radius + TYPES[other.type].radius + (u.regimentId && u.regimentId === other.regimentId ? 2 : 7);
     // Pick a shared right-hand convention BEFORE a head-on encounter. Pure
     // radial repulsion has no lateral solution on the centreline: both men stop,
     // then repeated collision impulses push them backwards into the same spot.
@@ -106,7 +109,7 @@ function navigationVector(u, tx, ty) {
   let ax = 0, ay = 0;
   // A cornfield is walked through.
   const girth = TYPES[u.type].radius;
-  for (const b of buildings) {
+  for (const b of window.__BUILDINGS_AROUND_V1__?.(u.x, u.y, girth + 48) || buildings) {
     if (b.dead || b.type === 'farm') continue;
     const halfW = b.w / 2 + girth + 12;
     const halfH = b.h / 2 + girth + 12;
