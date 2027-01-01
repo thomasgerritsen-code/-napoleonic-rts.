@@ -17,8 +17,12 @@
     if (!said) return hide();
     if (again) return;                 // said over and over by a clock: once is enough
     box.textContent = said; box.hidden = false; box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
-    // Below the card of the lesson, where that is up.
-    const card = document.getElementById('lesson')?.getBoundingClientRect(); box.style.top = ''; if (card?.height) { const r = box.getBoundingClientRect(); if (r.top < card.bottom && r.bottom > card.top && r.left < card.right && r.right > card.left) box.style.top = `${card.bottom + 8}px`; }
+    // Below the card of the lesson and the bar of a battle, where those are up.
+    box.style.top = '';
+    for (const id of ['campaignBar', 'fortWaves', 'lesson']) {
+      const card = document.getElementById(id)?.getBoundingClientRect(), r = box.getBoundingClientRect();
+      if (card?.height && r.top < card.bottom && r.bottom > card.top && r.left < card.right && r.right > card.left) box.style.top = `${Math.round(card.bottom + 8)}px`;
+    }
     document.body.classList.add('message-on'); stats.shown++;
     clearTimeout(timer); timer = setTimeout(hide, Math.min(cfg.most, Math.max(cfg.least, 1.8 + said.length * cfg.perLetter)) * 1000);
   }
