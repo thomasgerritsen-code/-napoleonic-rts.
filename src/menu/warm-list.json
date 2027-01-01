@@ -9,7 +9,7 @@
   "src/systems/movement/stamina-discipline.js?build=sd1",
   "src/systems/combat/cavalry-artillery.js?build=kartets2",
   "src/systems/world/battlefield-weather.js?build=bw1",
-  "src/systems/scenario/objectives.js?build=plan1",
+  "src/systems/scenario/objectives.js?build=veld1",
   "src/systems/rendering/frame-stability-v1.js?build=smooth1",
   "src/systems/navigation/post-crossing-target-safety-v1.js?build=pcts2",
   "src/foundation/formation-facing-v146-bridge.js?build=259a",

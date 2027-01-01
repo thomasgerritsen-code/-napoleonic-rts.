@@ -91,7 +91,7 @@
 
   // ---- when ----
   // Only a battle of one's own against the computer; a test asks for it with &bewaar=1.
-  const kind = () => !gameOver && !root.__ONLINE_MATCH_V1__?.active && !root.__FORT_SCENARIO_V1__?.active?.() && !['leer', 'lab', 'scenario', 'room'].some(k => query.has(k)) && query.get('mode') !== 'multiplayer' && (!query.has('test') || query.has('bewaar'));
+  const kind = () => !gameOver && !root.__ONLINE_MATCH_V1__?.active && !root.__FORT_SCENARIO_V1__?.active?.() && !['leer', 'lab', 'scenario', 'slag', 'room'].some(k => query.has(k)) && query.get('mode') !== 'multiplayer' && (!query.has('test') || query.has('bewaar'));
   // The address names the battle, so that reloading the page, or a phone that dropped it, goes on with it.
   const address = name => { const u = new URL(location.href); if (u.searchParams.get('hervat') === name) return; if (name) u.searchParams.set('hervat', name); else u.searchParams.delete('hervat'); try { history.replaceState(history.state, '', u); } catch { /* a page without an address of its own */ } };
   let id = null, at = 0, last = 0, busy = null, ended = false;

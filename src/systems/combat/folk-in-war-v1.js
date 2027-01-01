@@ -182,7 +182,7 @@
 
   // ---- British horse on a raid ----
   const plan = cfg.raid, level = plan.level[root.NRTS_CONFIG.ai?.level] || plan.level.gewoon;
-  const off = () => gameOver || root.__NRTS_HUMAN_BRITAIN__ || online() || root.__FORT_SCENARIO_V1__;
+  const off = () => gameOver || root.__NRTS_HUMAN_BRITAIN__ || online() || root.__FORT_SCENARIO_V1__ || root.__CAMPAIGN_V1__;
   const sameLand = (a, b) => { const s = root.__SHIPS_V1__; return !s?.nearestIsle || s.nearestIsle(a.x, a.y) === s.nearestIsle(b.x, b.y); };
   function preyFor(c) {
     let best = null, bs = -Infinity; const all = folk('france');

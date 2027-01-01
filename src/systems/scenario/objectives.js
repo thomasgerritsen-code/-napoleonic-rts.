@@ -3,7 +3,7 @@
   const cfg = root.NRTS_CONFIG?.territories;
   if (!cfg || root.__TERRITORIES__) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => installTerritories(root), {once:true}); return; }
-  let model, latest, remote = null, clock = 0, renderUI = () => {};
+  let model, latest, remote = null, staged = null, clock = 0, renderUI = () => {};
   function sites() {
     const a = buildings.find(b=>b.type==='towncenter'&&b.side==='france'), b = buildings.find(b=>b.type==='towncenter'&&b.side==='britain');
     const isOpen=p=>!crossingAtV067(p.x,p.y)&&[[0,0],[55,0],[-55,0],[0,55],[0,-55]].every(([dx,dy])=>
@@ -25,8 +25,9 @@
     });
   }
   function reset() { model=root.NRTS_TERRITORY_STATE.create(sites(),cfg); latest=model.state(); remote=null;clock=0;renderUI(); }
-  const state=()=>root.__ONLINE_MATCH_V1__?.active?(remote||latest):latest;
-  const api=Object.freeze({state,receive(value){if(value?.points){remote=value;renderUI();}}});
+  // A battle with a goal of its own (campaign-v1) shows that instead of the three posts.
+  const state=()=>staged||(root.__ONLINE_MATCH_V1__?.active?(remote||latest):latest);
+  const api=Object.freeze({state,receive(value){if(value?.points){remote=value;renderUI();}},stage(value){staged=value;renderUI();}});
   root.__TERRITORIES__=api;
   (root.__SAVED_PARTS__ ||= []).push(['territories',()=>latest.points,points=>{model.load(points);latest=model.state();renderUI();}]);
   const oldReset=resetGame;
@@ -34,7 +35,7 @@
   const oldUpdate=update;
   update=function updateWithTerritories(dt){
     const result=oldUpdate(dt);
-    if(gameOver||root.__ONLINE_MATCH_V1__?.active)return result;
+    if(gameOver||staged||root.__ONLINE_MATCH_V1__?.active)return result;
     clock+=dt;
     if(clock+1e-9>=cfg.updateSeconds){
       const steps=Math.floor((clock+1e-9)/cfg.updateSeconds),seconds=steps*cfg.updateSeconds;clock=Math.max(0,clock-seconds);
@@ -50,7 +51,7 @@
     const target=oldTarget();
     const home=buildings.find(b=>b.type==='towncenter'&&b.side==='britain');
     // A great attack goes for the army, not for the posts (battle-plan-v1).
-    if(root.__NRTS_HUMAN_BRITAIN__||!home||home.dead||root.__BATTLE_PLAN_V1__?.forArmy()||(target.kind==='regiment'&&Math.hypot(target.x-home.x,target.y-home.y)<900))return target;
+    if(staged||root.__NRTS_HUMAN_BRITAIN__||!home||home.dead||root.__BATTLE_PLAN_V1__?.forArmy()||(target.kind==='regiment'&&Math.hypot(target.x-home.x,target.y-home.y)<900))return target;
     const choices=latest.points.filter(p=>p.owner!=='britain').sort((a,b)=>Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y));
     return choices.length?{x:choices[0].x,y:choices[0].y,kind:'control-point',id:choices[0].id}:target;
   };
@@ -80,7 +81,7 @@
   const set=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
   renderUI=()=>{
     const s=state();set(button,`Gebieden · ${s.points.filter(p=>p.owner==='france').length}–${s.points.filter(p=>p.owner==='britain').length}`);
-    for(const p of s.points){const owner=names[p.owner]||'Neutraal',detail=p.contested?'Betwist · geen opbrengst':p.claim?`${names[p.claim]} verovert · ${Math.floor(p.progress*100)}%`:(p.owner?'Opbrengst actief':'Nog niet veroverd');set(cards.get(p.id),`${owner} · ${detail}`);}
+    for(const p of staged?[]:s.points){const owner=names[p.owner]||'Neutraal',detail=p.contested?'Betwist · geen opbrengst':p.claim?`${names[p.claim]} verovert · ${Math.floor(p.progress*100)}%`:(p.owner?'Opbrengst actief':'Nog niet veroverd');set(cards.get(p.id),`${owner} · ${detail}`);}
   };renderUI();root.dispatchEvent(new Event('territories-ui-ready'));
   const oldMini=drawMinimap;
   drawMinimap=function drawMinimapWithTerritories(){oldMini();miniCtx.save();for(const p of state().points){const m=miniPoint(p.x,p.y);miniCtx.fillStyle=p.owner==='france'?'#74a4ef':p.owner==='britain'?'#ef8877':'#efd88e';miniCtx.strokeStyle='#191e18';miniCtx.lineWidth=1;miniCtx.beginPath();miniCtx.moveTo(m.x,m.y-4);miniCtx.lineTo(m.x+4,m.y);miniCtx.lineTo(m.x,m.y+4);miniCtx.lineTo(m.x-4,m.y);miniCtx.closePath();miniCtx.fill();miniCtx.stroke();}miniCtx.restore();};
