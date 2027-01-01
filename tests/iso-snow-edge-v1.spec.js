@@ -37,3 +37,15 @@ test('the grass close by is a full sward and quickly made', async ({ page }) => 
   expect(out.cover).toBeGreaterThan(.3);
   expect(out.ms).toBeLessThan(1500);
 });
+
+test('the grass keeps its size when the camera comes closer', async ({ page }) => {
+  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+  const size = await page.evaluate(async () => {
+    const own = {}; new Function('window', 'globalThis', await (await fetch('/src/systems/rendering/field-marks-v1.js')).text()).call(own, own, own);
+    const full = document.createElement('canvas'); full.width = full.height = 64; const g = document.createElement('canvas').getContext('2d'), out = [], real = CanvasPattern.prototype.setTransform;
+    CanvasPattern.prototype.setTransform = function (m) { out.push(m.a); return real.call(this, m); };
+    for (const zoom of [.7, 1, 1.5, 2]) own.__FIELD_MARKS_V1__.grain(g, 0, 0, zoom, 64, 64, 1, [full], () => {}, 1, { x: 0, y: 0, w: 64, h: 64 });
+    CanvasPattern.prototype.setTransform = real; return out;
+  });
+  expect(size[1]).toBeGreaterThan(size[0]); expect(size[2]).toBe(size[3]); expect(size[3]).toBeLessThan(.9);
+});

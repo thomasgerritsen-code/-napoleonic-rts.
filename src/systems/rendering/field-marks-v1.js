@@ -34,7 +34,7 @@
     // Turf: some thousands of short blades standing in clumps, thick here and thin there. All blades of one
     // colour go in one stroke, from the shade at the foot to the tips in the sun: the sheet is made at once.
     const waves = (x, y) => Math.sin((x * 3 + y * 2) / GRAIN * TAU) + Math.sin((x * 2 - y * 5) / GRAIN * TAU + 1.3) + Math.sin((x * 7 + y * 4) / GRAIN * TAU + 4) * .7;
-    for (const [colour, width, n, lift, far] of [['rgba(20,30,8,.25)', 1.5, 2300, 0, 1], ['rgba(44,62,14,.3)', 1.2, 2600, 1, 1.15], ['rgba(128,146,48,.34)', 1, 2400, 1.5, 1.1], ['rgba(220,222,132,.36)', .9, 1700, 2, 1], ['rgba(255,248,196,.34)', .8, 650, 2.5, .9]]) {
+    for (const [colour, width, n, lift, far] of [['rgba(20,30,8,.2)', 1.4, 2300, 0, 1], ['rgba(44,62,14,.3)', 1.2, 2600, 1, 1.15], ['rgba(128,146,48,.34)', 1, 2400, 1.5, 1.1], ['rgba(220,222,132,.36)', .9, 1700, 2, 1], ['rgba(255,248,196,.34)', .8, 650, 2.5, .9]]) {
       g.strokeStyle = colour; g.lineWidth = width; g.beginPath();
       for (let i = 0; i < n; i++) {
         const X = rnd() * GRAIN, Y = rnd() * GRAIN, thick = (waves(X, Y) + 2.7) / 5.4; if (rnd() > .25 + thick) continue;
@@ -79,8 +79,9 @@
     });
     g.globalAlpha = old;
   }
+  // Close by the blades do not grow with the zoom: they would become fat loose dashes, and soft ones.
   function strew(g, tile, ox, oy, zoom, w, h) {
-    const p = g.createPattern(tile, 'repeat'), k = Math.max(.62, zoom * .72), size = GRAIN * k, mod = v => ((v % size) + size) % size - size;
+    const p = g.createPattern(tile, 'repeat'), k = Math.max(.62, Math.min(.8, zoom * .72)), size = GRAIN * k, mod = v => ((v % size) + size) % size - size;
     p.setTransform(new DOMMatrix([k, 0, 0, k, mod(ox), mod(oy)]));
     g.fillStyle = p; g.fillRect(0, 0, w, h);
   }

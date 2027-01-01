@@ -95,15 +95,22 @@
   const FINE = 2.4, TW = 132, TH = 78, BENDS = 14, SHAPES = 3, LEAN = 1.15, sheets = [];
   function bent(season) {
     if (sheets[season]) return sheets[season];
-    const cv = sheets[season] = document.createElement('canvas'); cv.width = TW * BENDS; cv.height = TH * SHAPES * 4; const g = cv.getContext('2d'); g.lineCap = 'round'; g.lineWidth = 2.1;
-    const paint = [['#4f6a28', '#7d9238', '#a6a350', '#6f7f38'], ['#a88a3c', '#8c7a35', '#c2a356', '#9a8240'], ['#b9ad84', '#a89a70', '#c8bd97', '#a3935f']][season];
+    const cv = sheets[season] = document.createElement('canvas'); cv.width = TW * BENDS; cv.height = TH * SHAPES * 4; const g = cv.getContext('2d');
+    // To each colour: the blades behind in the shade, those in the middle, the few that catch the sun.
+    const paint = [[['#3f5723', '#5c7631', '#8a9c4c'], ['#566b2b', '#76893a', '#a5ad5a'], ['#7d7c3c', '#a09a50', '#c6bd78'], ['#4c6030', '#6b7c3a', '#98a158']], [['#7c6530', '#a0843f', '#c9ae66'], ['#6d6030', '#8a7838', '#b3a05c'], ['#94793c', '#bb9d54', '#dcc487'], ['#76643a', '#978044', '#bea868']], [['#948a66', '#b5aa84', '#d8cfae'], ['#877c59', '#a5986f', '#cabf9a'], ['#a0966f', '#c4ba95', '#e2dabc'], ['#82744b', '#a09062', '#c6b88e']]][season];
     for (let c = 0; c < 4; c++) for (let q = 0; q < SHAPES; q++) for (let b = 0; b < BENDS; b++) {
-      const lean = b / (BENDS - 1) * LEAN, X = (b + .4) * TW, Y = (c * SHAPES + q + .88) * TH, n = c === 3 ? 7 : 10 + q * 2; g.strokeStyle = paint[c]; g.beginPath();
-      for (let k = 0; k < n; k++) {
-        const u = k / (n - 1) - .5, v = hash(k, q * 9 + c), h = 24 * (.42 + v * .66) * (1 - Math.abs(u) * .5) * FINE, x = X + (u * 15 + (v - .5) * 5) * FINE, tip = (lean + u * .55 + (v - .5) * .5) * h, foot = Y + (hash(k, q + 31) - .5) * 5 * FINE;
-        g.moveTo(x, foot); g.quadraticCurveTo(x + tip * .25, foot - h * .62, x + tip, foot - h * (1 - Math.min(.3, Math.abs(lean) * .22)));
+      const lean = b / (BENDS - 1) * LEAN, X = (b + .4) * TW, Y = (c * SHAPES + q + .88) * TH, reed = c === 3, foot = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      foot.addColorStop(0, 'rgba(24,30,10,.3)'); foot.addColorStop(1, 'rgba(24,30,10,0)'); g.save(); g.translate(X + 2, Y + 1); g.scale(11 * FINE, 3 * FINE); g.fillStyle = foot; g.fillRect(-1, -1, 2, 2); g.restore();
+      for (const [layer, n, tall] of [[0, reed ? 7 : 15, .86], [1, reed ? 7 : 14, 1], [2, reed ? 3 : 6, .94]]) {
+        g.fillStyle = paint[c][layer]; g.beginPath();
+        for (let k = 0; k < n; k++) {
+          // A blade is broad at the foot and ends in a point; the outer ones are shorter and hang further over.
+          const a = hash(k + layer * 20, q * 9 + c), u = (k + .2 + a * .6) / n - .5, v = hash(k * 3 + 1, q * 5 + c + layer), h = 24 * (.4 + v * .66) * (1 - Math.abs(u) * .75) * tall * FINE, w = (reed ? .62 : .42 + a * .2) * FINE;
+          const x = X + u * 13 * FINE, y = Y + (a - .5) * 4 * FINE, tip = Math.max(-.95, Math.min(1.35, lean + u * 1.15 + (v - .5) * .5)) * h, top = y - h * (1 - Math.min(.34, Math.abs(tip / h) * .26));
+          g.moveTo(x - w, y); g.quadraticCurveTo(x + tip * .18 - w * .7, y - h * .62, x + tip, top); g.quadraticCurveTo(x + tip * .18 + w * .7, y - h * .55, x + w, y);
+        }
+        g.fill();
       }
-      g.stroke();
     }
     return cv;
   }
