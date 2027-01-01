@@ -31,10 +31,17 @@
     // Drawn again over each edge it crosses, so the tile repeats without a seam.
     const wrap = (x, y, m, f) => { for (const dx of x < m ? [0, GRAIN] : x > GRAIN - m ? [0, -GRAIN] : [0]) for (const dy of y < m ? [0, GRAIN] : y > GRAIN - m ? [0, -GRAIN] : [0]) f(x + dx, y + dy); };
     for (let i = 0; i < 90; i++) { const r = 14 + rnd() * 34, dark = rnd() < .55, a = .05 + rnd() * .06; wrap(rnd() * GRAIN, rnd() * GRAIN, 50, (x, y) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, dark ? `rgba(24,26,8,${a})` : `rgba(255,244,196,${a})`); q.addColorStop(1, dark ? 'rgba(24,26,8,0)' : 'rgba(255,244,196,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }); }
-    // Blades in tufts, darker at the foot and lighter where they catch the sun.
-    for (let i = 0; i < 1500; i++) {
-      const X = rnd() * GRAIN, Y = rnd() * GRAIN, light = rnd() < .5, n = 2 + (rnd() * 3 | 0), a = .1 + rnd() * .16;
-      for (let k = 0; k < n; k++) { const ox = (rnd() - .5) * 7, h = 2.2 + rnd() * 3.8, lean = (rnd() - .4) * 3; wrap(X, Y, 14, (x, y) => { g.strokeStyle = light ? `rgba(250,244,190,${a})` : `rgba(18,24,6,${a * 1.15})`; g.lineWidth = .7 + (k % 2) * .4; g.beginPath(); g.moveTo(x + ox, y); g.quadraticCurveTo(x + ox, y - h * .6, x + ox + lean, y - h); g.stroke(); }); }
+    // Turf: some thousands of short blades standing in clumps, thick here and thin there. All blades of one
+    // colour go in one stroke, from the shade at the foot to the tips in the sun: the sheet is made at once.
+    const waves = (x, y) => Math.sin((x * 3 + y * 2) / GRAIN * TAU) + Math.sin((x * 2 - y * 5) / GRAIN * TAU + 1.3) + Math.sin((x * 7 + y * 4) / GRAIN * TAU + 4) * .7;
+    for (const [colour, width, n, lift, far] of [['rgba(20,30,8,.25)', 1.5, 2300, 0, 1], ['rgba(44,62,14,.3)', 1.2, 2600, 1, 1.15], ['rgba(128,146,48,.34)', 1, 2400, 1.5, 1.1], ['rgba(220,222,132,.36)', .9, 1700, 2, 1], ['rgba(255,248,196,.34)', .8, 650, 2.5, .9]]) {
+      g.strokeStyle = colour; g.lineWidth = width; g.beginPath();
+      for (let i = 0; i < n; i++) {
+        const X = rnd() * GRAIN, Y = rnd() * GRAIN, thick = (waves(X, Y) + 2.7) / 5.4; if (rnd() > .25 + thick) continue;
+        const h = (2.6 + rnd() * 4.6) * (.7 + thick * .6) * far, lean = (rnd() - .38) * h * .8;
+        wrap(X, Y - lift, 12, (x, y) => { g.moveTo(x, y); g.quadraticCurveTo(x, y - h * .6, x + lean, y - h); });
+      }
+      g.stroke();
     }
     for (let i = 0; i < 2600; i++) { const s = .5 + rnd() * 1.1; g.fillStyle = rnd() < .5 ? `rgba(20,18,6,${.1 + rnd() * .16})` : `rgba(255,248,214,${.1 + rnd() * .16})`; g.fillRect(rnd() * (GRAIN - 2), rnd() * (GRAIN - 2), s, s * .8); }
     return c;
@@ -54,7 +61,7 @@
     try {
       const w = Math.round(img.width / 4), h = Math.round(img.height / 4), out = [sheet(w, h), sheet(w, h)], cs = out.map(c => c.getContext('2d')), clamp = v => Math.max(0, Math.min(1, v));
       cs[0].drawImage(img, 0, 0, w, h); const grass = cs[0].getImageData(0, 0, w, h), bare = cs[1].createImageData(w, h), G = grass.data, B = bare.data;
-      for (let i = 0; i < G.length; i += 4) { const r = G[i], gr = G[i + 1], b = G[i + 2], k = (r - gr) / (r + gr + 1), dry = (b - r) / (b + r + 1) < -.04; G[i + 3] = dry ? 255 * clamp((.045 - k) / .05) : 0; B[i + 3] = dry ? 255 * clamp((k - .045) / .04) : 0; }
+      for (let i = 0; i < G.length; i += 4) { const r = G[i], gr = G[i + 1], b = G[i + 2], k = (r - gr) / (r + gr + 1), dry = (b - r) / (b + r + 1) < -.015; G[i + 3] = dry ? 255 * clamp((.045 - k) / .05) : 0; B[i + 3] = dry ? 255 * clamp((k - .045) / .04) : 0; }
       cs[0].putImageData(grass, 0, 0); cs[1].putImageData(bare, 0, 0); return out;
     } catch (_) { return null; }
   }

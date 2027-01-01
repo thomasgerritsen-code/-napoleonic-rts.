@@ -130,6 +130,32 @@ def snow(kind: str, tmp: Path) -> Image.Image:
     return Image.merge("RGBA", (*shade, alpha))
 
 
+# No snow where the art shows nothing: the yard of some buildings is a square of ground that the art leaves out
+# (but for the see-through shadow of the building, which is no place for it either).
+SHOWN = [max(0, min(255, (v - 150) * 4)) for v in range(256)]
+
+
+def within(im: Image.Image, m: dict) -> Image.Image:
+    folder = next(d for d in ("props", "trades", "nations") if (ART / d / m["image"]).exists())
+    art = Image.open(ART / folder / m["image"]).convert("RGBA").split()[3].resize(im.size, Image.LANCZOS).point(SHOWN)
+    im.putalpha(ImageChops.multiply(im.split()[3], art))
+    return im
+
+
+def trim() -> None:
+    """The same for the snow pictures that are there already."""
+    P = {k: m for d in ("props", "trades", "nations") for k, m in json.loads((ART / d / "props.json").read_text())["props"].items()}
+    for path in sorted((ART / "snow").glob("*.webp")):
+        if path.stem not in P or path.stem.startswith("deposit"):
+            continue
+        old = Image.open(path).convert("RGBA")
+        new = within(old.copy(), P[path.stem])
+        gone = ImageChops.subtract(old.split()[3], new.split()[3]).point([255 if v > 40 else 0 for v in range(256)]).histogram()[255]
+        if gone > .02 * old.width * old.height:
+            save(new, path)
+            print("trimmed", path.stem, f"{gone / old.width / old.height:.1%}")
+
+
 def half(im: Image.Image, w: int, h: int) -> Image.Image:
     return im.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")
 
@@ -156,7 +182,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--part", default="0/1")
     ap.add_argument("--out", default=str(ART / "snow"))
     ap.add_argument("--light", action="store_true", help="only the light mode's sheets, out of the full ones")
+    ap.add_argument("--trim", action="store_true", help="only take the snow beside the art out of the pictures that are there")
     args = ap.parse_args(argv)
+    if args.trim:
+        trim()
+        return 0
     if args.light:
         for kind, m in json.loads((ART / "village/village.json").read_text())["kinds"].items():
             full = Image.open(ART / "snow" / f"village-{kind}.webp").convert("RGBA")
@@ -177,6 +207,8 @@ def main(argv: list[str]) -> int:
                 if kind.startswith("deposit"):   # bare ground round the rocks: snow on the rocks alone
                     art = Image.open(ART / "props" / f"{kind}.webp").convert("RGBA").split()[3].point([max(0, min(255, round((v - 150) * 3.2))) for v in range(256)])
                     im.putalpha(ImageChops.multiply(im.split()[3], art.resize(im.size)))
+                else:
+                    im = within(im, m)
                 if im.size != (m["w"], m["h"]):
                     raise SystemExit(f"{kind}: model {im.size} is not the art {m['w']}x{m['h']}")
                 save(half(im, (im.width + 1) // 2, (im.height + 1) // 2), out / f"{kind}.webp")
