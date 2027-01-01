@@ -41,7 +41,7 @@ test('another country brings its soldiers, buildings and names', async ({ page }
   });
   expect(r.props).toEqual(Array(6).fill(true)); expect(r.foreign).toBe(false);
   expect(r.status).toBe('De Ottomanen vallen je Pruisische linie aan.'); expect(r.page).toBeNull();
-  expect(r.looks).toEqual(['pr', 'pr', 'pr6', 'pr7', 'pr5', 'frw', 'prck', 'prg']);
+  expect(r.looks).toEqual(['pr', 'pr', 'pr4', 'pr4', 'pr5', 'frw', 'prck', 'prg']);
   expect(r.troop).toBe('Fuseliers'); expect(r.sides).toEqual(['britain', 'france']);
   expect(failed).toEqual([]);
 });

@@ -63,9 +63,9 @@ SIDES = {side + v: prefix + v for side, prefix in (("france", "fr"), ("britain",
 SIDES.update({"france6": "fr6", "france7": "fr7", "britain6": "br6"})
 
 
-# The other nations (iso_nations.py): the line, its grenadiers (4), light troops (5), guard (6) and pioneers (7).
+# The other nations (iso_nations.py): the line, its grenadiers (4) and its light troops (5).
 NATIONS = {"prussia": "pr", "austria": "at", "russia": "ru", "ottoman": "ot"}
-SIDES.update({side + v: prefix + v for side, prefix in NATIONS.items() for v in ("", "4", "5", "6", "7")})
+SIDES.update({side + v: prefix + v for side, prefix in NATIONS.items() for v in ("", "4", "5")})
 
 
 def frame_names(prefix: str, states) -> list[tuple[str, str, int, int]]:

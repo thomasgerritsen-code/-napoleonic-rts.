@@ -409,7 +409,7 @@
     // Troop types' own sheets (grenadiers, horse, guns) come when such a unit
     // first appears on the field (want, below), not all at the start.
     const looks = LIGHT ? NP
-      : NP.flatMap(p => (WHOLE.includes(p) ? ['', '2', '3', '4', '5'] : ['', '4', '5']).map(l => p + l)).concat(global.NRTS_CONFIG?.troops ? NP.flatMap(p => p === 'br' ? ['br6'] : [p + '6', p + '7']) : []);
+      : NP.flatMap(p => (WHOLE.includes(p) ? ['', '2', '3', '4', '5'] : ['', '4', '5']).map(l => p + l)).concat(global.NRTS_CONFIG?.troops ? ['fr6', 'fr7', 'br6'].filter(k => NP.includes(k.slice(0, 2))) : []);
     const horse = LIGHT ? [] : WHOLE.flatMap(p => [p + 'c2', p + 'co']).concat(global.NRTS_CONFIG?.troops ? NP.flatMap(p => p === 'br' ? ['brcg'] : [p + 'ck', p + 'cl']) : []);
     const guns = !LIGHT && global.NRTS_CONFIG?.troops ? WHOLE.flatMap(p => Object.values(GUN_MODEL).map(m => [p + 'g' + m, 'gun' + m])) : [];
     // Base digging and wildlife first; cosmetic uniform variations follow in two bounded streams.
@@ -1300,7 +1300,7 @@
   // three line looks, elsewhere a few men of each company are mixed in.
   const lookOf = u => {
     const p = NATIONS.prefix(u), h = hash(u.id, 7), kinds = !!global.__TROOPS_V1__;
-    const key = !WHOLE.includes(p) ? p + (u.troop === 'grenadier' ? '4' : u.troop === 'guard' ? '6' : u.troop === 'sapper' ? '7' : u.troop === 'voltigeur' || u.troop === 'sharpshooter' || u.troop === 'rifle' ? '5' : !kinds && h < .2 ? h < .1 ? '4' : '5' : '')
+    const key = !WHOLE.includes(p) ? p + (u.troop === 'grenadier' || u.troop === 'guard' || u.troop === 'sapper' ? '4' : u.troop === 'voltigeur' || u.troop === 'sharpshooter' || u.troop === 'rifle' ? '5' : !kinds && h < .2 ? h < .1 ? '4' : '5' : '')
       : u.troop === 'grenadier' ? p + '4' : u.troop === 'voltigeur' ? p + '5'
       : u.troop === 'sharpshooter' ? (p === 'fr' ? 'fr8' : 'br6') : p === 'fr' && u.troop === 'rifle' ? 'fr5' : p === 'br' && (u.troop === 'guard' || u.troop === 'sapper') ? 'br4'
       : u.troop === 'guard' || u.troop === 'rifle' ? p + '6' : u.troop === 'sapper' ? p + '7'
