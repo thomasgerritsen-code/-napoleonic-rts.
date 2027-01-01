@@ -2439,9 +2439,9 @@
   const hoofDust = { at: new Map(), puffs: [], next: new Map() };
   const HOOF_DUST_LIFE = 1.1;
   function drawHoofDust(now) {
-    const D = hoofDust, cap = LIGHT ? 48 : 110, w = weather(), wet = Math.max(w?.wetness || 0, (seasonState()?.snow || 0) * 1.5);
-    const dry = wet < .3 && !view.overview && z() >= .5;
-    if (dry) for (const u of units) {
+    const D = hoofDust, cap = LIGHT ? 72 : 130, w = weather(), wet = Math.max(w?.wetness || 0, (seasonState()?.snow || 0) * 1.5);
+    const near = !view.overview && z() >= .5, dry = wet < .3 && near, clods = z() > .8 && near ? global.__HOOF_CLODS_V1__ : null, white = (seasonState()?.snow || 0) > .35;
+    if (near) for (const u of units) {
       if (u.dead || u.type !== 'cavalry') continue;
       if (u.side !== 'france' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(u)) continue;
       const X = sx(u.x); if (X < -60 || X > innerWidth + 60) continue;
@@ -2453,22 +2453,26 @@
       if (typeof riverHitV067 === 'function' && typeof RIVER_NAV_HALF_WIDTH_V067 === 'number') { const h = riverHitV067(u.x, u.y); if (h && h.distance < RIVER_NAV_HALF_WIDTH_V067) continue; }
       if (now < (D.next.get(u.id) || 0)) continue;
       // Faster riders raise more: a puff every 0.32 s at a trot, 0.16 s at a gallop.
-      const pace = Math.min(1, (a.v - 45) / 60), seed = hash(u.id, Math.floor(now * 7));
+      // At the charge the whole troop rides in its own cloud, and turf flies from the hooves.
+      const wild = u.chargeTimer > 0, pace = wild ? 1 : Math.min(1, (a.v - 45) / 60), seed = hash(u.id, Math.floor(now * 7));
       D.next.set(u.id, now + .32 - pace * .16 + seed * .05);
-      D.puffs.push({ x: u.x - a.hx * .9 * PPM + (seed - .5) * .5 * PPM, y: u.y - a.hy * .9 * PPM, born: now, seed, k: .55 + pace * .45 });
+      if (clods && (wild || pace > .5)) clods.throwUp(u.x, u.y, a.hx, a.hy, a.v, now, PPM, seed);
+      if (!dry) continue;
+      D.puffs.push({ big: wild ? 1 + seed * .8 : 1, thin: wild ? .5 : .95, rise: wild ? 1.3 : .5, life: wild ? 1.5 + seed * .6 : HOOF_DUST_LIFE, x: u.x - a.hx * .9 * PPM + (seed - .5) * .5 * PPM, y: u.y - a.hy * .9 * PPM, born: now, seed, k: .55 + pace * .45 });
       if (D.puffs.length > cap) D.puffs.splice(0, D.puffs.length - cap);
     }
     if (D.at.size > 400) D.at.clear();
-    D.puffs = D.puffs.filter(p => now - p.born < HOOF_DUST_LIFE && now >= p.born);
+    D.puffs = D.puffs.filter(p => now - p.born < p.life && now >= p.born);
     let drawn = 0; const img = puff('hoof');
     for (const p of D.puffs) {
-      const age = (now - p.born) / HOOF_DUST_LIFE, r = (.6 + age * 1.4) * PPM * z() * (.85 + p.seed * .3);
-      const X = sx(p.x), Y = gy(p.x, p.y) - (.15 + age * .5) * LIFT * PPM * z();
+      const age = (now - p.born) / p.life, r = p.big * (.6 + age * 1.4) * PPM * z() * (.85 + p.seed * .3);
+      const X = sx(p.x), Y = gy(p.x, p.y) - (.15 + age * p.rise) * LIFT * PPM * z();
       if (X + r < 0 || X - r > innerWidth || Y + r < 0 || Y - r > innerHeight) continue;
-      ctx.globalAlpha = Math.min(1, .95 * p.k) * Math.sin(Math.min(1, age * 4) * Math.PI / 2) * (1 - age);
+      ctx.globalAlpha = Math.min(1, p.thin * p.k) * Math.sin(Math.min(1, age * 4) * Math.PI / 2) * (1 - age);
       ctx.drawImage(img, X - r, Y - r * .6, r * 2, r * 1.2); drawn++;
     }
     ctx.globalAlpha = 1; view.stats.hoofDust = drawn;
+    view.stats.clods = clods ? clods.draw(ctx, now, { sx, gy, zoom: z(), ppm: PPM, lift: LIFT }, white ? 'snow' : wet > .3 ? 'wet' : 'dry') : 0;
   }
   function drawHitDust(now) {
     view.impacts = view.impacts.filter(p=>now-p.born<(p.wet ? .45 : .65));
@@ -4237,7 +4241,7 @@
   global.NRTS?.events?.on?.('game:reset', () => {
     // Unit ids restart at one; no animation, corpse or shot may refer to the
     // previous battle. Keep the loaded artwork and static terrain caches.
-    global.__GUN_TEAM_V1__?.reset(); for (const map of [view.info, view.regFire, view.gunFire, view.towerFired, view.trenchLips, view.trenchCrests]) map.clear();
+    global.__GUN_TEAM_V1__?.reset(); global.__HOOF_CLODS_V1__?.reset(); for (const map of [view.info, view.regFire, view.gunFire, view.towerFired, view.trenchLips, view.trenchCrests]) map.clear();
     global.__BATTLE_REMAINS_V1__?.reset();
     view.corpses.length = view.smoke.length = view.impacts.length = 0;
     groundDetail.reset(); detailRelief = null;

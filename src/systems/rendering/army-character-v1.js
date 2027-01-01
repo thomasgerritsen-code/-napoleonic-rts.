@@ -12,7 +12,7 @@
   const spread = (id, salt) => hash(id, salt) + hash(id, salt + 1) - 1;             // -1..1, most men near the middle
   const TALL = { grenadier: .035, guard: .045, voltigeur: -.035, rifle: -.02 };
   // Reach of the drift in game px: standing, marching, running or fleeing.
-  const DRIFT = { infantry: [3.2, 7, 9], cavalry: [6.5, 9, 10], drummer: [2, 4, 8], officer: [0, 0, 0] };
+  const DRIFT = { infantry: [3.2, 7, 9], cavalry: [6.5, 9, 13], drummer: [2, 4, 8], officer: [0, 0, 0] };
 
   const men = new Map();
   function traits(u) {
@@ -25,8 +25,8 @@
     return t;
   }
   // A horse is longer than the place the game gives it, so a squadron stood in one heap. It is drawn opened out from
-  // its middle: most at rest, less on the move, not at all hand to hand, where every rider must be where he fights.
-  const OPEN = [.5, .34, .2], middles = new Map();
+  // its middle: most at rest, less on the move, wide and ragged at the charge, not at all hand to hand, where every rider must be where he fights.
+  const OPEN = [.5, .34, .45], middles = new Map();
   function middleOf(u) {
     let c = middles.get(u.regimentId); if (c !== undefined) return c;
     const reg = getRegiment(u.regimentId); c = null;
