@@ -28,7 +28,7 @@ test('idle fog is reused whole: neither its geometry nor the map over it is draw
  expect(r.after.fogSightBuilds).toBe(r.before.fogSightBuilds);
  expect(r.after.fogGeometryReuses-r.before.fogGeometryReuses).toBe(12);
  expect(r.after.cloudBuilds).toBe(r.before.cloudBuilds);
- expect(r.after.gpu.active).toBe(false);expect(r.after.sharpSheets).toBe(0);
+ expect(r.after.gpu.active).toBe(false);expect(r.after.sharpMB).toBeLessThanOrEqual(60);
 });
 
 test('moving sources, changed sight radius and source removal invalidate only current sight',async()=>{

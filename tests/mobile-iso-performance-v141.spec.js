@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 test.describe.configure({timeout:90000});
 for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1024,height:768}]){
- test(`mobile iso avoids GPU copies and HD decoding at ${viewport.width}x${viewport.height}`,async({browser})=>{
+ test(`mobile iso avoids GPU copies and keeps its sharp sheets small at ${viewport.width}x${viewport.height}`,async({browser})=>{
   const context=await browser.newContext({viewport,deviceScaleFactor:3,isMobile:true,hasTouch:true});
   const page=await context.newPage(),errors=[],hdRequests=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -31,7 +31,9 @@ for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1024
    expect(initial.budget.renderDpr).toBe(1.5);expect(initial.budget.nativeDpr).toBe(3);
    expect(initial.budget.backingPixels/initial.previousPixels).toBeLessThanOrEqual(.563);
    expect(initial.css.width).toBe(viewport.width);expect(initial.css.height).toBe(viewport.height);
-   expect(initial.view.sprites).toBeGreaterThan(0);expect(initial.view.sharpSheets).toBe(0);expect(initial.view.sharpLoading).toBe(0);expect(initial.view.sharpBudgetMB).toBe(0);
+   expect(initial.view.sprites).toBeGreaterThan(0);
+   // Sharp figures come one sheet at a time, cut close together, and within a small budget (whole sheets took up to 240 MB).
+   expect(initial.view.sharpLoading).toBeLessThanOrEqual(1);expect(initial.view.sharpBudgetMB).toBeLessThanOrEqual(60);expect(initial.view.sharpMB).toBeLessThanOrEqual(60);
    // Pinch/selection use CSS coordinates, independently of the smaller backing store.
    await page.setViewportSize({width:viewport.height,height:viewport.width});
    const after=await page.evaluate(()=>{
@@ -45,8 +47,8 @@ for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1024
    });
    expect(after.budget.renderDpr).toBe(1.5);expect(after.gpu.active).toBe(false);expect(after.webglRequests).toBe(1);
    expect(after.gl.active).toBe(true);expect(after.gl.lastError).toBeNull();expect(after.gpu.composites).toBe(0);
-   expect(after.view.sharpSheets).toBe(0);expect(after.view.sharpLoading).toBe(0);expect(after.moved).toBe(true);
-   expect(hdRequests).toEqual([]);expect(errors).toEqual([]);
+   expect(after.view.sharpLoading).toBeLessThanOrEqual(1);expect(after.view.sharpMB).toBeLessThanOrEqual(60);expect(after.moved).toBe(true);
+   expect(new Set(hdRequests).size).toBe(hdRequests.length);expect(errors).toEqual([]);
   }finally{await context.close();}
  });
 }
