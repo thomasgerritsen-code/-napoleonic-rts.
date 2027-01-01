@@ -1529,11 +1529,14 @@
   function addCorpse(m, now) {
     const blow = m.u.fellV1, R = global.__BATTLE_REMAINS_V1__;
     // Thrown by a shell, he falls facing the burst.
-    const f = fallOf(m.u, DIRS[blow?.shell && Number.isFinite(blow.dir) ? dirOf(blow.dir + Math.PI) : m.dir]); if (!f) return;
+    let way = blow?.shell && Number.isFinite(blow.dir) ? dirOf(blow.dir + Math.PI) : m.dir;
+    // A horse goes down twisting to one side or the other: a troop shot down does not lie there as one row of copies.
+    if (m.u.type === 'cavalry') way = (way + [0, 1, 7, 2, 6, 1, 7][Math.floor(hash(m.u.id, 31) * 7)]) % 8;
+    const f = fallOf(m.u, DIRS[way]); if (!f) return;
     // A rider shot from the saddle: the man falls, the horse bolts.
     if (R && !LIGHT && PARTS.test(f.key) && !blow?.shell && R.parts(m.u)) {
       const k = thrownKey(f.key), horse = looseKey(f.key);
-      if (view.atlases[k] && view.atlases[horse]) { R.bolt(m.u, m.x, m.y, m.u.facing || 0, elapsed, horse); f.key = k; f.anim = 'thrown_' + DIRS[m.dir]; }
+      if (view.atlases[k] && view.atlases[horse]) { R.bolt(m.u, m.x, m.y, m.u.facing || 0, elapsed, horse); f.key = k; f.anim = 'thrown_' + DIRS[way]; }
     }
     // A wounded man (medics-v1) lies there alive: he is drawn with the wounded, not as a corpse.
     const w = global.__MEDICS_V1__?.byId?.(m.u.id);
@@ -4165,6 +4168,7 @@
     animsOf: key => [...(view.atlases[key]?.byAnim.keys() || [])],
     // The sprite a unit is drawn with now ([atlas, anim, frame]), and the kinds of tree and bush on the map.
     frameOf: id => { const u = units.find(q => q.id === id), m = view.info.get(id); return u && m ? frameFor(u, m, performance.now() / 1000) : null; },
+    corpses: () => view.corpses.map(c => ({ id: c.id, key: c.key, anim: c.anim })),
     presentationOf: id => { const p = view.info.get(id)?.motion; return p ? { ...p } : null; },
     // The plants shown within so far of a place, and none of them behind it.
     plants: (x, y, w, h) => (view.woodTrees || []).filter(tr => Math.abs(tr.x - x) < w && tr.y > y - 20 && tr.y < y + h && !hidesBuilding(tr, tr.kind, tr.scale)).length,
