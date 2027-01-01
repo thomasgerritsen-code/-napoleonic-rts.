@@ -15,10 +15,14 @@
   const F = root.__FIELDWORKS_V1__;
   if (!F || !root.__FORT_POSTS_V1__ || !root.__FORTRESS_V1__ || root.__FORT_SCENARIO_V1__) return;
   const { x: X, y: Y } = cfg.at, W = cfg.half.x, H = cfg.half.y;
+  // How many men the enemy brings goes by the strength chosen in the menu.
+  const force = n => Math.round(n * ({ rustig: .78, geducht: 1.18 }[root.NRTS_CONFIG.ai?.level] || 1));
   const state = { wave: 0, phase: 'rust', next: 0, started: 0, start: 0, beaten: 0, held: 0, over: null };
   const say = text => { statusEl.textContent = text; };
   const inYard = u => Math.abs(u.x - X) < W - 12 && Math.abs(u.y - Y) < H - 12;
-  const fighters = side => units.filter(u => !u.dead && !u.routing && u.side === side && u.type !== 'worker');
+  // Who ran from his regiment to the far end of the land has left the battle.
+  const fled = u => Math.hypot(u.x - X, u.y - Y) > 1700 && !regiments.some(r => r.id === u.regimentId && !r.destroyed);
+  const fighters = side => units.filter(u => !u.dead && !u.routing && u.side === side && u.type !== 'worker' && !fled(u));
 
   // Nobody trains, gathers or wins the ordinary way here.
   checkVictory = function noOrdinaryVictory() {};
@@ -71,7 +75,7 @@
     state.wave++; state.phase = 'aanval'; state.started = elapsed;
     const a = k.from || 0, far = cfg.distance, at = (d, side) => ({ x: X + Math.cos(a) * d - Math.sin(a) * side, y: Math.max(140, Math.min(WORLD.height - 140, Y + Math.sin(a) * d + Math.cos(a) * side)) });
     const facing = a + Math.PI, form = (reg, p) => { if (reg) orderGroupPathV06(reg, p.x, p.y, 'line', facing); };
-    for (let i = 0; i < k.foot; i++) { const p = at(far + Math.floor(i / 3) * 130, (i % 3 - (Math.min(3, k.foot) - 1) / 2) * 230); form(makeInfantryRegimentScenarioV062('britain', p.x - 70, p.y - 20, k.men), p); }
+    for (let i = 0; i < k.foot; i++) { const p = at(far + Math.floor(i / 3) * 130, (i % 3 - (Math.min(3, k.foot) - 1) / 2) * 230); form(makeInfantryRegimentScenarioV062('britain', p.x - 70, p.y - 20, force(k.men)), p); }
     for (let i = 0; i < (k.horse || 0); i++) { const p = at(far + 60, (i % 2 ? 1 : -1) * 520); horse('britain', p.x - 45, p.y - 16, 8); }
     for (let i = 0; i < (k.guns || 0); i++) { const p = at(far + 260, (i - ((k.guns || 0) - 1) / 2) * 110); makeBatteryScenarioV062('britain', p.x, p.y); }
     state.size = fighters('britain').length; state.low = state.size; state.lowAt = elapsed;
@@ -143,7 +147,7 @@
   busy.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] }); setTimeout(() => busy.disconnect(), 60000);
 
   const defend = { setup: garrison, look: siege, line: wavesLine, outcome, choose: () => state.phase === 'aanval' ? 'ATTACK' : 'DEFEND' };
-  const rules = mode === 'verover' ? root.__FORT_ASSAULT_RULES__({ F, X, Y, W, H, cfg, state, say, fighters, inYard, raise, ready, finish, time, horse }) : defend;
+  const rules = mode === 'verover' ? root.__FORT_ASSAULT_RULES__({ F, X, Y, W, H, cfg, state, say, fighters, inYard, raise, ready, finish, time, horse, force }) : defend;
   aiChooseState = function holdOrPress(regs) { baseChoose(regs); return rules.choose(); };
   const api = Object.freeze({ version: '1.1', mode, config: cfg, launch, setup: rules.setup, look, rules, state: () => ({ ...state, foes: fighters('britain').length, defenders: fighters('france').length }) });
   root.__FORT_SCENARIO_V1__ = api;

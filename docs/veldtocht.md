@@ -12,4 +12,5 @@ In het menu staat een stafkaart met een vlag per slag; een slag gaat open als de
 
 Medailles: een voor winnen, een voor weinig verlies, een voor snel winnen (of voor nog minder verlies). Elke medaille
 geeft een regiment in de volgende slagen een overwinning aan ervaring; na drie medailles in de slag ervoor sluit de Garde aan.
-Land, tegenstander en sterkte zijn die van het menu. De sterkte bepaalt hoeveel mannen de vijand heeft.
+Land, tegenstander en sterkte zijn die van het menu. De sterkte bepaalt hoeveel mannen de vijand heeft,
+ook in de slagen om het fort. Wie van zijn regiment wegloopt tot ver buiten het veld telt niet meer mee als strijder.

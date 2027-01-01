@@ -17,7 +17,10 @@
   const S = { begun: false, over: null, start: 0, held: 0, taken: 0, came: 0, total: 0, medals: 0, lost: 0, time: 0 };
   const seen = new Set();
   const say = text => { statusEl.textContent = text; };
-  const fighters = side => units.filter(u => !u.dead && !u.routing && u.side === side && u.type !== 'worker');
+  // Who ran from his regiment and far off the field has left the battle, though he got his breath back there.
+  const heart = F && (F.mark || { x: F.look[0] + 450, y: F.look[1] }), FLED = 1300;
+  const fled = u => heart && Math.hypot(u.x - heart.x, u.y - heart.y) > FLED && !regiments.some(r => r.id === u.regimentId && !r.destroyed);
+  const fighters = side => units.filter(u => !u.dead && !u.routing && u.side === side && u.type !== 'worker' && !fled(u));
   const inMark = u => Math.hypot(u.x - M.x, u.y - M.y) <= M.r;
   const time = n => `${Math.floor(Math.max(0, n) / 60)}:${String(Math.floor(Math.max(0, n)) % 60).padStart(2, '0')}`;
   const coming = () => waiting('britain').reduce((n, l) => n + l.troops.reduce((m, t) => m + (t[0] === 'guns' ? 3 : strength('britain', t[0], t[3]) + (t[0] === 'horse' ? 1 : 2)), 0), 0);
@@ -38,8 +41,10 @@
       if (reg && troop) { for (const u of regimentMembers(reg)) if (u.type === 'infantry') root.__TROOPS_V1__?.setTroop(u, troop); reg.troop = troop; }
     }
     if (!reg) return null;
-    // Drawn up as they stand: nobody has to find his place first.
-    if (kind === 'foot') { reg.facing = facing; arrangeRegiment(reg, x, y, 'line'); for (const u of regimentMembers(reg)) { u.x = u.targetX; u.y = u.targetY; u.facing = facing; } }
+    // Drawn up as they stand: nobody has to find his place first. In line where a place is held, else in
+    // column: a line is twice as wide as the room between two regiments on the march.
+    const drawn = (side === 'britain' ? F?.foes === 'guard' : F?.win === 'last') ? 'line' : 'column';
+    if (kind === 'foot') { reg.facing = facing; arrangeRegiment(reg, x, y, drawn); for (const u of regimentMembers(reg)) { u.x = u.targetX; u.y = u.targetY; u.facing = facing; } }
     else for (const u of regimentMembers(reg)) u.facing = facing;
     reg.facing = facing; if (side === 'britain') reg.campaignPost = { x, y };
     return reg;
@@ -103,7 +108,7 @@
       let foe = null, near = Infinity; for (const f of foes) { const d = Math.hypot(f.x - c.x, f.y - c.y); if (d < near) { near = d; foe = f; } }
       const a = Math.atan2(foe.y - c.y, foe.x - c.x);
       if (kind === 'artillery') { order(reg, post.x, post.y, 'line', a); return; }
-      if (inside.length >= LEAST && !ours) { const k = (i - (regs.length - 1) / 2) * 90; order(reg, M.x + 40 - Math.sin(a) * k, M.y + Math.cos(a) * k, 'line', a); return; }
+      if (inside.length >= LEAST && !ours) { const k = (i - (regs.length - 1) / 2) * 90; order(reg, M.x + 40 - Math.sin(a) * k, M.y + Math.cos(a) * k, 'column', a); return; }
       // Horse strikes at who stands within reach; foot goes no further than its front.
       const far = Math.hypot(foe.x - post.x, foe.y - post.y), reach = kind === 'cavalry' ? NEAR * 1.5 : NEAR;
       if (far < reach) { const step = kind === 'cavalry' ? far : Math.min(90, Math.max(0, far - 150)), b = Math.atan2(foe.y - post.y, foe.x - post.x); order(reg, post.x + Math.cos(b) * step, post.y + Math.sin(b) * step, kind === 'cavalry' ? 'column' : 'line', b); }
@@ -111,7 +116,9 @@
     });
   }
   function arrive() {
-    const l = F.later?.[S.came]; if (!l || elapsed - S.start < l.at) return; S.came++;
+    const l = F.later?.[S.came], now = elapsed - S.start; if (!l) return;
+    // In the open field the next ones do not keep him waiting once the first line has been beaten.
+    if (now < l.at && !(F.win === 'break' && now > 20 && fighters('britain').length <= 3)) return; S.came++;
     const c = l.troops.reduce((s, t) => ({ x: s.x + t[1] / l.troops.length, y: s.y + t[2] / l.troops.length }), { x: 0, y: 0 });
     for (const t of l.troops) {
       const reg = raise(l.side, t); if (!reg) continue;

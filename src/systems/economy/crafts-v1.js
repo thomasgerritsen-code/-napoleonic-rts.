@@ -130,7 +130,7 @@
   }
   // A good that runs out while nobody makes it: told once in a while, with where it comes from.
   function warn() {
-    if (gameOver || elapsed < 40) return;
+    if (gameOver || elapsed < 40 || root.__FORT_SCENARIO_V1__ || root.__CAMPAIGN_V1__) return;
     for (const [g, least] of Object.entries(cfg.low)) {
       if ((economies.france[g] || 0) >= least || elapsed - (warned.get(g) ?? -1e9) < 150) continue;
       const type = cfg.needs.find(t => cfg[t].to[g]); if (buildings.some(b => !b.dead && b.side === 'france' && b.type === type)) continue;

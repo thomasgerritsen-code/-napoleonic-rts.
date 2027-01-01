@@ -77,3 +77,15 @@ test('the garrison bars a breach when it is left alone, and steps back; your gun
   expect(r).toMatchObject({ held: 1, sides: ['britain'], after: 0, mark: true }); expect(r.n).toBeGreaterThanOrEqual(2); expect(r.t).toBeLessThan(80);
   expect(r.said).toContain('beschiet de versperring'); for (const d of r.away) expect(d).toBeGreaterThan(110); expect(errors).toEqual([]);
 });
+
+test('nobody starves before the fort, and the last men in a house are pointed out', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    economies.france.food = economies.france.bread = 0; for (const u of of('france')) u.morale = 100; for (const reg of regiments) if (reg.side === 'britain') for (const u of regimentMembers(reg)) u.x += 1e-6;
+    tick(40); const heart = regs('france', 'cavalry').flatMap(g => regimentMembers(g)).filter(u => !u.dead).map(u => u.morale);
+    const P = __STRONGPOINT_V1__, house = P.fallBack, last = regs('britain', 'infantry')[0]; for (const u of of('britain')) if (u.regimentId !== last.id) { u.hp = 0; u.dead = true; }
+    const c = S.config.at, men = of('france').filter(u => u.type === 'infantry').slice(0, 9); men.forEach((u, i) => { u.x = u.targetX = c.x + i * 9; u.y = u.targetY = c.y; });
+    last.fortPost = null; for (const u of regimentMembers(last)) { u.fortPost = undefined; u.x = u.targetX = c.x + 200; u.y = u.targetY = c.y; } const in_ = house(last); return { heart: Math.min(...heart), in_: !!in_, line: S.rules.line() };
+  });
+  expect(r.heart).toBeGreaterThan(95); expect(r.in_).toBe(true); expect(r.line).toMatch(/^De laatste \d+ Britten zitten in (de|het) .+: bestorm dat gebouw!$/); expect(errors).toEqual([]);
+});

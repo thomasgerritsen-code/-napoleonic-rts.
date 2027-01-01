@@ -13,6 +13,8 @@
   const soldiers = side => { let n = 0; for (const u of units) if (!u.dead && u.side === side && u.type !== 'worker') n++; return n; };
   const perMinute = side => Math.round(soldiers(side) * cfg.foodPerMinute * 10) / 10;
   function meal(dt) {
+    // The battles for a fort and those of the campaign bring their own: nobody could bake there.
+    if (root.__FORT_SCENARIO_V1__ || root.__CAMPAIGN_V1__) return;
     const n = { france: 0, britain: 0 };
     // Whoever lies in a tent camp eats what the cart brought there (camp-v1).
     const camp = root.__CAMP_V1__;
@@ -42,7 +44,7 @@
   const baseHud = updateHud;
   updateHud = function updateHudWithRations(...args) {
     const r = baseHud.apply(this, args);
-    if (!root.__NRTS_SERVER__ && !gameOver && elapsed - told > 60 && economies.france.food + (economies.france.bread || 0) < 1 && soldiers('france')) { told = elapsed; statusEl.textContent = 'De voorraad voedsel is op: je soldaten hebben honger en verliezen de moed.'; }
+    if (!root.__NRTS_SERVER__ && !gameOver && !root.__FORT_SCENARIO_V1__ && !root.__CAMPAIGN_V1__ && elapsed - told > 60 && economies.france.food + (economies.france.bread || 0) < 1 && soldiers('france')) { told = elapsed; statusEl.textContent = 'De voorraad voedsel is op: je soldaten hebben honger en verliezen de moed.'; }
     return r;
   };
   root.__RATIONS_V1__ = Object.freeze({ version: '1.0', perMinute, hungry: side => hungry[side] > cfg.grace });
