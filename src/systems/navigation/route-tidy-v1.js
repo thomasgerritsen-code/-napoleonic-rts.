@@ -29,7 +29,7 @@
     const n = Math.max(1, Math.ceil(dist(a, b) / 40));
     for (let i = 1; i < n; i++) {
       const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n;
-      for (const h of buildings) if (!h.dead && h.type !== 'farm' && Math.abs(x - h.x) < h.w / 2 + 26 && Math.abs(y - h.y) < h.h / 2 + 26) return false;
+      for (const h of root.__BUILDINGS_AROUND_V1__?.(x, y, 27) || buildings) if (!h.dead && h.type !== 'farm' && Math.abs(x - h.x) < h.w / 2 + 26 && Math.abs(y - h.y) < h.h / 2 + 26) return false;
     }
     return true;
   }
