@@ -16,8 +16,12 @@
   const sites = [], stats = { paid: 0, ai: 0 }, paid = { france: false, britain: false };
   let placing = false, clock = 0, askedAt = 0;
 
-  const taken = s => buildings.find(b => !b.dead && goodsOf(b.type) && Math.hypot(b.x - s.x, b.y - s.y) < 4) || null;
-  const siteAt = (type, x, y) => sites.find(s => s.goods === goodsOf(type) && Math.hypot(s.x - x, s.y - y) <= cfg.radius && !taken(s)) || null;
+  const ORE = root.__ORE_GROUND_V1__;
+  const taken = s => buildings.find(b => !b.dead && goodsOf(b.type) === s.goods && Math.hypot(b.x - s.x, b.y - s.y) <= ORE.REACH) || null;
+  const untaken = goods => sites.filter(s => s.goods === goods && !taken(s));
+  // Where the work will stand: in the middle, or beside what is in the way (ore-ground-v1).
+  const siteAt = (type, x, y) => { const s = ORE.at(untaken(goodsOf(type)), x, y), p = s && ORE.spot(type, s); return p ? { ...p, goods: s.goods } : null; };
+  for (const goods of ['stone', 'gold']) ORE.register(typeOf(goods), () => placing ? [] : untaken(goods));
   const nearest = (goods, x, y) => sites.filter(s => s.goods === goods && !taken(s)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] || null;
 
   // ---- where they lie ----
@@ -56,7 +60,7 @@
   const baseSpot = validBuildingSpot;
   validBuildingSpot = function validSpotWithPits(type, x, y) {
     if (placing) return baseSpot(type, x, y);
-    if (goodsOf(type)) { const s = siteAt(type, x, y); return !!s && baseSpot(type, s.x, s.y); }
+    if (goodsOf(type)) return !!siteAt(type, x, y);
     if (!baseSpot(type, x, y)) return false;
     const reach = Math.max(BUILDINGS[type]?.w || 60, BUILDINGS[type]?.h || 60) / 2 + cfg.radius * .7;
     return !sites.some(s => Math.abs(s.x - x) < reach && Math.abs(s.y - y) < reach && !taken(s));
@@ -68,7 +72,7 @@
   constructBuilding = function constructOnPit(side, type, x, y, workers) {
     if (!goodsOf(type)) return baseConstruct(side, type, x, y, workers);
     const s = siteAt(type, x, y);
-    if (!s) { if (side === 'france') say(KINDS[type].hint); return null; }
+    if (!s) { if (side === 'france') say(ORE.shut(type, x, y) ? 'Hieromheen is geen plek meer: er staat te veel in de weg.' : KINDS[type].hint); return null; }
     return baseConstruct(side, type, s.x, s.y, workers);
   };
 
@@ -123,7 +127,7 @@
     view: () => sites.map(s => ({ ...s })), receive(list) { if (Array.isArray(list)) sites.splice(0, sites.length, ...list); },
     // The bare rock, for the view: gone while something stands on it.
     items() {
-      if (items.length !== sites.length || items.some((it, i) => it.x !== sites[i].x || it.y !== sites[i].y)) items = sites.map(s => ({ prop: s.goods + 'site', x: s.x, y: s.y, scale: 1, late: true, when: () => !taken(s) }));
+      if (items.length !== sites.length || items.some((it, i) => it.x !== sites[i].x || it.y !== sites[i].y)) items = sites.map(s => ({ prop: s.goods + 'site', x: s.x, y: s.y, scale: 1, late: true, when: () => { const b = taken(s); return !b || Math.hypot(b.x - s.x, b.y - s.y) > 60; } }));
       return items;
     },
     // `over`: above the fog, and then only the places for what is being built.
@@ -138,7 +142,7 @@
       }
       // Iron ground (mining-v1) in the same hand.
       if (!over) for (const r of ore()) {
-        if (r.dead) continue; const x = sx(r.x), y = gy(r.x, r.y); if (x < -120 || y < -80 || x > innerWidth + 120 || y > innerHeight + 80 || typeof isExploredV06 === 'function' && !isExploredV06(r.x, r.y) || buildings.some(b => b.type === 'mine' && !b.dead && Math.hypot(b.x - r.x, b.y - r.y) < 90)) continue;
+        if (r.dead) continue; const x = sx(r.x), y = gy(r.x, r.y); if (x < -120 || y < -80 || x > innerWidth + 120 || y > innerHeight + 80 || typeof isExploredV06 === 'function' && !isExploredV06(r.x, r.y) || buildings.some(b => b.type === 'mine' && !b.dead && Math.hypot(b.x - r.x, b.y - r.y) <= ORE.REACH)) continue;
         const t = r.amount > 0 ? 'IJzergrond' : 'Uitgeput'; ctx.strokeStyle = 'rgba(20,16,10,.8)'; ctx.fillStyle = '#eec0a2'; ctx.strokeText(t, x, y + 34 * zoom + 12); ctx.fillText(t, x, y + 34 * zoom + 12);
       }
       ctx.restore(); return true;

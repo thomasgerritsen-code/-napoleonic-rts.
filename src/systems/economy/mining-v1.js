@@ -19,9 +19,10 @@
     if(!h||Math.hypot(u.x-h.x,u.y-h.y)>3){held.set(u,{x:u.x,y:u.y,t:0});return false;}
     h.t+=dt;return h.t>=3;
   }
+  const ORE=root.__ORE_GROUND_V1__;
   const deposits=()=>resources.filter(r=>r.type==='iron'&&r.deposit&&!r.dead);
-  const reserve=b=>resources.find(r=>r.id===b?.depositId&&r.deposit)||deposits().find(r=>Math.hypot(r.x-(b?.x||0),r.y-(b?.y||0))<2);
-  const occupied=r=>buildings.some(b=>!b.dead&&b.type==='mine'&&b.depositId===r.id);
+  const reserve=b=>resources.find(r=>r.id===b?.depositId&&r.deposit)||ORE.at(deposits(),b?.x||0,b?.y||0);
+  const occupied=r=>buildings.some(b=>!b.dead&&b.type==='mine'&&reserve(b)===r);
   const depositAt=(x,y)=>deposits().find(r=>Math.hypot(r.x-x,r.y-y)<=r.radius);
   const mineFor=(r,side)=>buildings.find(b=>!b.dead&&b.complete&&b.type==='mine'&&b.side===side&&b.depositId===r?.id);
   const usable=(r,side)=>!!r?.deposit&&!r.dead&&r.amount>0&&!!mineFor(r,side);
@@ -55,17 +56,20 @@
     root.__VISION_EPOCH__=(root.__VISION_EPOCH__||0)+1;
     root.__LARGE_ARMY_PERFORMANCE_V1__?.prepareFrameIndexes();
   }
-  function buildSite(x,y){const r=depositAt(x,y);return r&&r.amount>0&&!occupied(r)&&baseValid('mine',r.x,r.y)?r:null;}
-  validBuildingSpot=function validMineSite(type,x,y){return type==='mine'?!!buildSite(x,y):baseValid(type,x,y);};
+  // Where a mine told to come at (x,y) will stand: in the middle of the ore, or beside what is in the way (ore-ground-v1).
+  const freeOre=()=>deposits().filter(r=>r.amount>0&&!occupied(r));
+  function buildSite(x,y){const r=ORE.at(freeOre(),x,y),p=r&&ORE.spot('mine',r);return p?{...p,deposit:r}:null;}
+  ORE.register('mine',freeOre);
+  validBuildingSpot=function validMineSite(type,x,y){return type==='mine'?!!buildSite(x,y):baseValid(type,x,y)&&(type==='farm'||ORE.keeps(type,x,y));};
   createBuilding=function createMine(side,type,x,y,complete=true){
     if(type!=='mine')return baseCreate(side,type,x,y,complete);
     const r=buildSite(x,y);if(!r)return null;
-    const b=baseCreate(side,type,r.x,r.y,complete);if(b)b.depositId=r.id;return b;
+    const b=baseCreate(side,type,r.x,r.y,complete);if(b)b.depositId=r.deposit.id;return b;
   };
   constructBuilding=function constructMine(side,type,x,y,workers){
     if(type!=='mine')return baseConstruct(side,type,x,y,workers);
     const r=buildSite(x,y);
-    if(!r){if(side==='france')statusEl.textContent='Bouw een mijn op een vrije, ijzerrijke afzetting.';return null;}
+    if(!r){if(side==='france')statusEl.textContent=ORE.shut('mine',x,y)?'Rond dit ijzer is geen plek meer voor een mijn.':'Bouw een mijn op een vrije, ijzerrijke afzetting.';return null;}
     return baseConstruct(side,type,r.x,r.y,workers);
   };
   const baseNearest=nearestResource;
