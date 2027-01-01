@@ -31,32 +31,31 @@ test('mobile night is exactly one readable page layer; dawn/day return without c
    const hud=()=>({color:getComputedStyle(document.querySelector('.topbar')).color,background:getComputedStyle(document.querySelector('.topbar')).backgroundColor});
    const hudBefore=hud(),day=lightFrame(0),dayPNG=canvas.toDataURL();
    const dusk=lightFrame(262.5),duskPNG=canvas.toDataURL();
-   const night=lightFrame(400),nightPNG=canvas.toDataURL(),nightState=api.state(),nightGrade=window.__ISO_VIEW_V1__.grade().night;
-   const dayGrade=(lightFrame(0),window.__ISO_VIEW_V1__.grade().night);
+   const night=lightFrame(400),nightPNG=canvas.toDataURL(),nightState=api.state(),nightGrade=window.__ISO_VIEW_V1__.grade().moon,blend=getComputedStyle(document.getElementById('iso-grade-moon')).mixBlendMode;
+   const dayGrade=(lightFrame(0),window.__ISO_VIEW_V1__.grade().night),dayMoon=window.__ISO_VIEW_V1__.grade().moon;
    const dawn=lightFrame(562.5),returnDay=lightFrame(600),returnPNG=canvas.toDataURL(),returnGrade=window.__ISO_VIEW_V1__.grade().night;
    async function pixels(image){const im=new Image();im.src=image;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const ctx=c.getContext('2d');ctx.drawImage(im,0,0);return{c,ctx};}
    const a=await pixels(dayPNG),b=await pixels(nightPNG),c=await pixels(returnPNG);
-   // The night is one colour layer over the canvas: the canvas itself is the
-   // day's, and canvas + layer is the day with the night tint over it.
+   // The night is one layer of moonlight over the canvas, which multiplies: the canvas itself is the
+   // day's, white turns silver blue and nothing gets lighter than it was.
    const nightCanvas=b.ctx.getImageData(0,0,b.c.width,b.c.height).data,dayCanvas=a.ctx.getImageData(0,0,a.c.width,a.c.height).data;
    let canvasChanged=0;for(let i=0;i<dayCanvas.length;i++)if(dayCanvas[i]!==nightCanvas[i])canvasChanged++;
-   const nums=t=>(t.match(/[\d.]+/g)||[]).map(Number),tintNums=nums(nightState.tint),gradeNums=nums(nightGrade.slice(nightGrade.lastIndexOf('rgba')));
-   const [,moon,plainNight]=nightGrade.match(/^radial-gradient\(ellipse at 50% 45%, rgba\(6,14,52,0\) 40%, rgba\((4,9,38,[\d.]+)\) 100%\), (rgba\([^)]+\))$/);
-   const sameColour=tintNums.length===gradeNums.length&&tintNums.every((v,i)=>Math.abs(v-gradeNums[i])<=.0005);
-   // The same layer as the page lays it: the tint, and over it the deeper blue towards the edges (an ellipse to the far corner).
-   const lay=({c,ctx})=>{ctx.fillStyle=plainNight;ctx.fillRect(0,0,c.width,c.height);ctx.save();ctx.translate(c.width*.5,c.height*.45);ctx.scale(c.width*.5*Math.SQRT2,c.height*.55*Math.SQRT2);const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(.4,'rgba(6,14,52,0)');g.addColorStop(1,`rgba(${moon})`);ctx.fillStyle=g;ctx.fillRect(-2,-2,4,4);ctx.restore();};
+   const rings=[...nightGrade.matchAll(/rgb\((\d+),(\d+),(\d+)\)/g)].map(m=>m.slice(1).map(Number));
+   const moonlight=blend==='multiply'&&rings.length===3&&rings.every(([r,g,b],i)=>b>g&&g>r&&(i===0||b<rings[i-1][2]))&&rings[0][0]>120;
+   // The same layer as the page lays it: an ellipse to the far corner.
+   const lay=({c,ctx})=>{ctx.save();ctx.globalCompositeOperation='multiply';ctx.translate(c.width*.5,c.height*.44);ctx.scale(c.width*.5*Math.SQRT2,c.height*.56*Math.SQRT2);const g=ctx.createRadialGradient(0,0,0,0,0,1);[.2,.65,1].forEach((at,k)=>g.addColorStop(at,`rgb(${rings[k]})`));ctx.fillStyle=g;ctx.fillRect(-2,-2,4,4);ctx.restore();};
    lay(a);lay(b);
    const expected=a.ctx.getImageData(0,0,a.c.width,a.c.height).data,actual=b.ctx.getImageData(0,0,b.c.width,b.c.height).data;
    let changed=0,max=0;for(let i=0;i<expected.length;i++){const d=Math.abs(expected[i]-actual[i]);if(d)changed++;max=Math.max(max,d);}
    const original=await pixels(dayPNG),p=original.ctx.getImageData(0,0,original.c.width,original.c.height).data,q=c.ctx.getImageData(0,0,c.c.width,c.c.height).data;
    let returnedChanges=0,dayLight=0,nightLight=0;
    for(let i=0;i<p.length;i+=4){if(p[i]!==q[i]||p[i+1]!==q[i+1]||p[i+2]!==q[i+2])returnedChanges++;dayLight+=p[i]+p[i+1]+p[i+2];nightLight+=actual[i]+actual[i+1]+actual[i+2];}
-   return{day,dusk,night,dawn,returnDay,dayPNG,duskPNG,nightPNG,changed,max,returnedChanges,canvasChanged,sameColour,dayGrade,returnGrade,brightness:nightLight/dayLight,
+   return{day,dusk,night,dawn,returnDay,dayPNG,duskPNG,nightPNG,changed,max,returnedChanges,canvasChanged,moonlight,dayMoon,dayGrade,returnGrade,brightness:nightLight/dayLight,
     sameBattle:before===battle(),sameWeather:weather===JSON.stringify(window.__WEATHER_V1__.state()),sameSight:sight===visionRadius(probe),hudBefore,hudAfter:hud()};
   });
   for(const [name,png] of [['dag',r.dayPNG],['avond',r.duskPNG],['nacht',r.nightPNG]])await attach(name,png);
   expect(r.changed).toBe(0);expect(r.max).toBe(0);expect(r.returnedChanges).toBe(0);
-  expect(r.canvasChanged).toBe(0);expect(r.sameColour).toBe(true);expect(r.dayGrade).toMatch(/^linear-gradient\(250deg/);expect(r.returnGrade).toBe(r.dayGrade);   // by day only the low morning sun
+  expect(r.canvasChanged).toBe(0);expect(r.moonlight).toBe(true);expect(r.dayMoon).toBe('');expect(r.dayGrade).toMatch(/^linear-gradient\(250deg/);expect(r.returnGrade).toBe(r.dayGrade);   // by day only the low morning sun
   expect(r.day.dayNightDraws).toBe(0);expect(r.dusk.dayNightDraws).toBe(1);expect(r.night.dayNightDraws).toBe(1);expect(r.dawn.dayNightDraws).toBe(1);expect(r.returnDay.dayNightDraws).toBe(0);
   expect(r.brightness).toBeGreaterThan(.6);expect(r.brightness).toBeLessThan(.9);
   expect(r.sameBattle).toBe(true);expect(r.sameWeather).toBe(true);expect(r.sameSight).toBe(true);expect(r.hudAfter).toEqual(r.hudBefore);expect(errors).toEqual([]);

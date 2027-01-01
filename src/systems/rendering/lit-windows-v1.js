@@ -39,7 +39,13 @@
   // The night is a coloured page layer over the whole field and dulls the panes with it. So what burns in this
   // frame is drawn once more above that layer, at a third of the size: small and soft, a glow round every window.
   const LOW = 3, lamps = []; let el = null, g = null, was = '', shown = false;
-  const add = (picture, args, k) => { lamps.push([picture, args, k]); };
+  const add = (picture, args, k, house = false) => { lamps.push([picture, args, k, house]); };
+  // The light that falls out of the windows on the walls and the ground before the house: one soft round, used for all.
+  let pool = null;
+  function spill() {
+    if (pool) return pool; pool = document.createElement('canvas'); pool.width = pool.height = 64; const p = pool.getContext('2d'), q = p.createRadialGradient(32, 32, 0, 32, 32, 32);
+    q.addColorStop(0, 'rgba(255,176,88,.5)'); q.addColorStop(.45, 'rgba(255,164,76,.2)'); q.addColorStop(1, 'rgba(255,160,70,0)'); p.fillStyle = q; p.fillRect(0, 0, 64, 64); return pool;
+  }
   function glow(W, H, above) {
     if (!lamps.length) { hide(); return 0; }
     if (!el) {
@@ -50,6 +56,9 @@
     let now = w + ',' + h; for (const [, a, k] of lamps) now += '|' + a[a.length - 4].toFixed(1) + ',' + a[a.length - 3].toFixed(1) + ',' + a[a.length - 2].toFixed(1) + ',' + k.toFixed(2);
     if (now !== was || !shown) {
       was = now; if (el.width !== w || el.height !== h) { el.width = w; el.height = h; } else g.clearRect(0, 0, w, h);
+      for (const [, a, k, house] of lamps) if (house) {
+        const o = a.length - 4, r = a[o + 2] * .62 / LOW, x = (a[o] + a[o + 2] / 2) / LOW, y = (a[o + 1] + a[o + 3] * .68) / LOW; g.globalAlpha = k * .5; g.drawImage(spill(), x - r, y - r * .7, r * 2, r * 1.4);
+      }
       for (const [picture, a, k] of lamps) {
         g.globalAlpha = k * .62;
         if (a.length === 8) g.drawImage(picture, a[0], a[1], a[2], a[3], a[4] / LOW, a[5] / LOW, a[6] / LOW, a[7] / LOW); else g.drawImage(picture, a[0] / LOW, a[1] / LOW, a[2] / LOW, a[3] / LOW);
