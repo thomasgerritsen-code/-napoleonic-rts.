@@ -151,7 +151,7 @@
     const prior = reg.proximityEngagementV1;
     if (!prior) return;
     const resume = prior.resumeOrder;
-    delete reg.proximityEngagementV1;
+    reg.proximityEngagementV1 = undefined;
     if (resume) aiOrderReg(reg, { x: resume.x, y: resume.y }, resume.formation, resume.facing);
   }
 
@@ -202,7 +202,7 @@
     const prior = unit.proximityEngagementV1;
     if (!prior) return;
     const resume = prior.resumeOrder;
-    delete unit.proximityEngagementV1;
+    unit.proximityEngagementV1 = undefined;
     if (!resume) return;
     unit.targetX = resume.x;
     unit.targetY = resume.y;
@@ -212,8 +212,8 @@
   function clearResponseState(regs, loose, restoreOrders = true) {
     regimentContacts.clear();
     looseContacts.clear();
-    regs.forEach(reg => restoreOrders ? releaseRegimentContact(reg) : delete reg.proximityEngagementV1);
-    loose.forEach(unit => restoreOrders ? releaseLooseContact(unit) : delete unit.proximityEngagementV1);
+    regs.forEach(reg => restoreOrders ? releaseRegimentContact(reg) : (reg.proximityEngagementV1 = undefined));
+    loose.forEach(unit => restoreOrders ? releaseLooseContact(unit) : (unit.proximityEngagementV1 = undefined));
     AI_COMMANDER_V1.localContacts = 0;
     AI_COMMANDER_V1.localRegimentContacts = 0;
     AI_COMMANDER_V1.localLooseContacts = 0;
@@ -240,7 +240,7 @@
       const contact = contactForRegiment(reg, candidates);
       if (!contact) {
         if (!captureStrategic) releaseRegimentContact(reg);
-        else delete reg.proximityEngagementV1;
+        else reg.proximityEngagementV1 = undefined;
         continue;
       }
       orderRegimentTowardContact(reg, contact, captureStrategic);
@@ -252,7 +252,7 @@
       const contact = contactForPoint(looseContacts, unit.id, unit, candidates);
       if (!contact) {
         if (!captureStrategic) releaseLooseContact(unit);
-        else delete unit.proximityEngagementV1;
+        else unit.proximityEngagementV1 = undefined;
         continue;
       }
       orderLooseUnitTowardContact(unit, contact, captureStrategic);

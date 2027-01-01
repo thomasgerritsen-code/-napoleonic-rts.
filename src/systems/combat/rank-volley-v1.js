@@ -41,7 +41,7 @@
       const troop=root.__TROOPS_V1__?.kinds?.[u.troop],range=TYPES.infantry.range*(troop?.range||1);
       if(nearestEnemyEntity(u,range))p=plan(u,reg);
     }
-    if(!p){if(u){delete u.volleyFireAt;delete u.volleyRank;delete u.volleyRanks;}return baseUnit(u,dt);}
+    if(!p){if(u){u.volleyFireAt = undefined;u.volleyRank = undefined;u.volleyRanks = undefined;}return baseUnit(u,dt);}
     const old=active,clock=volleyClock;active={u,plan:p};volleyClock=0;
     try{return baseUnit(u,dt);}finally{active=old;volleyClock=clock;}
   };

@@ -14,7 +14,7 @@
   function clear(u){
     const s=contacts.get(u);if(!s)return;
     if(u.slotFollowerV071)Object.assign(u.slotFollowerV071,{vx:s.vx,vy:s.vy,lastTargetX:u.targetX,lastTargetY:u.targetY});
-    contacts.delete(u);delete u.cavalryTargetId;stats.released++;
+    contacts.delete(u);u.cavalryTargetId = undefined;stats.released++;
   }
   function visibleApproach(u,e){
     return !segmentCrossesBlockedWaterV067(u.x,u.y,e.x,e.y)&&

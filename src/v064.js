@@ -148,7 +148,10 @@ orderGroupPathV06 = function orderGroupPathV064(reg, x, y, formation = reg.forma
     speedV064: 0,
     roadBlendV064: onRoad ? 1 : 0,
     locomotionV064: onRoad ? 'road-march' : 'field-formation',
-    slotOffsetsV064: null
+    slotOffsetsV064: null,
+    // filled in on the way (one shape for all: see blankUnit in core.js)
+    routePlanV065: undefined, wasOnRoadV2: undefined, onRoadV1: undefined, roadLastSeenAtV064: undefined, roadTrailV133: undefined,
+    roadExitStabilizeUntilV2: undefined, roadExitHeadingV2: undefined, roadExitTransitionsV2: undefined, stoodV1: undefined
   };
 
   reg.marchV063.slotOffsetsV064 = seedFormationOffsetsV064(reg, reg.marchV063, heading);

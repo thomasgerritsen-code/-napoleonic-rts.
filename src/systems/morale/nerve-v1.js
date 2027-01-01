@@ -54,7 +54,7 @@
     reg.nerveV1=.18*HARD[from];
     try{return baseDamage(victim,damage,...rest);}
     finally{
-      delete reg.nerveV1;
+      reg.nerveV1 = undefined;
       const lost=Math.max(0,Math.min(hp,hp-victim.hp))/Math.max(1,victim.maxHp);
       const fear=lost/size(reg)*PER_LOSS*HARD[from];
       men.forEach((u,i)=>{

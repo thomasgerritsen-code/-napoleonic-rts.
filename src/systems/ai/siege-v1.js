@@ -90,7 +90,7 @@
     const part = siege.parts.get(reg.id), last = part.order;
     if (last && last.formation === formation && dist(last, p) < 40) return;
     part.order = { x: p.x, y: p.y, formation };
-    delete reg.proximityEngagementV1;
+    reg.proximityEngagementV1 = undefined;
     baseOrder(reg, Math.max(40, Math.min(WORLD.width - 40, p.x)), Math.max(40, Math.min(WORLD.height - 40, p.y)), formation, facing);
   }
   if (typeof commandLooseFormation === 'function') {
@@ -126,7 +126,7 @@
   };
 
   // ---- the siege itself ----
-  function lift() { if (!siege) return; const ids = siege.parts; siege = null; for (const r of regiments) if (ids.has(r.id)) { delete r.aiOrderDisciplineV1322; delete r.proximityEngagementV1; } }
+  function lift() { if (!siege) return; const ids = siege.parts; siege = null; for (const r of regiments) if (ids.has(r.id)) { r.aiOrderDisciplineV1322 = undefined; r.proximityEngagementV1 = undefined; } }
   function begin(from, wall) {
     const p = plan(from, wall); if (!p) return false;
     const before = siege;
@@ -212,7 +212,7 @@
       else send(reg, place, cover && queue > 1 ? 'line' : 'column', siege.inward);
     });
     dugIn()?.dig(siege, at, ordnance, gunOf, here, part);
-    for (const id of [...siege.parts.keys()]) if (!now.has(id)) { siege.parts.delete(id); const r = getRegiment(id); if (r) delete r.aiOrderDisciplineV1322; }
+    for (const id of [...siege.parts.keys()]) if (!now.has(id)) { siege.parts.delete(id); const r = getRegiment(id); if (r) r.aiOrderDisciplineV1322 = undefined; }
     aiPlan = siege.phase === 'guns' ? `Commandant: belegering · ${ordnance.length ? 'kanonnen beschieten de muur' : 'wacht op geschut'}` : siege.phase === 'climb' ? 'Commandant: bestormt de muur' : 'Commandant: stormt door de bres';
   }
   const baseUpdate = update;

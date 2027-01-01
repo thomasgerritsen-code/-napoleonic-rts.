@@ -56,7 +56,7 @@
   }
   assignWorkerToResource=function assignCampResource(u,r){
     if(r?.type==='wood')return assign(u,r);
-    if(u)delete u.lumberCampId;return baseAssign(u,r);
+    if(u)u.lumberCampId = undefined;return baseAssign(u,r);
   };
   const baseGather=assignGather;
   assignGather=function gatherWithCamp(r){
