@@ -8,8 +8,8 @@
   const HALF = 6, SUN = 0.345 * 22.5;   // px of shadow per metre of height, to the lower right
   const ROUND = new Set(['forttower', 'fieldguerite']), RIM = Array.from({ length: 14 }, (_, k) => [Math.cos(k * Math.PI / 7), Math.sin(k * Math.PI / 7)]);
   const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15, fieldmagazine: 1.7, fieldpost: 1.7, fieldbarricade: 0.7, fieldearth: 0.6, fieldlookout: 3.2, fieldguerite: 3.4 };
-  const N = root.__NATIONS_V1__, near = s => N ? N.near(s) : (s.nativeSide || s.side) === 'britain' ? 'br' : 'fr';
-  const REV = '?build=ladder1';      // places and sheets belong together
+  const N = root.__NATIONS_V1__, land = s => N ? N.prefix(s) : (s.nativeSide || s.side) === 'britain' ? 'br' : 'fr', later = p => p !== 'fr' && p !== 'br';      // these have a sheet of their own
+  const REV = '?build=land1';      // places and sheets belong together
   let set = null, loading = null;
   function poly(g, pts, fill) { g.fillStyle = fill; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
   // A sheet marked `late` is fetched when first drawn.
@@ -23,10 +23,12 @@
   const away = s => (s.outer < 0) !== !!(Math.floor(Math.round(s.angle / Math.PI * set.headings) / set.headings) & 1);
   function frameOf(s) {
     if (s.type === 'pier') return s.heavy ? ['heavy', 'heavypier'] : ['wall', 'pier'];
-    if (s.type === 'forttower' && s.level > 1 && !s.ruin) { const sheet = near(s) === 'br' ? 'tower_br' : 'tower_fr'; return [sheet, sheet + s.level]; }
-    if (s.type === 'forttower') return ['tower', s.ruin ? 'towerruin' : s.complete ? near(s) === 'br' ? 'tower_br' : 'tower_fr' : s.construction < 0.4 ? 'towerlow' : 'towermid'];
+    if (s.type === 'forttower' && s.level > 1 && !s.ruin) { const sheet = 'tower_' + land(s); return [sheet, sheet + s.level]; }
+    if (s.type === 'forttower' && s.complete && !s.ruin) { const sheet = 'tower_' + land(s); return [later(land(s)) ? sheet : 'tower', sheet]; }
+    if (s.type === 'forttower') return ['tower', s.ruin ? 'towerruin' : s.construction < 0.4 ? 'towerlow' : 'towermid'];
     if (s.type === 'fieldmagazine') return ['yard', s.ruin ? 'magazineruin' : s.construction < 0.6 ? 'magazinelow' : 'magazine'];
-    if (s.type === 'fieldpost') return ['yard', s.ruin ? 'postruin' : s.construction < 0.6 ? 'postlow' : near(s) === 'br' ? 'post_br' : 'post_fr'];
+    if (s.type === 'fieldpost' && !s.ruin && s.construction >= 0.6) { const sheet = 'post_' + land(s); return [later(land(s)) ? sheet : 'yard', sheet]; }
+    if (s.type === 'fieldpost') return ['yard', s.ruin ? 'postruin' : 'postlow'];
     if (s.type === 'lookoutfront') return ['sniper', 'lookoutfront'];
     if (s.type === 'fieldlookout' || s.type === 'fieldguerite') { const f = s.type.slice(5); return ['sniper', s.ruin ? f + 'ruin' : s.complete || s.construction > 0.7 ? f : f + 'low']; }
     if (s.type === 'ditchbridge') return ['bridge', 'bridge'];
@@ -89,8 +91,12 @@
   function draw(paint, s, v) {
     if (!set) return false;
     if (root.__FORT_RING_ART_V1__?.draw(paint, s, v)) return true;
-    const [name, frame] = frameOf(s), sheet = set.sheets[name]; if (!sheet) return false;
-    if (sheet.late) { if (!sheet.asked) fetchLate(sheet); return false; }
+    let [name, frame] = frameOf(s), sheet = set.sheets[name]; if (!sheet) return false;
+    if (sheet.late) {
+      if (!sheet.asked) fetchLate(sheet);
+      // Its scaffolding stands there until the picture is in.
+      if (s.type === 'forttower') [sheet, frame] = [set.sheets.tower, 'towermid']; else if (s.type === 'fieldpost') [sheet, frame] = [set.sheets.yard, 'postlow']; else return false;
+    }
     const n = sheet.frames[frame].length;
     const [fx, fy] = sheet.frames[frame][((Math.round(s.angle / Math.PI * n) % n) + n) % n], k = v.scale(set.pxPerM), [x, y] = v.at(s.x, s.y, -(s.sunk || 0));
     const slope = s.type === 'pier' || s.type === 'stormload' || s.type === 'fieldladder' || sheet.frames[frame].length === 1 ? null : bend(s, sheet, frame, fx, fy, v, set.pxPerM);

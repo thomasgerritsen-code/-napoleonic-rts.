@@ -15,6 +15,7 @@ pieces would darken each other's twice; the game draws one shadow for the wall.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import math
 import random
@@ -27,6 +28,11 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from iso_blender_common import SPRITE_PX_PER_M, camera, empty, material, part, setup_render  # noqa: E402
 
+spec = importlib.util.spec_from_file_location("iso_ships", Path(__file__).with_name("render-iso-ships.py"))
+ships = importlib.util.module_from_spec(spec)      # the flags of the later countries
+spec.loader.exec_module(ships)
+
+LATER = ("pr", "at", "ru", "ot")      # countries with a tower and a tent of their own; the French and the British stand on the older sheets
 HEADINGS = 32
 GAME_PPM = 22.5                       # game pixels per metre (iso-view-v1)
 PIECE, THICK, HEIGHT = 30 / GAME_PPM, 0.5, 1.15
@@ -446,11 +452,80 @@ def ring(root, r, z, height, n, mats, rnd, thick=0.3, skip=()):
         b.width, b.segments = 0.03, 2
 
 
+def colours(root, x, y, z, side, size):
+    """The flag of one of the later countries; x is the pole, the cloth flies to the right."""
+    ships.ensign(empty("colours", root, (x, y, z), rot=(0, 0, 180)), 0, 0, side, size, war=False, land=True)
+
+
+def spindle(root, rings, mat, segments=28, smooth=True, name="cap"):
+    """A round body through (height, radius), for domes, spires and tented roofs."""
+    if smooth:
+        turn = [(math.cos(2 * math.pi * i / segments), math.sin(2 * math.pi * i / segments)) for i in range(segments)]
+        faces = [(j * segments + i, j * segments + (i + 1) % segments, (j + 1) * segments + (i + 1) % segments, (j + 1) * segments + i) for j in range(len(rings) - 1) for i in range(segments)]
+        ships.mesh(name, [(c * r, s * r, z) for z, r in rings for c, s in turn], faces, [mat], root, smooth=True)
+        return
+    for (z0, r0), (z1, r1) in zip(rings, rings[1:]):
+        part("cyl", (r0, z1 - z0, max(r1, 0.01)), (0, 0, (z0 + z1) / 2), mat, root, segments=segments, smooth=smooth, name=name)
+
+
+def curve(z, high, shape, n=14):
+    """Rings along a profile of (height 0..1, radius), rounded off between its points."""
+    out = []
+    for i in range(n + 1):
+        q = i / n * (len(shape) - 1)
+        k = min(len(shape) - 2, int(q))
+        p = [shape[max(0, min(len(shape) - 1, k + e))] for e in (-1, 0, 1, 2)]
+        t = q - k
+        at = [0.5 * (2 * p[1][a] + (p[2][a] - p[0][a]) * t + (2 * p[0][a] - 5 * p[1][a] + 4 * p[2][a] - p[3][a]) * t * t + (3 * p[1][a] - p[0][a] - 3 * p[2][a] + p[3][a]) * t ** 3) for a in (0, 1)]
+        out.append((z + high * at[0], max(0.01, at[1])))
+    return out
+
+
+# The towers of the countries that came later: the stones of the shaft by course, those of the parapet, and the roof.
+def shaft(side):
+    plaster = lambda *c: [M(k, "plaster", 0.95, 1.6) for k in c]
+    return {
+        "pr": (lambda k: bricks() if k % 4 else plaster("#c9bfa8", "#bdb299"), bricks()),
+        "at": (lambda k: plaster("#d2b06a", "#c9a75f", "#d6b775"), plaster("#ece2c8", "#e3d8bb")),
+        "ru": (lambda k: plaster("#e8e2d2", "#dfd8c6", "#ebe6d8"), plaster("#a8402f", "#9b3a2a")),
+        "ot": (lambda k: bricks() if k % 3 == 2 else plaster("#cdbf9f", "#c2b28f", "#d6c9ab"), plaster("#cdbf9f", "#c2b28f", "#d6c9ab")),
+    }[side]
+
+
+def helmet(root, side, z):
+    """The roof over the fighting floor, z its eaves. Gives the height where the pole starts."""
+    gold = M("#d3a43a", "plain", 0.35, metal=0.6)
+    if side == "pr":                                        # a steep spire of slates with a brass ball
+        spindle(root, [(z - 0.25, 1.82), (z + 0.1, 1.5), (z + 1.75, 0.04)], M("#48525f", "slate", 0.7), 16, False)
+        part("ball", (0.1,), (0, 0, z + 1.78), gold, root, name="knob")
+        return z + 1.7
+    if side == "at":                                        # an onion of green copper
+        copper = M("#5f9a86", "plain", 0.6)
+        spindle(root, curve(z - 0.25, 1.95, [(0, 1.8), (0.14, 1.3), (0.26, 1.12), (0.45, 1.22), (0.66, 0.72), (0.84, 0.2), (1, 0.06)], 18), copper)
+        part("ball", (0.1,), (0, 0, z + 1.74), gold, root, name="knob")
+        return z + 1.7
+    if side == "ru":                                        # an eight-sided tent with a small gilt dome
+        spindle(root, [(z - 0.25, 1.84), (z + 0.05, 1.45), (z + 1.25, 0.24)], M("#3f7a4c", "planks", 0.7, 1.4), 8, False)
+        part("cyl", (0.2, 0.24), (0, 0, z + 1.35), M("#e8e2d2", "plaster", 0.9), root, segments=10, name="neck")
+        spindle(root, curve(z + 1.45, 0.62, [(0, 0.17), (0.3, 0.3), (0.62, 0.17), (1, 0.02)], 10), gold)
+        return z + 1.95
+    lead = M("#8d99a3", "plain", 0.5)                       # a dome of lead, gilt at the top
+    spindle(root, [(z - 0.25, 1.78), (z - 0.1, 1.7), (z + 0.02, 1.42)], lead)
+    spindle(root, [(z + 0.02 + 1.3 * math.sin(t * math.pi / 20), 1.42 * math.cos(t * math.pi / 20)) for t in range(11)], lead)
+    for k in range(12):
+        t = math.pi * k / 6
+        for j in range(5):
+            a0, a1 = j * math.pi / 11, (j + 1) * math.pi / 11
+            stick(root, *((math.cos(t) * 1.43 * math.cos(a), math.sin(t) * 1.43 * math.cos(a), z + 0.02 + 1.31 * math.sin(a)) for a in (a0, a1)), 0.018, 0.018, M("#717d87", "plain", 0.5))
+    part("ball", (0.09,), (0, 0, z + 1.38), gold, root, name="knob")
+    return z + 1.3
+
+
 def strong_tower(root, side, level):
     """The wall tower with a sloping foot; the third step adds a timber hoarding round the top."""
     tower(root, side)
     rnd = random.Random(23)
-    mats = ashlar()
+    mats = shaft(side)[0](1) if side in LATER else ashlar()
     for k in range(3 if level == 2 else 5):
         ring(root, 1.52 - 0.07 * k, 0.3 * (k + 0.5), 0.3, 13, mats, rnd, 0.3)
     if level < 3:
@@ -467,12 +542,13 @@ def strong_tower(root, side, level):
 
 
 def tower(root, side=None, height=3.0):
-    """A round wall tower: loopholes, a jettied parapet, a shingle cap and the flag."""
+    """A round wall tower: loopholes, a jettied parapet, a roof and the flag."""
+    later = side in LATER
     rnd, mats, red, light, slit = random.Random(21), ashlar(), bricks(), M("#d6c7a2", "plaster", 0.95, 1.6), M("#16130f", "plain", 0.4)
     dark, timber = M("#3b2717", "planks", 0.8), M("#6b4a2d", "planks", 0.8)
     rows = round(height / 0.27)
     for k in range(rows):
-        ring(root, 1.24 - 0.13 * k / 11, 0.27 * (k + 0.5), 0.27, 17, mats, rnd)
+        ring(root, 1.24 - 0.13 * k / 11, 0.27 * (k + 0.5), 0.27, 17, shaft(side)[0](k) if later else mats, rnd)
     part("cyl", (1.18, 0.27 * rows - 0.04, 1.06), (0, 0, 0.27 * rows / 2 - 0.02), M("#6e6048", "plaster", 0.95), root, segments=24, name="core")
     if side is None:
         return
@@ -480,6 +556,8 @@ def tower(root, side=None, height=3.0):
         t = math.radians(a)
         part("box", (0.1, 0.13, 0.62), (math.cos(t) * 1.33, math.sin(t) * 1.33, 1.75), slit, root, rot=(0, 0, a), name="loophole")
     top = 0.27 * rows
+    if later:
+        red = shaft(side)[1]
     for i in range(16):
         t = 2 * math.pi * i / 16
         part("box", (0.5, 0.13, 0.2), (math.cos(t) * 1.3, math.sin(t) * 1.3, top + 0.02), light, root, rot=(0, 0, math.degrees(t)), name="corbel")
@@ -491,6 +569,12 @@ def tower(root, side=None, height=3.0):
         t = 2 * math.pi * (i + 0.5) / 6
         part("box", (0.12, 0.12, 1.6), (math.cos(t) * 1.2, math.sin(t) * 1.2, top + 1.0), dark, root, rot=(0, 0, math.degrees(t)), name="post")
     part("cyl", (1.14, 1.0), (0, 0, top + 0.75), slit, root, segments=20, name="shade")
+    if later:
+        z = helmet(root, side, top + 1.95)
+        high = top + 4.45
+        part("cyl", (0.035, high - z, 0.03), (0, 0, (z + high) / 2), M("#d8d2c4", "plain", 0.5), root, name="pole")
+        colours(root, 0, 0, high - 0.36, side, 0.58)
+        return
     part("cyl", (1.78, 1.35, 0.05), (0, 0, top + 2.4), M("#5f6c79", "slate", 0.7), root, segments=20, smooth=False, name="roof")
     z = top + 3.05
     part("cyl", (0.035, 1.5, 0.03), (0, 0, z + 0.7), M("#d8d2c4", "plain", 0.5), root, name="pole")
@@ -518,6 +602,9 @@ def banner(root, x, y, z, side, fw=0.95, fh=0.62):
     """The colours on a pole: z is the foot, the cloth flies to the right."""
     part("cyl", (0.035, 3.6, 0.03), (x, y, z + 1.8), M("#d8d2c4", "plain", 0.5), root, name="pole")
     fz = z + 3.2
+    if side in LATER:
+        colours(root, x, y, fz, side, 0.58)
+        return
     if side == "fr":
         for i, c in enumerate(("#24315c", "#efeee8", "#b02a2e")):
             part("box", (fw / 3, 0.04, fh), (x + fw / 6 + i * fw / 3, y, fz), M(c, "cloth", 0.9), root, name="stripe")
@@ -590,13 +677,40 @@ def scorched(root):
         stick(root, (math.cos(a) * d, math.sin(a) * d, 0.08), (math.cos(a) * d + rnd.uniform(-0.5, 0.5), math.sin(a) * d + 0.3, rnd.uniform(0.1, 0.5)), 0.06, 0.05, M("#241a12", "bark", 1.0))
 
 
+TENT = {"fr": "#3a4d7d", "br": "#8f3131", "pr": "#4a5f74", "at": "#d0a23c", "ru": "#3f6b47", "ot": "#a8382e"}
+DRUM = {"fr": "#2f4274", "br": "#8f3131", "pr": "#25304a", "at": "#c08a32", "ru": "#2b4a33", "ot": "#2c5f86"}
+
+
+def pavilion(root, y0, canvas):
+    """The round tent of an Ottoman commander: a wall of hangings, a tall top, gilt at the peak."""
+    n, r, eave, peak = 24, 1.12, 1.15, 2.45
+    gold = M("#d3a43a", "plain", 0.4, metal=0.5)
+    for i in range(n):
+        a = 2 * math.pi * (i + 0.5) / n
+        w = 2 * math.pi * r / n + 0.02
+        front = abs(i - 17.5) < 2
+        if not front:
+            part("box", (w, 0.03, eave), (math.cos(a) * r, y0 + math.sin(a) * r, eave / 2), canvas[i % 2], root, rot=(0, 0, math.degrees(a) + 90), name="hanging")
+        part("box", (w, 0.03, 0.17), (math.cos(a) * (r + 0.13), y0 + math.sin(a) * (r + 0.13), eave - 0.02), gold if i % 2 else canvas[1], root, rot=(0, 0, math.degrees(a) + 90), name="valance")
+        # One strip of the top, from the eaves to the peak.
+        b0, b1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+        out, mid = r + 0.15, (0.5, eave + 0.62)
+        verts = [(math.cos(b) * q, y0 + math.sin(b) * q, z) for q, z in ((out, eave + 0.05), mid, (0.03, peak)) for b in (b0, b1)]
+        ships.mesh("top", verts, [(0, 1, 3, 2), (2, 3, 5, 4)], [canvas[1] if i % 4 < 2 else canvas[0]], root)
+    part("cyl", (0.95, eave - 0.1), (0, y0, eave / 2), M("#1d1914", "plain", 0.9), root, segments=20, name="dark")
+    part("ball", (0.09,), (0, y0, peak + 0.05), gold, root, name="knob")
+    for k in range(8):
+        a = 2 * math.pi * (k + 0.5) / 8
+        stick(root, (math.cos(a) * (r + 0.13), y0 + math.sin(a) * (r + 0.13), eave), (math.cos(a) * (r + 0.62), y0 + math.sin(a) * (r + 0.62), 0.02), 0.012, 0.012, M("#b7a67e", "cloth", 0.95), 5)
+
+
 def command(root, side=None):
     """The commander's marquee: a ridge tent, a map table, drums and the colours."""
     rnd = random.Random(91)
-    canvas = [M("#e4dcc6", "cloth", 0.95), M({"fr": "#3a4d7d", "br": "#8f3131"}.get(side, "#cfc6ae"), "cloth", 0.95)]
+    canvas = [M("#e4dcc6", "cloth", 0.95), M(TENT.get(side, "#cfc6ae"), "cloth", 0.95)]
     wood, rope = M("#6b4a2d", "planks", 0.8), M("#b7a67e", "cloth", 0.95)
     half, deep, eave, ridge, y0 = 1.35, 0.85, 1.05, 1.95, 0.35
-    for x in (-half, half):
+    for x in (-half, half) if side != "ot" else ():
         part("cyl", (0.045, ridge + 0.12), (x, y0, ridge / 2 + 0.06), wood, root, name="mast")
     if side is None:
         for x in (-half, half):
@@ -605,7 +719,9 @@ def command(root, side=None):
         part("box", (2 * half, 0.07, 0.07), (0, y0, ridge), wood, root, name="ridge")
         part("box", (1.2, 0.5, 0.22), (0.1, -1.1, 0.11), canvas[0], root, name="roll")
         return
-    n, w = 9, 2 * half / 9
+    if side == "ot":
+        pavilion(root, y0, canvas)
+    n, w = 9 if side != "ot" else 0, 2 * half / 9
     slope, run = math.degrees(math.atan2(ridge - eave, deep + 0.14)), math.hypot(ridge - eave, deep + 0.14)
     for i in range(n):
         x, m = -half + w * (i + 0.5), canvas[i % 2]
@@ -614,14 +730,15 @@ def command(root, side=None):
             part("box", (w + 0.004, 0.025, 0.17), (x, y0 + s * (deep + 0.14), eave - 0.06 + 0.02 * (i % 2)), m, root, name="valance")
             if s > 0 or abs(i - 4) > 1:
                 part("box", (w + 0.004, 0.03, eave), (x, y0 + s * deep, eave / 2), canvas[0], root, name="side")
-    for x in (-half, half):
+    for x in (-half, half) if n else ():
         for k in range(8):
             z = eave + (ridge - eave) * (k + 0.5) / 8
             part("box", (0.03, 2 * deep * (1 - (k + 0.5) / 8), (ridge - eave) / 8 + 0.01), (x, y0, z), canvas[0], root, name="gable")
         part("box", (0.03, 2 * deep, eave), (x, y0, eave / 2), canvas[0], root, name="end")
         for s in (-1, 1):
             stick(root, (x, y0 + s * deep, eave), (x * 1.32, y0 + s * (deep + 0.55), 0.02), 0.012, 0.012, rope, 5)
-    part("box", (0.9, 0.04, eave - 0.05), (0, y0 - deep + 0.35, eave / 2), M("#1d1914", "plain", 0.9), root, name="dark")
+    if n:
+        part("box", (0.9, 0.04, eave - 0.05), (0, y0 - deep + 0.35, eave / 2), M("#1d1914", "plain", 0.9), root, name="dark")
     # The table with the map, a stool, two drums and a strongbox.
     part("box", (0.95, 0.55, 0.05), (0.2, -1.05, 0.62), wood, root, name="table")
     for x in (-0.2, 0.6):
@@ -630,7 +747,7 @@ def command(root, side=None):
     part("box", (0.62, 0.4, 0.012), (0.18, -1.05, 0.655), M("#e9dfbd", "cloth", 0.9), root, rot=(0, 0, 6), name="map")
     part("box", (0.2, 0.05, 0.014), (0.2, -1.02, 0.664), M("#6d8a8f", "plain", 0.9), root, rot=(0, 0, 40), name="river")
     for x, y in ((-0.95, -1.0), (-0.62, -1.28)):
-        part("cyl", (0.2, 0.34), (x, y, 0.17), M({"fr": "#2f4274", "br": "#8f3131"}[side], "plain", 0.6), root, segments=18, name="drum")
+        part("cyl", (0.2, 0.34), (x, y, 0.17), M(DRUM[side], "plain", 0.6), root, segments=18, name="drum")
         for z in (0.03, 0.32):
             part("cyl", (0.215, 0.05), (x, y, z), M("#c9a44a", "plain", 0.5, metal=0.3), root, segments=18, name="hoop")
         part("cyl", (0.19, 0.02), (x, y, 0.35), M("#ebe4d0", "plain", 0.8), root, segments=18, name="skin")
@@ -736,7 +853,7 @@ def guerite_ruin(root):
         cut(root, (s * 1.5, s, s * 0.8), (math.cos(a) * d, math.sin(a) * d, (0.75 if d < 0.5 else 0.06) + rnd.uniform(0, 0.1)), rnd.choice(stone()), rnd, 40)
 
 
-SINGLE = {"sniper": 20, "tower": 0, "tower_fr": 0, "tower_br": 0, "yard": 27, "mound": 0}      # one heading is enough, turned so many degrees
+SINGLE = {"sniper": 20, "tower": 0, "tower_fr": 0, "tower_br": 0, "yard": 27, "mound": 0, **{f"tower_{p}": 0 for p in LATER}, **{f"post_{p}": 27 for p in LATER}}      # one heading is enough, turned so many degrees
 SHEETS = {
     # name: (cell width, cell height, pivot, rows of (frame name, builder))
     "wall": (84, 100, (42, 74), [("a", lambda r: wall(r, 1)), ("b", lambda r: wall(r, 2)), ("worn", lambda r: wall(r, 3, missing=0.5)),
@@ -774,11 +891,14 @@ SHEETS = {
     "yard": (240, 270, (120, 200), [("magazine", magazine), ("magazinelow", lambda r: magazine(r, 0.45)), ("magazineruin", scorched),
              ("post_fr", lambda r: command(r, "fr")), ("post_br", lambda r: command(r, "br")), ("postlow", command), ("postruin", struck)]),
 }
+for p in LATER:         # a country of its own: the tower in its three steps, and the commander's tent
+    SHEETS[f"tower_{p}"] = (168, 336, (84, 272), [(f"tower_{p}", lambda r, p=p: tower(r, p)), (f"tower_{p}2", lambda r, p=p: strong_tower(r, p, 2)), (f"tower_{p}3", lambda r, p=p: strong_tower(r, p, 3))])
+    SHEETS[f"post_{p}"] = (240, 270, (120, 200), [(f"post_{p}", lambda r, p=p: command(r, p))])
 
 
 # Fetched when first drawn, not with the first wall. Stone walls, their gates and what lies behind them are drawn
 # by fort-ring-art-v1.js now, so their sheets are hardly ever asked for.
-LATE = {"earth", "mound", "breach", "storm", "longladder", "wall", "heavy", "gate", "walk", "battery", "sniper"}
+LATE = {"earth", "mound", "breach", "storm", "longladder", "wall", "heavy", "gate", "walk", "battery", "sniper", *(f"{k}_{p}" for k in ("tower", "post") for p in LATER), "tower_fr", "tower_br"}
 
 
 def render_sheet(name: str, out: Path, samples: int) -> dict:

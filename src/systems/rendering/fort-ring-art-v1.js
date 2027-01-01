@@ -240,7 +240,10 @@
     }
     roof(c); flag(c);
   }
+  // The roof of the gate wears the colour of the towers of its country: dark slate, green copper, green boards, lead.
+  const ROOF = { pr: 'rgba(48,56,70,.42)', at: 'rgba(92,160,136,.62)', ru: 'rgba(58,128,76,.66)', ot: 'rgba(196,208,218,.42)' };
   function roof(c) {
+    const tint = ROOF[root.__NATIONS_V1__?.prefix(c.s)];
     const { g, at, t, H } = c, o = 0.05, top = H + 1.05, mid = (u, up) => { const a = at(u, true, up), b = at(u, false, up); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
     const over = (u, outer) => { const p = at(u, outer, H), m = mid(u, H); return [p[0] + (p[0] - m[0]) * 0.22, p[1] + (p[1] - m[1]) * 0.22 + 0.8]; };
     const A = over(-o, true), B = over(1 + o, true), C = over(1 + o, false), D = over(-o, false), R0 = mid(0.24, top), R1 = mid(0.76, top);
@@ -258,7 +261,7 @@
       if (turn > 0) continue;      // it looks away from us
       const wide = Math.max(0.4, (q.tri ? c.thick * 1.25 : c.L * 1.1) / PPM);
       g.save(); g.beginPath(); pts.forEach((p, j) => j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = '#5f6c78'; g.fill(); g.strokeStyle = '#4b5661'; g.lineWidth = 0.8; g.stroke(); g.clip();
-      face(g, 'slate', up, far, q.a, wide, S); shade(g, light(q.n[0], 1) + 0.06, up, far, q.a, wide, S); g.restore();
+      face(g, 'slate', up, far, q.a, wide, S); if (tint) { g.fillStyle = tint; g.fill(); } shade(g, light(q.n[0], 1) + 0.06, up, far, q.a, wide, S); g.restore();
     }
     g.strokeStyle = '#8b98a3'; g.lineWidth = 1; g.beginPath(); g.moveTo(...R0); g.lineTo(...R1); g.stroke();
   }
