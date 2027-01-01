@@ -12,6 +12,7 @@ async function openNavigationV2(page) {
   await page.goto('/?test=v071', {waitUntil:'networkidle'});
   await page.waitForFunction(() => Boolean(
     window.RTS_SIM?.version &&
+    window.__RTS_DEBUG__?.setPeaceMode && window.__ROAD_COLUMN_V257__ &&
     window.NRTS_NAVIGATION_V2?.active &&
     window.NRTS?.subsystems.has('navigation') &&
     window.NRTS_ROAD_INDEX_V2 &&
