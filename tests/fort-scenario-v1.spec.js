@@ -53,3 +53,15 @@ test('the horse of a later wave ride as a regiment', async ({ page }) => {
 test('the start menu opens it', async ({ page }) => {
   await page.goto('/'); await expect(page.locator('#startFort')).toHaveAttribute('href', /play\.html\?.*scenario=verdedig/);
 });
+
+test('the fort one has to take is on the map from the start, and bare turf lies before its gate', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/play.html?view=iso&test=1&licht=1&scenario=verover'); await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__FORT_SCENARIO_V1__, null, { timeout: 60000 });
+  const { x, y } = await page.evaluate(() => NRTS_CONFIG.fortScenario.at); await page.evaluate(([x, y]) => { camera.zoom = .8; lookAtPlace(x, y + 500); }, [x, y]);
+  await page.waitForFunction(() => __FORTRESS_ART_V1__.ready(), null, { timeout: 20000 });
+  const r = await page.evaluate(([x, y]) => { const G = __FORT_GLACIS_V1__; return { known: isExploredV06(x, y) && isExploredV06(x, y + 900), far: isExploredV06(x + 1900, y), laid: G.stats().laid, gate: G.bare(x, y + 600), field: G.bare(x - 300, y + 900), beyond: G.bare(x + 900, y + 600) }; }, [x, y]);
+  expect(errors).toEqual([]); expect(r).toEqual({ known: true, far: false, laid: 1, gate: true, field: true, beyond: false });
+});
+test('an ordinary battle keeps its fields', async ({ page }) => {
+  await page.goto('/play.html?view=iso&test=1&licht=1'); await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 60000 }); expect(await page.evaluate(() => !!window.__FORT_GLACIS_V1__)).toBe(false);
+});

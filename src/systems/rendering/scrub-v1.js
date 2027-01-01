@@ -29,6 +29,7 @@
     for (let i = lo; i < rows.length && rows[i].y <= v.bottom; i++) {
       const b = rows[i], X = v.sx(b.x); if (X < x0 - 90 || X > x1 + 90) continue;
       const Y = v.gy(b.x, b.y); if (Y < y0 - 90 || Y > y1 + 90) continue;
+      if (root.__FORT_GLACIS_V1__?.bare(b.x, b.y)) continue;
       const prop = v.props[b.kind] || v.props.bush; if (!prop) break;
       if (own.some(o => Math.abs(o.x - b.x) < o.w * .7 && Math.abs(o.y - b.y) < o.h * .7)) continue;
       const k = v.k * b.size * 2.3 / prop.footprint.w;
