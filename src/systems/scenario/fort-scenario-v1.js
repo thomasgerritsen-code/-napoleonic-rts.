@@ -36,7 +36,10 @@
     root.__FORTRESS_V1__.raise(side, X, Y, true);
     Object.assign(economies.britain, { wood: 0, iron: 0 });
   }
+  // Every staff has the plan of the fort: it and the land before its walls are known from the start, whoever holds it.
+  function charted() { const c = EXPLORE_CELL, R = cfg.charted; for (let x = X - R; x <= X + R; x += c) for (let y = Y - R; y <= Y + R; y += c) if (Math.hypot(x - X, y - Y) <= R) exploredCells.add(exploreKeyV06(x, y)); }
   function ready(wood, iron) {
+    charted();
     Object.assign(economies.france, { food: 400, wood, iron, planks: 120, steel: 80 });
     recalcPopCap('france'); recalcPopCap('britain'); root.__VISION_EPOCH__ = (root.__VISION_EPOCH__ || 0) + 1; root.__LARGE_ARMY_PERFORMANCE_V1__?.prepareFrameIndexes?.();
     focus(); actionSignature = ''; updateHud(true); draw();

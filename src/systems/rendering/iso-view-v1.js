@@ -464,6 +464,7 @@
           view.relief = { ...R, data: null, cm: new Uint16Array(bytes.buffer, 0, R.cols * R.rows) };
           installHeightSight();
         }
+        if (global.__FORT_GLACIS_V1__) view.ground.img = global.__FORT_GLACIS_V1__.ground(img, meta, (x, y) => liftAt(x, y) / z());
         view.woodTrees = null;
         // The staff map over unseen ground is drawn from the same data; without it the paper stays blank.
         return fetch(dir + 'gamemap.json').then(r => r.json()).then(data => { view.mapData = data; }).catch(e => console.warn('iso: stafkaart', e));
@@ -3504,7 +3505,7 @@
     for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing().concat(global.__RURAL_LIFE_V1__?.items() || []);
     const own = global.__FORT_RING_V1__, ringed = own && global.__FIELDWORKS_V1__.works().length && own.lines().some(own.yard);
-    const cleared = forts.length || ringed ? (x, y) => forts.length && global.__FORTRESS_V1__.covers(x, y) || ringed && own.covers(x, y) : null;
+    const glacis = global.__FORT_GLACIS_V1__, cleared = forts.length || ringed || glacis ? (x, y) => glacis?.bare(x, y) || forts.length && global.__FORTRESS_V1__.covers(x, y) || ringed && own.covers(x, y) : null;
     for (const it of global.__PITS_V1__?.items() || []) { const d = dressingDrawable(it); if (d) list.push(d); }
     for (const it of view.dressing || []) { const d = cleared?.(it.x, it.y) || it.site && global.__RURAL_LIFE_V1__.taken(it.site) ? null : dressingDrawable(it); if (d) list.push(d); }
     if (view.props.oak && !view.woodTrees) view.woodTrees = buildWoodTrees();

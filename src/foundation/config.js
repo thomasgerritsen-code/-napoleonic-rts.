@@ -497,7 +497,10 @@
     // Scenario "Verdedig het fort" (fort-scenario-v1): where, half its size, the garrison, and the waves (regiments
     // of foot with so many men, of horse, and guns; `from`: direction in radians, 0 is east). Seconds, game px.
     fortScenario: OPEN_MAP ? Object.freeze({ at:Object.freeze({ x:4900, y:2350 }), half:Object.freeze({ x:402, y:282 }),
-      workers:8, garrison:28, regiments:4, guns:4, relief:24, wood:700, iron:200, prepare:75, pause:50, longest:420, distance:1500, broken:0.15, spent:0.45, idle:30, gone:1150, yardMen:5, yardSeconds:10,
+      workers:8, garrison:28, regiments:4, guns:4, relief:24, charted:1000,
+      // Turf instead of fields before the gate (fort-glacis-v1), in px from the middle of the fort: where it lies, and where clean grass is taken from.
+      glacis:Object.freeze({ x:-190, y:760, rx:590, ry:380, high:240, tuft:95, from:Object.freeze([ 285, 520, 230, 330 ]),
+        track:Object.freeze([ [-1150, 522], [-1010, 540], [-850, 660], [-600, 745], [-330, 745], [-110, 690], [0, 580], [0, 455] ]) }), wood:700, iron:200, prepare:75, pause:50, longest:420, distance:1500, broken:0.15, spent:0.45, idle:30, gone:1150, yardMen:5, yardSeconds:10,
       supply:Object.freeze({ wood:260, iron:80 }),
       // "Verover het fort" (fort-assault-v1): regiments of the attacker and of the garrison,
       // seconds until relief, and the least morale of a man over the wall (of all,
