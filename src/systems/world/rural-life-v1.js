@@ -289,7 +289,15 @@
     }
   }
   // A field somebody works or built on is no longer theirs; it shows what is there.
-  const taken = s => !!s && !root.__FIELD_SITES_V1__.free(s);
+  // Asked for every field in sight in every frame, so looked up twice a second, and at once when there is a new building.
+  const looked = new WeakMap();
+  function taken(s) {
+    if (!s) return false;
+    const now = performance.now(), n = buildings.length; let k = looked.get(s);
+    if (!k) looked.set(s, k = { until: -1, n: -1, yes: false });
+    if (now >= k.until || n !== k.n) { k.yes = !root.__FIELD_SITES_V1__.free(s); k.n = n; k.until = now + 400 + Math.abs(s.x | 0) % 200; }
+    return k.yes;
+  }
   // [state, frame] of the sheet for one of them.
   function frame(a, now) {
     const man = beast(a) === 'man', state = a.state === 'walk' ? (man ? 'march' : 'walk') : a.state;

@@ -12,16 +12,19 @@ test('adaptive resolution steps down on slow frames, reverts when it does not he
     const down = { step: gov.state().step, w: canvas.width, dpr: budget.state().renderDpr };
     gov.judge(50);                       // much faster: the step helped, and still slow -> another
     const twice = gov.state().step;
-    gov.judge(49);                       // barely faster: undo the last step and hold
+    gov.judge(49);                       // barely faster: one step more is tried
+    const more = gov.state().step;
+    gov.judge(49);                       // nor does that help: undo both and hold
     const reverted = gov.state();
     gov.judge(90);                       // holding: no step down while held
     const held = gov.state().step;
-    return { full, down, twice, reverted, held, css: canvas.style.width };
+    return { full, down, twice, more, reverted, held, css: canvas.style.width };
   });
   expect(r.down.step).toBe(1);
   expect(r.down.w).toBeLessThan(r.full.w);
   expect(r.down.dpr).toBeCloseTo(r.full.dpr * 0.85, 1);
   expect(r.twice).toBe(2);
+  expect(r.more).toBe(3);
   expect(r.reverted.step).toBe(1);
   expect(r.reverted.reverted).toBe(1);
   expect(r.held).toBe(1);
