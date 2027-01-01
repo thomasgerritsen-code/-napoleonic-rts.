@@ -16,7 +16,8 @@ test('both online players observe real rank shots and walking-wound treatment fr
    for(let i=0;i<6;i++){const e=createUnit('britain','infantry',4000,1755+i*18);e.hp=e.maxHp=4000;e.reload=100;}
    createBuilding('france','hospital',3900,2200,true);
    const u=createUnit('france','infantry',3984,2200);u.hp=u.maxHp=100;u.reload=100;applyDamage(u,75,0);u.targetX=u.x;u.targetY=u.y;
-   const observer=createUnit('britain','worker',4050,2280);observer.targetX=observer.x;observer.targetY=observer.y;
+   // The British player's eyes on the patient: a house, for a villager flees the fight and a soldier would keep the surgeons away.
+   createBuilding('britain','house',4080,2330,true);
    // The British player's own hospital, and a battered regiment some way from it.
    const tents=createBuilding('britain','hospital',4900,3300,true),red=Array.from({length:12},(_,i)=>createUnit('britain','infantry',5250+i%6*18,3290+(i/6|0)*18));
    const line=createRegiment('britain',[...red,createUnit('britain','officer',5250,3270),createUnit('britain','drummer',5270,3270)]);
