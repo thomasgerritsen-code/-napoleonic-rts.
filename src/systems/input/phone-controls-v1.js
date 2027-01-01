@@ -244,7 +244,7 @@
     for (const b of list.children) {
       const from = document.getElementById(b.dataset.for), at = b.dataset.for; b.hidden = !from; if (!from) continue;
       if (at === 'territoriesButton') b.textContent = from.textContent.trim() || 'Gebieden';
-      if (at === 'topdown-audio-toggle') b.textContent = /aan$/i.test(from.title || text(at)) ? 'Geluid uitzetten' : 'Geluid aanzetten';
+      if (at === 'topdown-audio-toggle') b.textContent = from.getAttribute('aria-pressed') === 'true' ? 'Geluid uitzetten' : 'Geluid aanzetten';
       if (at === 'isoOverviewToggle') b.textContent = from.getAttribute('aria-pressed') === 'true' ? 'Overzicht uit' : 'Overzicht aan';
     }
   }
