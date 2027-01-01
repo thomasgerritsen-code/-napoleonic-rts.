@@ -126,13 +126,16 @@ def eagle(root, x, z, s, ink):
     part("box", (.13 * s, .07, .22 * s), (x, 0, z - .24 * s), ink, root, name="flag")
 
 
-def ensign(root, x, z, side, s=1.0, war=True):
+def ensign(root, x, z, side, s=1.0, war=True, land=False):
     fw, fh = 1.7 * s, 1.05 * s
 
     def flat(c, w=fw, h=fh, dx=0.0, dz=0.0, deep=.04, turn=0.0):
         part("box", (w, deep, h), (x - fw / 2 + dx, 0, z + dz), M(c, "cloth", 0.9), root, (0, turn, 0), name="flag")
     if side == "pr":
         flat("#efece2")
+        eagle(root, x - fw / 2, z, 1.15 * s, M("#1a1a1c", "cloth", .9))
+    elif side == "at" and land:
+        flat("#e2b02e")
         eagle(root, x - fw / 2, z, 1.15 * s, M("#1a1a1c", "cloth", .9))
     elif side == "at":                                      # the ensign of the Austrian ships, red, white and red
         for i, c in enumerate(("#b3262b", "#efece2", "#b3262b")):

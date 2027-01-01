@@ -109,3 +109,26 @@ test('each country sails its own ships', async ({ page }) => {
   await expect.poll(() => [...asked].filter(k => /^transport_at_|^frigate_ot_/.test(k)).length, { timeout: 30000 }).toBeGreaterThan(1);
   expect([...asked].filter(k => /_(fr|br)(_|$)/.test(k))).toEqual([]); expect(failed).toEqual([]);
 });
+
+test('each country has its own fort: towers, commander\'s tent and the flag over the gate', async ({ page }) => {
+  const fs = require('fs'), dir = 'graphics-lab/assets/iso/fieldworks/', art = JSON.parse(fs.readFileSync(dir + 'fieldworks.json', 'utf8')).sheets;
+  for (const p of ['pr', 'at', 'ru', 'ot']) {
+    expect(Object.keys(art['tower_' + p].frames)).toEqual(['tower_' + p, `tower_${p}2`, `tower_${p}3`]); expect(Object.keys(art['post_' + p].frames)).toEqual(['post_' + p]);
+    for (const k of ['tower_', 'post_']) { expect(art[k + p].late).toBe(true); expect(fs.existsSync(dir + art[k + p].image)).toBe(true); }      // fetched only when such a fort stands on the map
+  }
+  const errors = [], asked = new Set(); page.on('pageerror', e => errors.push(e.message)); page.on('request', r => { const m = /fieldworks\/((?:tower|post)_\w+)\.webp/.exec(r.url()); if (m) asked.add(m[1]); });
+  await page.goto('/play.html?view=iso&test=nations&land=rusland&tegen=ottomanen', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__RTS_DEBUG__?.tick && window.__FORT_DESIGN_V1__ && window.__FORTRESS_ART_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
+  expect([...asked]).toEqual([]);
+  const flag = await page.evaluate(() => {
+    const X = 2850, Y = 2100; for (const u of units) if (u.type !== 'worker' || u.side === 'britain') u.dead = true;
+    Object.assign(economies.france, { wood: 9000, iron: 9000, stone: 9000, planks: 3000, steel: 3000, leather: 3000, bread: 3000 });
+    __FORT_DESIGN_V1__.build('fort', { x: X, y: Y }, { x: X, y: Y - 100 }, [createUnit('france', 'worker', X, Y + 330)]);
+    for (const s of __FIELDWORKS_V1__.works()) { s.complete = true; s.construction = 1; s.hp = s.maxHp; } for (let i = 0; i < 12; i++) __RTS_DEBUG__.tick(.1);
+    camera.zoom = 1; lookAtPlace(X, Y);
+    const gate = side => ({ id: 1, type: 'fieldgate', side, complete: true, hp: 9, maxHp: 9 }); return ['france', 'britain'].map(s => __FORTRESS_ART_V1__.shown({ pieces: [gate(s), gate(s), gate(s)] }, 1, 1).pop());
+  });
+  expect(flag).toEqual(['flag_ru:1', 'flag_ot:1']);
+  await expect.poll(() => [...asked].sort(), { timeout: 30_000 }).toEqual(['post_ru', 'tower_ru']);
+  expect(errors).toEqual([]);
+});
