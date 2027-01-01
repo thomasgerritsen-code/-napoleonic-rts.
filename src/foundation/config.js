@@ -497,7 +497,7 @@
       gates:Object.freeze({ before:46, corner:58, ditchBefore:74, ditchCorner:98, clear:20, detour:1400, look:0.4, gun:24 }),
       shellDamage:45, shellReach:30 }) : null,
     // Sound (soundscape-v1): loudness of the whole and its parts, most sounds at once, and in which picture of each job the tool comes down.
-    sound: Object.freeze({ master:1.5, battle:.95, land:1.05, ui:.55, voices:30, voicesLight:20, volley:7, blow:Object.freeze({ work:2, mine:2, farm:2, build:1 }) }),
+    sound: Object.freeze({ master:1.5, battle:.95, land:1.05, landPhone:1.7, ui:.55, voices:30, voicesLight:20, volley:7, blow:Object.freeze({ work:2, mine:2, farm:2, build:1 }) }),
     // Scenario "Verdedig het fort" (fort-scenario-v1): where, half its size, the garrison, and the waves (regiments
     // of foot with so many men, of horse, and guns; `from`: direction in radians, 0 is east). Seconds, game px.
     fortScenario: OPEN_MAP ? Object.freeze({ at:Object.freeze({ x:4900, y:2350 }), half:Object.freeze({ x:402, y:282 }),

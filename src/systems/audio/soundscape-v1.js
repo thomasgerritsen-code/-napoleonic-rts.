@@ -8,6 +8,7 @@
   const AC = root.AudioContext || root.webkitAudioContext, cfg = root.NRTS_CONFIG.sound, BANK = 'src/systems/audio/sound-bank-v1.js?build=geluid1';
   const buffers = new Map(), stats = { played: {}, dropped: 0, ready: 0, voices: 0, peak: 0 }, loops = new Map(), last = new Map(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   let ctx = null, on = false, bus = null, voices = 0, asked = false, viewed = false; const taste = { all: 1, battle: 1, land: 1 };
+  const small = root.matchMedia?.('(pointer: coarse)').matches ? cfg.landPhone : 1;     // a phone's own loudspeaker loses the wind and the river
   const FIRST = ['musket', 'cannon', 'tick', 'order', 'steps', 'drum', 'roll', 'gallop', 'steel', 'shout', 'charge', 'wind', 'bird'];
   const REST = ['thud', 'crash', 'axe', 'hammer', 'pick', 'hoe', 'built', 'rain', 'river', 'fire', 'crickets', 'owl', 'crow', 'bell', 'victory', 'defeat', 'sea'];
 
@@ -16,7 +17,7 @@
     if (ctx || !AC) return !!ctx;
     ctx = new AC(); const press = ctx.createDynamicsCompressor(); press.threshold.value = -16; press.knee.value = 12; press.ratio.value = 5; press.attack.value = .004; press.release.value = .22; press.connect(ctx.destination);
     const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; }; const master = gain(0, press);
-    bus = { master, battle: gain(cfg.battle * taste.battle, master), land: gain(cfg.land * taste.land, master), ui: gain(cfg.ui, master) };
+    bus = { master, battle: gain(cfg.battle * taste.battle, master), land: gain(cfg.land * small * taste.land, master), ui: gain(cfg.ui, master) };
     return true;
   }
   function keep(m) { const b = ctx.createBuffer(1, m.data.length, m.rate); b.getChannelData(0).set(m.data); if (!buffers.has(m.name)) buffers.set(m.name, []); buffers.get(m.name)[m.v] = b; stats.ready++; }
@@ -138,13 +139,33 @@
   document.addEventListener('click', e => { if (on && e.target.closest?.('button')) play('tick', { to: 'ui', gain: .35, gap: .05 }); }, true);
   const baseMove = issueMove; issueMove = Object.assign(function issueMoveHeard(...args) { const r = baseMove.apply(this, args); if (on && [...selectedUnits].some(u => u.side === 'france' && u.type !== 'worker')) play('order', { to: 'ui', gain: .3, gap: .4 }); return r; }, baseMove);
 
+  // An iPhone plays web sound like a ring tone: with the switch on its side at "silent" nothing is heard.
+  // As playback (like music or a film) it is. Older ones learn it from a silent recording that plays along.
+  let hush = null;
+  function asPlayback(v) {
+    const nav = root.navigator; try { if (nav.audioSession) { nav.audioSession.type = v ? 'playback' : 'auto'; return; } } catch (_) { return; }
+    if (!/iP(hone|ad|od)/.test(nav.userAgent) && !(nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)) return;
+    if (!hush) { const n = 4000, d = new DataView(new ArrayBuffer(44 + n)), t = (o, x) => [...x].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0))); t(0, 'RIFF'); d.setUint32(4, 36 + n, true); t(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); t(36, 'data'); d.setUint32(40, n, true); for (let i = 0; i < n; i++) d.setUint8(44 + i, 128);
+      hush = new Audio(URL.createObjectURL(new Blob([d.buffer], { type: 'audio/wav' }))); hush.loop = true; hush.setAttribute('playsinline', ''); }
+    if (v) hush.play()?.catch?.(() => { /* next touch */ }); else hush.pause();
+  }
+  // `on` is what the player wants; whether the browser lets it through is ctx.state. A phone stops the sound
+  // for a call or another app and only a touch brings it back (wake, from topdown-sound-v265).
+  const loud = () => on && ctx?.state === 'running';
+  function wake() {
+    if (!on || !init()) return; asPlayback(true); if (ctx.state === 'running') return;
+    const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0); ctx.resume()?.catch?.(() => { /* next touch */ });
+  }
   async function setOn(v) {
-    if (!v) { on = false; if (bus) bus.master.gain.setTargetAtTime(0, ctx.currentTime, .05); for (const l of loops.values()) l.s.stop(); loops.clear(); const c = ctx; setTimeout(() => { if (!on) c?.suspend(); }, 300); return false; }
-    if (!init()) return false; fetchBank(); try { await ctx.resume(); } catch (_) { /* stays off */ } on = ctx.state === 'running'; if (on) bus.master.gain.setTargetAtTime(cfg.master * taste.all, ctx.currentTime, .2); return on;
+    if (!v) { on = false; asPlayback(false); if (bus) bus.master.gain.setTargetAtTime(0, ctx.currentTime, .05); for (const l of loops.values()) l.s.stop(); loops.clear(); const c = ctx; setTimeout(() => { if (!on) c?.suspend(); }, 300); return false; }
+    if (!init()) return false; on = true; fetchBank(); wake(); bus.master.gain.setTargetAtTime(cfg.master * taste.all, ctx.currentTime, .2);
+    // A touch the browser does not count leaves resume() waiting for ever: look, do not wait.
+    for (let i = 0; i < 20 && on && ctx.state !== 'running'; i++) await new Promise(r => setTimeout(r, 50));
+    return loud();
   }
   // The player's own taste over the mix: { all, battle, land }, 1 as it was mixed.
-  function volume(v) { Object.assign(taste, v); if (!bus) return; const t = ctx.currentTime; if (on) bus.master.gain.setTargetAtTime(cfg.master * taste.all, t, .05); bus.battle.gain.setTargetAtTime(cfg.battle * taste.battle, t, .05); bus.land.gain.setTargetAtTime(cfg.land * taste.land, t, .05); }
+  function volume(v) { Object.assign(taste, v); if (!bus) return; const t = ctx.currentTime; if (on) bus.master.gain.setTargetAtTime(cfg.master * taste.all, t, .05); bus.battle.gain.setTargetAtTime(cfg.battle * taste.battle, t, .05); bus.land.gain.setTargetAtTime(cfg.land * small * taste.land, t, .05); }
   // Out of sight is out of earshot.
-  document.addEventListener('visibilitychange', () => { if (!ctx || !on) return; document.hidden ? ctx.suspend() : ctx.resume(); });
-  root.__SOUNDSCAPE_V1__ = Object.freeze({ version: '1.0', supported: !!AC, setOn, volume, isOn: () => on, play, shot, work, tick, place, stats: () => ({ ...stats, played: { ...stats.played }, voices, on, loops: Object.fromEntries([...loops].map(([k, l]) => [k, +l.level.toFixed(3)])) }), tap: () => bus && { ctx, out: bus.master, bus } });
+  document.addEventListener('visibilitychange', () => { if (!ctx || !on) return; if (document.hidden) { hush?.pause(); ctx.suspend(); } else wake(); });
+  root.__SOUNDSCAPE_V1__ = Object.freeze({ version: '1.0', supported: !!AC, setOn, wake, volume, isOn: () => on, loud, play, shot, work, tick, place, stats: () => ({ ...stats, played: { ...stats.played }, voices, on, loops: Object.fromEntries([...loops].map(([k, l]) => [k, +l.level.toFixed(3)])) }), tap: () => bus && { ctx, out: bus.master, bus } });
 })(window);
