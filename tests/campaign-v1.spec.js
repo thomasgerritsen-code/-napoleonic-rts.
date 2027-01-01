@@ -86,6 +86,8 @@ test('on a phone the messages come below the bar of the battle', async ({ page }
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await battle(page, 'slag=dorp');
   const r = await page.evaluate(() => { C.begin(); statusEl.textContent = 'Regiment 2 komt Regiment 4 te hulp.'; return new Promise(done => setTimeout(() => done({ bar: document.getElementById('campaignBar').getBoundingClientRect().bottom, said: document.getElementById('messageLine').getBoundingClientRect().top, shown: __MESSAGE_LINE_V1__.text() }), 200)); });
+  const note = await page.evaluate(() => { const u = units.find(q => q.side === 'france' && q.type === 'infantry'); createUnit('britain', 'cavalry', u.x + 40, u.y); lookAtPlace(7000, 4300); __ALARM_V1__.look(); u.hp -= 5; __ALARM_V1__.look(); statusEl.textContent = 'Er komen meer Britten aan.'; return new Promise(done => setTimeout(() => { const a = document.querySelector('#alarms button')?.getBoundingClientRect(); done({ top: a?.top ?? 0, said: document.getElementById('messageLine').getBoundingClientRect().bottom }); }, 200)); });
+  expect(note.top).toBeGreaterThanOrEqual(note.said);
   expect(r.shown).toContain('te hulp'); expect(r.said).toBeGreaterThanOrEqual(r.bar);
   expect(errors).toEqual([]);
 });
