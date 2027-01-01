@@ -4,7 +4,7 @@
 // winter comes and the building it belongs to is on screen. Drawing only.
 (function installSnowCover(root) {
   if (!root.NRTS_CONFIG?.seasons || root.__SNOW_COVER_V1__) return;
-  const DIR = 'graphics-lab/assets/iso/snow/', REV = '?v=4', known = new WeakMap(), files = new Map();
+  const DIR = 'graphics-lab/assets/iso/snow/', REV = '?v=5', known = new WeakMap(), files = new Map();
   let loads = 0, draws = 0;
   // The art `image` is covered by the snow picture `name`.
   function register(image, name) { if (image) known.set(image, name); }
@@ -15,9 +15,9 @@
   // Forts are painted by the game itself, so no snow picture fits them: theirs is made from the drawing.
   // Turf turns white, and whatever looks up to the sky wears a cap; as `ground` all of it is covered.
   // Until it is ready the snow of the drawing it replaces will do.
-  function frost(image, { ground = false, cap = 4, tiles = false, earth = false, join = earth, old = null } = {}) {
+  function frost(image, { ground = false, cap = 4, tiles = false, earth = false, join = earth, roofs = null, old = null } = {}) {
     if (!image || known.has(image)) return;
-    const before = old && known.get(old); known.set(image, { frost: true, ground, cap, tiles, earth, join, made: null, before: before?.made || before?.before || null });
+    const before = old && known.get(old); known.set(image, { frost: true, ground, cap, tiles, earth, join, roofs, made: null, before: before?.made || before?.before || null });
   }
   const jobs = []; let working = false, frosted = 0;
   function start(name, image) {
@@ -44,16 +44,18 @@
     g.globalCompositeOperation = 'destination-over'; for (const [x, y] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) g.drawImage(was, x, y); g.globalCompositeOperation = 'source-over';
   }
   function whiten(j, end) {
-    const { data } = j.data, W = j.c.width, H = j.c.height, { ground, tiles, earth } = j.name, part = v => v < 0 ? 0 : v > 1 ? 1 : v, cap = j.name.cap * j.k, open = j.open;
+    const { data } = j.data, W = j.c.width, H = j.c.height, { ground, tiles, earth, roofs } = j.name, part = v => v < 0 ? 0 : v > 1 ? 1 : v, cap = j.name.cap * j.k, open = j.open;
     for (; j.row < H; j.row++) {
       if (!(j.row & 7) && performance.now() > end) return;
+      // Roofs by their place in the picture: thatch has the colour of any timber beside it.
+      const Y = j.row / j.k, here = roofs?.filter(q => Y >= q[1] && Y < q[1] + q[3]).map(q => [q[0] * j.k, (q[0] + q[2]) * j.k]), lies = x => { for (const q of here) if (x >= q[0] && x < q[1]) return 0.9; return 0; };
       for (let x = 0, i = j.row * W * 4; x < W; x++, i += 4) {
         const a = data[i + 3]; if (a < (earth ? 12 : 90) && !ground) { open[x] = 0; data[i + 3] = 0; continue; } if (!a) continue;
         const r = data[i], g = data[i + 1], b = data[i + 2], light = (r * 0.3 + g * 0.55 + b * 0.15) / 255, under = open[x]++; if (open[x] > 200) open[x] = 200;
         const green = part((g - Math.max(r, b)) / Math.max(12, g) * 13), slate = 0.72 * part((b - r + 8) / 12) * part((r * 1.9 - b) / 20) * part((light - 0.16) * 9) * part((0.86 - light) * 5), roof = tiles ? 0.8 * part((r - b * 1.45) / 25) * part((r * 0.68 - g) / 12) : 0,
           // Trodden earth and boards are warmer than any stone beside them, turf in the shade is olive.
           path = earth ? Math.max(0.88 * part((r - b - 53) / 14) * part((g - r * 0.66) / 12), 0.92 * part((g - b - 14) / 14) * part((g - r * 0.92) / 6)) : 0, edge = under < cap ? 0.95 : under < cap * 1.8 ? 0.45 : 0;
-        const w = ground ? 0.86 : Math.max(green * 0.95, slate, roof, path, edge), s = ground ? 0.66 + light * 0.62 : 0.74 + light * 0.36;
+        const w = ground ? 0.86 : Math.max(green * 0.95, roofs ? Math.max(slate * 1.25, lies(x)) : slate, roof, path, edge), s = ground ? 0.66 + light * 0.62 : 0.74 + light * 0.36;
         data[i] = Math.min(255, 226 * s); data[i + 1] = Math.min(255, 235 * s); data[i + 2] = Math.min(255, 243 * s); data[i + 3] = (earth ? Math.min(255, a * 2) : a) * w;
       }
     }

@@ -204,7 +204,7 @@
     const step = Math.hypot(u.x - px, u.y - py), pace = heavy ? cfg.pace.heavy : s.side === u.side ? s.siege ? cfg.earth.step : cfg.pace.own : kindOf(s).climb || ext.ladder(u) || cfg.pace.enemy;
     u.x = px + (u.x - px) * pace; u.y = py + (u.y - py) * pace;
     if (ext.aside && !heavy && s.side !== u.side) ext.aside(u, step);
-    stats.climbing++;
+    stats.climbing++; if (s.side !== u.side && ext.holds(u, s)) u.wallOver = elapsed;
     if (u.chargeTimer > 0 || u.chargeMomentumV1) { stats.chargesBroken++; u.chargeTimer = 0; u.chargeMomentumV1 = 0; }
     return r;
   };

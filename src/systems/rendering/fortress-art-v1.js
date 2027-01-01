@@ -6,7 +6,7 @@
 // cross-section beside a gap. Each part is drawn between the men before and
 // behind it. `v` is the view of fieldworks-art-v1: at(), scale(), zoom.
 (function installFortressArt(root) {
-  const REV = '?build=turf1', LIT = '?v=1';      // places and sheets belong together: never an old one from the cache beside a new one
+  const REV = '?build=turf2', LIT = '?v=1';      // places and sheets belong together: never an old one from the cache beside a new one
   let set = null, loading = null, lit = null, images = null;
   // Lit windows and the lamps at the gate (scripts/render-iso-fortress-lit.py), fetched at the first dusk.
   function lamps(dir) {
@@ -17,7 +17,7 @@
     images = loadImage; if ((root.__DAY_NIGHT_V1__?.state().night || 0) > .1) lamps(dir.replace('fortress/', 'lit/'));
     return loading ||= fetch(dir + 'fortress.json' + REV).then(r => r.json()).then(async m => {
       const [ground, ...sheets] = await Promise.all([m.ground.image, ...Object.values(m.sheets)].map(q => loadImage(dir + q + REV)));
-      const snow = root.__SNOW_COVER_V1__; snow?.frost(ground, { ground: true }); Object.keys(m.sheets).forEach((k, i) => snow?.frost(sheets[i], k === 'body' ? { earth: true, cap: 0 } : { tiles: k === 'yard', join: k !== 'yard' })); m.ground.image = ground; Object.keys(m.sheets).forEach((k, i) => { m.sheets[k] = sheets[i]; }); set = m;
+      const snow = root.__SNOW_COVER_V1__; snow?.frost(ground, { ground: true }); Object.keys(m.sheets).forEach((k, i) => snow?.frost(sheets[i], k === 'body' ? { earth: true, cap: 0 } : { tiles: k === 'yard', join: k !== 'yard', roofs: m.roofs?.[k] })); m.ground.image = ground; Object.keys(m.sheets).forEach((k, i) => { m.sheets[k] = sheets[i]; }); set = m;
     }).catch(e => { console.warn('fortress', e); setTimeout(() => { loading = null; }, 5000); });
   }
   // Which parts of piece i show in its present state.

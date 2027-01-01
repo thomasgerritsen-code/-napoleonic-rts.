@@ -42,6 +42,8 @@
     }
     return best;
   }
+  // Waiting for the ladders under an enemy wall, or half of it over: it stands, but it is not idle.
+  const atWall = reg => men(reg).some(u => Math.max(u.wallHeld || -9, u.wallOver || -9) > elapsed - 3);
   // Fired on from the side while it stands: it turns on the spot, also when it was told to hold.
   function face(reg, c, fights, centres) {
     const s = idle.get(reg);
@@ -98,7 +100,7 @@
       if (!human(reg.side)) continue; const kind = groupKindV06(reg);
       if (kind === 'cavalry') ride(reg, c, centres, fights); if (kind !== 'infantry') continue;
       const s = idle.get(reg);
-      if (!s || dist(s, c) > 6 || reg.engagementV069) { idle.set(reg, { x: c.x, y: c.y, since: elapsed }); continue; }
+      if (!s || dist(s, c) > 6 || reg.engagementV069 || atWall(reg)) { idle.set(reg, { x: c.x, y: c.y, since: elapsed }); continue; }
       if (elapsed - s.since < cfg.wait || busy.has(reg) || bound(reg)) continue;
       const help = [];
       for (const [friend, foe] of fights) {

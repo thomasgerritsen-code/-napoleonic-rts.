@@ -22,3 +22,15 @@ test('the banks wear turf, run out softly into the yard, and the snow leaves no 
   console.log('FORTRESS_TURF', JSON.stringify(r)); expect(errors).toEqual([]);
   expect(r.rough).toBeGreaterThan(3); expect(r.soft).toBeGreaterThan(300); expect(r.edge).toBeGreaterThan(50); expect(r.bare / r.edge).toBeLessThan(.08);
 });
+
+test('snow lies on every roof in the yard, thatch and tiles too, and not on the timber below', async ({ page }) => {
+  await page.goto('/play.html?view=iso&test=1&licht=1&scenario=verdedig'); await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__FORT_SCENARIO_V1__, null, { timeout: 60000 });
+  await page.evaluate(() => { const c = centroid(units.filter(u => u.side === 'france')); camera.zoom = 1; lookAtPlace(c.x, c.y); }); await page.waitForFunction(() => __FORTRESS_ART_V1__.ready(), null, { timeout: 30000 });
+  const r = await page.evaluate(async () => {
+    const m = __FORTRESS_ART_V1__.meta(), im = m.sheets.yard; elapsed = 860; let q = null; for (let i = 0; i < 200 && !q?.width; i++) { q = __SNOW_COVER_V1__.over(im); await new Promise(f => setTimeout(f, 50)); }
+    const k = q.width / im.width, c = document.createElement('canvas'); c.width = q.width; c.height = q.height; const g = c.getContext('2d'); g.drawImage(q, 0, 0);
+    const white = (x, y, w, h) => { const d = g.getImageData(Math.round(x * k), Math.round(y * k), Math.round(w * k), Math.round(h * k)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n / (d.length / 4); };
+    return { thatch: white(25, 425, 170, 85), tiles: white(720, 65, 135, 70), chapel: white(470, 115, 155, 75), slate: white(240, 75, 170, 90), timber: white(35, 530, 150, 30) };
+  });
+  console.log('FORTRESS_ROOFS', JSON.stringify(r)); for (const k of ['thatch', 'tiles', 'chapel', 'slate']) expect(r[k], k).toBeGreaterThan(.95); expect(r.timber).toBeLessThan(.1);
+});

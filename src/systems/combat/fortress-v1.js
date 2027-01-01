@@ -259,6 +259,8 @@
     }
     return r;
   };
+  // Whether a spot of the map lies inside one of its houses.
+  const indoors = (x, y) => { for (const f of forts) for (const [hx, hy, hw, hh] of HOUSES) if (Math.abs(x - f.x - hx) < hw + 6 && Math.abs(y - f.y - hy) < hh + 6) return true; return false; };
   const sentries = f => [[0, 0], [-A, -B], [A, -B], [-A, B], [A, B], [0, -B], [0, B]].map(([x, y]) => ({ kind: 'fortress-sentry', side: f.side, x: f.x + x, y: f.y + y }));
   const watch = side => refresh().filter(f => f.side === side && f.pieces.some(s => s.complete && !s.ruin)).flatMap(sentries);
   // Sentries on the ramparts: its owner sees the whole of it and the ground before it.
@@ -284,7 +286,7 @@
     title: 'Complete vesting: wallen, vier bastions met schietgaten, poortgebouw, gracht, kazernes en kruitmagazijn. Groot en duur, maar een leger houdt haar lang.',
     hint: 'Tik een plek aan; de vesting schuift naar vrije grond', intro: 'Tik aan waar de vesting moet komen. Past zij daar niet, dan schuift zij naar de dichtstbijzijnde vrije plek. De poort komt aan de onderkant.' });
 
-  const api = Object.freeze({ version: '1.0', config: cfg, pieces: PIECES, gate: GATE, houses: HOUSES, reach: REACH, size: { A, B, G, S, DITCH, GLACIS, FOOT, DECK }, forts: refresh, renew, fortAt, heightAt, level, inward, watch, plan, build, raise,
+  const api = Object.freeze({ version: '1.0', config: cfg, pieces: PIECES, gate: GATE, houses: HOUSES, reach: REACH, size: { A, B, G, S, DITCH, GLACIS, FOOT, DECK }, forts: refresh, renew, fortAt, indoors, heightAt, level, inward, watch, plan, build, raise,
     covers: (x, y, margin = GLACIS - 60) => { const f = forts.length ? fortAt(x, y) : null; return !!f && inward(x - f.x, y - f.y) > -margin; } });
   root.__FORTRESS_V1__ = api;
   root.NRTS?.subsystems?.register?.('fortress-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'a complete bastioned fort: plan, building, heights and yard' });

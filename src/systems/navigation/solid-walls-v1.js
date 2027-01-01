@@ -16,7 +16,7 @@
   if (document.readyState !== 'complete') { addEventListener('load', () => installSolidWalls(root), { once: true }); return; }
   const F = root.__FIELDWORKS_V1__, G = root.__FORT_GATES_V1__;
   if (!F || !G || root.__SOLID_WALLS_V1__) return;
-  const stats = { kept: 0, ways: 0, climbed: 0 }, CLOSED = new Set(['fieldwall', 'fieldgate', 'fieldbattery', 'forttower']);
+  const stats = { kept: 0, ways: 0, climbed: 0, gathered: 0 }, CLOSED = new Set(['fieldwall', 'fieldgate', 'fieldbattery', 'forttower']);
   const solid = s => CLOSED.has(s.type) && !s.siege && F.stands(s);
   const other = side => side === 'france' ? 'britain' : 'france';
 
@@ -41,6 +41,33 @@
     }
     return null;
   }
+  // The first standing wall on the line from a to b; the gates of his own side are open to him.
+  function between(a, b, side) {
+    if (!any) return null; const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (CELL / 2))); let seen = null;
+    for (let i = 0; i <= n; i++) { const list = at(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n); if (!list || list === seen) continue; seen = list; for (const s of list) if (F.stands(s) && F.crosses(s, a.x, a.y, b.x, b.y) && !(s.type === 'fieldgate' && s.side === side)) return s; }
+    return null;
+  }
+  // For whoever sets a man in his place at once (v070): a wall lies between, he came over one just now,
+  // or by a fort his place is some paces off or indoors: he goes there on foot.
+  const parts = (u, x, y) => any && (Math.max(u.wallOver || -99, u.wallHeld || -99) > elapsed - cfg.over || near(u) && (Math.hypot(x - u.x, y - u.y) > cfg.stride || root.__FORTRESS_V1__?.indoors(x, y) || root.__FORTRESS_V1__?.indoors(u.x, u.y)) || !!between(u, { x, y }, u.side));
+  const near = p => inBox(G.net('france'), p, p, 260) || inBox(G.net('britain'), p, p, 260);
+  // A line that fights beside a wall with half its places on the far side sent its own men back
+  // over the ladders. It closes in instead, all on the side where its middle stands.
+  let beat = 0;
+  function gather(dt) {
+    if (!any || (beat += dt) < .2) return; const step = Math.min(.5, beat) * cfg.shift; beat = 0;
+    for (const reg of regiments) {
+      const m = reg.marchV063; if (reg.destroyed || !reg.engagementV069 || reg.fortPost || reg.housePost || !Number.isFinite(m?.anchorX)) continue;
+      const mid = { x: m.anchorX, y: m.anchorY }; if (!near(mid)) continue;
+      if (reg.finalTarget && between(mid, reg.finalTarget, reg.side)) continue;      // still on its way over: that is where it has to be
+      let nx = 0, ny = 0;
+      for (const u of regimentMembers(reg)) if (!u.dead && !u.routing && Number.isFinite(u.targetX)) {
+        const s = between(mid, { x: u.targetX, y: u.targetY }, reg.side); if (!s) continue;
+        const px = -Math.sin(s.angle), py = Math.cos(s.angle), way = (mid.x - s.x) * px + (mid.y - s.y) * py < 0 ? -1 : 1; nx += px * way; ny += py * way;
+      }
+      const d = Math.hypot(nx, ny); if (d < .5) continue; m.anchorX += nx / d * step; m.anchorY += ny / d * step; stats.gathered++;
+    }
+  }
   // The same way he was going, along the face of the wall.
   function slide(u, from, s) {
     if (s.type === 'forttower') { const a = Math.atan2(from.y - s.y, from.x - s.x), t = Math.sign((u.x - from.x) * -Math.sin(a) + (u.y - from.y) * Math.cos(a)) || 1, step = Math.hypot(u.x - from.x, u.y - from.y); return { x: from.x - Math.sin(a) * t * step, y: from.y + Math.cos(a) * t * step }; }
@@ -62,7 +89,7 @@
     const nx = -Math.sin(s.angle), ny = Math.cos(s.angle), near = (u.x - s.x) * nx + (u.y - s.y) * ny < 0 ? -1 : 1; return [near, -near].map(q => ({ x: p.x + nx * w * q, y: p.y + ny * w * q }));
   }
   const barred = (u, a, b) => { for (const side of ['france', 'britain']) { const n = G.net(side); for (const s of n.walls) if (solid(s) && F.crosses(s, a.x, a.y, b.x, b.y)) return true; if (side !== u.side) for (const s of n.gates) if (F.crosses(s, a.x, a.y, b.x, b.y)) return true; } return false; };
-  const inBox = (n, a, b) => n.box && Math.max(a.x, b.x) > n.box[0] && Math.min(a.x, b.x) < n.box[2] && Math.max(a.y, b.y) > n.box[1] && Math.min(a.y, b.y) < n.box[3];
+  const inBox = (n, a, b, r = 0) => n.box && Math.max(a.x, b.x) > n.box[0] - r && Math.min(a.x, b.x) < n.box[2] + r && Math.max(a.y, b.y) > n.box[1] - r && Math.min(a.y, b.y) < n.box[3] + r;
   function find(u, goal) {
     let shut = false;
     for (const p of facesOf(u, goal)) {
@@ -90,7 +117,7 @@
   const baseUpdate = update;
   update = function updateWithSolidWalls(dt) {
     const r = baseUpdate(dt); if (!F.works().length) { if (any) { renew(); last.clear(); } return r; }
-    renew(); if (!any || last.size > units.length + 200) last.clear(); if (!any) return r;
+    renew(); if (!any || last.size > units.length + 200) last.clear(); if (!any) return r; gather(dt);
     for (const u of units) {
       if (u.dead || u.aboard || u.embarked || u.housePost || u.shelteredIn || u.nestUp) { last.delete(u); continue; }
       const near = at(u.x, u.y), p = last.get(u); if (!near && !(p && at(p.x, p.y))) { if (p) last.delete(u); continue; }
@@ -105,7 +132,7 @@
   };
   root.NRTS?.events?.on?.('game:reset', () => { last.clear(); key = ''; cells = new Map(); any = false; });
 
-  const api = Object.freeze({ version: '1.0', config: cfg, solid, barred, stats: () => ({ ...stats }) });
+  const api = Object.freeze({ version: '1.0', config: cfg, solid, barred, parts, stats: () => ({ ...stats }) });
   root.__SOLID_WALLS_V1__ = api;
   root.NRTS?.subsystems?.register?.('solid-walls-v1', api, { phase: 'navigation', legacyBridge: false, responsibility: 'standing walls stop everybody; peasants, loose men and men in flight go round or through a gate' });
 })(window);

@@ -26,6 +26,13 @@ TILE, GROUND = 512, .85      # the ground keeps more detail than before, or the 
 SIDES = (470, 660, -262, 112)      # where the long banks left and right run down into the yard (px from its middle)
 
 
+# The roofs in the yard sheet (px): where snow lies (snow-cover-v1). Thatch has the colour of the timber under it.
+ROOFS = [[463, 111, 169, 88], [632, 137, 50, 62], [668, 111, 14, 26], [463, 199, 36, 22], [527, 199, 109, 22], [663, 199, 19, 22], [710, 55, 157, 89], [15, 415, 188, 104],
+         [16, 45, 61, 236], [102, 45, 87, 236], [77, 195, 25, 86], [209, 60, 238, 118]]
+# A hair of the tree behind the stores was cut out with them.
+STRAY = [(10, 410, 198, 5), (203, 410, 5, 192)]
+
+
 def tiles():
     """Turf and crumbs that repeat without a seam, as in field-marks-v1.js."""
     rnd, n, tau = np.random.default_rng(71), 3, math.tau
@@ -147,26 +154,29 @@ def main():
     foot = np.clip((away((cover == 0) & side, 30) + rough) / 22, 0, 1)
     foot = np.where(side & (sum(kinds(body)) > .4), foot * foot * (3 - 2 * foot), 1)
     body = dressed(body, ox, oy, turf, crumbs)
-    for layer in ("body", "bank", "ruin", "cut"):
+    for layer in ("body", "bank", "ruin", "cut", "yard"):
         crops = []
         for name, p in part.items():
             if p[0] != layer:
                 continue
             _, sx, sy, w, h, dx, dy, at = p
             c, (x, y) = sheets[layer][sy:sy + h, sx:sx + w].copy(), spot(p)
-            if layer == "body":
+            if layer == "yard" and not name.startswith("outwork"):
+                for x0, y0, w0, h0 in STRAY:
+                    c[max(0, y0 - sy):max(0, y0 + h0 - sy), max(0, x0 - sx):max(0, x0 + w0 - sx), 3] = 0
+            elif layer == "body":
                 c[..., :3] = body[y:y + h, x:x + w].clip(0, 255)
                 c[..., 3] = c[..., 3] * foot[y:y + h, x:x + w]
             else:
                 c[..., :3] = dressed(c[..., :3], dx, dy, turf, crumbs).clip(0, 255)
             crops.append((name, c, dx, dy, at))
         cut.lay(layer, crops, meta, out)
-    meta["turf"] = 1
+    meta["turf"], meta["roofs"] = 1, {"yard": ROOFS}
     (out / "fortress.json").write_text(json.dumps(meta, separators=(",", ":")) + "\n")
     lit = out.parent / "relit.json"      # (relight-iso.py knows its own work by these)
     if lit.exists():
         done = json.loads(lit.read_text())
-        for name in ["ground", "body", "bank", "ruin", "cut"]:
+        for name in ["ground", "body", "bank", "ruin", "cut", "yard"]:
             if f"fortress/{name}.webp" in done:
                 done[f"fortress/{name}.webp"] = hashlib.sha1((out / f"{name}.webp").read_bytes()).hexdigest()[:12]
         lit.write_text("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in done.items()) + "\n}\n")

@@ -250,6 +250,8 @@ function enforceBattalionKinematicsV070() {
       if (u.dead || u.routing || !Number.isFinite(u.targetX) || !Number.isFinite(u.targetY)) continue;
       const error = Math.hypot(u.targetX-u.x, u.targetY-u.y);
       maxError = Math.max(maxError, error);
+      // Not through a wall: he walks up to it and climbs, and walks on to his place from there.
+      if (error > 6 && globalThis.__SOLID_WALLS_V1__?.parts(u, u.targetX, u.targetY)) { u.arrivedAtTarget = false; continue; }
       u.x = Math.max(8, Math.min(WORLD.width-8, u.targetX));
       u.y = Math.max(8, Math.min(WORLD.height-8, u.targetY));
       u.arrivedAtTarget = true;

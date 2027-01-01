@@ -93,6 +93,17 @@
     for (const l of ladders) if (l.side === u.side && ready(l) && (u.type === 'infantry' || u.type === 'officer' || u.type === 'drummer') && u.troop !== 'mounted' && Math.hypot(u.x - l.x, u.y - l.y) < cfg.half + all.thickness) { stats.climbed++; return cfg.pace; }
     return 0;
   }
+  // For the view: whoever is on a ladder, which one and how far up (0 to 1). He crosses the thickness
+  // of the wall meanwhile, and that is the time the climb takes.
+  function climbing(u) {
+    if (!ladders.length || u.type !== 'infantry' && u.type !== 'officer' && u.type !== 'drummer') return null; const T = all.thickness;
+    for (const l of ladders) {
+      if (l.side !== u.side || !ready(l)) continue; const dx = u.x - l.x, dy = u.y - l.y; if (Math.abs(dx) > 30 || Math.abs(dy) > 30) continue;
+      const c = Math.cos(l.angle), q = Math.sin(l.angle), out = (dy * c - dx * q) * l.outer, along = dx * c + dy * q; if (Math.abs(out) > T || Math.abs(along) > cfg.half + T) continue;
+      return { l, up: (T - out) / (2 * T), x: l.x - q * T * l.outer, y: l.y + c * T * l.outer };
+    }
+    return null;
+  }
   F.ext.ladder = u => ladders.length ? rungs(u) : 0;
   // Which walls hold a regiment: stone and palisade, their gates and embrasures, as long as they stand.
   F.ext.holds = (u, s) => !!u.regimentId && !u.routing && !s.siege && (s.type === 'fieldwall' || s.type === 'fieldgate' || s.type === 'fieldbattery' || s.type === 'forttower') && F.stands(s);
@@ -179,7 +190,7 @@
   }
   root.NRTS?.events?.on?.('game:reset', () => { parties.length = 0; ladders = []; carried = []; clock = 0; told = 0; });
 
-  const api = Object.freeze({ version: '1.0', config: cfg, begin, beside, loads, parties: () => parties, ladders: () => ladders, stats: () => ({ ...stats }) });
+  const api = Object.freeze({ version: '1.0', config: cfg, climbing, begin, beside, loads, parties: () => parties, ladders: () => ladders, stats: () => ({ ...stats }) });
   root.__FORT_STORM_V1__ = api;
   root.NRTS?.subsystems?.register?.('fort-storm-v1', api, { phase: 'combat', legacyBridge: false, responsibility: 'storming parties: brushwood in the ditch and ladders against a standing wall' });
 })(window);
