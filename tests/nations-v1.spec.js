@@ -90,3 +90,22 @@ test('each country drives its own supply cart', async ({ page }) => {
   }
   expect([...asked].sort()).toEqual(['supply_ot.webp', 'supply_ru.webp']);
 });
+
+test('each country sails its own ships', async ({ page }) => {
+  test.setTimeout(90000);
+  const failed = [], asked = new Set();
+  page.on('response', r => { const m = r.url().match(/iso\/ships\/(\w+)\.(webp|json)/); if (m) { asked.add(m[1]); if (r.status() >= 400) failed.push(m[0]); } });
+  await page.goto('/index.html');
+  const sheets = await page.evaluate(async () => {
+    const bad = [], dir = 'graphics-lab/assets/iso/ships/';
+    for (const p of ['fr', 'br', 'pr', 'at', 'ru', 'ot']) for (const k of [`boat_${p}`, `transport_${p}_sail`, `transport_${p}_furled`, `frigate_${p}_sail`, `frigate_${p}_furled`]) {
+      const m = await (await fetch(dir + k + '.json')).json(), i = new Image(); i.src = dir + k + '.webp'; await i.decode(); if (i.width !== m.w * 4 || i.height !== m.h * 4) bad.push(k);
+    }
+    return bad;
+  });
+  expect(sheets).toEqual([]); asked.clear();
+  await open(page, '&kaart=eilanden&land=oostenrijk&tegen=ottomanen');
+  await page.evaluate(() => { window.isVisibleToFrance = () => true; const F = window.__SHIPS_V1__; F.launch('france', 'transport', 3000, 1500); F.launch('britain', 'frigate', 3200, 1500); camera.zoom = .6; lookAtPlace(3100, 1500); });
+  await expect.poll(() => [...asked].filter(k => /^transport_at_|^frigate_ot_/.test(k)).length, { timeout: 30000 }).toBeGreaterThan(1);
+  expect([...asked].filter(k => /_(fr|br)(_|$)/.test(k))).toEqual([]); expect(failed).toEqual([]);
+});
