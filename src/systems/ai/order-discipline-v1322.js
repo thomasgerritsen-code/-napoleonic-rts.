@@ -134,7 +134,7 @@
     global.orderGroupPathV06=function aiDisciplinedOrderGroupPathV142(reg,x,y,formation=reg?.formation,finalFacing=null){
       stats.ordersSeen++;
       if(!reg||reg.destroyed)return previousOrderGroupPath(reg,x,y,formation,finalFacing);
-      const state=global.__AI_COMMANDER_V1__?.state?.().state;
+      const state=global.__AI_COMMANDER_V1__?.phase?.();
       const last=reg.aiOrderDisciplineV1322;
       if(crossingActive(reg)&&last&&state!=='RETREAT'){
         const previousX=Number.isFinite(last.requestedX)?last.requestedX:last.x;

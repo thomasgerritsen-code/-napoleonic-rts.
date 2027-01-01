@@ -41,3 +41,15 @@ test('the commander sends his regiments one a step instead of all in one', async
   });
   expect(r.first).toBeGreaterThan(1); expect(r.steps.at(-1)).toBe(0); r.steps.forEach((n, i) => expect(n).toBeGreaterThanOrEqual(r.first - 1 - i)); expect(r.moved).toBe(true); expect(r.direct).toBe(true); expect(errors).toEqual([]);
 });
+
+test('what every man asks thousands of times a step is asked cheaply', async ({ page }) => {
+  await page.goto('/play.html?view=iso&licht=1&mode=singleplayer&play=1'); await page.waitForFunction(() => window.__ORDER_PACING_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    // The name of an online match exists, empty, outside one; and the commander's state is known without weighing both armies.
+    const own = Object.prototype.hasOwnProperty.call(window, '__ONLINE_MATCH_V1__'), C = window.__AI_COMMANDER_V1__; let weighed = 0;
+    const base = aiSideStrength; aiSideStrength = side => { weighed++; return base(side); };
+    const phase = C.phase(), cheap = weighed, same = C.state().state === phase; aiSideStrength = base;
+    return { own, empty: window.__ONLINE_MATCH_V1__ === undefined, cheap, same, weighed };
+  });
+  expect(r).toEqual({ own: true, empty: true, cheap: 0, same: true, weighed: 2 });
+});
