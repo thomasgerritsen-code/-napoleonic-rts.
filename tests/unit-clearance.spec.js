@@ -15,8 +15,9 @@ test('complete starting armies and real trained units have room beside forests, 
    };
    const initial=units.map(u=>({id:u.id,side:u.side,type:u.type,x:u.x,y:u.y,legal:legal(u)}));
    const commands=['france','britain'].map(side=>({side,command:{v:1,seq:1,type:'train',unitIds:[],buildingId:buildings.find(b=>b.side===side&&b.type==='towncenter').id,data:{unitType:'worker'}}}));
-   for(let i=0;i<200;i++)__ONLINE_SIM_V1__.advance(i===0?commands:[],true,false,.05);
-   const fresh=units.filter(u=>!initial.some(v=>v.id===u.id));const trained=fresh.map(u=>({side:u.side,type:u.type,legal:legal(u),target:legal({...u,x:u.targetX,y:u.targetY})}));
+   // Measured as they step out: a villager goes to work by himself from there, to the store or in among the trees.
+   const trained=[],known=new Set(initial.map(u=>u.id));
+   for(let i=0;i<200;i++){__ONLINE_SIM_V1__.advance(i===0?commands:[],true,false,.05);for(const u of units)if(!known.has(u.id)){known.add(u.id);trained.push({side:u.side,type:u.type,legal:legal(u)});}}
    resetGame();const resetClear=units.length===initial.length&&units.every(legal);
    const layout=[{type:'infantry',dx:0,dy:0}],home=buildings.find(b=>b.side==='france'&&b.type==='towncenter');
    const deterministic=JSON.stringify(__UNIT_PLACEMENT__.formation(home,layout))===JSON.stringify(__UNIT_PLACEMENT__.formation(home,layout));
@@ -25,7 +26,7 @@ test('complete starting armies and real trained units have room beside forests, 
   });
   // Both sides open with the same army (since f71f25a: six workers each).
   const french=result.initial.filter(u=>u.side==='france').length;expect(french).toBeGreaterThanOrEqual(6);expect(result.initial.filter(u=>u.side==='britain')).toHaveLength(french);expect(result.initial.every(u=>u.legal)).toBe(true);
-  expect(result.trained).toHaveLength(2);expect(result.trained.every(u=>u.legal&&u.target)).toBe(true);expect(result.resetClear).toBe(true);expect(result.deterministic).toBe(true);expect(result.cameraInView).toBe(true);expect(errors).toEqual([]);
+  expect(result.trained).toHaveLength(2);expect(result.trained.every(u=>u.legal)).toBe(true);expect(result.resetClear).toBe(true);expect(result.deterministic).toBe(true);expect(result.cameraInView).toBe(true);expect(errors).toEqual([]);
  }finally{await c.close();}
 });
 

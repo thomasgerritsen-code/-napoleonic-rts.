@@ -1,5 +1,7 @@
 const {test,expect}=require('@playwright/test');
 test.describe.configure({timeout:120000});
+// The fog's work comes in turn, a piece a frame: a change is taken up within a few frames, and then once.
+
 let context,page,errors;
 test.beforeEach(async({browser})=>{
  context=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:3,isMobile:true,hasTouch:true});
@@ -13,6 +15,7 @@ test.beforeEach(async({browser})=>{
  await page.waitForFunction(()=>window.__ISO_VIEW_V1__?.stats().assets.ready&&window.__ISO_VIEW_V1__.stats().assets.background===0);
  await page.evaluate(()=>{
   window.runRenderRAF=false;
+  window.SETTLE=8;
   window.renderFrames=(n=1)=>{for(let i=0;i<n;i++){window.renderClock+=400;window.renderStableFrameV1(()=>{},renderClock);}return window.__ISO_VIEW_V1__.stats();};
   renderFrames(4);
  });
@@ -34,9 +37,9 @@ test('moving sources, changed sight radius and source removal invalidate only cu
   const hq=buildings.find(b=>!b.dead&&b.side==='france'&&b.type==='towncenter');
   const man=units.find(u=>!u.dead&&u.side==='france'&&u.type==='infantry')||createUnit('france','infantry',hq.x+hq.w/2+60,hq.y);
   camera.x=man.x;camera.y=man.y;const before=renderFrames(2);
-  man.x+=7;const moved=renderFrames();
-  man.type='cavalry';window.__VISION_EPOCH__=(window.__VISION_EPOCH__||0)+1;const radius=renderFrames();
-  man.dead=true;const dead=renderFrames();return{before,moved,radius,dead};
+  man.x+=12;const moved=renderFrames(SETTLE);
+  man.type='cavalry';window.__VISION_EPOCH__=(window.__VISION_EPOCH__||0)+1;const radius=renderFrames(SETTLE);
+  man.dead=true;const dead=renderFrames(SETTLE);return{before,moved,radius,dead};
  });
  for(const [a,b] of [[r.before,r.moved],[r.moved,r.radius],[r.radius,r.dead]]){
   expect(b.fogSightBuilds).toBe(a.fogSightBuilds+1);expect(b.fogSeenBuilds).toBe(a.fogSeenBuilds);
@@ -48,7 +51,7 @@ test('explored membership changes invalidate the mask even when the set size sta
  const r=await page.evaluate(()=>{
   const x=Math.floor(camera.x/EXPLORE_CELL),y=Math.floor(camera.y/EXPLORE_CELL),a=`${x},${y}`,b=`${x+1},${y}`;
   exploredCells.add(a);exploredCells.delete(b);const before=renderFrames(2),size=exploredCells.size;
-  exploredCells.delete(a);exploredCells.add(b);const after=renderFrames();
+  exploredCells.delete(a);exploredCells.add(b);const after=renderFrames(SETTLE);
   return{before,after,size,afterSize:exploredCells.size};
  });
  expect(r.afterSize).toBe(r.size);expect(r.after.fogSeenBuilds).toBe(r.before.fogSeenBuilds+1);
