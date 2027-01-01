@@ -15,9 +15,9 @@
   // Forts are painted by the game itself, so no snow picture fits them: theirs is made from the drawing.
   // Turf turns white, and whatever looks up to the sky wears a cap; as `ground` all of it is covered.
   // Until it is ready the snow of the drawing it replaces will do.
-  function frost(image, { ground = false, cap = 4, tiles = false, earth = false, old = null } = {}) {
+  function frost(image, { ground = false, cap = 4, tiles = false, earth = false, join = earth, old = null } = {}) {
     if (!image || known.has(image)) return;
-    const before = old && known.get(old); known.set(image, { frost: true, ground, cap, tiles, earth, made: null, before: before?.made || before?.before || null });
+    const before = old && known.get(old); known.set(image, { frost: true, ground, cap, tiles, earth, join, made: null, before: before?.made || before?.before || null });
   }
   const jobs = []; let working = false, frosted = 0;
   function start(name, image) {
@@ -32,24 +32,29 @@
       try {
         if (!j.data) { const g = j.g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(j.image, 0, 0, c.width, c.height); j.data = g.getImageData(0, 0, c.width, c.height); j.open = new Int16Array(c.width).fill(99); if (performance.now() > end) break; }
         whiten(j, end); if (j.row < c.height) break;
-        j.g.putImageData(j.data, 0, 0); name.made = c; name.before = null; frosted++;
+        j.g.putImageData(j.data, 0, 0); if (name.join) closed(j.g, c); name.made = c; name.before = null; frosted++;
       } catch (_) { name.failed = true; }
       jobs.shift();
     }
     if (jobs.length) setTimeout(work, 12); else working = false;
+  }
+  // A fort is cut in pieces: its snow reaches a hair over the cut, or the turf shows as a green line in every joint.
+  function closed(g, c) {
+    const was = document.createElement('canvas'); was.width = c.width; was.height = c.height; was.getContext('2d').drawImage(c, 0, 0);
+    g.globalCompositeOperation = 'destination-over'; for (const [x, y] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) g.drawImage(was, x, y); g.globalCompositeOperation = 'source-over';
   }
   function whiten(j, end) {
     const { data } = j.data, W = j.c.width, H = j.c.height, { ground, tiles, earth } = j.name, part = v => v < 0 ? 0 : v > 1 ? 1 : v, cap = j.name.cap * j.k, open = j.open;
     for (; j.row < H; j.row++) {
       if (!(j.row & 7) && performance.now() > end) return;
       for (let x = 0, i = j.row * W * 4; x < W; x++, i += 4) {
-        const a = data[i + 3]; if (a < 90 && !ground) { open[x] = 0; data[i + 3] = 0; continue; } if (!a) continue;
+        const a = data[i + 3]; if (a < (earth ? 12 : 90) && !ground) { open[x] = 0; data[i + 3] = 0; continue; } if (!a) continue;
         const r = data[i], g = data[i + 1], b = data[i + 2], light = (r * 0.3 + g * 0.55 + b * 0.15) / 255, under = open[x]++; if (open[x] > 200) open[x] = 200;
         const green = part((g - Math.max(r, b)) / Math.max(12, g) * 13), slate = 0.72 * part((b - r + 8) / 12) * part((r * 1.9 - b) / 20) * part((light - 0.16) * 9) * part((0.86 - light) * 5), roof = tiles ? 0.8 * part((r - b * 1.45) / 25) * part((r * 0.68 - g) / 12) : 0,
           // Trodden earth and boards are warmer than any stone beside them, turf in the shade is olive.
           path = earth ? Math.max(0.88 * part((r - b - 53) / 14) * part((g - r * 0.66) / 12), 0.92 * part((g - b - 14) / 14) * part((g - r * 0.92) / 6)) : 0, edge = under < cap ? 0.95 : under < cap * 1.8 ? 0.45 : 0;
         const w = ground ? 0.86 : Math.max(green * 0.95, slate, roof, path, edge), s = ground ? 0.66 + light * 0.62 : 0.74 + light * 0.36;
-        data[i] = Math.min(255, 226 * s); data[i + 1] = Math.min(255, 235 * s); data[i + 2] = Math.min(255, 243 * s); data[i + 3] = a * w;
+        data[i] = Math.min(255, 226 * s); data[i + 1] = Math.min(255, 235 * s); data[i + 2] = Math.min(255, 243 * s); data[i + 3] = (earth ? Math.min(255, a * 2) : a) * w;
       }
     }
   }
