@@ -81,7 +81,7 @@
     stats.raised++; if (fresh) roll();
   }
   // A short roll of the drum, when the sound is on.
-  function roll() { const A = root.__ISO_VIEW_V1__?.sound?.(); if (A?.isOn?.()) for (let i = 0; i < 7; i++) setTimeout(() => A.drum(0, i === 0 || i === 6), i * 75); }
+  function roll() { const A = root.__ISO_VIEW_V1__?.sound?.(); if (A?.isOn?.()) A.play('roll', { to: 'battle', gain: .6 }); }
 
   function go(p) {
     if (!p) return false; stats.followed++;

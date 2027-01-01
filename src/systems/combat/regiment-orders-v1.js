@@ -71,7 +71,9 @@
   // A trench lies along a line's front: centre, facing (towards the enemy, game
   // radians) and length; progress 0..1 while it is dug.
   const inTrench = (t, x, y) => {
-    const dx = x - t.x, dy = y - t.y, ax = Math.cos(t.facing + Math.PI / 2), ay = Math.sin(t.facing + Math.PI / 2);
+    const dx = x - t.x, dy = y - t.y, far = (t.length + t.width) / 2 + 1;
+    if (dx > far || dx < -far || dy > far || dy < -far) return false;
+    const ax = Math.cos(t.facing + Math.PI / 2), ay = Math.sin(t.facing + Math.PI / 2);
     return Math.abs(dx * ax + dy * ay) <= t.length / 2 && Math.abs(dx * Math.cos(t.facing) + dy * Math.sin(t.facing)) <= t.width / 2;
   };
   const trenchAt = (x, y) => trenches.find(t => t.progress >= 1 && inTrench(t, x, y)) || null;

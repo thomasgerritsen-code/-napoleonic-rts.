@@ -143,6 +143,7 @@
     const slots = [];
     for (const id of ids) {
       const i = unitSlot.get(id);
+      if (i === undefined && global.__FALLEN_V1__?.gone(id)) continue;
       if (i === undefined || units[i]?.id !== id) return regimentMembersBeforePerformanceV12(reg);
       slots.push(i);
     }

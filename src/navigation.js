@@ -105,10 +105,11 @@ function navigationVector(u, tx, ty) {
   // Steer around completed buildings instead of walking through them.
   let ax = 0, ay = 0;
   // A cornfield is walked through.
+  const girth = TYPES[u.type].radius;
   for (const b of buildings) {
     if (b.dead || b.type === 'farm') continue;
-    const halfW = b.w / 2 + TYPES[u.type].radius + 12;
-    const halfH = b.h / 2 + TYPES[u.type].radius + 12;
+    const halfW = b.w / 2 + girth + 12;
+    const halfH = b.h / 2 + girth + 12;
     const bx = u.x - b.x, by = u.y - b.y;
     if (Math.abs(bx) < halfW + 35 && Math.abs(by) < halfH + 35) {
       const nx = Math.max(-1, Math.min(1, bx / halfW));

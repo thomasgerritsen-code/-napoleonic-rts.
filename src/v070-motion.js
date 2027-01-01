@@ -86,7 +86,10 @@ if (!V070_LEGACY_TEST_MODE) {
   // Bypass only updateV070's enforceBattalionKinematicsV070() call. The captured
   // updateV069ForV070 is the complete simulation update immediately before that
   // post-processing wrapper was installed.
+  // The audit is for the tests: a player's own game does without it.
+  const auditedV070 = navigator.webdriver !== false || /[?&](test|lab|debug)\b/.test(location.search);
   update = function updateV070Continuous(dt) {
+    if (!auditedV070) return updateV069ForV070(dt);
     const before = trackedBattalionPositionsV070();
     updateV069ForV070(dt);
     auditContinuousBattalionMotionV070(before, dt);

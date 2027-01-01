@@ -232,7 +232,10 @@
   // Keep diagnostics independent from the simulation wrapper chain. Several late-loaded
   // compatibility systems can replace `update`; a wall-clock sampler keeps observing even
   // when that chain changes and adds negligible cost at two samples per second.
-  const timerId = global.setInterval(() => {
+  // Nobody reads it in a player's own game, and with a thousand men a look over them all twice a second is
+  // felt on a phone: only in test browsers and with ?test, ?lab or ?debug.
+  const watched = global.navigator?.webdriver !== false || /[?&](test|lab|debug)\b/.test(global.location?.search || '');
+  const timerId = !watched ? null : global.setInterval(() => {
     try {
       sample();
     } catch (error) {
