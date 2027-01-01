@@ -96,6 +96,9 @@ window.addEventListener('mouseup', e => {
   }
 
   // Preserve the original simple right-click behavior, including worker gathering orders.
+  // Farmers on a building of their own: go on building it, or mend it.
+  const site = buildingAt(destination.x, destination.y, 'france'), farmers = site && [...selectedUnits].some(u => !u.dead && u.type === 'worker');
+  if (farmers && !window.__ONLINE_MATCH_V1__?.active && (window.__RESUME_CONSTRUCTION_V315__?.unfinished(site) ? window.__RESUME_CONSTRUCTION_V315__.resumeSelected(site) : window.__MENDING_V1__?.rightClick(site))) return;
   const resource = resourceAt(destination.x, destination.y);
   if (resource && assignGather(resource)) return;
   issueMove(destination.x, destination.y);
