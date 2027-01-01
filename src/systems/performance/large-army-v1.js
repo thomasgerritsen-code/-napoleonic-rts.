@@ -50,6 +50,7 @@
   // Measured to their walls, with room for one that grows within the step. Everyone's is the box
   // of each side by itself: one box round both would hold all the open field between the towns.
   const builtBoxes = { frame: -1, count: -1, last: null, france: null, britain: null, other: null };
+  const meets = (box, minX, minY, maxX, maxY) => maxX >= box[0] && minX <= box[2] && maxY >= box[1] && minY <= box[3];
   function buildingsNear(side, minX, minY, maxX, maxY) {
     const B = builtBoxes, last = buildings[buildings.length - 1];
     if (B.frame !== frameNo || B.count !== buildings.length || B.last !== last) {
@@ -60,8 +61,8 @@
         if (b.x - w < box[0]) box[0] = b.x - w; if (b.y - h < box[1]) box[1] = b.y - h; if (b.x + w > box[2]) box[2] = b.x + w; if (b.y + h > box[3]) box[3] = b.y + h;
       }
     }
-    const meets = box => maxX >= box[0] && minX <= box[2] && maxY >= box[1] && minY <= box[3];
-    return side === 'france' || side === 'britain' ? meets(B[side]) : meets(B.france) || meets(B.britain) || meets(B.other);
+    return side === 'france' || side === 'britain' ? meets(B[side], minX, minY, maxX, maxY)
+      : meets(B.france, minX, minY, maxX, maxY) || meets(B.britain, minX, minY, maxX, maxY) || meets(B.other, minX, minY, maxX, maxY);
   }
   global.__BUILDINGS_NEAR_V1__ = buildingsNear;
 

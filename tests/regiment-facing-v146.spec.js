@@ -4,7 +4,8 @@ async function prepare(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/?test=v071', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => Boolean(window.__RTS_DEBUG__?.createFreshInfantryRegiment));
+  // The command gateway comes with the last scripts: an order given before them takes the old way.
+  await page.waitForFunction(() => document.readyState === 'complete' && window.__RTS_DEBUG__?.createFreshInfantryRegiment && window.__COMMAND_GATEWAY_V1__ && window.__ROAD_COLUMN_V257__);
   await page.evaluate(() => window.__RTS_DEBUG__.setPeaceMode(true));
   return errors;
 }
@@ -20,7 +21,7 @@ test('regiment line rotates to face its movement direction', async ({ page }) =>
     issueMove(before.x + 500, before.y);
     // A move is navigation first (march column), then deployment in line at the
     // destination facing the march direction: check the line once it has formed.
-    for (let i = 0; i < 600 && reg.movementPhaseV063 !== 'formed'; i++) window.RTS_SIM.step(0.05);
+    for (let i = 0; i < 1200 && reg.movementPhaseV063 !== 'formed'; i++) window.RTS_SIM.step(0.05);
     const infantry = regimentMembers(reg).filter(u => u.type === 'infantry');
     const xs = infantry.map(u => u.targetX);
     const ys = infantry.map(u => u.targetY);

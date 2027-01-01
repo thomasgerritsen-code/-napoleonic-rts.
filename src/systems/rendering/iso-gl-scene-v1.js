@@ -40,7 +40,7 @@
   const scratch = document.createElement('canvas'), scratchCtx = scratch.getContext('2d');
 
   let gl = null, sprite = null, plain = null, arrayTexture = null, insertTexture = null, lost = false, failed = false;
-  let freeLayers = [], slots = new Map(), layers = new Map(), pending = [], frame = 0, uploaded = 0, width = 0, height = 0, dpr = 1;
+  let freeLayers = [], slots = new Map(), layers = new Map(), frame = 0, queued = 0, uploaded = 0, width = 0, height = 0, dpr = 1;
   const textures = new Map(), sourceIds = new WeakMap(); let nextSourceId = 1;
   const vertices = new Float32Array(6 * 7 * 2048);
 
@@ -108,7 +108,7 @@
   const active = () => enabled && !paused && !!gl && !lost && !failed;
   function clearTextures() {
     if (arrayTexture && !lost) gl.deleteTexture(arrayTexture);
-    arrayTexture = null; freeLayers = []; slots.clear(); layers.clear(); textures.clear(); stats.bytes = 0; pending = [];
+    arrayTexture = null; freeLayers = []; slots.clear(); layers.clear(); textures.forEach(e => { e.gone = true; }); textures.clear(); stats.bytes = 0; queued = 0;
   }
   el.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; stats.contextLosses++; clearTextures(); insertTexture = null; });
   el.addEventListener('webglcontextrestored', () => { lost = false; try { setup(); failed = false; } catch (error) { failed = true; stats.lastError = error.message; } });
@@ -127,7 +127,7 @@
     sizeLayer(el, w, h, scale); sizeLayer(fx, w, h, scale);
     if (scratch.width !== el.width || scratch.height !== el.height) { scratch.width = el.width; scratch.height = el.height; }
     gl.viewport(0, 0, el.width, el.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    for (const [key, entry] of textures) if (!entry.warm && now - entry.usedAt > 20000) drop(key, entry);
+    if (frame % 30 === 0) textures.forEach((entry, key) => { if (!entry.warm && now - entry.usedAt > 20000) drop(key, entry); });
     fxCtx.setTransform(1, 0, 0, 1, 0, 0); fxCtx.clearRect(0, 0, fx.width, fx.height); fxCtx.setTransform(scale, 0, 0, scale, 0, 0);
     scratchCtx.setTransform(scale, 0, 0, scale, 0, 0);
     return true;
@@ -139,7 +139,7 @@
   }
   function drop(key, entry) {
     const { slot } = entry, layer = layers.get(slot.layer), free = slots.get(layer.kind);
-    textures.delete(key); stats.evictions++;
+    textures.delete(key); entry.gone = true; stats.evictions++;
     if (--layer.used) { free.push(slot); return; }
     // The last picture of a layer: the whole layer is free again, for any size.
     slots.set(layer.kind, free.filter(s => s.layer !== slot.layer)); layers.delete(slot.layer); freeLayers.push(slot.layer); stats.bytes -= LAYER_BYTES;
@@ -165,12 +165,23 @@
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, STORAGE, STORAGE, layerCount);
     freeLayers = Array.from({ length: layerCount }, (_, i) => layerCount - i - 1);
   }
+  // What is to be drawn, in order. The pieces are written over every frame: a battle draws some thousands
+  // of them, and new ones each time were a good part of what the browser had to clear away.
+  const pending = [], pieces = [];
+  const piece = () => ({ layer: 0, x: .5, y: .5, w: .5, h: .5, u0: .5, v0: .5, u1: .5, v1: .5, a: .5, wear: .5, heel: null });
   const tileCanvas = document.createElement('canvas'), tileCtx = tileCanvas.getContext('2d');
   function textureOf(image, x, y, w, h) {
-    let id = sourceIds.get(image); if (!id) { id = nextSourceId++; sourceIds.set(image, id); }
-    const key = `${id}:${x}:${y}:${w}:${h}`;
-    let entry = textures.get(key);
-    if (entry) { textures.delete(key); textures.set(key, entry); entry.usedAt = performance.now(); entry.frame = frame; return entry; }
+    let source = sourceIds.get(image); if (!source) sourceIds.set(image, source = { id: nextSourceId++, last: null });
+    // Most pictures are one tile, drawn many times over: the tile of the last time is at hand, without a key.
+    let entry = source.last;
+    if (entry && !entry.gone && entry.tx === x && entry.ty === y && entry.tw === w && entry.th === h && entry.frame === frame) return entry;
+    const key = `${source.id}:${x}:${y}:${w}:${h}`;
+    entry = textures.get(key);
+    if (entry) {
+      // The longest unused stands first: once a frame is enough for that.
+      if (entry.frame !== frame) { textures.delete(key); textures.set(key, entry); entry.usedAt = performance.now(); entry.frame = frame; }
+      source.last = entry; return entry;
+    }
     if (uploaded >= MAX_UPLOADS) return null;
     allocateArray();
     const tw = w + 2, th = h + 2; let slot = takeSlot(tw, th);
@@ -182,7 +193,7 @@
     tileCtx.drawImage(image, px, py, pw, ph, px - x + 1, py - y + 1, pw, ph);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, arrayTexture);
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, slot.x, slot.y, slot.layer, tw, th, 1, gl.RGBA, gl.UNSIGNED_BYTE, tileCanvas);
-    entry = { slot, layer: slot.layer, x: slot.x, y: slot.y, frame, usedAt: performance.now() }; textures.set(key, entry);
+    entry = { slot, layer: slot.layer, x: slot.x, y: slot.y, frame, usedAt: performance.now(), tx: x, ty: y, tw: w, th: h, gone: false, warm: false }; textures.set(key, entry); source.last = entry;
     uploaded += Math.max(1 / 8, tw * th / (STORAGE * STORAGE)); stats.uploads++;
     return entry;
   }
@@ -211,27 +222,30 @@
   function draw(image, args, alpha = 1, before = null, wear = 0) {
     if (!active()) return false;
     let sx = 0, sy = 0, sw = image.width, sh = image.height, dx, dy, dw, dh;
-    if (args.length === 4) [dx, dy, dw, dh] = args;
-    else if (args.length === 8) [sx, sy, sw, sh, dx, dy, dw, dh] = args;
+    if (args.length === 4) { dx = args[0]; dy = args[1]; dw = args[2]; dh = args[3]; }
+    else if (args.length === 8) { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; dx = args[4]; dy = args[5]; dw = args[6]; dh = args[7]; }
     else return false;
-    if (![sx, sy, sw, sh, dx, dy, dw, dh].every(Number.isFinite) || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0 || sx < 0 || sy < 0 ||
+    if (!Number.isFinite(sx + sy + sw + sh + dx + dy + dw + dh) || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0 || sx < 0 || sy < 0 ||
       sx + sw > image.width + .01 || sy + sh > image.height + .01) return false;
     const out = heel ? 160 : 0, left = Math.max(dx, -out), top = Math.max(dy, -out), right = Math.min(dx + dw, width + out), bottom = Math.min(dy + dh, height + out);
     if (left >= right || top >= bottom) return true;
     sx += (left - dx) * sw / dw; sy += (top - dy) * sh / dh; sw *= (right - left) / dw; sh *= (bottom - top) / dh;
     dx = left; dy = top; dw = right - left; dh = bottom - top;
-    const endX = Math.min(image.width, sx + sw), endY = Math.min(image.height, sy + sh), pieces = [];
+    const endX = Math.min(image.width, sx + sw), endY = Math.min(image.height, sy + sh); let n = 0;
     try {
       for (let ty = Math.floor(sy / TILE) * TILE; ty < endY; ty += TILE) for (let tx = Math.floor(sx / TILE) * TILE; tx < endX; tx += TILE) {
         const tw = Math.min(TILE, image.width - tx), th = Math.min(TILE, image.height - ty), entry = textureOf(image, tx, ty, tw, th);
         if (!entry) { stats.fallbacks++; return false; }
         const x0 = Math.max(sx, tx), y0 = Math.max(sy, ty), x1 = Math.min(endX, tx + tw), y1 = Math.min(endY, ty + th);
-        pieces.push({ layer: entry.layer, x: dx + (x0 - sx) / sw * dw, y: dy + (y0 - sy) / sh * dh, w: (x1 - x0) / sw * dw, h: (y1 - y0) / sh * dh,
-          u0: (entry.x + x0 - tx + 1) / STORAGE, v0: (entry.y + y0 - ty + 1) / STORAGE, u1: (entry.x + x1 - tx + 1) / STORAGE, v1: (entry.y + y1 - ty + 1) / STORAGE, a: alpha, wear, heel });
+        const p = pieces[n] || (pieces[n] = piece()); n++;
+        p.layer = entry.layer; p.x = dx + (x0 - sx) / sw * dw; p.y = dy + (y0 - sy) / sh * dh; p.w = (x1 - x0) / sw * dw; p.h = (y1 - y0) / sh * dh;
+        p.u0 = (entry.x + x0 - tx + 1) / STORAGE; p.v0 = (entry.y + y0 - ty + 1) / STORAGE; p.u1 = (entry.x + x1 - tx + 1) / STORAGE; p.v1 = (entry.y + y1 - ty + 1) / STORAGE;
+        p.a = alpha; p.wear = wear; p.heel = heel;
       }
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
     before?.();
-    for (const p of pieces) pending.push(p);
+    // Into the queue; the worn ones from there serve for the next picture.
+    for (let i = 0; i < n; i++) { const worn = pending[queued] || piece(); pending[queued++] = pieces[i]; pieces[i] = worn; }
     stats.sprites++;
     return true;
   }
@@ -240,15 +254,15 @@
     vertices[offset] = x; vertices[offset + 1] = y; vertices[offset + 2] = u; vertices[offset + 3] = v; vertices[offset + 4] = p.layer; vertices[offset + 5] = p.a; vertices[offset + 6] = p.wear;
   }
   function flush() {
-    if (!pending.length || !active()) { pending = []; return; }
+    if (!queued || !active()) { queued = 0; return; }
     try {
       gl.useProgram(sprite.p); gl.bindVertexArray(sprite.vao); gl.bindBuffer(gl.ARRAY_BUFFER, sprite.buffer);
       gl.uniform2f(sprite.resolution, width, height); gl.uniform1i(sprite.image, 0); gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, arrayTexture);
       let cursor = 0;
-      while (cursor < pending.length) {
+      while (cursor < queued) {
         let count = 0;
-        while (cursor < pending.length && count < 2048) {
+        while (cursor < queued && count < 2048) {
           const p = pending[cursor++], o = count * 42;
           vertex(o, p.x, p.y, p.u0, p.v0, p); vertex(o + 7, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 14, p.x, p.y + p.h, p.u0, p.v1, p);
           vertex(o + 21, p.x, p.y + p.h, p.u0, p.v1, p); vertex(o + 28, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 35, p.x + p.w, p.y + p.h, p.u1, p.v1, p);
@@ -258,7 +272,7 @@
         gl.drawArrays(gl.TRIANGLES, 0, count * 6); stats.draws++;
       }
     } catch (error) { failed = true; stats.lastError = error.message; }
-    pending = [];
+    queued = 0;
   }
   const quad = new Float32Array(30);
   // Lay in a region of a 2D canvas (device px, same size as this layer) where it is in the order.
