@@ -54,3 +54,24 @@ test('peasants without work stand spread out, stroll near their place, stand sti
   expect(got.left).toBeLessThan(40);
   expect(errors).toEqual([]);
 });
+
+test('a crowd without work near home breaks up into twos and threes; one sent out into the field stays there', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await open(page);
+  const got = await page.evaluate(() => {
+    const hall = buildings.find(b => b.side === 'france' && b.type === 'towncenter'), make = (x, y) => createUnit('france', 'worker', x, y);
+    for (const [dx, dy] of [[-170, 130], [190, 150], [260, -60]]) createBuilding('france', 'house', hall.x + dx, hall.y + dy, true);
+    const crowd = Array.from({ length: 18 }, (_, i) => make(hall.x - 24 + i % 6 * 12, hall.y + 105 + (i / 6 | 0) * 12)), far = Array.from({ length: 9 }, (_, i) => make(hall.x + 700 + i % 3 * 12, hall.y + 260 + (i / 3 | 0) * 12));
+    const from = far.map(u => [u.x, u.y]), close = () => crowd.reduce((n, u) => n + crowd.filter(o => o !== u && Math.hypot(o.x - u.x, o.y - u.y) < 46).length, 0) / crowd.length;
+    const before = close(); for (let i = 0; i < 1500; i++) window.__RTS_DEBUG__.tick(.1);
+    return { before, after: close(), visits: window.__IDLE_FOLK_V1__.stats().visits, home: Math.max(...crowd.map(u => Math.hypot(u.x - hall.x, u.y - hall.y))), wet: crowd.filter(u => waterAtV067(u.x, u.y)).length, far: Math.max(...far.map((u, i) => Math.hypot(u.x - from[i][0], u.y - from[i][1]))), idle: crowd.every(u => !u.task) };
+  });
+  expect(got.before).toBeGreaterThan(8);
+  expect(got.after).toBeLessThan(4);
+  expect(got.visits).toBeGreaterThan(5);
+  expect(got.home).toBeLessThan(440);
+  expect(got.wet).toBe(0);
+  expect(got.far).toBeLessThan(90);
+  expect(got.idle).toBe(true);
+  expect(errors).toEqual([]);
+});
