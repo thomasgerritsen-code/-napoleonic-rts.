@@ -4,7 +4,7 @@ async function openGame(page) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/?test=1', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => Boolean(window.__RTS_DEBUG__?.getState));
+  await page.waitForFunction(() => Boolean(window.__RTS_DEBUG__?.getState && window.__RTS_DEBUG__.grantResources));
   return errors;
 }
 

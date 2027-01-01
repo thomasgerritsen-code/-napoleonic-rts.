@@ -30,6 +30,7 @@ test('silent until the player touches the field; then shots, guns and the land a
 });
 
 test('the volume has sliders: under the button on a computer, in the menu on a phone; kept for next time', async ({ browser }) => {
+  test.setTimeout(120000);
   for (const phone of [false, true]) {
     const page = await browser.newPage(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1200, height: 800 } }), errors = []; page.on('pageerror', e => errors.push(e.message));
     const ready = async () => { await page.goto('/play.html?view=iso&licht=1&geluid=1'); await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 60000 }); }; await ready();

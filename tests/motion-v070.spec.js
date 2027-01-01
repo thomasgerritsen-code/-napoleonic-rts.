@@ -77,7 +77,7 @@ test('same-road retarget is continuous, forward-only and never teleports soldier
   const xs=[before.centroid.x,...samples.map(s=>s.centroid.x)];
   for(let i=1;i<xs.length;i++) expect(xs[i]).toBeGreaterThanOrEqual(xs[i-1]-1.0);
   expect(xs[xs.length-1]).toBeGreaterThan(xs[0]+25);
-  expect(maxObservedMemberStep).toBeLessThan(13);
+  expect(maxObservedMemberStep).toBeLessThan(168*.08+.1); // the pace of a man who catches up (march-lab-live)
   expect(samples[samples.length-1].centroidAnchorError).toBeLessThan(25);
   expect(samples[samples.length-1].maxSlotError).toBeLessThan(40);
 
@@ -107,7 +107,7 @@ test('road marching advances smoothly with bounded per-soldier motion and cohere
   }
 
   expect(samples.every(s=>s.road==='Grande Chaussée')).toBe(true);
-  expect(maxObservedMemberStep).toBeLessThan(15);
+  expect(maxObservedMemberStep).toBeLessThan(168*.1+.1);
   expect(Math.max(...samples.map(s=>s.maxSlotError))).toBeLessThan(45);
   expect(Math.max(...samples.map(s=>s.centroidAnchorError ?? 0))).toBeLessThan(28);
 

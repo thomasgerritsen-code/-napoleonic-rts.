@@ -52,8 +52,8 @@ test('iso mobile new battle restores the starting view after exploring', async (
   await page.evaluate(() => { camera.x = 4000; camera.y = 2400; camera.zoom = 1.1; });
   await page.locator('#mobileMenuBtn').click();
   await page.getByRole('button', { name: 'Nieuwe slag', exact: true }).click();
-  // Close the menu to check actual canvas visibility, including the base.
-  await page.locator('#mobileMenuBtn').click();
+  // The menu closes by itself, so the base is in sight.
+  await expect(page.locator('#phoneMenu')).toBeHidden();
   const start = await visibleStart(page);
   expect(start.visible).toBeGreaterThanOrEqual(start.total * 0.8);
   expect(start.workers).toBeGreaterThan(0);

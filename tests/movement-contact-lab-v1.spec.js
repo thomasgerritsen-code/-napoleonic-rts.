@@ -20,7 +20,7 @@ test('MOVEMENT-CONTACT-V1 emits deterministic road/off-road locomotion metrics',
     Math.random=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
   }, SEED);
   await page.goto('/?test=movement-contact-lab',{waitUntil:'networkidle'});
-  await page.waitForFunction(()=>Boolean(window.RTS_SIM&&window.__RTS_DEBUG__&&window.NRTS_NAVIGATION_V2?.active));
+  await page.waitForFunction(()=>Boolean(window.RTS_SIM&&window.__RTS_DEBUG__?.setPeaceMode&&window.NRTS_NAVIGATION_V2?.active));
 
   const raw=await page.evaluate(({seed})=>{
     window.__RTS_DEBUG__.setPeaceMode(true);
