@@ -146,7 +146,7 @@
   const seasonState = () => global.__SEASONS_V1__?.state();
   function plantImage(prop, kind, wx, wy) {
     const palette = global.__SEASONS_V1__?.paletteFor(kind,wx,wy,seasonState()) || 'base';
-    const image = global.__BARE_TREES_V1__?.image(kind,palette) || global.__SEASONAL_PROPS_V1__?.source(prop.late&&palette!=='base'?prop.late:prop.image,palette) || prop.image;
+    const image = global.__BARE_TREES_V1__?.image(kind,palette) || global.__SEASONAL_PROPS_V1__?.source(prop.late&&palette!=='base'?prop.late:prop.image,palette,kind,hash(Math.round(wx),Math.round(wy))) || prop.image;
     return image;
   }
   const drawPlant = (prop, kind, wx, wy, ...args) => drawScenery(plantImage(prop, kind, wx, wy), ...args);
@@ -804,7 +804,7 @@
     const reach = Math.max(prop.w, prop.h) * k;
     return { gpu: false, y: wy, area: [X - reach, Y - reach, X + reach, Y + reach * .3], draw: () => {
       const palette = global.__SEASONS_V1__?.paletteFor(kind, wx, wy, seasonState()) || 'base';
-      const image = global.__BARE_TREES_V1__?.image(kind, palette) || global.__SEASONAL_PROPS_V1__?.source(prop.image, palette) || prop.image;
+      const image = global.__BARE_TREES_V1__?.image(kind, palette) || global.__SEASONAL_PROPS_V1__?.source(prop.image, palette, kind, hash(Math.round(wx), Math.round(wy))) || prop.image;
       ctx.save(); ctx.globalAlpha *= Math.max(0, alpha); ctx.translate(X, Y); ctx.rotate(angle);
       ctx.drawImage(image, -prop.pivot.x * k, -prop.pivot.y * k, prop.w * k, prop.h * k);
       ctx.restore(); view.stats.props++; view.stats.fallingTrees++; } };

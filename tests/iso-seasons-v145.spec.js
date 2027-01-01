@@ -93,3 +93,19 @@ test('winter painting and snowfall combine with real night lighting on the deskt
   expect(r.dayNight.phase).toBe('night');expect(r.dayNightDraws).toBe(1);expect(r.seasons.key).toBe('winter');expect(r.gpu.active).toBe(true);expect(r.gpu.lastError).toBeNull();expect(r.snowFlakes).toBeGreaterThan(0);expect(r.seasonalProps.created).toBeGreaterThan(0);expect(r.seasonalProps.bytes).toBeLessThanOrEqual(r.seasonalProps.budget);expect(errors).toEqual([]);
  }finally{await context.close();}
 });
+
+test('in autumn every kind of plant turns in its own colour',async({page})=>{
+ await page.route('**/*',r=>new URL(r.request().url()).pathname==='/play.html'?r.fulfill({contentType:'text/html',body:'<script>window.NRTS_CONFIG={seasons:{paletteBudgetMiB:4}};</script><script src="/src/systems/rendering/seasonal-props-v1.js"></script>'}):r.continue());
+ await page.goto('/play.html');
+ const r=await page.evaluate(()=>{
+  const api=window.__SEASONAL_PROPS_V1__,out={};
+  const leaf=()=>{const c=document.createElement('canvas');c.width=c.height=48;const g=c.getContext('2d');g.fillStyle='rgb(70,120,45)';g.fillRect(0,0,48,48);return c;};
+  const look=(image,kind,way)=>{api.beginFrame();const d=api.source(image,'autumn',kind,way).getContext('2d').getImageData(0,0,48,48).data,s=[0,0,0],seen=new Set();for(let i=0;i<d.length;i+=4){for(let k=0;k<3;k++)s[k]+=d[i+k]/2304;seen.add(d[i]+','+d[i+1]);}return{rgb:s.map(Math.round),shades:seen.size};};
+  for(const kind of['oak','birch','poplar','dogwood'])out[kind]=look(leaf(),kind,.1);
+  const oak=leaf();out.one=look(oak,'oak',.1).rgb;out.two=look(oak,'oak',.9).rgb;out.again=look(oak,'oak',.2).rgb;out.created=api.stats().created;return out;
+ });
+ const yellow=c=>c.rgb[1]/c.rgb[0];
+ expect(yellow(r.birch)).toBeGreaterThan(.68);expect(yellow(r.poplar)).toBeGreaterThan(.68);expect(yellow(r.oak)).toBeLessThan(.68);expect(yellow(r.dogwood)).toBeLessThan(.5);
+ for(const kind of['oak','birch','poplar','dogwood'])expect(r[kind].shades).toBeGreaterThan(10);   // in patches, not one flat colour
+ expect(r.two).not.toEqual(r.one);expect(r.again).toEqual(r.one);expect(r.created).toBe(6);
+});
