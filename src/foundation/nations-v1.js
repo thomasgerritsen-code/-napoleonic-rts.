@@ -29,8 +29,8 @@
 
   // ---- sheets of soldiers ----
   // The four countries that came later have a line, an elite (4) and a light (5) uniform, and their own
-  // officer, drummer, horse, gun and gunners. The rest of the troop types wear the nearest of these.
-  const NEAREST = { 2: '', 3: '', 6: '4', 7: '4', 8: '5', c2: 'c', ck: 'c', cl: 'c', cg: 'c', co: 'c', g12: 'g', gh: 'g', gl: 'g' };
+  // officer, drummer, light horse, cuirassiers (ck), lancers (cl), gun and gunners. The rest of the troop types wear the nearest of these.
+  const NEAREST = { 2: '', 3: '', 6: '4', 7: '4', 8: '5', c2: 'c', cg: 'c', co: 'c', g12: 'g', gh: 'g', gl: 'g' };
   const look = (p, s = '') => old(p) ? p + s : s === 'w' && p !== 'ot' ? (p === 'at' ? 'brw' : 'frw') : p + (NEAREST[s] ?? s);
 
   // ---- buildings ----

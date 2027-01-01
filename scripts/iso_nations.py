@@ -82,6 +82,34 @@ CAVALRY = {
     "ottoman": {"coat": "#a32c28", "lapel": "#e0b23c", "collar": "#e0b23c", "cuff": "#e0b23c", "turnback": "#a32c28",
                 "breeches": "#2f4f86", "pompom": "#f2ede0", "strap": "#e0b23c", "cloth": "#2f6b45", "lace": "#e0b23c"},
 }
+# The heavy horse (cuirassier) and the lancers: uniform, horse (coat, mane) and what they carry.
+BLACK_HORSE, DARK_BAY, CHESTNUT, GREY_HORSE = ("#2a2420", "#121010"), ("#4a2c1a", "#15100d"), ("#7a4424", "#5a3018"), ("#b9b4aa", "#5a5652")
+WHITE_COAT = {"coat": "#e9e5d8", "lapel": "#e9e5d8", "strap": "#e9e5d8"}
+HORSE_KINDS = {
+    "cuirassier": {
+        "prussia": {**WHITE_COAT, "collar": "#2f5f9a", "cuff": "#2f5f9a", "turnback": "#2f5f9a", "breeches": "#8b8d8e",
+                    "pompom": "#efece2", "cloth": "#2f5f9a", "lace": "#efece2", "horse": BLACK_HORSE},
+        "austria": {**WHITE_COAT, "collar": "#a23a2c", "cuff": "#a23a2c", "turnback": "#a23a2c", "breeches": "#dcd7c7",
+                    "pompom": "#d9ad2c", "cloth": "#a23a2c", "lace": "#d9ad2c", "horse": DARK_BAY},
+        "russia": {**WHITE_COAT, "collar": "#2a4a8c", "cuff": "#2a4a8c", "turnback": "#2a4a8c", "breeches": "#6d7276",
+                   "pompom": "#efece2", "cloth": "#2b4a33", "lace": "#d8b44a", "horse": BLACK_HORSE},
+        "ottoman": {"coat": "#8c9296", "lapel": "#8c9296", "collar": "#e0b23c", "cuff": "#d8b44a", "turnback": "#7a1f2a",
+                    "breeches": "#7a1f2a", "pompom": "#f2ede0", "strap": "#8c9296", "cloth": "#7a1f2a", "lace": "#e0b23c", "horse": GREY_HORSE},
+    },
+    "lancer": {
+        "prussia": {"coat": "#25304a", "lapel": "#25304a", "collar": "#b0282c", "cuff": "#b0282c", "turnback": "#b0282c", "breeches": "#8b8d8e",
+                    "pompom": "#efece2", "strap": "#b0282c", "cloth": "#25304a", "lace": "#b0282c", "horse": DARK_BAY},
+        "austria": {"coat": "#2f4f38", "lapel": "#a62f2a", "collar": "#a62f2a", "cuff": "#a62f2a", "turnback": "#a62f2a", "breeches": "#2f4f38",
+                    "pompom": "#d9ad2c", "strap": "#d9ad2c", "cloth": "#2f4f38", "lace": "#a62f2a", "horse": CHESTNUT},
+        "russia": {"coat": "#24345c", "lapel": "#24345c", "collar": "#b3262b", "cuff": "#24345c", "turnback": "#24345c", "breeches": "#24345c",
+                   "pompom": "#efece2", "strap": "#b3262b", "cloth": "#24345c", "lace": "#b3262b", "horse": CHESTNUT},
+        "ottoman": {"coat": "#3d6a48", "lapel": "#c98a34", "collar": "#c98a34", "cuff": "#c98a34", "turnback": "#3d6a48", "breeches": "#b0452e",
+                    "pompom": "#f2ede0", "strap": "#c98a34", "cloth": "#c98a34", "lace": "#7a1f2a", "horse": DARK_BAY},
+    },
+}
+# The square top of the czapka and the two halves of the pennant; the Cossack has neither.
+CZAPKA = {"prussia": "#25304a", "austria": "#d9ad2c"}
+PENNANT = {"prussia": ("#19181a", "#efece2"), "austria": ("#19181a", "#d9ad2c"), "ottoman": ("#b3262b", "#b3262b")}
 GUNNER = {
     "prussia": {"coat": "#25304a", "lapel": "#25304a", "collar": "#17181c", "cuff": "#17181c", "turnback": "#b0282c",
                 "breeches": "#8b8d8e", "pompom": "#efece2", "strap": "#b0282c"},
@@ -257,6 +285,97 @@ def dress_rider(side: str, rig: dict) -> None:
         for obj in bpy.data.objects:
             if obj.name.split(".")[0] in ("seat", "salvar", "salvarknee"):
                 obj.data.materials[0] = cloth(CAVALRY[side]["breeches"])
+
+
+def dress_horseman(side: str, kind: str, rig: dict, steel) -> None:
+    """Cuirassiers and lancers of the four countries: their own heads, armour and lances."""
+    head, torso, sh_l, el_l = rig["head"], rig["torso"], *rig["joints"]["L"][:2]
+    for obj in bpy.data.objects:
+        base = obj.name.split(".")[0]
+        if obj.parent == head and base.startswith("n") and base != "nose" or base == "turban":
+            obj.hide_render = True
+    colours = HORSE_KINDS[kind][side]
+    black, brass, white = plain("#17171a", 0.3, 0.35), plain("#c9a33c", 0.3, 0.9), cloth("#f1eee4")
+    if side == "ottoman":
+        for obj in bpy.data.objects:
+            if obj.name.split(".")[0] in ("seat", "salvar", "salvarknee"):
+                obj.data.materials[0] = cloth(colours["breeches"])
+    if kind == "cuirassier" and side != "ottoman":
+        # Breast and back plate: bright for the Prussian Guard, black for Austria and Russia.
+        plate, rim = (steel, brass) if side == "prussia" else (black, brass if side == "austria" else cloth("#b3262b"))
+        part("ball", (0.2, 1.08, 0.82, 1.15), (0, 0.035, 0.38), plate, torso, name="cuirass", segments=20)
+        part("box", (0.36, 0.05, 0.03), (0, 0.0, 0.62), rim, torso, name="cuirassrim")
+        part("cyl", (0.176, 0.03, 0.17), (0, 0.02, 0.17), rim, torso, name="cuirassrim", segments=20)
+        # The leather helmet under its comb: black hair, or black and yellow.
+        part("ball", (0.115, 1.0, 1.08, 0.95), (0, -0.005, 0.12), black, head, name="nhelmet", segments=18)
+        part("box", (0.13, 0.06, 0.014), (0, 0.1, 0.075), black, head, rot=(-12, 0, 0), name="nvisor")
+        part("box", (0.12, 0.012, 0.075), (0, 0.118, 0.16), brass, head, name="nplate")
+        part("box", (0.02, 0.23, 0.07), (0, 0, 0.24), brass, head, name="ncomb")
+        for i in range(10):
+            a = math.radians(-28 + i * 24)
+            tone = "#d9ad2c" if side == "austria" and i % 2 else "#141210"
+            part("ball", (0.05, 0.62, 1.0, 1.05), (0, math.cos(a) * 0.135, 0.15 + math.sin(a) * 0.165), cloth(tone, 0.95),
+                 head, name="ncrest", segments=10)
+        if side == "prussia":
+            part("cyl", (0.022, 0.22, 0.034), (-0.11, 0.02, 0.26), white, head, name="nplume")
+    elif kind == "cuirassier":
+        # Sipahi in mail: a fluted pointed helmet with a turban about it, round shield on the arm.
+        part("ball", (0.115, 1.0, 1.05, 1.0), (0, 0, 0.13), steel, head, name="nhelmet", segments=18)
+        part("cyl", (0.1, 0.17, 0.012), (0, 0, 0.28), steel, head, name="nspire", segments=16)
+        part("cyl", (0.008, 0.1), (0, 0, 0.4), brass, head, name="nspike", segments=8)
+        part("box", (0.014, 0.012, 0.14), (0, 0.13, 0.06), brass, head, name="nnasal")
+        part("cyl", (0.12, 0.16, 0.1), (0, -0.03, -0.03), plain("#7d8488", 0.45, 0.7), head, name="nmail", segments=16)
+        wrap(head, 0.112, 0.1, "#f0ebdc", 2, 0.04)
+        part("cyl", (0.15, 0.03, 0.12), (0, 0.045, 0.38), brass, torso, rot=(-90, 0, 0), name="nbreast", segments=20)
+        shield = empty("shield", el_l, (-0.08, 0.0, -0.14), (0, -90, 0))
+        part("cyl", (0.25, 0.03, 0.2), (0, 0, 0.02), cloth("#7a1f2a"), shield, name="shieldface", segments=26)
+        part("cyl", (0.262, 0.022), (0, 0, 0), brass, shield, name="shieldrim", segments=26)
+        part("cyl", (0.246, 0.012), (0, 0, -0.014), cloth("#5a3a24"), shield, name="shieldback", segments=26)
+        part("ball", (0.07, 1, 1, 0.7), (0, 0, 0.05), brass, shield, name="shieldboss", segments=14)
+    else:
+        if side in CZAPKA:
+            top = cloth(CZAPKA[side])
+            part("cyl", (0.098, 0.13, 0.085), (0, 0, 0.12), black, head, name="nczapka")
+            part("cyl", (0.085, 0.04, 0.06), (0, 0, 0.2), top, head, name="nczapkawaist")
+            part("box", (0.19, 0.19, 0.07), (0, 0, 0.255), top, head, rot=(0, 0, 45), name="nczapkatop")
+            part("box", (0.13, 0.06, 0.014), (0, 0.1, 0.075), black, head, rot=(-12, 0, 0), name="nvisor")
+            part("cyl", (0.025, 0.2, 0.038), (-0.07, 0.04, 0.38), white if side == "prussia" else cloth("#19181a"), head, name="nplume")
+        elif side == "russia":
+            # Don Cossack: high fur cap with a red bag, full beard, red stripes down wide trousers.
+            fur, beard = cloth("#1b1410", 0.95, scale=3), cloth("#5a3a22", 0.95, scale=3)
+            part("cyl", (0.112, 0.2, 0.124), (0, 0, 0.17), fur, head, name="nfur", segments=20)
+            part("ball", (0.122, 1, 1, 0.35), (0, 0, 0.27), fur, head, name="nfurtop")
+            part("cyl", (0.034, 0.15, 0.014), (0.118, -0.06, 0.22), cloth("#b3262b"), head, rot=(170, 14, 0), name="nbag", segments=12)
+            part("cyl", (0.018, 0.16, 0.026), (-0.09, 0.03, 0.36), white, head, name="nplume")
+            part("ball", (0.075, 1.0, 0.8, 1.35), (0, 0.075, -0.075), beard, head, name="nbeard", segments=12)
+            for _, _, thigh, knee in (rig["joints"]["R"], rig["joints"]["L"]):
+                part("cyl", (0.088, 0.4, 0.078), (0, 0, -0.2), cloth(colours["breeches"]), thigh, name="ntrouser", segments=14)
+            for key, x in (("R", 0.085), ("L", -0.085)):
+                part("box", (0.012, 0.045, 0.38), (x, 0, -0.2), cloth("#b3262b"), rig["joints"][key][2], name="nstripe")
+        else:
+            # The deli, the daredevil of the vanguard: a high hat of spotted fur with eagle's feathers.
+            pelt, spot = cloth("#8c6232", 0.95, scale=3), cloth("#3a2415", 0.95)
+            part("cyl", (0.1, 0.27, 0.078), (0, -0.01, 0.23), pelt, head, rot=(7, 0, 0), name="nhigh", segments=20)
+            part("ball", (0.079, 1, 1, 0.6), (0, -0.027, 0.365), pelt, head, name="nhightop")
+            for i in range(44):
+                a, z = i * 2.4, 0.13 + i * 0.0052
+                part("ball", (0.0125, 1, 1, 1.3), (math.cos(a) * (0.101 - (z - 0.1) * 0.08), math.sin(a) * (0.101 - (z - 0.1) * 0.08) - (z - 0.1) * 0.12, z), spot, head, name="nspot", segments=8)
+            for x, tip in ((-0.07, -16), (0.07, 16)):
+                part("cyl", (0.03, 0.26, 0.012), (x, -0.02, 0.45), white, head, rot=(0, tip, 0), name="nfeather", segments=10)
+            wrap(head, 0.1, 0.075, "#b3262b", 1, 0.035)
+            part("cyl", (0.13, 0.34, 0.2), (0, -0.09, 0.42), pelt, torso, name="npelt", segments=16)
+            for i in range(10):
+                part("ball", (0.026,), (math.sin(i * 1.9) * 0.14, -0.235 + abs(math.sin(i * 1.9)) * 0.09, 0.3 + (i % 4) * 0.075), spot, torso, name="nspot", segments=8)
+        for obj in rig["sabre"].children:
+            obj.hide_render = True
+        lance = empty("lance", rig["sabre"])
+        pole = "#8a2c26" if side == "russia" else "#2a2320" if side == "prussia" else "#5d3d22"
+        part("cyl", (0.016, 2.45), (0, 0.03, -0.28), material(pole, 0.6, pattern="bark", scale=2.5), lance, name="pole", segments=8)
+        part("cyl", (0.02, 0.17, 0.003), (0, 0.03, -1.58), steel, lance, rot=(180, 0, 0), name="lancetip", segments=8)
+        for i, tone in enumerate(PENNANT.get(side, ())):
+            part("box", (0.006, 0.24, 0.06), (0, 0.16, -1.36 + i * 0.06), cloth(tone), lance, name="pennant")
+        if side == "ottoman":
+            part("cyl", (0.03, 0.16, 0.05), (0, 0.03, -1.22), cloth("#141210", 0.95), lance, name="horsetail", segments=10)
 
 
 def slung_blanket(torso, colour) -> None:

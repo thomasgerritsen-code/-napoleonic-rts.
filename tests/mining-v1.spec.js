@@ -104,6 +104,8 @@ for(const gpu of['off','on'])test(`mobile mine controls and cached artwork work 
     });
     await page.locator('[data-action="build-mine"]').click();expect(await page.evaluate(()=>buildMode)).toBe('mine');
     const p=await page.evaluate(d=>worldToScreen(d.x,d.y),target);await page.touchscreen.tap(p.x,p.y);
+    // The first tap lays the building's outline down, the second on it builds (build-ghost-v1).
+    await page.waitForTimeout(400);expect(await page.evaluate(()=>buildMode)).toBe('mine');await page.touchscreen.tap(p.x,p.y);
     await expect.poll(()=>page.evaluate(()=>buildings.some(b=>b.type==='mine'))).toBe(true);
     const r=await page.evaluate(d=>{
       const b=buildings.find(b=>b.type==='mine');for(let i=0;i<800&&!b.complete;i++)RTS_SIM.step(.25);

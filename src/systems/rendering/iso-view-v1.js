@@ -371,7 +371,7 @@
     // first appears on the field (want, below), not all at the start.
     const looks = LIGHT ? NP
       : NP.flatMap(p => (WHOLE.includes(p) ? ['', '2', '3', '4', '5'] : ['', '4', '5']).map(l => p + l)).concat(global.NRTS_CONFIG?.troops ? ['fr6', 'fr7', 'br6'].filter(k => NP.includes(k.slice(0, 2))) : []);
-    const horse = LIGHT ? [] : WHOLE.flatMap(p => [p + 'c2', p + 'co']).concat(global.NRTS_CONFIG?.troops ? ['frck', 'frcl', 'brcg'].filter(k => NP.includes(k.slice(0, 2))) : []);
+    const horse = LIGHT ? [] : WHOLE.flatMap(p => [p + 'c2', p + 'co']).concat(global.NRTS_CONFIG?.troops ? NP.flatMap(p => p === 'br' ? ['brcg'] : [p + 'ck', p + 'cl']) : []);
     const guns = !LIGHT && global.NRTS_CONFIG?.troops ? WHOLE.flatMap(p => Object.values(GUN_MODEL).map(m => [p + 'g' + m, 'gun' + m])) : [];
     // Base digging and wildlife first; cosmetic uniform variations follow in two bounded streams.
     const extra = (LIGHT ? [] : looks).map(k => () => loadSheet(k, 'dig').then(part => { view.atlases[k + ':dig'] = indexAtlas([part]); }))
@@ -1341,7 +1341,11 @@
     return view.atlases[p + 'co'] ? p + 'co' : null;
   };
   function cavalryKey(u, p) {
-    if (!WHOLE.includes(p)) return p + 'c';
+    if (!WHOLE.includes(p)) {      // cuirassiers and lancers have their own riders, the others ride as light horse
+      const k = p + 'c' + (u.type !== 'cavalry' ? '' : u.troop === 'cuirassier' ? 'k' : u.troop === 'lancer' ? 'l' : '');
+      if (!view.atlases[k]) want(k, ['cavalry', 'cavfight']);
+      return view.atlases[k] ? k : p + 'c';
+    }
     const coat = p === 'br' && u.troop === 'cuirassier' || p === 'fr' && u.troop === 'greys' ? LIGHT ? '' : '2' : p === 'br' && u.troop === 'lancer' ? '' : u.troop === 'cuirassier' ? (view.atlases[p + 'ck'] || LIGHT ? 'k' : '2') : u.troop === 'lancer' ? 'l' : u.troop === 'greys' ? 'g'
       : u.troop === 'hussar' || LIGHT ? '' : (hash(u.id, 5) < 0.5 ? '' : '2');
     if (coat && !view.atlases[p + 'c' + coat]) want(p + 'c' + coat, ['cavalry', 'cavfight']);
@@ -1512,9 +1516,9 @@
   // The sheets of a rider thrown and of a horse alone; they come when horse first ride on the field.
   const thrownKey = key => key.replace(/[2o]$/, '') + 'f';
   // His horse keeps its colour: a black for the French second coat and the cuirassiers,
-  // a grey for the British one and the Scots Greys, a bay for everyone else.
-  const looseKey = key => (WHOLE.includes(key.slice(0, 2)) ? key.slice(0, 2) : 'fr') + 'ch' + (/[2kg]$/.test(key) ? '2' : '');
-  const PARTS = /^(frc[2klo]?|brc[2go]?|(pr|at|ru|ot)c)$/;   // riders with sheets for both
+  // a grey for the British one, the Scots Greys and the sipahis, a bay for everyone else.
+  const looseKey = key => key === 'otck' ? 'brch2' : (WHOLE.includes(key.slice(0, 2)) ? key.slice(0, 2) : 'fr') + 'ch' + (/[2kg]$/.test(key) ? '2' : '');
+  const PARTS = /^(frc[2klo]?|brc[2go]?|(pr|at|ru|ot)c[kl]?)$/;   // riders with sheets for both
   const looseWanted = new Set(), looseDone = new Set();
   function wantLoose(key) {
     if (LIGHT || !assetState.ready || assetState.background) return;

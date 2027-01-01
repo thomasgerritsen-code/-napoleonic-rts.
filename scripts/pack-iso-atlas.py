@@ -106,6 +106,10 @@ LOOSE_SIDES = {"franceh": "frch", "britainh": "brch", "franceh2": "frch2", "brit
 THROWN_SIDES = {"francef": "frcf", "britainf": "brcf", "francekf": "frckf", "francelf": "frclf", "britaingf": "brcgf"}
 CAV_SIDES.update({side: prefix + "c" for side, prefix in (("prussia", "pr"), ("austria", "at"), ("russia", "ru"), ("ottoman", "ot"))})
 THROWN_SIDES.update({side + "f": prefix + "cf" for side, prefix in (("prussia", "pr"), ("austria", "at"), ("russia", "ru"), ("ottoman", "ot"))})
+for side, prefix in (("prussia", "pr"), ("austria", "at"), ("russia", "ru"), ("ottoman", "ot")):
+    for kind in "kl":   # their cuirassiers and lancers
+        CAV_SIDES[side + kind] = prefix + "c" + kind
+        THROWN_SIDES[side + kind + "f"] = prefix + "c" + kind + "f"
 CAV_SIDES.update({**LOOSE_SIDES, **THROWN_SIDES})
 # Artillery: kind -> (folder piece, sprite letter, states, cell, pivot)
 ARTILLERY = {
