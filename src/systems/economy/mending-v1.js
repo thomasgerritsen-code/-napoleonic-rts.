@@ -64,6 +64,22 @@
     return baseWorker(u, dt);
   };
 
+  // ---- the British steward ----
+  // Once the French are gone he sends a few men to his worst hit building, one at a time, if it can be paid
+  // and enough hands stay at work. (Online aiDevelop rests: there a player gives the orders.)
+  const A = cfg.ai, worth = b => (b.type === 'towncenter' ? .5 : 1) * b.hp / b.maxHp;
+  const quiet = b => !units.some(u => u.side === 'france' && !u.dead && u.type !== 'worker' && Math.hypot(u.x - b.x, u.y - b.y) < A.clear);
+  function steward() {
+    if (gameOver || elapsed < (steward.at ?? 0) && elapsed > (steward.at ?? 0) - A.every) return 0; steward.at = elapsed + A.every;
+    const men = units.filter(u => u.side === 'britain' && u.type === 'worker' && !u.dead), busy = men.filter(u => u.mending && u.task === 'build');
+    for (const u of busy) if (!quiet(u.buildingTarget)) stop(u);
+    if (busy.length || men.length < A.least) return 0;
+    const b = buildings.filter(b => b.side === 'britain' && damaged(b, A.below) && !(b.burning > 0) && quiet(b)).sort((p, q) => worth(p) - worth(q)).find(b => canAfford('britain', costOf(b)));
+    return b ? send(b, nearest(b).slice(0, A.hands)) : 0;
+  }
+  const baseDevelop = aiDevelop;
+  aiDevelop = function aiDevelopAndMend(...args) { const r = baseDevelop.apply(this, args); steward(); return r; };
+
   // ---- the button ----
   const chosen = () => [...selectedUnits].filter(u => !u.dead && u.side === 'france' && u.type === 'worker');
   function subject() {
@@ -102,5 +118,5 @@
     if (root.__ONLINE_MATCH_V1__?.active || b?.side !== 'france' || !damaged(b, b.type === 'farm' ? .6 : .97) || !chosen().length) return false;
     const n = send(b, chosen()); say('france', n ? `${n} ${n === 1 ? 'boer repareert' : 'boeren repareren'}: ${label(b).toLowerCase()}.` : 'Er wordt al aan dit gebouw gewerkt.'); updateHud(true); return true;
   }
-  root.__MENDING_V1__ = Object.freeze({ version: '1.0', damaged, costOf, send, nearest, next, crewOf, rightClick, stats: () => ({ ...stats }) });
+  root.__MENDING_V1__ = Object.freeze({ version: '1.0', damaged, costOf, send, nearest, next, crewOf, rightClick, steward, stats: () => ({ ...stats }) });
 })(window);
