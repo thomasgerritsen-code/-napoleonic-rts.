@@ -52,3 +52,16 @@ test('a right-click with farmers on a damaged building mends it', async ({ page 
   await page.evaluate(() => { h.complete = false; h.construction = .5; men().forEach(u => { u.task = u.buildingTarget = null; u.mending = 0; }); }); await page.mouse.click(p.x, p.y, { button: 'right' });
   expect(await page.evaluate(() => men().filter(u => u.task === 'build' && u.buildingTarget === h).length)).toBe(2); expect(errors).toEqual([]);
 });
+
+test('the British mend their own worst hit building, but not under the eyes of the French', async ({ page }) => {
+  await page.goto('/play.html?view=iso&test=1&licht=1'); await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 60000 });
+  const r = await page.evaluate(() => {
+    const M = __MENDING_V1__, b = buildings.find(b => b.side === 'britain' && b.complete && b.type !== 'farm'), all = units.filter(u => u.side === 'france' && u.type !== 'worker');
+    economies.britain.wood = 2000; economies.britain.stone = 500; while (units.filter(u => u.side === 'britain' && u.type === 'worker').length < 6) units.push(createUnit('britain', 'worker', b.x + 90, b.y + 120));
+    b.hp = b.maxHp * .5; const foe = createUnit('france', 'infantry', b.x + 300, b.y + 200); units.push(foe); M.steward.at = undefined; aiDevelop(); const watched = M.crewOf(b).length;
+    foe.dead = true; M.steward.at = undefined; aiDevelop(); const sent = M.crewOf(b).length, t = elapsed;
+    while (b.hp < b.maxHp && elapsed < t + 120) RTS_SIM.step(.05);
+    return { watched, sent, whole: b.hp === b.maxHp, left: M.crewOf(b).length };
+  });
+  expect(r).toMatchObject({ watched: 0, sent: 2, whole: true });
+});

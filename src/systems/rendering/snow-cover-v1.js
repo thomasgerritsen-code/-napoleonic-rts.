@@ -55,8 +55,9 @@
         const green = part((g - Math.max(r, b)) / Math.max(12, g) * 13), slate = 0.72 * part((b - r + 8) / 12) * part((r * 1.9 - b) / 20) * part((light - 0.16) * 9) * part((0.86 - light) * 5), roof = tiles ? 0.8 * part((r - b * 1.45) / 25) * part((r * 0.68 - g) / 12) : 0,
           // Trodden earth and boards are warmer than any stone beside them, turf in the shade is olive.
           path = earth ? Math.max(0.88 * part((r - b - 53) / 14) * part((g - r * 0.66) / 12), 0.92 * part((g - b - 14) / 14) * part((g - r * 0.92) / 6)) : 0, edge = under < cap ? 0.95 : under < cap * 1.8 ? 0.45 : 0;
-        const w = ground ? 0.86 : Math.max(green * 0.95, roofs ? Math.max(slate * 1.25, lies(x)) : slate, roof, path, edge), s = ground ? 0.66 + light * 0.62 : 0.74 + light * 0.36;
-        data[i] = Math.min(255, 226 * s); data[i + 1] = Math.min(255, 235 * s); data[i + 2] = Math.min(255, 243 * s); data[i + 3] = (earth ? Math.min(255, a * 2) : a) * w;
+        // Where the turf of a fort fades out into the field the snow is thicker than the turf, or its rim stays green.
+        const w = ground ? 0.86 + 0.1 * Math.max(green, 1 - a / 255) : Math.max(green * 0.95, roofs ? Math.max(slate * 1.25, lies(x)) : slate, roof, path, edge), s = ground ? 0.66 + light * 0.62 : 0.74 + light * 0.36;
+        data[i] = Math.min(255, 226 * s); data[i + 1] = Math.min(255, 235 * s); data[i + 2] = Math.min(255, 243 * s); data[i + 3] = (earth || ground ? Math.min(255, a * (ground ? 3 : 2)) : a) * w;
       }
     }
   }
