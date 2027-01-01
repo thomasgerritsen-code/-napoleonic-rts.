@@ -5,6 +5,8 @@ async function openGame(page) {
   page.on('pageerror',e=>errors.push(e.message));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/?test=movement-coverage',{waitUntil:'networkidle'});
+  // The column's controller is a module and comes in later than the scripts.
+  await page.waitForFunction(()=>Boolean(window.__ROAD_COLUMN_V257__),null,{timeout:30000});
   await page.waitForFunction(()=>Boolean(window.RTS_SIM && window.__RTS_DEBUG__ &&
     window.__COLUMN_COHESION_V250__ && window.__BRIDGE_FORMATION_FLOW_V1__));
   return errors;
@@ -84,7 +86,7 @@ test('real screenshot scenario: a displaced rear soldier catches up before the f
     if(!reg)return{error:'regiment failed'};
     selectWholeRegiment(reg);
     issueMoveWithFacingV06(2040,c.y,null);
-    let displaced=false,earlyRelease=false,firstCrossing=null,allArrived=false,
+    let displaced=false,displacedAt=null,owned=null,earlyRelease=false,firstCrossing=null,allArrived=false,
       releasedAt=null,stagedFourFiles=false,maxWater=0,minDeckMembers=0,tailLagMax=0;
     let physicallyAlignedDeckFrames=0,maxDeckInfantry=0;
     const samples=[];
@@ -104,7 +106,7 @@ test('real screenshot scenario: a displaced rear soldier catches up before the f
         const soldier=members.find(u=>u.type==='infantry');
         const near=crossingPointV068(c,-c.length/2-58,20);
         soldier.x=near.x;soldier.y=near.y;
-        displaced=true;
+        displaced=true;displacedAt=elapsed;owned=window.__ROAD_COLUMN_V257__.owns(reg);
       }
       const stillBehind=members.some(u=>!u.dead &&
         crossingLocalV068(c,u.x,u.y).along<c.length/2+24);
@@ -140,7 +142,7 @@ test('real screenshot scenario: a displaced rear soldier catches up before the f
         allArrived=true;break;
       }
     }
-    return{displaced,earlyRelease,firstCrossing,allArrived,releasedAt,
+    return{displaced,displacedAt,owned,earlyRelease,firstCrossing,allArrived,releasedAt,
       stagedFourFiles,maxWater,minDeckMembers,physicallyAlignedDeckFrames,maxDeckInfantry,samples,
       final:members.map(u=>({x:u.x,y:u.y,dead:u.dead,type:u.type})),
       stats:window.__COLUMN_COHESION_V250__.stats()};
@@ -155,7 +157,10 @@ test('real screenshot scenario: a displaced rear soldier catches up before the f
   // A logical lane handoff may precede the last soldier: the safe follower
   // recovery remains active independently, and all soldiers must still finish.
   expect(result.physicallyAlignedDeckFrames).toBeGreaterThan(12);
-  expect(result.stats.pacedBridgeFrames).toBeGreaterThan(5);
+  // The controller of the whole column has him in hand, not the older brake on its head, and he is soon across.
+  expect(result.owned).toBe(true);
+  expect(result.stats.pacedBridgeFrames).toBe(0);
+  expect(result.releasedAt-result.displacedAt).toBeLessThan(12);
   expect(result.releasedAt).not.toBeNull();
   expect(result.allArrived).toBe(true);
   expect(result.maxWater).toBe(0);

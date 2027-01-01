@@ -46,6 +46,8 @@ function startController(reg,previous=null) {
     startedAt:preserve?previous.startedAt:elapsed,
     bridgeProgress:preserve?previous.bridgeProgress:null,
     laneOverrides:preserve?previous.laneOverrides:new Map(),
+    looks:preserve?previous.looks:new Map(),
+    ahead:preserve?previous.ahead:null,aheadAt:preserve?previous.aheadAt:-1,
     lastRoadAt:preserve?previous.lastRoadAt:-Infinity,
     bridgeId:preserve?previous.bridgeId:null,
     bridgeSide:preserve?previous.bridgeSide:null,
@@ -136,11 +138,12 @@ function discardPassedBridgeWaypoints(reg,state,bridge,march){
   }
   if(index>start){reg.pathIndex=index;stats.staleBridgeWaypointsSkipped+=index-start;}
 }
+const WHEEL=26;
 function recordLeader(state,march){
   // YUKA.Path stores the actual route already travelled: no corner shortcut.
   const path=state.travel,pts=path._waypoints;
   const p=new Vector3(march.anchorX,0,march.anchorY);
-  const last=path.current()||pts[pts.length-1];
+  const last=pts[pts.length-1];
   if(!last){path.add(p);return;}
   const d=Math.hypot(p.x-last.x,p.z-last.z);
   if(d>125){path.clear();path.add(p);stats.trailResets++;return;}
@@ -149,36 +152,66 @@ function recordLeader(state,march){
   path.add(p);
   path.advance();
   // Bounded history means thousands of waypoints never leak memory.
-  let accumulated=0,keep=pts.length-1;
+  let accumulated=0,keep=0;
   for(let i=pts.length-2;i>=0;i--){
     accumulated+=Math.hypot(pts[i+1].x-pts[i].x,pts[i+1].z-pts[i].z);
-    if(accumulated>850){keep=i+1;break;}
+    if(accumulated>850){keep=i;break;}
   }
   if(keep>0){pts.splice(0,keep);path._index=Math.max(0,path._index-keep);}
 }
-function traveledPosition(state,back,heading){
+// Where the column runs `back` px behind its middle, over the road it has come by; before its middle
+// (negative) over the road it still has to go.
+function onTrail(reg,state,back,heading){
   const pts=state.travel._waypoints;
   if(!pts.length)return null;
   const front=pts[pts.length-1];
-  const prev=pts[pts.length-2];
-  const initial=prev?Math.atan2(front.z-prev.z,front.x-prev.x):heading;
-  if(back<=0)return{x:front.x-Math.cos(initial)*back,y:front.z-Math.sin(initial)*back,angle:initial};
-  let remaining=back;
-  for(let i=pts.length-1;i>0;i--){
-    const a=pts[i],b=pts[i-1];
-    const d=Math.hypot(a.x-b.x,a.z-b.z);
-    if(d<0.001)continue;
-    const angle=Math.atan2(a.z-b.z,a.x-b.x);
-    if(remaining<=d){
-      const t=remaining/d;
-      return{x:a.x+(b.x-a.x)*t,y:a.z+(b.z-a.z)*t,angle};
+  let x=front.x,y=front.z,left=Math.abs(back),angle=heading;
+  if(back<0){
+    const way=reg.path||[];
+    for(let i=Math.max(0,reg.pathIndex||0);i<way.length&&left>0;i++){
+      const dx=way[i].x-x,dy=way[i].y-y,d=Math.hypot(dx,dy);
+      if(d<2)continue;
+      const a=Math.atan2(dy,dx);
+      // A point he is just passing lies beside or behind him: not that way.
+      if(Math.abs(Math.atan2(Math.sin(a-angle),Math.cos(a-angle)))>1.9)continue;
+      angle=a;const go=Math.min(left,d);x+=dx/d*go;y+=dy/d*go;left-=go;
     }
-    remaining-=d;
+    return{x:x+Math.cos(angle)*left,y:y+Math.sin(angle)*left};
   }
-  const oldest=pts[0],next=pts[1];
-  const angle=next?Math.atan2(next.z-oldest.z,next.x-oldest.x):initial;
-  return{x:oldest.x-Math.cos(angle)*remaining,
-    y:oldest.z-Math.sin(angle)*remaining,angle};
+  for(let i=pts.length-2;i>=0&&left>0;i--){
+    const dx=pts[i].x-x,dy=pts[i].z-y,d=Math.hypot(dx,dy);
+    if(d<0.001)continue;
+    angle=Math.atan2(-dy,-dx);const go=Math.min(left,d);x+=dx/d*go;y+=dy/d*go;left-=go;
+  }
+  return{x:x-Math.cos(angle)*left,y:y-Math.sin(angle)*left};
+}
+// The way ahead of the middle, as points every AHEAD px relative to it. A fresh route or the next corner
+// moves that line at once; the head of the column swings over to it, at no more than a man can step aside.
+const AHEAD=20;
+function wayAhead(reg,state,heading,reach){
+  const pts=state.travel._waypoints,front=pts[pts.length-1],n=Math.ceil(reach/AHEAD)+1;
+  const dt=Math.max(0,Math.min(.1,elapsed-(state.aheadAt??-1))),fresh=!state.ahead||elapsed-state.aheadAt>.5;
+  const line=fresh?[]:state.ahead;
+  for(let k=0;k<=n;k++){
+    const p=onTrail(reg,state,-k*AHEAD,heading),x=p.x-front.x,y=p.y-front.z;
+    if(!line[k]){line[k]={x,y};continue;}
+    const dx=x-line[k].x,dy=y-line[k].y,d=Math.hypot(dx,dy),go=Math.min(d,d*dt*5,dt*60);
+    if(d>0){line[k].x+=dx/d*go;line[k].y+=dy/d*go;}
+  }
+  state.ahead=line;state.aheadAt=elapsed;
+}
+function place(reg,state,back,heading){
+  if(back>=0||!state.ahead)return onTrail(reg,state,back,heading);
+  const pts=state.travel._waypoints,front=pts[pts.length-1],t=-back/AHEAD,k=Math.min(state.ahead.length-2,Math.floor(t));
+  const a=state.ahead[k],b=state.ahead[k+1],f=t-k;
+  return{x:front.x+a.x+(b.x-a.x)*f,y:front.z+a.y+(b.y-a.y)*f};
+}
+// Each rank wheels where the road bends, over the length of a stride or two rather than in one jump.
+function traveledPosition(reg,state,back,heading){
+  const p=place(reg,state,back,heading);if(!p)return null;
+  const a=place(reg,state,back-WHEEL,heading),b=place(reg,state,back+WHEEL,heading);
+  const far=Math.hypot(a.x-b.x,a.y-b.y);
+  return{x:p.x,y:p.y,angle:far>1?Math.atan2(a.y-b.y,a.x-b.x):heading};
 }
 function targets(reg,state,march,bridge,people){
   const foot=people.filter(u=>u.type==='infantry');
@@ -202,16 +235,19 @@ function targets(reg,state,march,bridge,people){
   const gap=20-narrowing;
   const fileGap=18-3*narrowing;
   const half=(rows-1)*gap/2;
-  const result=new Map();
+  const result=new Map(),ranks=new Map();
   const direction=useDeckSlots?-initialSide:0;
   const local=useDeckSlots?bridgeLocal:null;
+  if(state.travel._waypoints.length)wayAhead(reg,state,march.marchFacing,half+WHEEL);
   function point(back,side){
     let base;
     if(useDeckSlots && direction){
       base=crossingPointV068(bridge,local.along-direction*back,side);
       return{x:base.x,y:base.y,angle:crossingHeadingV068(bridge,state.bridgeSide)};
     }
-    base=traveledPosition(state,back,march.marchFacing);
+    // The files of a rank share one place on the road.
+    base=ranks.get(back);
+    if(base===undefined)ranks.set(back,base=traveledPosition(reg,state,back,march.marchFacing));
     if(!base)return null;
     return{x:base.x-Math.sin(base.angle)*side,y:base.y+Math.cos(base.angle)*side,angle:base.angle};
   }
@@ -282,6 +318,15 @@ function refresh(reg){
   s.phase=bridge?'bridge':'marching';
   if(bridge)stats.bridgeFrames++;else stats.roadFrames++;
 }
+// He goes on turning from the way he looked a step ago: the bridge guards and the older battalion rules
+// set every face alike in between, and the rear marched round the bend looking aside. Also for the man
+// who is already on his place: he has no step left to take, but the column is turning.
+function turn(s,u,angle,dt){
+  const look=s.looks.get(u.id),from=look&&elapsed-look.at<.2?look.angle:u.facing;
+  const left=Math.atan2(Math.sin(angle-from),Math.cos(angle-from));
+  u.facing=from+clamp(left,-dt*4.4,dt*4.4);
+  s.looks.set(u.id,{angle:u.facing,at:elapsed});
+}
 function advanceSoldiers(reg,s,dt){
   const bridge=bridgeFor(reg,s);
   const members=living(reg);
@@ -289,6 +334,7 @@ function advanceSoldiers(reg,s,dt){
   for(const u of members){
     const p=s.desired.get(u.id);
     if(!slotIsSafe(p,bridge))continue;
+    turn(s,u,p.angle,dt);
     const dx=p.x-u.x,dy=p.y-u.y;
     const d=Math.hypot(dx,dy);
     if(d<=0.001)continue;
@@ -343,8 +389,6 @@ function advanceSoldiers(reg,s,dt){
         s.laneOverrides.delete(u.id);
     }
     u.x=x;u.y=y;stats.physicalMoves++;
-    const facingDelta=Math.atan2(Math.sin(p.angle-u.facing),Math.cos(p.angle-u.facing));
-    u.facing+=clamp(facingDelta,-dt*4.4,dt*4.4);
   }
   stats.singleAuthorityFrames++;
 }

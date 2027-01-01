@@ -6,6 +6,8 @@ test('Cossacks column v2: actual players physically march in four bridge lanes, 
   page.on('pageerror',e=>errors.push(e.message));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/?test=movement-coverage',{waitUntil:'networkidle'});
+  // The column's controller is a module and comes in later than the scripts.
+  await page.waitForFunction(()=>Boolean(window.__ROAD_COLUMN_V257__),null,{timeout:30000});
   await page.waitForFunction(()=>Boolean(window.RTS_SIM&&window.__REGIMENT_MARCH_V251__?.oneSlotAuthority));
   const result=await page.evaluate(()=>{
     resetGame();v05PeaceMode=true;gameOver=false;
@@ -23,7 +25,7 @@ test('Cossacks column v2: actual players physically march in four bridge lanes, 
     selectWholeRegiment(reg);
     const end=crossingPointV068(crossing,crossing.length/2+500,0);
     issueMoveWithFacingV06(end.x,end.y,0);
-    let deckFrames=0,alignedFrames=0,alignedSoldierTotal=0,deckSoldierTotal=0;
+    let ownedFrames=0,deckFrames=0,alignedFrames=0,alignedSoldierTotal=0,deckSoldierTotal=0;
     let maxWater=0,allCrossedAt=null,allFormedAt=null,maxPhysicalSpread=0;
     let roadFrames=0,modeFlips=0,prevMode='',photos=[];
     const lanes=[-22.5,-7.5,7.5,22.5];
@@ -39,7 +41,7 @@ test('Cossacks column v2: actual players physically march in four bridge lanes, 
       if(prevMode&&mode!==prevMode)modeFlips++;prevMode=mode;
       if(state?.phase==='marching')roadFrames++;
       if(onDeck.length>=8){
-        deckFrames++;
+        deckFrames++;if(window.__ROAD_COLUMN_V257__.owns(reg))ownedFrames++;
         const aligned=onDeck.filter(u=>{
           const p=crossingLocalV068(crossing,u.x,u.y).perp;
           return lanes.some(lane=>Math.abs(p-lane)<10);
@@ -64,7 +66,7 @@ test('Cossacks column v2: actual players physically march in four bridge lanes, 
       }))allCrossedAt=elapsed;
       if(allCrossedAt&&!reg.marchV063){allFormedAt=elapsed;break;}
     }
-    return{alive:members.filter(u=>!u.dead).length,deckFrames,alignedFrames,
+    return{alive:members.filter(u=>!u.dead).length,deckFrames,ownedFrames,alignedFrames,
       alignedFraction:deckFrames?alignedFrames/deckFrames:0,
       soldierAlignment:deckSoldierTotal?alignedSoldierTotal/deckSoldierTotal:0,
       maxWater,allCrossedAt,allFormedAt,modeFlips,roadFrames,
@@ -78,7 +80,8 @@ test('Cossacks column v2: actual players physically march in four bridge lanes, 
   expect(result.deckFrames).toBeGreaterThan(15);
   expect(result.alignedFraction).toBeGreaterThan(.75);
   expect(result.soldierAlignment).toBeGreaterThan(.80);
-  expect(result.stats.bridgeFrames).toBeGreaterThan(40);
+  // One controller leads the whole column over, from the first man on the deck to the last.
+  expect(result.ownedFrames).toBe(result.deckFrames);
   expect(result.allCrossedAt,JSON.stringify(result.photos)).not.toBeNull();
   expect(result.allFormedAt,JSON.stringify(result.photos)).not.toBeNull();
   expect(errors).toEqual([]);

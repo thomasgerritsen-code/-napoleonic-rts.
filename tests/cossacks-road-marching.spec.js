@@ -9,6 +9,8 @@ test('Cossacks-style infantry column follows road bends four abreast without bre
     Math.random=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
   });
   await page.goto('/?test=movement-coverage',{waitUntil:'networkidle'});
+  // The column's controller is a module and comes in later than the scripts.
+  await page.waitForFunction(()=>Boolean(window.__ROAD_COLUMN_V257__),null,{timeout:30000});
   await page.waitForFunction(()=>Boolean(window.RTS_SIM&&window.__FOUR_FILE_ROAD_TRAIL_V133__?.fourFileColumn));
   const report=await page.evaluate(()=>{
     resetGame();v05PeaceMode=true;gameOver=false;
@@ -29,6 +31,7 @@ test('Cossacks-style infantry column follows road bends four abreast without bre
     const roadRoute=(reg.path||[]).map(p=>({x:p.x,y:p.y}));
     let roadFrames=0,targetOnRoad=0,totalTargets=0,unsafe=0,maxAngleDifference=0,allRanks=0;
     let realOnRoad=0,realTotal=0,meanErrorTotal=0,maxError=0,realColumnFrames=0,realSamples=[];
+    const before=new Map();let lookSum=0,lookN=0;
     let postRoadFrame=0,fieldFrames=0,completed=false,turnSamples=[],modeBreaks=0;
     for(let i=0;i<3600;i++){
       window.RTS_SIM.step(.05);
@@ -59,7 +62,11 @@ test('Cossacks-style infantry column follows road bends four abreast without bre
               onRoad:frameOnRoad,anchor:{x:+march.anchorX.toFixed(1),y:+march.anchorY.toFixed(1)},
               first:behind.slice(0,4).map(u=>({x:+u.x.toFixed(1),y:+u.y.toFixed(1),tx:+u.targetX.toFixed(1),ty:+u.targetY.toFixed(1)}))});
         }
-        const angles=behind.map(u=>u.roadTangentV133);
+        // Which way the men themselves look, and whether that is the way each of them goes.
+        const angles=behind.map(u=>u.facing);
+        for(const u of behind){const was=before.get(u.id);if(!was||elapsed<3||!window.__ROAD_COLUMN_V257__.owns(reg))continue;const dx=u.x-was.x,dy=u.y-was.y;if(Math.hypot(dx,dy)<1)continue;
+          const a=Math.atan2(dy,dx)-u.facing;lookSum+=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));lookN++;}
+        for(const u of behind)before.set(u.id,{x:u.x,y:u.y});
         if(angles.length){
           const center=angles[0];
           const difference=Math.max(...angles.map(a=>Math.abs(Math.atan2(Math.sin(a-center),Math.cos(a-center)))));
@@ -74,7 +81,7 @@ test('Cossacks-style infantry column follows road bends four abreast without bre
     }
     return{plan,roadRoute,completed,roadFrames,targetOnRoad,totalTargets,
       onRoadTargetShare:totalTargets?targetOnRoad/totalTargets:0,
-      allRanks,unsafe,maxAngleDifference,turnSamples,modeBreaks,fieldFrames,
+      allRanks,unsafe,maxAngleDifference,looksAside:lookSum/Math.max(1,lookN),lookN,turnSamples,modeBreaks,fieldFrames,
       realOnRoadShare:realTotal?realOnRoad/realTotal:0,meanPhysicalSlotError:realTotal?meanErrorTotal/realTotal:0,
       maxPhysicalSlotError:maxError,realColumnFrames,realSamples,
       trailStats:window.__FOUR_FILE_ROAD_TRAIL_V133__.stats(),
@@ -87,7 +94,11 @@ test('Cossacks-style infantry column follows road bends four abreast without bre
   expect(report.roadFrames).toBeGreaterThan(100);
   expect(report.allRanks).toBeGreaterThan(100);
   expect(report.onRoadTargetShare).toBeGreaterThan(.80);
+  // In a bend the front already looks round it while the rear does not; nobody walks sideways.
   expect(report.maxAngleDifference).toBeGreaterThan(.04);
+  expect(report.maxAngleDifference).toBeLessThan(1.2);
+  expect(report.lookN).toBeGreaterThan(1000);
+  expect(report.looksAside).toBeLessThan(.08);
   expect(report.modeBreaks).toBe(0);
   expect(report.unsafe).toBe(0);
   expect(report.final?.filter(u=>u.dead)).toEqual([]);
