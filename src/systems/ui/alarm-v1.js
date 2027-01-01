@@ -92,6 +92,9 @@
     const want = notes.map(n => n.text).join('|'); if (box.dataset.shown === want) return; box.dataset.shown = want;
     box.replaceChildren(...notes.map(n => { const b = document.createElement('button'); b.type = 'button'; b.className = n.kind; b.textContent = n.text; b.title = 'Ga erheen (spatiebalk)'; b.addEventListener('click', () => go(n)); return b; }));
     document.body.classList.toggle('alarm-on', notes.length > 0);
+    // Below the bar of a battle, where that is up.
+    const bar = notes.length && document.querySelector('#campaignBar, #fortWaves')?.getBoundingClientRect();
+    box.style.top = bar?.height ? `${Math.round(bar.bottom + 8)}px` : '';
   }
   function tick() {
     if (gameOver || elapsed < was) { forget(); was = elapsed; return; }

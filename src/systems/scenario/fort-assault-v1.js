@@ -6,7 +6,7 @@
 // in the yard and closes in on whoever comes through a breach. After a while
 // relief marches up. The fort is taken when the French have the yard to
 // themselves. Everything both scenarios share is in fort-scenario-v1.js.
-window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, state, say, fighters, inYard, raise, ready, finish, time, horse }) {
+window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, state, say, fighters, inYard, raise, ready, finish, time, horse, force }) {
   const A = cfg.assault, P = window.__FORT_POSTS_V1__, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   let posts = [], reserve = [], relief = [], clock = 0, told = false, bars = 0;
   const alive = reg => reg && !reg.destroyed && regimentMembers(reg).some(u => !u.dead && !u.routing);
@@ -29,9 +29,9 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
     Object.assign(state, { wave: 0, phase: 'beleg', next: elapsed + A.relief, start: elapsed, held: 0, over: null });
     const foot = (side, x, y, n) => makeInfantryRegimentScenarioV062(side, x, y, n);
     const west = X - 540 + 24;      // the rampart that looks at him
-    for (const y of [-120, 110]) posts.push([foot('britain', X - W + 40, Y + y, A.garrison), west, Y + y]);
+    for (const y of [-120, 110]) posts.push([foot('britain', X - W + 40, Y + y, force(A.garrison)), west, Y + y]);
     for (const p of P.platforms().slice().sort((a, b) => a.x - b.x).slice(0, A.guns)) posts.push([battery('britain', '', X - 200, Y - 40 + posts.length * 34), p.x, p.y]);
-    for (let i = 0; i < A.reserve; i++) { const reg = foot('britain', X + 60, Y - 90 + i * 130, A.garrison); if (reg) { reserve.push(reg); order(reg, X + 80, Y - 60 + i * 130, 'line', Math.PI); } }
+    for (let i = 0; i < A.reserve; i++) { const reg = foot('britain', X + 60, Y - 90 + i * 130, force(A.garrison)); if (reg) { reserve.push(reg); order(reg, X + 80, Y - 60 + i * 130, 'line', Math.PI); } }
     for (const [reg, x, y] of posts) if (reg) P.post(reg, x, y);
     const back = X - A.distance;
     for (let i = 0; i < A.foot; i++) { const y = Y + (i - (A.foot - 1) / 2) * 190, reg = foot('france', back - 80, y - 20, A.men); if (reg) orderGroupPathV06(reg, back, y, 'line', 0); }
@@ -81,7 +81,7 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
     for (const reg of relief.filter(alive)) { if (shaken(reg)) { reg.fortOrder = null; continue; } const c = middle(reg), foe = near(c, foes); if (foe) { const d = dist(foe, c) || 1, k = Math.min(110, d); order(reg, foe.x + (c.x - foe.x) / d * k, foe.y + (c.y - foe.y) / d * k, d > 500 ? 'column' : 'line', Math.atan2(foe.y - c.y, foe.x - c.x)); } }
     if (!told && holes.length) { told = true; say('Er is een bres! Stuur je infanterie erdoorheen.'); }
   }
-  const foot2 = (x, y) => makeInfantryRegimentScenarioV062('britain', x, y, A.garrison);
+  const foot2 = (x, y) => makeInfantryRegimentScenarioV062('britain', x, y, force(A.garrison));
   function look(dt) {
     const mine = fighters('france'), foe = fighters('britain'), stormers = mine.filter(inYard), inside = stormers.length;
     // Whoever is over the wall keeps his nerve: a panic behind him does not carry him off,
@@ -92,8 +92,14 @@ window.__FORT_ASSAULT_RULES__ = function fortAssaultRules({ F, X, Y, W, H, cfg, 
     if (state.held >= cfg.yardSeconds || !foe.length) return finish('gewonnen');
     if ((clock += dt) >= 2) { clock = 0; command(); }
   }
+  // Only those in a house still hold out: then that is where he must go, and not about the yard.
+  function lastHouse() {
+    const left = fighters('britain').filter(inYard); if (!left.length || !fighters('france').some(inYard)) return null;
+    const post = getRegiment(left[0].regimentId)?.housePost; return post && left.every(u => getRegiment(u.regimentId)?.housePost) ? { post, n: left.length } : null;
+  }
+  const stand = () => { const h = lastHouse(); return h ? `De laatste ${h.n} Britten zitten in ${(house => house ? window.__STRONGPOINT_V1__.nameOf(house) : 'een gebouw')(window.__STRONGPOINT_V1__?.find(h.post.id))}: bestorm dat gebouw!` : ''; };
   const line = () => state.over ? state.over === 'gewonnen' ? 'Het fort is van jou!' : 'De aanval is mislukt'
-    : state.held > 0 ? `De binnenplaats is van jou! Nog ${Math.ceil(cfg.yardSeconds - state.held)} s` : `${fighters('britain').filter(inYard).length} Britten in het fort · ontzet over ${time(Math.max(0, Math.ceil(state.next - elapsed)))}`;
+    : state.held > 0 ? `De binnenplaats is van jou! Nog ${Math.ceil(cfg.yardSeconds - state.held)} s` : stand() || `${fighters('britain').filter(inYard).length} Britten in het fort · ontzet over ${time(Math.max(0, Math.ceil(state.next - elapsed)))}`;
   const outcome = result => result === 'gewonnen' ? ['HET FORT IS VEROVERD!', `Ingenomen in ${time(Math.round(elapsed - state.start))}.`] : ['DE AANVAL IS MISLUKT', 'Je hebt geen troepen meer over.'];
   // Scouts keep the fort in sight, so that there is something to aim at.
   const scout = { kind: 'fort-scout', side: 'france', x: X, y: Y }, baseSources = frenchVisionSources, baseRadius = visionRadius;
