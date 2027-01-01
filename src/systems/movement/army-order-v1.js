@@ -119,7 +119,7 @@
   const left = (reg, s) => { const c = place(reg); return c ? Math.hypot(s.x - c.x, s.y - c.y) : 0; };
   function paceOf(reg) {
     const a = armyOf(reg); if (!a || a.hindmost == null) return 1;
-    const s = a.slots.get(reg.id); if (!s.ahead || s.held > PATIENCE) return 1;
+    const s = a.slots.get(reg.id); if (!s.ahead || s.held > PATIENCE || root.__MARCH_FILE_V1__?.leads(reg.id)) return 1;   // (the next one is at its heels)
     return s.ahead < 45 ? 1 : Math.max(.3, 1 - (s.ahead - 45) / 130);
   }
   const baseSpeed = desiredGroupSpeedV064;
