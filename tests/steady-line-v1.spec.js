@@ -34,10 +34,10 @@ test('a line in a fire fight keeps its front between two enemies', async ({ page
   await open(page);
   const r = await page.evaluate(() => {
     const reg = make('france', 3600, 2300, 0); make('britain', 3860, 2210, Math.PI); make('britain', 3860, 2400, Math.PI); orderGroupPathV06(reg, 3720, 2300, 'line', 0);
-    let turned = 0, last = null; for (let i = 0; i < 500; i++) { update(.05); if (reg.destroyed) break; if (i > 160) { if (last !== null) turned += Math.abs(Math.atan2(Math.sin(reg.facing - last), Math.cos(reg.facing - last))); last = reg.facing; } }
-    return { turned, wheels: __STEADY_LINE_V1__.stats().wheels };
+    let turned = 0, last = null; let fought = 0; for (let i = 0; i < 500; i++) { update(.05); if (reg.destroyed || reg.cohesionPhase === 'broken') break; fought++; if (i > 160) { if (last !== null) turned += Math.abs(Math.atan2(Math.sin(reg.facing - last), Math.cos(reg.facing - last))); last = reg.facing; } }
+    return { fought, turned, wheels: __STEADY_LINE_V1__.stats().wheels };
   });
-  expect(r.turned).toBeLessThan(1.6); expect(r.wheels).toBeLessThan(2);
+  expect(r.fought).toBeGreaterThan(300); expect(r.turned).toBeLessThan(1.6); expect(r.wheels).toBeLessThan(2);
 });
 
 test('an order past or behind it never takes a firing line through the enemy', async ({ page }) => {
@@ -79,4 +79,26 @@ test('the computer pays for its elite like the player', async ({ page }) => {
     Math.random = rnd; return out;
   });
   expect(r[0]).toEqual({ troop: null, paid: 0 }); expect(r[1].troop).toBe('grenadier'); expect(r[1].paid).toBe(18);
+});
+
+// At the edge of musket range a regiment used to lose its enemy and find him again with every step: some
+// 540 times in this fight, each time with the line swinging to him and back.
+test('regiments keep the enemy they are fighting', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/play.html?view=iso&test=1&licht=1&lab=1');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__STEADY_LINE_V1__ && window.__ARMY_LAB_V1__, null, { timeout: 60000 });
+  const r = await page.evaluate(() => {
+    __ARMY_LAB_V1__.setAI(false); __ARMY_LAB_V1__.charge(); const was = new Map(); let changes = 0, met = 0;
+    for (let i = 0; i < 1200; i++) {
+      RTS_SIM.step(.05);
+      for (const q of regiments) {
+        if (q.destroyed || groupKindV06(q) !== 'infantry') continue;
+        const e = q.engagementV069?.enemyGroupId || 0; if (e) met++; if (was.has(q.id) && was.get(q.id) !== e) changes++; was.set(q.id, e);
+      }
+    }
+    return { changes, met, kept: __STEADY_LINE_V1__.stats().kept, dead: units.filter(u => u.dead).length };
+  });
+  console.log('KEEP_CONTACT', JSON.stringify(r));
+  expect(r.met).toBeGreaterThan(4000); expect(r.kept).toBeGreaterThan(0);
+  expect(r.changes).toBeLessThan(160);
 });
