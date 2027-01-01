@@ -24,7 +24,9 @@
   function alongDirection(a,b){return Math.atan2(a.y-b.y,a.x-b.x);}
   function facingOf(march){return Number.isFinite(march.marchFacing)?march.marchFacing:0;}
   function roadAnchor(march){
-    return (typeof roadAtV064==='function'&&roadAtV064(march.anchorX,march.anchorY))||
+    const road=typeof roadAtV064==='function'&&roadAtV064(march.anchorX,march.anchorY);
+    if(march.onRoadV1==='across')return false;   // only crossing it (road-crossing-v1)
+    return road||
       (typeof roadNetworkAtV066==='function'&&!!roadNetworkAtV066(march.anchorX,march.anchorY))||
       march.locomotionV064==='road-march';
   }
