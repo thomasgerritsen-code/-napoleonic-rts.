@@ -4,7 +4,7 @@
   const nrts=global.NRTS;
   if(!nrts)throw new Error('NRTS runtime must load before formation traffic.');
 
-  const stats={passingPairs:0,bridgePriorityYields:0,cohesionSlowdowns:0,overlapCorrections:0};
+  const stats={passingPairs:0,bridgePriorityYields:0,cohesionSlowdowns:0,overlapCorrections:0,lanes:0};
   const PASS_TTL=.72;
   const passOffsets=new WeakMap();
   // A deployed gun (about a ton and a half) is not shoved aside by passing men:
@@ -144,6 +144,15 @@
     const b=navColumns.get(m.navCx)?.get(m.navCy);if(!b)return;
     if(m.x<b.x0)b.x0=m.x;if(m.x>b.x1)b.x1=m.x;if(m.y<b.y0)b.y0=m.y;if(m.y>b.y1)b.y1=m.y;
   }
+  // A gun on the move goes through its own infantry: they open a lane and close it again behind her. (Held
+  // to the same rule as a man she was pushed back as far as she came, and stood between two regiments for good.)
+  const lanes=!!window.NRTS_CONFIG?.troopPhysics;
+  const rolling=g=>g.type==='artillery'&&!g.arrivedAtTarget&&Math.abs(g.targetX-g.x)+Math.abs(g.targetY-g.y)>24;
+  function openLane(gun,man,overlap){
+    const d=Math.hypot(gun.targetX-gun.x,gun.targetY-gun.y)||1,hx=(gun.targetX-gun.x)/d,hy=(gun.targetY-gun.y)/d;
+    const off=(man.y-gun.y)*hx-(man.x-gun.x)*hy,way=off>.5?1:off<-.5?-1:man.id%2?1:-1,k=Math.min(1.2,overlap*.3)*way;
+    man.x-=hy*k;man.y+=hx*k;shoved(man);stats.lanes++;
+  }
   resolveUnitOverlaps=function resolveUnitOverlapsFormationTrafficV132(){
     if(exactCells)boxBuckets();
     const visited=exactCells?null:new Set(),pass=++overlapPass;
@@ -191,6 +200,11 @@
         const regA=regFor(u),regB=regFor(other);
         const friendly=u.side===other.side;
         const nx=dx/d,ny=dy/d,overlap=minD-d;
+
+        if(lanes&&friendly&&(u.type==='artillery')!==(other.type==='artillery')){
+          const gun=u.type==='artillery'?u:other,man=gun===u?other:u;
+          if(rolling(gun)&&!man.routing&&!bridgeInfo(gun===u?regA:regB)){openLane(gun,man,overlap);continue;}
+        }
 
         if(friendly&&regA&&regB&&regA.id!==regB.id){
           const infoA=bridgeInfo(regA),infoB=bridgeInfo(regB);

@@ -4,14 +4,16 @@
 // the men of the one in the ranks of the other. Now they close off sideways while they fire, each to
 // its own side, until their lines stand beside each other. It is a slow side step: a regiment keeps
 // its distance to the enemy, gives no ground, and never steps into water, a wall or a building.
+// And a line that halted where hardly a man can reach the enemy (the middles of two regiments are near
+// enough, but they stand askew, so that both waited for good just out of range) walks up until they can.
 // One in a trench stays in it, and one told to hold its ground does too: then the other makes room.
 (function installFireLineV1(root) {
   if (!root.NRTS_CONFIG?.troopPhysics) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => installFireLineV1(root), { once: true }); return; }
   if (root.__FIRE_LINE_V1__ || typeof groupKindV06 !== 'function') return;
-  const BEAT = .4, STEP = 15, NEAR = 330, SPACE = 20, DEPTH = 14, MOST = 320;
-  const stats = { pairs: 0, steps: 0, barred: 0 };
-  let slide = new Map(), gone = new Map(), beat = 0;
+  const BEAT = .4, STEP = 15, NEAR = 330, SPACE = 20, DEPTH = 14, MOST = 320, CLOSE = 24, WAIT = 1.2, FEW = 1 / 3, TOUCH = 110;
+  const stats = { pairs: 0, steps: 0, barred: 0, closing: 0 };
+  let idle = new Map(), slide = new Map(), gone = new Map(), beat = 0;
   function standing(reg) {
     const m = reg.marchV063, e = reg.engagementV069;
     return !reg.destroyed && m?.v064 && e?.mode === 'fire' && reg.formation === 'line' && !reg.housePost && !reg.fortPost && !reg.crossingTrafficV068?.forcedColumn
@@ -27,6 +29,19 @@
     }
     return { s0, s1, d0, d1 };
   }
+  // Where the line must go for its men to have somebody to fire at, or null: enough of them have, it has
+  // not stood long, or it has its orders to stay.
+  function approach(q) {
+    const { reg, men } = q, e = reg.engagementV069; if (!e.enemyGroupId || rooted(reg)) return null;
+    const foe = getRegiment(e.enemyGroupId); if (!foe || foe.destroyed) return null;
+    let able = 0; for (const u of men) if (nearestEnemyEntity(u, TYPES.infantry.range)) able++;
+    if (able >= men.length * FEW) { idle.delete(reg.id); return null; }
+    const since = idle.get(reg.id) ?? elapsed; idle.set(reg.id, since); if (elapsed - since < WAIT) return null;
+    let best = null, near = Infinity;
+    for (const v of regimentMembers(foe)) { if (v.dead || v.routing) continue; const d = Math.hypot(v.x - q.c.x, v.y - q.c.y); if (d < near) { near = d; best = v; } }
+    return best && near > TOUCH ? { reg, x: (best.x - q.c.x) / near, y: (best.y - q.c.y) / near } : null;
+  }
+  let near = new Map();
   function look() {
     slide = new Map(); const on = [], ids = new Set();
     for (const reg of regiments) {
@@ -35,6 +50,8 @@
       if (men.length > 3) { on.push({ reg, men, c: centroid(men), f: reg.marchV063.marchFacing }); ids.add(reg.id); }
     }
     for (const id of gone.keys()) if (!ids.has(id)) gone.delete(id);
+    for (const id of idle.keys()) if (!ids.has(id)) idle.delete(id);
+    near = new Map(); for (const q of on) { const to = approach(q); if (to) { near.set(q.reg.id, to); stats.closing++; } }
     for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
       const a = on[i], b = on[j]; if (a.reg.side !== b.reg.side || Math.hypot(a.c.x - b.c.x, a.c.y - b.c.y) > NEAR || Math.cos(a.f - b.f) < .5) continue;
       const hx = Math.cos(a.f) + Math.cos(b.f), hy = Math.sin(a.f) + Math.sin(b.f), l = Math.hypot(hx, hy), sx = -hy / l, sy = hx / l;
@@ -63,13 +80,20 @@
       m.anchorX += dx * d; m.anchorY += dy * d; gone.set(id, far + d); stats.steps++;
     }
   }
+  function closeUp(dt) {
+    for (const v of near.values()) {
+      const m = v.reg.marchV063; if (!standing(v.reg)) continue;
+      if (!free(v.reg, m.anchorX + v.x * 30, m.anchorY + v.y * 30)) { stats.barred++; continue; }
+      m.anchorX += v.x * CLOSE * dt; m.anchorY += v.y * CLOSE * dt;
+    }
+  }
   const baseUpdate = update;
   update = function updateFireLine(dt, ...rest) {
     const r = baseUpdate(dt, ...rest);
     if ((beat += dt) >= BEAT) { beat = 0; look(); }
-    if (slide.size) step(dt);
+    if (slide.size) step(dt); if (near.size) closeUp(dt);
     return r;
   };
-  root.NRTS.events.on('game:reset', () => { slide = new Map(); gone = new Map(); beat = 0; for (const k of Object.keys(stats)) stats[k] = 0; });
+  root.NRTS.events.on('game:reset', () => { slide = new Map(); gone = new Map(); idle = new Map(); near = new Map(); beat = 0; for (const k of Object.keys(stats)) stats[k] = 0; });
   root.__FIRE_LINE_V1__ = Object.freeze({ stats: () => ({ ...stats }) });
 })(window);

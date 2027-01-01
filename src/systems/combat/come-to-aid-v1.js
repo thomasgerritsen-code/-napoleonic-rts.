@@ -47,7 +47,7 @@
   // Fired on from the side while it stands: it turns on the spot, also when it was told to hold.
   function face(reg, c, fights, centres) {
     const s = idle.get(reg);
-    if (!s || elapsed - s.since < cfg.wait || reg.engagementV069 || reg.formation !== 'line' || reg.trenchId || reg.fortPost || reg.housePost || reg.crossingTrafficV068 || !['steady', 'ready', '', undefined, null].includes(reg.cohesionPhase)) return;
+    if (!s || elapsed - s.since < cfg.wait || reg.engagementV069 || root.__BREAK_CONTACT_V1__?.leaving(reg) || reg.formation !== 'line' || reg.trenchId || reg.fortPost || reg.housePost || reg.crossingTrafficV068 || !['steady', 'ready', '', undefined, null].includes(reg.cohesionPhase)) return;
     let near = null, off = 0; const way = reg.facing ?? 0;
     for (const [friend, foe] of fights) {
       if (friend !== reg) continue; const at = centres.get(foe), d = dist(at, c), a = Math.atan2(at.y - c.y, at.x - c.x), o = Math.abs(Math.atan2(Math.sin(a - way), Math.cos(a - way)));
