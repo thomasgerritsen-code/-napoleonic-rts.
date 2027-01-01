@@ -3308,7 +3308,7 @@
     global.__SEASONAL_PROPS_V1__?.beginFrame();
     gpu?.beginFrame(innerWidth, innerHeight, canvas.width / Math.max(1, innerWidth), now);
     sharp.now = performance.now(); sweepSharp(sharp.now);
-    const t = now / 1000, dt = view.lastNow ? Math.min(0.1, t - view.lastNow) : 0; view.lastNow = t;
+    const t = now / 1000, dt = view.lastNow ? Math.max(0, Math.min(0.1, t - view.lastNow)) : 0; view.lastNow = t;
     view.frames++;
     if (view.frames % 30 === 1) refreshCrew();
     const st = view.stats; st.drawn = st.sprites = st.workers = st.props = st.houses = st.dressing = st.bridges = st.onBridge = st.stances = st.digging = st.leaning = st.gabions = st.fascines = st.underConstruction = 0;
@@ -3413,11 +3413,14 @@
       // The front rank stands up on the fire-step, the ranks behind down on the bed.
       // Over a bank on the near side the steep view would show him to the knees
       // from the fire-step, so he stands a little lower there: chest over the crest.
+      // On a scaling ladder: on its rungs, as high as he has come.
+      const rung = global.__FORT_STORM_V1__?.climbing(u); if (rung) { const k = Math.min(1, rung.up * 6); wx += (rung.x - wx) * k; wy += (rung.y - wy) * k; st.onLadder = (st.onLadder || 0) + 1; }
       const step = m.parapet ? (Math.sin(sunk.facing) > 0.3 ? FIRE_STEP_NEAR : FIRE_STEP) : TRENCH_SINK;
       const X = sx(wx), depth = sunk ? step * Math.min(1, sunk.progress) : 0;
       // Up on the walkway of a fort, or on a gun platform: a step up, not a jump.
       const inDitch = (ditchRuns.length || forts.length) && !deck && !sunk ? ditch.ditchAt(u.x, u.y) : null;
       m.stand = (m.stand || 0) + ((u.nestUp ? global.__SNIPER_NEST_V1__?.heightOf(u) || 0 : inDitch && !inDitch.fortress ? -ditch.config.depth * PPM * inDitch.construction : global.__FORT_POSTS_V1__?.heightAt(u.x, u.y) || 0) - (m.stand || 0)) * (1 - Math.exp(-dt / .12));
+      if (rung && rung.l.long) { const F = global.__FORTRESS_V1__, foot = F.heightAt(rung.x, rung.y), T = 2 * (rung.l.y - rung.y), S = 2 * (rung.l.x - rung.x), top = F.heightAt(rung.x + S * 1.4, rung.y + T * 1.4); m.stand = foot + (Math.max(top, foot) - foot) * Math.min(1, rung.up * 1.15); }
       if (m.stand > 1) st.onWalls++;
       const up = deck ? deck.h * LIFT * z() : sunk ? -depth * PPM * LIFT * z() : m.stand * LIFT * z(), Y = gy(wx, wy) - up;
       const lift = (u.type === 'cavalry' ? 1.6 : u.type === 'artillery' ? 0.5 : 0.9) * LIFT * PPM * z();
@@ -3428,7 +3431,7 @@
       // order (a tiny share of their own y). The near wall hides their legs.
       const ridge = sunk && sunk.y + Math.sin(sunk.facing) * (sunk.width / 2 + 7);
       const key = deck ? Math.max(u.y, deck.b.y + deck.b.width / 2 + 1)
-        : sunk ? ridge + (Math.sin(sunk.facing) > 0 && !m.parapet ? -0.5 : 0.5) + (u.y - sunk.y) * 0.002 + (m.parapet ? 0.001 : 0) : u.y + (m.oy || 0);
+        : rung ? Math.max(rung.l.over, rung.y) + .6 : sunk ? ridge + (Math.sin(sunk.facing) > 0 && !m.parapet ? -0.5 : 0.5) + (u.y - sunk.y) * 0.002 + (m.parapet ? 0.001 : 0) : u.y + (m.oy || 0);
       if (sunk) st.inTrench = (st.inTrench || 0) + 1;
       // Leaning over a bank on the near side: drawn after the bank, but cut off
       // along its crest, so chest, arms and musket hang over it.

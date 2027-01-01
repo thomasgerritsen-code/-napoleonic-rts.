@@ -464,7 +464,7 @@
       // Walls that close into a ring are one fort (fort-ring-v1): how near ends must lie to join, and how small and large
       // a ring may be (px squared) to have a yard and a rampart.
       // Nobody through a wall (solid-walls-v1): seconds between looks for a way, seconds against a wall without one before he climbs, px that are a leap and no step.
-      solid:Object.freeze({ look:.6, patience:30, leap:46 }),
+      solid:Object.freeze({ look:.6, patience:30, leap:46, over:6, shift:34, stride:12 }),
       ring:Object.freeze({ join:14, least:6000, most:600000 }),
       // A complete fort in one go (fortress-v1): strength of 60 px of its rampart and of its gate, and how many a side may have.
       fortress:Object.freeze({ label:'Vesting', cost:Object.freeze({ wood:900, planks:150, steel:80, mason:true }), hp:640, gateHp:640, sight:430, max:1, slide:1500 }),

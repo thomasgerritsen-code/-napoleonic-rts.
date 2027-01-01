@@ -9,13 +9,14 @@
   const ROUND = new Set(['forttower', 'fieldguerite']), RIM = Array.from({ length: 14 }, (_, k) => [Math.cos(k * Math.PI / 7), Math.sin(k * Math.PI / 7)]);
   const HEIGHT = { fieldwall: 1.2, fieldgate: 1.9, pier: 1.6, fieldbattery: 1.1, fieldwalk: 0.6, platform: 0.45, forttower: 4.6, ditchbridge: 0.12, fieldabatis: 0.2, fieldcheval: 0.15, fieldmagazine: 1.7, fieldpost: 1.7, fieldbarricade: 0.7, fieldearth: 0.6, fieldlookout: 3.2, fieldguerite: 3.4 };
   const N = root.__NATIONS_V1__, near = s => N ? N.near(s) : (s.nativeSide || s.side) === 'britain' ? 'br' : 'fr';
+  const REV = '?build=ladder1';      // places and sheets belong together
   let set = null, loading = null;
   function poly(g, pts, fill) { g.fillStyle = fill; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
   // A sheet marked `late` is fetched when first drawn.
   let fetchLate = () => {};
   function load(dir, loadImage) {
-    fetchLate = q => { q.asked = true; loadImage(dir + q.image).then(image => { root.__SNOW_COVER_V1__?.frost(image); q.image = image; q.late = false; }).catch(() => { setTimeout(() => { q.asked = false; }, 5000); }); };
-    return loading ||= fetch(dir + 'fieldworks.json').then(r => r.json()).then(m => Promise.all(Object.values(m.sheets).filter(q => !q.late).map(q => loadImage(dir + q.image).then(image => { root.__SNOW_COVER_V1__?.frost(image); q.image = image; }))).then(() => { set = m; }))
+    fetchLate = q => { q.asked = true; loadImage(dir + q.image + REV).then(image => { root.__SNOW_COVER_V1__?.frost(image); q.image = image; q.late = false; }).catch(() => { setTimeout(() => { q.asked = false; }, 5000); }); };
+    return loading ||= fetch(dir + 'fieldworks.json' + REV).then(r => r.json()).then(m => Promise.all(Object.values(m.sheets).filter(q => !q.late).map(q => loadImage(dir + q.image + REV).then(image => { root.__SNOW_COVER_V1__?.frost(image); q.image = image; }))).then(() => { set = m; }))
       .catch(e => { console.warn('fieldworks', e); setTimeout(() => { loading = null; }, 5000); });
   }
   // Do its points turn away from us at the heading it is drawn with (half a turn only)?
