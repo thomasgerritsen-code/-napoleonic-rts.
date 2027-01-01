@@ -4,7 +4,8 @@
 // What is heard, and where, is soundscape-v1's business.
 (function installTopdownSoundV265(root){
   if(!root.NRTS)return;
-  const S=root.__SOUNDSCAPE_V1__,KEY='nrts-sound',params=new URLSearchParams(root.location?.search||'');
+  // (The first key also kept "off" when the browser had refused; that is not what the player chose.)
+  const S=root.__SOUNDSCAPE_V1__,KEY='nrts-sound-on',params=new URLSearchParams(root.location?.search||'');
   const stats={shots:0,muskets:0,cannons:0,unlockAttempts:0};
   const supported=!!S?.supported;
   const button=document.createElement('button');
@@ -20,25 +21,29 @@
     button.setAttribute('aria-pressed',String(on));
   }
   show();button.disabled=!supported;
+  try{localStorage.removeItem('nrts-sound');}catch(_e){/* private window */}
   const recall=()=>{try{return localStorage.getItem(KEY);}catch(_e){return null;}};
-  async function set(on,remember){
-    if(!supported)return false;
+  // Who switches it on by hand hears at once that it works: a roll of the drum.
+  function greet(tries=60){if(S.play('roll',{to:'battle',gain:.8})||!enabled()||!tries)return;setTimeout(()=>greet(tries-1),100);}
+  function set(on,remember){
+    if(!supported)return;
     if(on)stats.unlockAttempts++;
-    await S.setOn(on);show();
-    if(remember)try{localStorage.setItem(KEY,enabled()?'1':'0');}catch(_e){/* private window */}
-    return enabled();
+    void S.setOn(on);show();
+    if(!remember)return;
+    try{localStorage.setItem(KEY,on?'1':'0');}catch(_e){/* private window */}
+    if(on)greet();
   }
-  button.addEventListener('click',()=>{void set(!enabled(),true);});
+  button.addEventListener('click',()=>set(!enabled(),true));
   // Tests and machines hear nothing unless they ask for it (?geluid=1).
   const asks=params.get('geluid');
-  if(supported&&asks!=='0'&&(asks==='1'||recall()!=='0'&&!root.navigator?.webdriver&&!params.has('test'))){
-    const first=e=>{
-      if(e.target?.closest?.('#topdown-audio-toggle,[data-for=topdown-audio-toggle]'))return stop();
-      void set(true,false).then(on=>{if(on)stop();});
-    };
-    const kinds=['pointerup','touchend','click','keydown'],stop=()=>{for(const k of kinds)document.removeEventListener(k,first,true);};
-    for(const k of kinds)document.addEventListener(k,first,true);
-  }
+  let wanted=supported&&asks!=='0'&&(asks==='1'||recall()!=='0'&&!root.navigator?.webdriver&&!params.has('test'));
+  // Every touch counts, not only the first: after a call or another app the sound sleeps until the next one.
+  // On the window, before the phone controls keep the touch for themselves.
+  const touched=e=>{
+    if(!supported||e.target?.closest?.('#topdown-audio-toggle,[data-for=topdown-audio-toggle]')){wanted=false;return;}
+    if(wanted){wanted=false;set(true,false);}else if(enabled()&&!S.loud())S.wake();
+  };
+  for(const k of ['pointerup','touchend','click','keydown'])root.addEventListener(k,touched,{capture:true,passive:true});
   function shot(unit,kind){
     if(!unit||!enabled())return;
     stats.shots++;if(kind==='cannon')stats.cannons++;else stats.muskets++;

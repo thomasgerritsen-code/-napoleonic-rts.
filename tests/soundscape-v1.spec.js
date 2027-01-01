@@ -26,7 +26,7 @@ test('silent until the player touches the field; then shots, guns and the land a
   // A whole volley stays a handful of sounds.
   const more = await page.evaluate(() => { const n = __SOUNDSCAPE_V1__.stats().played.musket; for (let i = 0; i < 200; i++) __SOUNDSCAPE_V1__.shot({ x: camera.x, y: camera.y }, 'musket', true); return __SOUNDSCAPE_V1__.stats().played.musket - n; }); expect(more).toBeGreaterThan(3); expect(more).toBeLessThanOrEqual(7);
   const button = page.locator('#topdown-audio-toggle'); await expect(button).toHaveAttribute('aria-pressed', 'true'); await button.click(); await expect(button).toHaveAttribute('aria-pressed', 'false');
-  expect(await page.evaluate(() => [__SOUNDSCAPE_V1__.isOn(), localStorage.getItem('nrts-sound')])).toEqual([false, '0']); expect(errors).toEqual([]);
+  expect(await page.evaluate(() => [__SOUNDSCAPE_V1__.isOn(), localStorage.getItem('nrts-sound-on')])).toEqual([false, '0']); expect(errors).toEqual([]);
 });
 
 test('the volume has sliders: under the button on a computer, in the menu on a phone; kept for next time', async ({ browser }) => {
@@ -39,4 +39,19 @@ test('the volume has sliders: under the button on a computer, in the menu on a p
     expect(await page.evaluate(() => { const b = __SOUNDSCAPE_V1__.tap().bus; return [b.battle.gain.value < .01, b.land.gain.value > .5]; })).toEqual([true, true]);
     await ready(); expect(await page.evaluate(() => __SOUND_VOLUME_V1__.values())).toEqual({ all: 60, battle: 0, land: 60 }); expect(errors).toEqual([]); await page.close();
   }
+});
+
+test('the sound sleeps with the page and a touch on the field of a phone wakes it; by hand it is switched on with a roll of the drum', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), errors = []; page.on('pageerror', e => errors.push(e.message));
+  // As an iPhone has it: sound with the silent switch on only as playback; and a choice kept by the first version is no choice.
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } }); localStorage.setItem('nrts-sound', '0'); });
+  await page.goto('/play.html?view=iso&licht=1&geluid=1'); await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 60000 });
+  const S = k => page.evaluate(k => __SOUNDSCAPE_V1__[k](), k); expect(await S('isOn')).toBe(false);
+  await page.touchscreen.tap(195, 420); await page.waitForFunction(() => __SOUNDSCAPE_V1__.loud(), null, { timeout: 20000 }); expect(await page.evaluate(() => navigator.audioSession.type)).toBe('playback');
+  await page.evaluate(() => __SOUNDSCAPE_V1__.tap().ctx.suspend()); expect([await S('isOn'), await S('loud')]).toEqual([true, false]);
+  await page.touchscreen.tap(195, 420); await page.waitForFunction(() => __SOUNDSCAPE_V1__.loud(), null, { timeout: 20000 });
+  const press = async () => { await page.locator('#mobileMenuBtn').click(); await page.locator('#phoneMenu [data-for=topdown-audio-toggle]').click(); };
+  await press(); expect(await S('isOn')).toBe(false); expect(await page.evaluate(() => navigator.audioSession.type)).toBe('auto');
+  await press(); await page.waitForFunction(() => __SOUNDSCAPE_V1__.isOn() && __SOUNDSCAPE_V1__.stats().played.roll > 0, null, { timeout: 20000 });
+  expect(await page.evaluate(() => localStorage.getItem('nrts-sound-on'))).toBe('1'); expect(errors).toEqual([]); await page.close();
 });
