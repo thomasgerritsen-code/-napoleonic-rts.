@@ -1459,7 +1459,8 @@
     if (Number.isFinite(u.misfiredAt) && elapsed-u.misfiredAt>=0 && elapsed-u.misfiredAt<.42) return [key,'misfire_'+d,Math.min(2,Math.floor((elapsed-u.misfiredAt)/.14))];
     if (Number.isFinite(u.musketShotAt)) {
       const age=elapsed-u.musketShotAt;
-      if(age>=0&&age<.42)return[key,(kneel?'kfire_':'fire_')+d,Math.min(2,Math.floor(age/.14))];
+      // The smoke over the bright muzzle runs on the real clock: when the battle runs slow or stands still, the pose ends with it.
+      if(age>=0&&age<.42&&since<.5)return[key,(kneel?'kfire_':'fire_')+d,Math.min(2,Math.floor(age/.14))];
       if(kneel&&age>=.42&&age<.58*(u.volleyRanks-1)+.65)return[key,'kaim_'+d,0];
     }
     // Behind the wall of a fort he loads out of sight, on one knee.
