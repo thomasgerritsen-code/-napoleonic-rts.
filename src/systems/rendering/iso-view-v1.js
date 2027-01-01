@@ -114,7 +114,7 @@
     if (lamps <= .02) return;
     const C = global.__SNOW_COVER_V1__, lit = global.__LIT_WINDOWS_V1__.over(image, C?.source(image)); if (!lit) return;
     const alpha = ctx.globalAlpha; const at = C.args(lit, image, args);
-    ctx.globalAlpha = alpha * lamps; layScenery(lit, ...at); ctx.globalAlpha = alpha; global.__LIT_WINDOWS_V1__.add(lit, at, lamps);
+    ctx.globalAlpha = alpha * lamps; layScenery(lit, ...at); ctx.globalAlpha = alpha; global.__LIT_WINDOWS_V1__.add(lit, at, lamps, true);
   }
   function coverScenery(image, args) {
     const snow = seasonState()?.snow || 0, C = snow > .02 && global.__SNOW_COVER_V1__, over = C && C.over(image);
@@ -3033,7 +3033,9 @@
   const grade = (() => {
     const make = id => { const el = document.createElement('div'); el.id = id; el.setAttribute('aria-hidden', 'true');
       el.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;display:none'; return el; };
-    const layers = { dark: make('iso-grade-weather'), haze: make('iso-grade-haze'), night: make('iso-grade-night'), box: make('iso-drag-box') };
+    const layers = { dark: make('iso-grade-weather'), haze: make('iso-grade-haze'), moon: make('iso-grade-moon'), night: make('iso-grade-night'), box: make('iso-drag-box') };
+    // Moonlight takes the warm colours out of what lies under it instead of laying a grey-blue pane over it.
+    layers.moon.style.mixBlendMode = 'multiply';
     layers.box.style.cssText = 'position:fixed;z-index:3;pointer-events:none;display:none;box-sizing:border-box;' +
       'border:1px solid rgba(245,220,112,.9);background:rgba(245,220,112,.12)';
     // Stacked in painting order above the game canvas and its fog (and the
@@ -3045,8 +3047,8 @@
       if (background) { el.style.background = background; el.style.display = 'block'; } else el.style.display = 'none';
     }
     const round = text => text.replace(/\d*\.\d+/g, n => String(+(+n).toFixed(3)));
-    return { layers, set, round, hide() { for (const el of [layers.dark, layers.haze, layers.night]) set(el, ''); layers.box.style.display = 'none'; },
-      state: () => ({ weather: shown.get(layers.dark) || '', haze: shown.get(layers.haze) || '', night: shown.get(layers.night) || '' }) };
+    return { layers, set, round, hide() { for (const el of [layers.dark, layers.haze, layers.moon, layers.night]) set(el, ''); layers.box.style.display = 'none'; },
+      state: () => ({ weather: shown.get(layers.dark) || '', haze: shown.get(layers.haze) || '', moon: shown.get(layers.moon) || '', night: shown.get(layers.night) || '' }) };
   })();
 
   // ---- above the fog: one more page layer ----
@@ -3755,17 +3757,20 @@
     const lit = { sx, gy, z: z(), W: frameWidth || innerWidth, H: frameHeight || innerHeight, now: view.lastNow || performance.now() / 1000 };
     if (lighting && light && lighting.draw(ctx, light, lit, 'sun')) {
       if (light.tint) { lighting.draw(top, light, lit, 'night'); view.stats.nightLayer = true; }
-      grade.set(grade.layers.night, ''); view.stats.dayNightDraws = light.tint ? 1 : 0; return;
+      grade.set(grade.layers.night, ''); grade.set(grade.layers.moon, ''); view.stats.dayNightDraws = light.tint ? 1 : 0; return;
     }
     // Grade the battlefield, fog and weather together: one colour layer over the
     // canvas. The DOM HUD and the drag/facing feedback above it keep their brightness.
     // On a phone the sun's side of the field is a little golden and the far side a little blue, most when the sun is low.
     const gold = light && MOBILE_RENDER ? Math.round(lowSun(light) * 25) / 25 : 0, east = light?.hour < 12;
     const sun = gold > .03 ? `linear-gradient(${east ? 250 : 110}deg, rgba(255,206,128,${.17 * gold}), rgba(255,226,180,${.03 * gold}) 55%, rgba(66,88,150,${.12 * gold}))` : '';
-    // With the lamps lit the night may be a night: a deeper blue towards the edges of the view; the middle stays as readable as it was.
-    const deep = light?.night > .3 && global.__LIT_WINDOWS_V1__ ? (light.night - .3) / .7 : 0;
-    const moon = deep > .02 ? `radial-gradient(ellipse at 50% 45%, rgba(6,14,52,0) 40%, rgba(4,9,38,${.24 * deep}) 100%)` : '';
-    grade.set(grade.layers.night, light?.tint || sun ? grade.round([sun, moon, light.tint].filter(Boolean).join(', ')) : '');
+    // Night is moonlight and dusk a golden light, and light multiplies: what is white turns silver blue or gold and the
+    // dark stays dark, where a pane of colour over the field made it grey. Deeper towards the edges of the view.
+    const night = light?.night || 0, warm = light?.warmth || 0, haze = warm * global.NRTS_CONFIG.dayNight.twilightOpacity * .4;
+    const glow = warm > .01 ? `linear-gradient(${east ? 250 : 110}deg, rgba(255,190,104,${haze * 1.8}), rgba(255,170,90,${haze * .4}) 70%)` : '';
+    grade.set(grade.layers.night, sun || glow ? grade.round([sun, glow].filter(Boolean).join(', ')) : '');
+    const GOLD = [255, 222, 176], under = (...c) => `rgb(${c.map((v, n) => Math.round((255 - (255 - v) * night) * (1 - (1 - GOLD[n] / 255) * warm))).join(',')})`;
+    grade.set(grade.layers.moon, night > .01 || warm > .01 ? `radial-gradient(ellipse at 50% 44%, ${under(138, 168, 250)} 20%, ${under(106, 140, 232)} 65%, ${under(70, 98, 192)})` : '');
     view.stats.dayNightDraws = light?.tint ? 1 : 0;
   }
   function drawWeather(now, g = ctx) {
