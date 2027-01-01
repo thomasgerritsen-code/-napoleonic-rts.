@@ -132,7 +132,7 @@
       commandLooseFormation(cav, p.x, p.y, 'column');
       cav.forEach(u => u.chargeTimer = Math.max(u.chargeTimer || 0, 5));
     }
-    const art = livingUnits('britain').filter(u => u.type === 'artillery' && !u.routing);
+    const art = livingUnits('britain').filter(u => u.type === 'artillery' && !u.routing && !getRegiment(u.regimentId));
     if (art.length) {
       const p = aiOffset(target, d, -390, -AI_COMMANDER_V1.flankSide * 80);
       commandLooseFormation(art, p.x, p.y, 'line');

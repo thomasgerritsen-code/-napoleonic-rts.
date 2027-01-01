@@ -120,6 +120,8 @@ function aiChooseState(regs){
   return'DEFEND';
 }
 
+// Guns without a battery. A battery marches as one, with its crew: one gun of it is never sent off alone.
+function aiLooseGuns(){return livingUnits('britain').filter(u=>u.type==='artillery'&&!u.routing&&!getRegiment(u.regimentId));}
 function aiDefend(regs,tc,target){
   if(!tc)return;
   const threat=aiNearestEnemyTo(tc),anchor=threat||target,d=aiDirection(tc,anchor);
@@ -127,21 +129,21 @@ function aiDefend(regs,tc,target){
   const depth=threatDistance<300?95:threatDistance<450?150:230;
   const O=window.__ARMY_ORDER_V1__,beside=O?O.spread(regs.map(r=>O.width(r,'line'))):regs.map((r,i)=>(i-(regs.length-1)/2)*125);
   regs.forEach((r,i)=>aiOrderReg(r,aiOffset(tc,d,-depth,beside[i]),'line',d.angle));
-  const art=livingUnits('britain').filter(u=>u.type==='artillery'&&!u.routing);
+  const art=aiLooseGuns();
   if(art.length)commandLooseFormation(art,tc.x-d.x*(depth+120),tc.y-d.y*(depth+120),'line');
   aiPlan=`Commandant: verdedigt basis · dreiging ${Math.round(threatDistance)}m`;
 }
 function aiMass(regs,tc,target){
   if(!tc)return; const d=aiDirection(tc,target),rally=aiOffset(tc,d,300); AI_COMMANDER_V1.regroupPoint=rally;
   regs.forEach((r,i)=>aiOrderReg(r,aiOffset(rally,d,0,(i-(regs.length-1)/2)*115),'column',d.angle));
-  const art=livingUnits('britain').filter(u=>u.type==='artillery'&&!u.routing);
+  const art=aiLooseGuns();
   if(art.length){const p=aiOffset(rally,d,-170);commandLooseFormation(art,p.x,p.y,'line');}
   aiPlan=`Commandant: verzamelt aanvalsgolf ${AI_COMMANDER_V1.wave+1}`;
 }
 function aiAdvance(regs,tc,target){
   const origin=tc||aiRegCenter(regs[0]),d=aiDirection(origin,target),stage=aiOffset(target,d,-520);
   regs.forEach((r,i)=>aiOrderReg(r,aiOffset(stage,d,-i*45,(i-(regs.length-1)/2)*120),'column',d.angle));
-  const art=livingUnits('britain').filter(u=>u.type==='artillery'&&!u.routing);
+  const art=aiLooseGuns();
   if(art.length){const p=aiOffset(target,d,-690,130);commandLooseFormation(art,p.x,p.y,'line');}
   aiPlan='Commandant: leger rukt in marsorde op';
 }
@@ -158,7 +160,7 @@ function aiAttack(regs,tc,target){
   }
   const cav=livingUnits('britain').filter(u=>u.type==='cavalry'&&!u.routing);
   if(cav.length){const p=aiOffset(target,d,-35,AI_COMMANDER_V1.flankSide*280);commandLooseFormation(cav,p.x,p.y,'column');cav.forEach(u=>u.chargeTimer=Math.max(u.chargeTimer||0,5));}
-  const art=livingUnits('britain').filter(u=>u.type==='artillery'&&!u.routing);
+  const art=aiLooseGuns();
   if(art.length){
     // Stop an already-issued advance when a gun has reached useful supporting range.
     // commandLooseFormation remains the movement-intent boundary; AI never mutates position.

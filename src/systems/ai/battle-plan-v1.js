@@ -75,8 +75,9 @@
     for (const r of rest) { const i = S.guard.push(r.id) - 1; order(r, aiOffset(tc, d, 240, (i % 2 ? -1 : 1) * (90 + (i >> 1) * 190)), 'line', d.angle); }
   }
 
-  // Behind the line before the headquarters.
-  function gunsHome(tc, d, list) { list.forEach((r, i) => { const p = aiOffset(tc, d, 150, (i % 2 ? -1 : 1) * (60 + (i >> 1) * 90)); if (dist(centre(r), p) > 70) order(r, p, 'line', d.angle); }); }
+  // Behind the line before the headquarters. A battery with the enemy before it stays by the men who are there.
+  const inAction = r => { const c = centre(r), near = (side, far) => regiments.some(f => f.side === side && !f.destroyed && kind(f) !== 'artillery' && dist(centre(f), c) < far); return near('france', 900) && near('britain', 700); };
+  function gunsHome(tc, d, list) { list.forEach((r, i) => { if (inAction(r)) return; const p = aiOffset(tc, d, 150, (i % 2 ? -1 : 1) * (60 + (i >> 1) * 90)); if (dist(centre(r), p) > 70) order(r, p, 'line', d.angle); }); }
 
   // ---- orders: a regiment in the plan waits for its turn ----
   const held = r => !!r && active() && FIGHT.has(C.state) && !!S.phase && S.ids.includes(r.id) && !S.gone[r.id];

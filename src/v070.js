@@ -93,6 +93,8 @@ function groupCenterV070(reg) {
   return groupAnchorV068(reg) || centroid(members.filter(standing));
 }
 
+// How far the foremost man stands before the middle of his regiment, looking along `angle`. Officer and
+// drummer walk behind the line: what stands on the far side does not count, or the lines halt out of range.
 function projectedExtentV070(reg, center, angle) {
   const members = regimentMembers(reg).filter(u => !u.dead && !u.routing);
   if (!members.length) return 0;
@@ -100,7 +102,7 @@ function projectedExtentV070(reg, center, angle) {
   let extent = 0;
   for (const u of members) {
     const radius = TYPES[u.type]?.radius || 5;
-    extent = Math.max(extent, Math.abs((u.x-center.x)*cx + (u.y-center.y)*cy) + radius);
+    extent = Math.max(extent, (u.x-center.x)*cx + (u.y-center.y)*cy + radius);
   }
   return extent;
 }
@@ -165,7 +167,7 @@ refreshEngagementStatesV069 = function refreshEngagementStatesV070() {
     }
     let heading = Math.atan2(hit.center.y-own.y, hit.center.x-own.x);
     let ownExtent = projectedExtentV070(reg, own, heading);
-    let enemyExtent = projectedExtentV070(hit.reg, hit.center, heading);
+    let enemyExtent = projectedExtentV070(hit.reg, hit.center, heading + Math.PI);
     let frontGap = Math.max(0, hit.centerDistance - ownExtent - enemyExtent);
     const acquire = bayonet ? 165 : 145;
     const retain = bayonet ? 205 : 185;
@@ -180,7 +182,7 @@ refreshEngagementStatesV069 = function refreshEngagementStatesV070() {
       }
       heading = Math.atan2(hit.center.y-own.y, hit.center.x-own.x);
       ownExtent = projectedExtentV070(reg, own, heading);
-      enemyExtent = projectedExtentV070(hit.reg, hit.center, heading);
+      enemyExtent = projectedExtentV070(hit.reg, hit.center, heading + Math.PI);
       frontGap = Math.max(0, hit.centerDistance - ownExtent - enemyExtent);
       wasLocked = false;
     }

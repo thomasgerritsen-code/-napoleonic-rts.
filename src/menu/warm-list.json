@@ -2,7 +2,7 @@
  "files": [
   "src/menu/staff-map.webp",
   "src/systems/ai/command-cohesion-v140.js?build=141a",
-  "src/systems/ai/front-reserve-cohesion-v143.js?build=orde1",
+  "src/systems/ai/front-reserve-cohesion-v143.js?build=vuur1",
   "src/systems/visibility/fog-scouting.js?build=fs2",
   "src/systems/morale/command-morale.js?build=stap1",
   "src/systems/terrain/tactical-terrain.js?build=winter1",
