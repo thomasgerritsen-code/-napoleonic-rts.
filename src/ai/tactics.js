@@ -216,6 +216,8 @@ function aiMilitaryOrder(){ return aiCommanderMilitaryOrderV1(); }
 
 window.__AI_COMMANDER_V1__=Object.freeze({
   state:()=>({...AI_COMMANDER_V1,ownStrength:aiSideStrength('britain'),enemyStrength:aiSideStrength('france')}),
+  // Only the state: weighing both armies for it, at every order, held up the picture.
+  phase:()=>AI_COMMANDER_V1.state,
   forceState:s=>{if(['DEFEND','MASS','ADVANCE','ATTACK','FLANK','RETREAT','REGROUP'].includes(s))aiTransition(s);},
   tick:()=>aiCommanderMilitaryOrderV1(),
   strategicTarget:()=>({...aiStrategicTarget()}),

@@ -97,12 +97,12 @@
   if(typeof baseCommand==='function')root.aiMilitaryOrder=function commandInContact(...args){
     const order=root.orderGroupPathV06;
     root.orderGroupPathV06=function orderUnlessEngaged(reg,x,y,...rest){
-      if(root.__AI_COMMANDER_V1__?.state?.().state!=='RETREAT'){
+      if(root.__AI_COMMANDER_V1__?.phase?.()!=='RETREAT'){
         const e=engaged(reg);
         if(e){
           if(Math.cos(Math.atan2(y-e.own.y,x-e.own.x)-e.heading)<.7){stats.stoodFast++;return false;}
           // At long range almost every ball misses: an attack goes on until the halt at good range.
-          if(e.gap>STAND+16&&['ATTACK','FLANK'].includes(root.__AI_COMMANDER_V1__?.state?.().state))return order.call(this,reg,e.at.x,e.at.y,'line',e.heading);
+          if(e.gap>STAND+16&&['ATTACK','FLANK'].includes(root.__AI_COMMANDER_V1__?.phase?.()))return order.call(this,reg,e.at.x,e.at.y,'line',e.heading);
         }
       }
       return order.call(this,reg,x,y,...rest);
