@@ -3081,14 +3081,14 @@
   function groundKey(dpr) {
     const w = weather(), season = seasonState(), snow = season?.snow || 0, surfaceWet = w ? w.wetness * (1 - snow) : 0;
     const wet = surfaceWet > 0.02 ? Math.round(surfaceWet * 60) / 60 : 0;
-    skyNow.key = (season?.groundTint ? grade.round(season.groundTint) : '') + '|' + Math.round(snow * 50) + '|' + wet;
+    skyNow.key = (season?.groundTint ? grade.round(season.groundTint) : '') + '|' + Math.round(snow * 50) + '|' + wet + '|' + (skyNow.litter = litterNow(season));
     skyNow.snow = snow; skyNow.wet = wet; skyNow.tint = (season?.groundTint?.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number);
     return [dpr, innerWidth, innerHeight, idOf(view.ground), idOf(view.relief), view.village ? 1 : 0, detailed() ? 1 : 0,
       assetState.ready ? 1 : 0, global.__SCRUB_V1__?.key() || 0, global.__CROP_DETAIL_V1__?.key() || 0, view.mapData?.roads ? 1 : 0].join('|');
   }
   // The sky's hand in it: soaked earth, snow, the colour of the season. Near: so little changed that no seam shows.
-  const skyNow = { key: '', snow: 0, wet: 0, tint: [0, 0, 0, 0] };
-  const skyNear = o => Math.abs(o.snow - skyNow.snow) < .05 && Math.abs(o.wet - skyNow.wet) < .05 &&
+  const skyNow = { key: '', snow: 0, wet: 0, litter: 0, tint: [0, 0, 0, 0] };
+  const skyNear = o => Math.abs(o.snow - skyNow.snow) < .05 && Math.abs(o.wet - skyNow.wet) < .05 && Math.abs(o.litter - skyNow.litter) < .15 &&
     o.tint.every((v, i) => Math.abs(v * (i < 3 ? o.tint[3] : 1) - skyNow.tint[i] * (i < 3 ? skyNow.tint[3] : 1)) < (i < 3 ? 6 : .03));
   // One band of the picture as the sky has it now.
   function freshenGround(dpr, B) {
@@ -3116,11 +3116,34 @@
       const v = { sx, gy, dpr, part: at, left: wx(at[0]), right: wx(at[2]), top: wy(at[1]) - 120, bottom: wy(at[3]) + 700 };
       if (crops && z() > .5) { crops.load(view.ground.dir + 'crops.png'); view.stats.crops = crops.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }); }
       if (ready) view.stats.roadDetail = global.__ROAD_DETAIL_V1__?.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }, view.mapData?.roads) || 0;
-      drawSeasonGround(groundG); drawWetTint(groundG);
+      drawSeasonGround(groundG); if (ready) drawLeafLitter(groundG, at); drawWetTint(groundG);
       if (scrub && z() > .6) { scrub.load(view.ground.dir + 'scrub.bin'); view.stats.scrub = scrub.draw(groundG, z(), { ...v, k: spriteK(), image: plantImage, props: view.props }); }
       else view.stats.scrub = 0;
     } finally { groundG.restore(); }
     return !view.groundIncomplete;
+  }
+  // Autumn: what came down from the trees lies under them (leaf-litter-v1).
+  const litterNow = season => z() > .5 && view.woodTrees && !view.overview ? global.__LEAF_LITTER_V1__?.amount(season) || 0 : 0;
+  // The room a tree has up to the nearest road (world px): feet and wheels keep the road itself clear.
+  const roadRoom = new Map(); let roadRoomOf = null;
+  function roomByRoad(x, y) {
+    const roads = view.mapData?.roads || []; if (roadRoomOf !== roads) { if (view.mapData?.roads) roadRoomOf = roads; roadRoom.clear(); }
+    const key = Math.round(x) + ',' + Math.round(y); let best = roadRoom.get(key); if (best !== undefined) return best; best = 400;
+    for (const r of roads) { const P = r.points; for (let i = 1; i < P.length; i++) {
+      const [ax, ay] = P[i - 1], dx = P[i][0] - ax, dy = P[i][1] - ay, q = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(ax + dx * q - x, ay + dy * q - y) - (r.width || 40) / 2); } }
+    roadRoom.set(key, best); return best;
+  }
+  function drawLeafLitter(g, at) {
+    view.stats.litter = 0; const L = global.__LEAF_LITTER_V1__, much = litterNow(seasonState()); if (!much) return;
+    const wind = Math.max(-1, Math.min(1, global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.()?.x ?? .4)) < 0 ? -1 : 1, k = spriteK();
+    const one = (x, y, kind, scale) => {
+      const prop = view.props[kind]; if (!prop) return;
+      const X = sx(x), Y = gy(x, y), w = Math.min(Math.max(prop.w * k * scale, 84 * z()), Math.max(40, roomByRoad(x, y) * 1.7) * z()); if (X + w < at[0] || X - w > at[2] || Y + w < at[1] || Y - w > at[3]) return;
+      if (L.lay(g, kind, x, y, X, Y, w, much, wind)) view.stats.litter++;
+    };
+    for (const tr of treesInView()) one(tr.x, tr.y, tr.kind, tr.scale);
+    for (const r of resources) if (r.type === 'wood' && !r.dead && r.amount > 0 && !r.deposit) one(r.x, r.y, tree(['oak', 'beech', 'birch', 'pine', 'spruce', 'oak', 'poplar'][Math.floor(hash(r.id, 3) * 7)]), .55 + hash(r.id, 5) * .25);
   }
   // Make the tiles the picture still misses, a few a frame, without drawing: into a canvas of one point.
   const nowhere = document.createElement('canvas').getContext('2d'); nowhere.canvas.width = nowhere.canvas.height = 1;
@@ -3644,7 +3667,7 @@
   function livingView(g = ctx) {
     const G = view.ground, season = seasonState();
     return { ctx: g, sx, sy, zoom: z(), W: frameWidth || innerWidth, H: frameHeight || innerHeight, back: flatScreenToWorld, height: heightPx, mobile: MOBILE_RENDER || LIGHT, maxLift: (view.relief?.maxM || 0) * PPM * LIFT,
-      k: G?.k, pad: G?.pad, cover: G?.covers?.[0], snow: season?.snow || 0, autumn: seasonState()?.name === 'autumn' };
+      k: G?.k, pad: G?.pad, cover: G?.covers?.[0], snow: season?.snow || 0, autumn: season?.key === 'autumn' };
   }
   function drawWetGround(now) {
     const w = weather(); if (!w) return;
