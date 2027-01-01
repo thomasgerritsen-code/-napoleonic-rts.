@@ -71,3 +71,17 @@ test('grenadiers, guard and pioneers of the later nations each have their own un
   await expect.poll(() => ['ru4', 'ru6', 'ru7', 'at4', 'at6', 'at7'].filter(k => !came.has(k)), { timeout: 30000 }).toEqual([]);
   expect(failed).toEqual([]);
 });
+
+test('each country drives its own supply cart', async ({ page }) => {
+  await page.goto('/index.html');
+  const r = await page.evaluate(async () => {
+    const dir = 'graphics-lab/assets/iso/field/', set = await (await fetch(dir + 'supply.json')).json(), out = {};
+    for (const p of ['fr', 'br', 'pr', 'at', 'ru', 'ot']) { const i = new Image(); i.src = dir + set[p]; await i.decode(); out[p] = [set[p], i.width === set.w * (set.walk + 1), i.height === set.h * 8]; }
+    return out;
+  });
+  for (const p of ['fr', 'br', 'pr', 'at', 'ru', 'ot']) expect(r[p]).toEqual([`supply_${p}.webp`, true, true]);
+  const asked = new Set(); page.on('request', q => { const m = q.url().match(/supply_\w+\.webp/); if (m) asked.add(m[0]); });
+  await open(page, '&land=rusland&tegen=ottomanen');
+  await page.waitForFunction(() => { window.isVisibleToFrance = () => true; camera.zoom = .25; lookAtPlace(WORLD.width / 2, WORLD.height / 2); return __ISO_VIEW_V1__.stats().carts > 2; }, null, { timeout: 30000 });
+  expect([...asked].sort()).toEqual(['supply_ot.webp', 'supply_ru.webp']);
+});

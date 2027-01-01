@@ -22,7 +22,7 @@
   // Of a side ('france'), or of anything that has one.
   const of = o => sides[typeof o === 'string' ? o : o?.nativeSide || o?.side] || foe;
   const prefix = o => of(o).prefix;
-  // The French or British picture for what was never drawn for the other countries (carts, ships):
+  // The French or British picture for what was never drawn for the other countries (ships, forts):
   // each country its own if it has one, and never the same for both sides.
   const old = p => p === 'fr' || p === 'br';
   const near = o => { const p = prefix(o); if (old(p)) return p; const other = (of(o) === own ? foe : own).prefix; return other === 'fr' ? 'br' : other === 'br' ? 'fr' : of(o) === own ? 'fr' : 'br'; };
