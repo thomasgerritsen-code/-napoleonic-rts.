@@ -34,7 +34,7 @@ test('the battle waits for the order, and is won by holding the bridgehead', asy
     const reg = regiments.find(q => q.side === 'france' && groupKindV06(q) === 'infantry'); regimentMembers(reg).forEach((u, i) => { u.x = u.targetX = M.x + i % 6 * 14; u.y = u.targetY = M.y + Math.floor(i / 6) * 16; });
     run(20); const half = C.state(); return { first, half, goal: goal.points.map(p => p.label), radius: goal.radius === M.r, away, kept: !document.getElementById('battleResult')?.open };
   });
-  expect(r.first.mine).toBeGreaterThan(90); expect(r.first.foes).toBeGreaterThan(60); expect(r.goal).toEqual(['Het bruggenhoofd']); expect(r.radius).toBe(true); expect(r.away).toBe(true);
+  await expect(page.locator('.menu-hint')).not.toContainText('boeren'); expect(r.first.mine).toBeGreaterThan(90); expect(r.first.foes).toBeGreaterThan(60); expect(r.goal).toEqual(['Het bruggenhoofd']); expect(r.radius).toBe(true); expect(r.away).toBe(true);
   expect(r.half.held).toBeGreaterThan(10); expect(r.half.over).toBe(null);
   await page.evaluate(() => { kill('britain'); run(25); });
   await expect(page.locator('#campaignCard h2')).toHaveText('Overwinning!'); await expect(page.locator('#campaignCard .vt-medals i.won')).toHaveCount(3);
@@ -79,5 +79,13 @@ test('a chapter in the fort ends with the report of the campaign', async ({ page
   const r = await page.evaluate(() => { C.begin(); kill('britain'); run(2); return { over: C.state().over, medals: C.state().medals, old: messageEl.classList.contains('hidden') }; });
   expect(r).toEqual({ over: 'gewonnen', medals: 3, old: true });
   await expect(page.locator('#campaignCard h2')).toHaveText('Overwinning!'); await expect(page.locator('#campaignCard')).toContainText('Fort Napoleon');
+  expect(errors).toEqual([]);
+});
+
+test('on a phone the messages come below the bar of the battle', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await battle(page, 'slag=dorp');
+  const r = await page.evaluate(() => { C.begin(); statusEl.textContent = 'Regiment 2 komt Regiment 4 te hulp.'; return new Promise(done => setTimeout(() => done({ bar: document.getElementById('campaignBar').getBoundingClientRect().bottom, said: document.getElementById('messageLine').getBoundingClientRect().top, shown: __MESSAGE_LINE_V1__.text() }), 200)); });
+  expect(r.shown).toContain('te hulp'); expect(r.said).toBeGreaterThanOrEqual(r.bar);
   expect(errors).toEqual([]);
 });

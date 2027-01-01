@@ -169,7 +169,7 @@
         });
         if (!c.any) {
           const hint = document.createElement('span');
-          hint.className = 'menu-hint'; hint.textContent = document.body.classList.contains('veldtocht') ? 'Tik een regiment aan en daarna de plek waar het heen moet, of de vijand die het moet aanvallen.' : 'Tik boeren aan om te bouwen en te werken, soldaten om bevelen te geven of een regiment te maken, of een gebouw om te trainen.';
+          hint.className = 'menu-hint'; hint.textContent = /[?&]slag=/.test(location.search) && !/[?&]scenario=/.test(location.search) ? 'Tik een regiment aan en daarna de plek waar het heen moet, of de vijand die het moet aanvallen.' : 'Tik boeren aan om te bouwen en te werken, soldaten om bevelen te geven of een regiment te maken, of een gebouw om te trainen.';
           hint.style.order = '-1';
           actionsEl.appendChild(hint);
         }
