@@ -237,16 +237,35 @@
     camera.y = ((top + bottom) / 2 - ((screenTop + screenBottom) / 2 - innerHeight / 2) / camera.zoom) / SQ;
     clampCamera();
   }
+  // Men on a hill are drawn higher than the flat map has them: a look at them by the map's own measure left
+  // them under the top bar, or off a phone's screen altogether.
+  const flatLook = global.lookAtPlace;
+  global.lookAtPlace = function lookAtPlaceIso(x, y) {
+    if (!view.on) return flatLook(x, y);
+    camera.x = x; camera.y = y - heightPx(x, y) * LIFT / SQ; clampCamera();
+  };
   const topDown = { s2w: screenToWorld, w2s: worldToScreen };
   // The field is seen at a slant, so a screen reaches twice as far north and south as the game's own clamp
   // reckons with, and beside the map lay a wide strip of bare paper. Here its edge comes no further in than
   // the bars over it: far enough to bring everything on the map clear of them.
   const EDGE_TOP = 64, EDGE_FOOT = 120, flatClamp = clampCamera;
   let clampW = innerWidth, clampH = innerHeight; addEventListener('resize', () => { clampW = innerWidth; clampH = innerHeight; });
+  // High ground at the north edge stands up over the edge itself; the camera may follow it there. How far,
+  // per strip of the map, reckoned once from the relief.
+  const STRIP = 200; let northOf = null, north = [];
+  function northEdge(x) {
+    if (!view.relief) return 0;
+    if (northOf !== view.relief) {
+      northOf = view.relief; north = [];
+      for (let X = 0; X <= WORLD.width + STRIP; X += STRIP) { let top = 0; for (let Y = 0; Y < 1600; Y += 50) top = Math.min(top, Y - naturalPx(Math.min(X, WORLD.width), Y) * LIFT / SQ); north.push(top); }
+    }
+    const t = Math.max(0, Math.min(WORLD.width, x)) / STRIP, i = Math.floor(t); return north[i] + (north[i + 1] - north[i]) * (t - i);
+  }
   global.clampCamera = function clampCameraIso() {
     if (!view.on) return flatClamp();
-    const zy = camera.zoom * SQ, halfW = clampW / (2 * camera.zoom), low = (clampH / 2 - EDGE_TOP) / zy, high = WORLD.height - (clampH / 2 - EDGE_FOOT) / zy;
+    const zy = camera.zoom * SQ, halfW = clampW / (2 * camera.zoom), high = WORLD.height - (clampH / 2 - EDGE_FOOT) / zy;
     camera.x = Math.max(halfW, Math.min(WORLD.width - halfW, camera.x));
+    const low = (clampH / 2 - EDGE_TOP) / zy + northEdge(camera.x);
     camera.y = low > high ? (low + high) / 2 : Math.max(low, Math.min(high, camera.y));
   };
 

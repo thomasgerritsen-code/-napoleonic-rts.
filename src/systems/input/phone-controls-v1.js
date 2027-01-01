@@ -155,7 +155,7 @@
   for (const [id, label, art, go] of DOCK) {
     const b = make('button', { type: 'button', innerHTML: `${icon(art)}<span>${label}</span><i hidden></i>` }); b.dataset.go = id; b.addEventListener('click', go); dock.append(b);
   }
-  const look = (x, y) => { camera.x = x; camera.y = y; clampCamera(); };
+  const look = (x, y) => lookAtPlace(x, y);
   function army() {
     if (activeRegiments('france').length) { root.__PLAYABILITY_CONTROLS_V1__.cyclePlayerRegiment(); page = ''; menuPages(); return; }
     const men = units.filter(u => own(u) && u.type !== 'worker' && !u.regimentId);

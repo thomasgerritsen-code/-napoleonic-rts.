@@ -245,6 +245,8 @@
   // phone a large part of the step). The size is kept from the resize event.
   let cameraViewW = innerWidth, cameraViewH = innerHeight;
   addEventListener('resize', () => { cameraViewW = innerWidth; cameraViewH = innerHeight; });
+  // Bring a place on the field to the middle of the screen; the iso view reckons with the height of the ground.
+  function lookAtPlace(x, y) { camera.x = x; camera.y = y; clampCamera(); }
   function clampCamera() {
     const halfW = cameraViewW / (2 * camera.zoom), halfH = cameraViewH / (2 * camera.zoom);
     camera.x = Math.max(halfW, Math.min(WORLD.width - halfW, camera.x));

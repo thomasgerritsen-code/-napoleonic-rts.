@@ -81,7 +81,7 @@
     const r = baseStart(type); buildHintEl.textContent = type === 'farm' ? 'Kies een akker die oplicht' + (matchMedia('(pointer: coarse)').matches ? '' : ' · Esc om te annuleren') : HINT;
     if (type !== 'farm' || buildMode !== 'farm') return r;
     const u = [...selectedUnits].find(q => q.type === 'worker' && !q.dead), s = u && nearest(u.x, u.y, Infinity), w = innerWidth / 2 / camera.zoom - 60, h = innerHeight / camera.zoom - 200;
-    if (s && !sites.some(q => Math.abs(q.x - camera.x) < w && Math.abs(q.y - camera.y) < h && free(q))) { camera.x = s.x; camera.y = s.y; if (typeof clampCamera === 'function') clampCamera(); }
+    if (s && !sites.some(q => Math.abs(q.x - camera.x) < w && Math.abs(q.y - camera.y) < h && free(q))) lookAtPlace(s.x, s.y);
     return r;
   };
 

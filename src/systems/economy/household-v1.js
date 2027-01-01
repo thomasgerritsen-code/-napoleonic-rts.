@@ -192,8 +192,7 @@
   idleChip.addEventListener('click', () => {
     const us = at('idle'); if (!us.length) return;
     selectedBuilding = null; selectedUnits.clear(); us.forEach(u => selectedUnits.add(u));
-    camera.x = us.reduce((s, u) => s + u.x, 0) / us.length; camera.y = us.reduce((s, u) => s + u.y, 0) / us.length;
-    if (typeof clampCamera === 'function') clampCamera();
+    lookAtPlace(us.reduce((s, u) => s + u.x, 0) / us.length, us.reduce((s, u) => s + u.y, 0) / us.length);
     actionSignature = ''; updateHud(true); toggle(true);
   });
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };

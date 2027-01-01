@@ -60,7 +60,7 @@
     ready(cfg.wood, cfg.iron);
     say('Houd het fort! Zet je mannen op de wallen en je kanonnen achter de schietgaten van de bastions. Je boeren kunnen herstellen.');
   }
-  function focus() { const at = rules.focus || { x: X + 40, y: Y + 20 }; camera.x = at.x; camera.y = at.y; camera.zoom = Math.max(0.45, Math.min(1, innerWidth / 1700)); clampCamera(); }
+  function focus() { const at = rules.focus || { x: X + 40, y: Y + 20 }; camera.zoom = Math.max(0.45, Math.min(1, innerWidth / 1700)); lookAtPlace(at.x, at.y); }
 
   // ---- the waves ----
   function launch() {
