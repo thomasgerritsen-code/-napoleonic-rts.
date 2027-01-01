@@ -63,3 +63,11 @@ for (const [land, tegen, a, b] of [['pruisen', 'oostenrijk', 'pr', 'at'], ['rusl
   await expect.poll(() => page.evaluate(() => riders.map(u => __ISO_VIEW_V1__.frameOf(u.id)?.[0])), { timeout: 30000 }).toEqual([a + 'ck', a + 'cl', a + 'c', b + 'ck', b + 'cl', b + 'c']);
   expect(failed).toEqual([]); expect(errors).toEqual([]);
 });
+
+test('grenadiers, guard and pioneers of the later nations each have their own uniform', async ({ page }) => {
+  const failed = [], came = new Set(); page.on('response', r => { if (r.status() >= 400) failed.push(new URL(r.url()).pathname); const m = /\/(\w+)_iso_infantry_atlas/.exec(r.url()); if (m) came.add(m[1]); });
+  await open(page, '&land=rusland&tegen=oostenrijk');
+  await page.evaluate(() => { paused = true; units.length = 0; camera.zoom = 1; for (const [i, side] of ['france', 'britain'].entries()) for (const [j, troop] of ['grenadier', 'guard', 'sapper'].entries()) { const u = createUnit(side, 'infantry', camera.x + j * 30 - 30, camera.y + i * 40 - 20); u.troop = troop; } window.isVisibleToFrance = () => true; });
+  await expect.poll(() => ['ru4', 'ru6', 'ru7', 'at4', 'at6', 'at7'].filter(k => !came.has(k)), { timeout: 30000 }).toEqual([]);
+  expect(failed).toEqual([]);
+});
