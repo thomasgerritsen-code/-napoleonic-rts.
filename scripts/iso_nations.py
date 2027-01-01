@@ -345,7 +345,7 @@ def dress_horseman(side: str, kind: str, rig: dict, steel) -> None:
             fur, beard = cloth("#1b1410", 0.95, scale=3), cloth("#5a3a22", 0.95, scale=3)
             part("cyl", (0.112, 0.2, 0.124), (0, 0, 0.17), fur, head, name="nfur", segments=20)
             part("ball", (0.122, 1, 1, 0.35), (0, 0, 0.27), fur, head, name="nfurtop")
-            part("cyl", (0.055, 0.2, 0.02), (0.115, -0.03, 0.2), cloth("#b3262b"), head, rot=(170, 14, 0), name="nbag", segments=12)
+            part("cyl", (0.034, 0.15, 0.014), (0.118, -0.06, 0.22), cloth("#b3262b"), head, rot=(170, 14, 0), name="nbag", segments=12)
             part("cyl", (0.018, 0.16, 0.026), (-0.09, 0.03, 0.36), white, head, name="nplume")
             part("ball", (0.075, 1.0, 0.8, 1.35), (0, 0.075, -0.075), beard, head, name="nbeard", segments=12)
             for _, _, thigh, knee in (rig["joints"]["R"], rig["joints"]["L"]):
@@ -354,11 +354,12 @@ def dress_horseman(side: str, kind: str, rig: dict, steel) -> None:
                 part("box", (0.012, 0.045, 0.38), (x, 0, -0.2), cloth("#b3262b"), rig["joints"][key][2], name="nstripe")
         else:
             # The deli, the daredevil of the vanguard: a high hat of spotted fur with eagle's feathers.
-            pelt, spot = cloth("#a97a3e", 0.95), cloth("#2a1a10", 0.95)
-            part("cyl", (0.104, 0.3, 0.094), (0, 0, 0.22), pelt, head, name="nhigh", segments=20)
-            for i in range(14):
-                a, z = i * 2.4, 0.11 + (i % 5) * 0.055
-                part("ball", (0.02, 1, 1, 1), (math.cos(a) * 0.092, math.sin(a) * 0.092, z), spot, head, name="nspot", segments=8)
+            pelt, spot = cloth("#8c6232", 0.95, scale=3), cloth("#3a2415", 0.95)
+            part("cyl", (0.1, 0.27, 0.078), (0, -0.01, 0.23), pelt, head, rot=(7, 0, 0), name="nhigh", segments=20)
+            part("ball", (0.079, 1, 1, 0.6), (0, -0.027, 0.365), pelt, head, name="nhightop")
+            for i in range(44):
+                a, z = i * 2.4, 0.13 + i * 0.0052
+                part("ball", (0.0125, 1, 1, 1.3), (math.cos(a) * (0.101 - (z - 0.1) * 0.08), math.sin(a) * (0.101 - (z - 0.1) * 0.08) - (z - 0.1) * 0.12, z), spot, head, name="nspot", segments=8)
             for x, tip in ((-0.07, -16), (0.07, 16)):
                 part("cyl", (0.03, 0.26, 0.012), (x, -0.02, 0.45), white, head, rot=(0, tip, 0), name="nfeather", segments=10)
             wrap(head, 0.1, 0.075, "#b3262b", 1, 0.035)
