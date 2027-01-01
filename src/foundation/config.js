@@ -222,8 +222,9 @@
     // A regiment as one (steady-line-v1): the least courage of a man in the ranks, how far aside (rad) an enemy still stands before
     // the front, how fast it follows him (rad/s), how long a threat elsewhere must last before the line turns (longer while an enemy
     // regiment stands within reach before it), when it forgets its
-    // front (s), and how many fleeing men at most unsettle a regiment they run past.
-    steady: OPEN_MAP ? Object.freeze({ rank:26, arc:0.75, follow:0.3, patience:1.6, pinned:6, reach:240, forget:5, panic:2 }) : null,
+    // front (s), how many fleeing men at most unsettle a regiment they run past, up to what distance (px) it keeps the enemy it
+    // is fighting, and how long (s) it does before one that stands much nearer may take his place.
+    steady: OPEN_MAP ? Object.freeze({ rank:26, arc:0.75, follow:0.3, patience:1.6, pinned:6, reach:240, forget:5, panic:2, keep:245, choose:3 }) : null,
     // An idle regiment helps a neighbour in a fight (come-to-aid-v1): s between two looks, s it must have stood idle, px it sees a
     // neighbour, px from the enemy it takes its place, px between two regiments, px it goes at most from where it was put,
     // rad an enemy stands aside of the front before it turns, px at which two standing lines are in a fight; for horse: px at which enemy riders beset a neighbour, and the
