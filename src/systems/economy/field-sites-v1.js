@@ -28,7 +28,8 @@
     const [u, v] = local(s, x, y); if (Math.abs(u) > s.half + reach) return false;
     const [a, b] = across(s, u); return v > a - reach && v < b + reach;
   };
-  const free = s => !buildings.some(b => !b.dead && Math.abs(b.x - s.x) < (b.w + s.w) * 0.45 && Math.abs(b.y - s.y) < (b.h + s.h) * 0.45);
+  // Free: nothing stands on it, and a mine keeps its place at the ore beside it.
+  const free = s => !buildings.some(b => !b.dead && Math.abs(b.x - s.x) < (b.w + s.w) * 0.45 && Math.abs(b.y - s.y) < (b.h + s.h) * 0.45) && (root.__ORE_GROUND_V1__?.keeps('farm', s.x, s.y, s.w * .85, s.h * .85, true) ?? true);
   function at(x, y, reach = REACH) {
     const near = sites.filter(s => inside(s, x, y, reach) && free(s));
     return near.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).sort((a, b) => inside(b, x, y) - inside(a, x, y))[0] || null;

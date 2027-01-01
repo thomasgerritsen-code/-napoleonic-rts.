@@ -25,7 +25,7 @@
     let why = null;
     if (!hands.length) why = 'er is geen boer gekozen';
     else if (elsewhere) why = elsewhere;
-    else if (!validBuildingSpot(type, at.x, at.y)) why = NEED[type] || (root.__PLAYER_TEXT__?.refusedWhy(type, x, y) || '').replace(/^Hier kun je niet bouwen:? ?|\.$/g, '') || 'hier past het niet';
+    else if (!validBuildingSpot(type, at.x, at.y)) why = root.__ORE_GROUND_V1__?.shut(type, x, y) ? 'rond dit erts staat te veel in de weg' : NEED[type] || (root.__PLAYER_TEXT__?.refusedWhy(type, x, y) || '').replace(/^Hier kun je niet bouwen:? ?|\.$/g, '') || 'hier past het niet';
     else if (!canAfford('france', def.cost)) why = 'niet genoeg grondstoffen';
     return { type, x: at.x, y: at.y, w, h, angle: at.angle || 0, ok: !why, why, asked: { x, y }, moved: Math.hypot(at.x - x, at.y - y), at: performance.now() };
   }

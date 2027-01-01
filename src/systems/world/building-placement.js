@@ -101,7 +101,9 @@
     if (!clearOfVillage(type, x, y, 14)) return 'village';
     return null;
   }
-  global.__BUILD_PLACEMENT_V2__ = Object.freeze({ blocker: placementBlocker });
+  global.__BUILD_PLACEMENT_V2__ = Object.freeze({ blocker: placementBlocker,
+    // The same without the buildings: river, roads, villages and the edge of the map.
+    land: (type, x, y) => !(x < 100 || y < 100 || x > WORLD.width - 100 || y > WORLD.height - 100) && clearPlacement(type, x, y) });
 
   const previousCreateBuilding = createBuilding;
   createBuilding = function createBuildingPlacementSafe(side, type, x, y, complete = true) {
