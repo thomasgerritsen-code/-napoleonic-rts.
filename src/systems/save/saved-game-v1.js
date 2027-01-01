@@ -53,7 +53,7 @@
   function unpack(data) {
     if (data?.format !== FORMAT) throw Error('een andere versie');
     const all = lists(), fresh = {}, old = new Map(resources.map(r => [r.id, r]));
-    for (const name of Object.keys(all)) fresh[name] = (data.lists[name] || []).map(row => name === 'resources' && old.get(row.id) || {});
+    for (const name of Object.keys(all)) fresh[name] = (data.lists[name] || []).map(row => name === 'resources' && old.get(row.id) || (name === 'units' ? blankUnit() : name === 'regiments' ? blankRegiment() : {}));
     function read(v) {
       if (v === null || typeof v !== 'object') return v;
       if (Array.isArray(v)) return v.map(read);
@@ -63,7 +63,7 @@
       if (v.$ === 's') return new Set(v.v.map(read));
       const out = {}; for (const k of Object.keys(v)) out[k] = read(v[k]); return out;
     }
-    for (const name of Object.keys(all)) (data.lists[name] || []).forEach((row, i) => { const e = fresh[name][i]; for (const k of Object.keys(e)) if (!(k in row)) delete e[k]; for (const k of Object.keys(row)) e[k] = read(row[k]); });
+    for (const name of Object.keys(all)) (data.lists[name] || []).forEach((row, i) => { const e = fresh[name][i]; for (const k of Object.keys(e)) if (!(k in row)) { if (name === 'units' || name === 'regiments') e[k] = undefined; else delete e[k]; } for (const k of Object.keys(row)) e[k] = read(row[k]); });
     for (const b of fresh.buildings) if (!BUILDINGS[b.type]) throw Error('een onbekend gebouw');
     return { fresh, all, world: read(data.world), parts: Object.fromEntries(Object.entries(data.parts).map(([k, v]) => [k, read(v)])), marching: data.marching || [] };
   }

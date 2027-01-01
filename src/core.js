@@ -130,17 +130,44 @@
     return { x: x / group.length, y: y / group.length };
   }
 
-  function createUnit(side, type, x, y) {
-    const t = TYPES[type];
-    const u = {
-      id: nextId++, kind: 'unit', side, type,
-      x, y, targetX: x, targetY: y, facing: side === 'france' ? 0 : Math.PI,
-      hp: t.hp, maxHp: t.hp, reload: Math.random() * t.reload,
+  // Every unit has all its fields from the start, in this order, also those a later module fills in. A browser
+  // reads objects of one shape many times faster than a crowd of men who each picked up their fields as they
+  // went, or lost one again: so a field is emptied with `= undefined`, never with `delete`. A new field that
+  // men get during a battle belongs in this list too. (Under 128 fields: past that a browser takes
+  // the slow road for all of them. What only a few men ever get may stay out.)
+  function blankUnit() {
+    return {
+      id: 0, kind: 'unit', side: 'france', type: 'infantry',
+      x: 0, y: 0, targetX: 0, targetY: 0, facing: 0,
+      hp: 0, maxHp: 0, reload: 0,
       dead: false, morale: 100, routing: false, recentHit: 0,
       regimentId: null, task: null, resourceTarget: null, returnResource: null,
       buildingTarget: null, carryType: null, carry: 0, gatherClock: 0,
-      attackMode: 'fire', artilleryMode: 'round', chargeTimer: 0
+      attackMode: 'fire', artilleryMode: 'round', chargeTimer: 0,
+      navCx: undefined, navCy: undefined, navRebuild: undefined, overlapSlot: undefined, overlapPass: undefined, overlapCx: undefined,
+      overlapCy: undefined, arrivedAtTarget: undefined, staminaV1: undefined, formationFacing: undefined, slotFollowerV071: undefined, marchingV064: undefined,
+      roadTangentV133: undefined, lostSince: undefined, visionAt: undefined, visionX: undefined, visionY: undefined, visionEpoch: undefined,
+      visionTroop: undefined, visionCached: undefined, troop: undefined, cartridges: undefined, musketReload: undefined, musketShotAt: undefined,
+      volleyRank: undefined, volleyRanks: undefined, volleyFireAt: undefined, combatVisualV1: undefined, chargeMomentumV1: undefined, chargeFallAt: undefined,
+      chargeFallUntil: undefined, chargeFallFacing: undefined, meleeStrikeAt: undefined, meleeAction: undefined, meleeActionAt: undefined, meleeActionUntil: undefined,
+      meleeActionFacing: undefined, meleeVariant: undefined, fellV1: undefined, injuryLevel: undefined, bandagedAt: undefined, careUntil: undefined,
+      cavalryTargetId: undefined, cavalryDisengageUntil: undefined, proximityEngagementV1: undefined, concealR2: undefined, localAvoidanceV2: undefined, navigationBridgeV2: undefined,
+      waterCrossingIdV067: undefined, riverCrossingRecoveryV1: undefined, lakeWay: undefined, wallWay: undefined, ownWay: undefined, gateWay: undefined,
+      gateOff: undefined, gateAt: undefined, fleeLast: undefined, fleeBridge: undefined, calmSince: undefined, fearAt: undefined,
+      artilleryApproachV1: undefined, crewIds: undefined, crewReadyV1: undefined, artilleryAmmoV1: undefined, batteryMovingV061: undefined, standsSinceV1: undefined,
+      farmId: undefined, mineId: undefined, mineSlot: undefined, lumberCampId: undefined, preferredResourceType: undefined, resourceExhaustedStop: undefined,
+      lastConstructionId: undefined,
+      misfiredAt: undefined, spawnSettling: undefined, loose: undefined, embarked: undefined, wallHeld: undefined, wallTry: undefined,
+      wallShut: undefined, grenadeAt: undefined, threwAt: undefined, hewAtV1: undefined, spentUntilV1: undefined, housePost: undefined,
+      bridgeFollowerSafetyV1: undefined, noBucketUntil: undefined, larderId: undefined, mending: undefined
     };
+  }
+  function createUnit(side, type, x, y) {
+    const t = TYPES[type];
+    const u = blankUnit();
+    u.id = nextId++; u.side = side; u.type = type;
+    u.x = x; u.y = y; u.targetX = x; u.targetY = y; u.facing = side === 'france' ? 0 : Math.PI;
+    u.hp = t.hp; u.maxHp = t.hp; u.reload = Math.random() * t.reload;
     units.push(u);
     return u;
   }

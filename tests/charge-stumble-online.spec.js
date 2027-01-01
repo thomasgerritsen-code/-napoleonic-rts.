@@ -41,7 +41,7 @@ test('the authority makes natural charge falls visible to both players and remov
   const own=await a.evaluate(()=>__fallObservations),enemy=await b.evaluate(()=>__fallObservations);
   const shared=own.find(x=>enemy.some(y=>x.id===y.id&&x.at===y.at&&x.until===y.until));expect(shared).toBeTruthy();
   expect(own.find(x=>x.id===shared.id).side).toBe('france');expect(enemy.find(x=>x.id===shared.id).side).toBe('britain');
-  for(const p of[a,b])await expect.poll(()=>p.evaluate(id=>{const u=units.find(u=>u.id===id);return !!u&&!u.dead&&!__CHARGE_STUMBLE_V1__.down(u)&&!Object.hasOwn(u,'chargeFallAt');},shared.id),{timeout:10000}).toBe(true);
+  for(const p of[a,b])await expect.poll(()=>p.evaluate(id=>{const u=units.find(u=>u.id===id);return !!u&&!u.dead&&!__CHARGE_STUMBLE_V1__.down(u)&&u.chargeFallAt===undefined;},shared.id),{timeout:10000}).toBe(true);
   // The existing enemy placeholder is its observed position, never its order.
   expect(await b.evaluate(id=>{const u=__ONLINE_MATCH_V1__.view.state.units.find(u=>u.id===id);return !!u&&u.targetX===u.x&&u.targetY===u.y&&!Object.hasOwn(u,'cavalryTargetId');},shared.id)).toBe(true);
   expect(errors).toEqual([]);

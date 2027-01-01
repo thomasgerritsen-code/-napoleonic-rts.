@@ -24,7 +24,7 @@
       // Only release this cooldown after the soldiers actually rallied.
       // Morale can recover while still marching; that alone is not readiness.
       if (reg.regroupV290?.phase === 'ready' && reg.morale >= RECOVER_MORALE &&
-          elapsed >= prior.startedAt + 8) delete reg.orderlyFallbackV289;
+          elapsed >= prior.startedAt + 8) reg.orderlyFallbackV289 = undefined;
       else return false;
     }
     if (reg.morale <= GROUP_BREAK_MORALE || reg.morale >= START_MORALE) return false;

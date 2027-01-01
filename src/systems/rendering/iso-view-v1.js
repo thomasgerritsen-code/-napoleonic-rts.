@@ -1244,7 +1244,8 @@
   // ---- per-unit animation memory ----
   function infoOf(u) {
     let m = view.info.get(u.id);
-    if (!m) { m = { walk: 0, x: u.x, y: u.y, hp: u.hp, dir: dirOf(u.facing || 0), motion: presentation.create(u), firedAt: -99, reload: u.reload, meleeStrikeAt: u.meleeStrikeAt, musketShotAt: u.musketShotAt, misfiredAt: u.misfiredAt, speed: 0, alive: true, u };
+    if (!m) { m = { walk: 0, x: u.x, y: u.y, hp: u.hp, dir: dirOf(u.facing || 0), motion: presentation.create(u), firedAt: -99, reload: u.reload, meleeStrikeAt: u.meleeStrikeAt, musketShotAt: u.musketShotAt, misfiredAt: u.misfiredAt, speed: 0, alive: true, u,
+      moving: undefined, pace: undefined, paceK: undefined, stand: undefined, parapet: undefined, digging: undefined, poke: undefined, fled: undefined, hides: undefined, stoodAt: undefined };
       view.info.set(u.id, m); }
     return m;
   }

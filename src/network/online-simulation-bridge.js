@@ -182,17 +182,17 @@
   let initial=true, receivedAt=0, serverElapsed=0, snapshotTime=0;
   const positions=new Map(),targets=new Map();
   const remoteWounds=[],remoteTeams=[],remoteWoundById=new Map();let medicsInstalled=false;
-  function reconcile(list,rows){
+  function reconcile(list,rows,blank){
     const map=new Map(list.map(e=>[e.id,e]));
     const keep=[];
-    for(const row of rows){const obj=map.get(row.id)||{};for(const key of Object.keys(obj))if(!(key in row))delete obj[key];Object.assign(obj,row);keep.push(obj);}
+    for(const row of rows){const obj=map.get(row.id)||(blank?blank():{});for(const key of Object.keys(obj))if(!(key in row)){if(blank)obj[key]=undefined;else delete obj[key];}Object.assign(obj,row);keep.push(obj);}
     list.splice(0,list.length,...keep);
   }
   function receive(view){
     const s=view.state, now=performance.now();
     const deadIds=new Set(s.deaths);for(const u of units)if(deadIds.has(u.id))u.dead=true;
     for(const u of units)positions.set(u.id,{x:u.x,y:u.y,facing:u.facing});
-    reconcile(units,s.units);reconcile(buildings,s.buildings);reconcile(regiments,s.groups);reconcile(resources,s.resources);
+    reconcile(units,s.units,blankUnit);reconcile(buildings,s.buildings);reconcile(regiments,s.groups,blankRegiment);reconcile(resources,s.resources);
     if(root.__FIELDWORKS_V1__){const had=FORT().length;reconcile(FORT(),s.works||[]);if(had||FORT().length)fortsChanged();}
     targets.clear();for(const u of s.units)targets.set(u.id,u);
     projectiles.splice(0,projectiles.length,...s.projectiles);particles.length=0;

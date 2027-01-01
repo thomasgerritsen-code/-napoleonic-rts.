@@ -85,7 +85,7 @@
     let slot=0;while(slots.has(slot))slot++;
     const p=root.__UNIT_PLACEMENT__.nearest({x:b.x+(slot%6-2.5)*18,y:b.y+b.h/2+32+Math.floor(slot/6)*23},'worker',{ignore:u});
     if(!p)return false;
-    delete u.lumberCampId;
+    u.lumberCampId = undefined;
     Object.assign(u,{mineId:b.id,mineSlot:slot,mineWorkX:p.x,mineWorkY:p.y,resourceTarget:r,returnResource:r,
       preferredResourceType:'iron',resourceExhaustedStop:false,buildingTarget:null,farmId:null,gatherClock:0,task:u.carry>0?'return':'mine',targetX:p.x,targetY:p.y});
     return true;
@@ -93,7 +93,7 @@
   const baseAssign=assignWorkerToResource;
   assignWorkerToResource=function assignMineResource(u,r){
     if(r?.type==='iron')return assign(u,r);
-    if(u){delete u.mineId;delete u.mineSlot;}
+    if(u){u.mineId = undefined;u.mineSlot = undefined;}
     return baseAssign(u,r);
   };
   const baseGather=assignGather;

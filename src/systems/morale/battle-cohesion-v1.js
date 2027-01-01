@@ -51,7 +51,7 @@
     const goal=safeGoal(reg,m,c,heading);if(!goal)return false;
     s.goal=goal;s.originalFormation=reg.formation;s.heading=heading;s.startedAt=elapsed;s.rallyAt=null;s.boundAt=elapsed;s.bounds=0;
     s.cohesion=Math.min(s.cohesion,34);setPhase(reg,s,'broken');root.__TROOP_TRAITS_V1__?.gaveWay(reg);stats.breaks++;stats.withdrawals++;active.add(reg);
-    delete reg.orderlyFallbackV289;delete reg.regroupV290;
+    reg.orderlyFallbackV289 = undefined;reg.regroupV290 = undefined;
     if(horse(reg))for(const u of m)u.morale=Math.max(u.morale,32);
     clearContact(reg);// A full regiment steps back in line, facing the enemy; a handful simply gets away.
     order(reg,goal,steadyMen(reg)?'line':'column',heading);

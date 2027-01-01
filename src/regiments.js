@@ -48,6 +48,28 @@
     return 150;
   }
 
+  // All fields of a regiment from the start, as with blankUnit in core.js, for the same reason.
+  function blankRegiment() {
+    return {
+      id: 0, side: 'france', name: '', memberIds: null, officerId: null, drummerId: null, formation: 'line', facing: 0,
+      morale: 100, destroyed: false, targetX: 0, targetY: 0, formedAt: 0, formedInfantryCount: 0,
+      kind: undefined, crewIds: undefined, initialStrength: undefined, brokenReason: undefined, targetFacing: undefined, troop: undefined,
+      engagementV069: undefined, engagementLockV070: undefined, manualDisengageUntilV070: undefined, disciplineStatusV2: undefined, disciplineV1: undefined, commandBonusV2: undefined,
+      bracedAt: undefined, supply: undefined, supplyTold: undefined, stanceCheckAt: undefined, stanceLast: undefined, folkHunt: undefined,
+      formationTrafficV132: undefined, formationTrafficOrderedAtV132: undefined, artilleryBridgeHoldV068: undefined, crossingTrafficV068: undefined, crossingClearedV068: undefined, path: undefined,
+      pathIndex: undefined, finalTarget: undefined, finalFacing: undefined, routePlanV065: undefined, routeRoadsV066: undefined, routeCrossingsV067: undefined,
+      villageNavigationV7: undefined, navigationV2: undefined, leavingFor: undefined, cohesionPhase: undefined, cohesion: undefined, cohesionSince: undefined,
+      trenchCheckAt: undefined, trenchLast: undefined, trenchStill: undefined, trenchId: undefined, marchV063: undefined, movementPhaseV063: undefined,
+      kinematicV070: undefined, kinematicEnableAtV070: undefined, kinematicCommandV070: undefined, crewApproachV1: undefined, fortWatch: undefined, fortWatchFree: undefined,
+      fortPost: undefined, fortOrder: undefined, fortHold: undefined, defend: undefined, aiOrderDisciplineV1322: undefined, proximityEngagementV1: undefined,
+      nerveV1: undefined, orderlyFallbackV289: undefined, regroupV290: undefined, officerLost: undefined, drummerLost: undefined, brokenAt: undefined,
+      victories: undefined, rank: undefined,
+      postCrossingReformV1322: undefined, housePost: undefined, houseMark: undefined, skirmish: undefined, wallMark: undefined, wallSince: undefined,
+      wallSeen: undefined, stormAgain: undefined, fortLost: undefined, fortDriven: undefined, fortTry: undefined, careAt: undefined,
+      trenchClaim: undefined, customName: undefined, reformedAt: undefined, roundBridgeAt: undefined
+    };
+  }
+
   function createRegiment(side, candidateUnits, name = null) {
     const free = candidateUnits.filter(u => !u.dead && u.side === side && !u.routing && !u.regimentId && !u.loose);
     const infantry = free.filter(u => u.type === 'infantry').slice(0, 36);
@@ -56,7 +78,7 @@
     if (infantry.length < 12 || !officer || !drummer) return null;
 
     const members = [...infantry, officer, drummer];
-    const reg = {
+    const reg = Object.assign(blankRegiment(), {
       id: nextRegimentId++,
       side,
       name: name || `${side === 'france' ? 'Frans' : 'Brits'} Regiment ${nextRegimentId - 1}`,
@@ -71,7 +93,7 @@
       targetY: centroid(members).y,
       formedAt: elapsed,
       formedInfantryCount: infantry.length
-    };
+    });
     members.forEach(u => { u.regimentId = reg.id; u.morale = Math.max(u.morale, 90); });
     regiments.push(reg);
     arrangeFacingRegimentV146(reg, reg.targetX, reg.targetY, 'line', reg.facing);

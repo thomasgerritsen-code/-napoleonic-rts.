@@ -57,7 +57,7 @@
     if (intended && distance(intended,state.goal) > 95) {
       state.phase = 'interrupted';
       stats.interrupted++;
-      delete reg.orderlyFallbackV289;
+      reg.orderlyFallbackV289 = undefined;
       return;
     }
     const members = living(reg);

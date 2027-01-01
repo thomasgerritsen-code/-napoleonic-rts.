@@ -70,13 +70,13 @@
   const baseUnit=updateUnit;
   updateUnit=function updateWithMeleeReactions(u,dt){
     if(!alive(u)||(u.type!=='infantry'&&u.type!=='cavalry'&&u.type!=='officer')||!(dt>0)){
-      if(u){memory.delete(u);for(const key of ['meleeAction','meleeActionAt','meleeActionUntil','meleeActionFacing','meleeVariant'])delete u[key];}
+      if(u){memory.delete(u);u.meleeAction=u.meleeActionAt=u.meleeActionUntil=u.meleeActionFacing=u.meleeVariant=undefined;}
       return baseUnit(u,dt);
     }
     const s=state(u),timer=u.chargeTimer||0;
     if(timer>0&&(s.timer<=0||timer>s.timer+.2)){s.run=0;s.used=false;s.peak=0;s.peakUntil=0;}
     s.timer=timer;
-    if(u.meleeActionUntil<=elapsed){for(const key of ['meleeAction','meleeActionAt','meleeActionUntil','meleeActionFacing','meleeVariant'])delete u[key];}
+    if(u.meleeActionUntil<=elapsed){u.meleeAction=u.meleeActionAt=u.meleeActionUntil=u.meleeActionFacing=u.meleeVariant=undefined;}
     const x=u.x,y=u.y,result=baseUnit(u,dt);
     const speed=timer>0&&!down(u)?Math.hypot(u.x-x,u.y-y)/dt:0;
     if(timer>0&&!down(u)&&speed>35){s.run+=speed*dt;if(speed>s.peak||elapsed>s.peakUntil){s.peak=speed;s.peakUntil=elapsed+.8;}}

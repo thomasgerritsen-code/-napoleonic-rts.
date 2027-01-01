@@ -96,7 +96,7 @@ function createCavalryRegimentV06(side, candidateUnits, name = null) {
   const officer = free.find(u => officerCanLead(u, 'cavalry'));
   if (cavalry.length < 4 || !officer) return null;
   const members = [...cavalry, officer], id = nextRegimentId++;
-  const reg = { id, side, kind: 'cavalry', name: name || `${side === 'france' ? 'Frans' : 'Brits'} Cavalerie Regiment ${id}`, memberIds: members.map(u => u.id), officerId: officer.id, drummerId: null, formation: 'line', morale: 100, destroyed: false, brokenReason: null, targetX: centroid(members).x, targetY: centroid(members).y, facing: side === 'france' ? 0 : Math.PI, targetFacing: side === 'france' ? 0 : Math.PI, formedAt: elapsed, initialStrength: members.length, formedInfantryCount: 0 };
+  const reg = Object.assign(blankRegiment(), { id, side, kind: 'cavalry', name: name || `${side === 'france' ? 'Frans' : 'Brits'} Cavalerie Regiment ${id}`, memberIds: members.map(u => u.id), officerId: officer.id, drummerId: null, formation: 'line', morale: 100, destroyed: false, brokenReason: null, targetX: centroid(members).x, targetY: centroid(members).y, facing: side === 'france' ? 0 : Math.PI, targetFacing: side === 'france' ? 0 : Math.PI, formedAt: elapsed, initialStrength: members.length, formedInfantryCount: 0 });
   members.forEach(u => { u.regimentId = id; u.morale = Math.max(u.morale, 90); });
   regiments.push(reg); arrangeRegiment(reg, reg.targetX, reg.targetY, 'line'); return reg;
 }
@@ -105,7 +105,7 @@ function createArtilleryBatteryV06(side, artillery, crewCandidates, name = null)
   const crew = crewCandidates.filter(u => !u.dead && u.side === side && u.type === 'infantry' && !u.routing && !u.regimentId && !u.loose).slice(0, 2);
   if (crew.length < 2) return null;
   const id = nextRegimentId++, members = [artillery, ...crew];
-  const reg = { id, side, kind: 'artillery', name: name || `${side === 'france' ? 'Franse' : 'Britse'} Artilleriebatterij ${id}`, memberIds: members.map(u => u.id), crewIds: crew.map(u => u.id), officerId: null, drummerId: null, formation: 'line', morale: 100, destroyed: false, brokenReason: null, targetX: artillery.x, targetY: artillery.y, facing: artillery.facing, targetFacing: artillery.facing, formedAt: elapsed, initialStrength: 3, formedInfantryCount: 2 };
+  const reg = Object.assign(blankRegiment(), { id, side, kind: 'artillery', name: name || `${side === 'france' ? 'Franse' : 'Britse'} Artilleriebatterij ${id}`, memberIds: members.map(u => u.id), crewIds: crew.map(u => u.id), officerId: null, drummerId: null, formation: 'line', morale: 100, destroyed: false, brokenReason: null, targetX: artillery.x, targetY: artillery.y, facing: artillery.facing, targetFacing: artillery.facing, formedAt: elapsed, initialStrength: 3, formedInfantryCount: 2 });
   members.forEach(u => { u.regimentId = id; u.morale = Math.max(u.morale, 85); });
   artillery.crewIds = [...reg.crewIds]; regiments.push(reg); arrangeRegiment(reg, artillery.x, artillery.y, 'line'); return reg;
 }

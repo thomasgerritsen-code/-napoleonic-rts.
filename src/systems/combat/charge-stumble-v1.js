@@ -5,7 +5,7 @@
   let charges=new WeakMap();
   const duration=1.9,stats={falls:0,recovered:0};
   const down=u=>!!u&&!u.dead&&!u.routing&&Number.isFinite(u.chargeFallAt)&&elapsed<u.chargeFallUntil;
-  function clear(u){delete u.chargeFallAt;delete u.chargeFallUntil;delete u.chargeFallFacing;}
+  function clear(u){u.chargeFallAt = undefined;u.chargeFallUntil = undefined;u.chargeFallFacing = undefined;}
   function fall(u,seconds=duration){
     if(!u||u.dead||u.routing||down(u)||(u.type!=='infantry'&&u.type!=='cavalry'))return false;
     u.chargeFallAt=elapsed;u.chargeFallUntil=elapsed+Math.max(.8,Math.min(2.5,seconds));

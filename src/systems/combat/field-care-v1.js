@@ -12,8 +12,8 @@
     const level=u.dead?0:u.hp/u.maxHp<.3?2:u.hp/u.maxHp<.65?1:0;
     if(level&&!u.injuryLevel)stats.injured++;
     if(level){u.injuryLevel=level;patients.add(u);}else{
-      delete u.injuryLevel;
-      if(!u.dead&&u.bandagedAt&&u.hp<u.maxHp)patients.add(u);else{delete u.careUntil;patients.delete(u);}
+      u.injuryLevel = undefined;
+      if(!u.dead&&u.bandagedAt&&u.hp<u.maxHp)patients.add(u);else{u.careUntil = undefined;patients.delete(u);}
     }
     return level;
   }
@@ -63,7 +63,7 @@
     return true;
   }
   function care(dt){
-    for(const u of patients)if(u.dead||!military(u)){patients.delete(u);delete u.injuryLevel;delete u.careUntil;}
+    for(const u of patients)if(u.dead||!military(u)){patients.delete(u);u.injuryLevel = undefined;u.careUntil = undefined;}
     const occupied=new Set();
     for(const h of root.__MEDICS_V1__.hospitals()){
       const waiting=[...patients].filter(u=>u.side===h.side&&!u.routing&&!occupied.has(u)&&

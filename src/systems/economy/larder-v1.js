@@ -35,7 +35,7 @@
     if (u.larderId === b.id && u.task === 'larder') return true;
     const others = handsAt(b).filter(v => v !== u); if (others.length >= KINDS[b.type].hands) return false;
     const taken = new Set(others.map(v => v.larderSlot)); let slot = 0; while (taken.has(slot)) slot++;
-    delete u.mineId; delete u.lumberCampId;
+    u.mineId = undefined; u.lumberCampId = undefined;
     Object.assign(u, { larderId: b.id, larderSlot: slot, larderPrey: null, preferredResourceType: goodsOf(b.type), resourceTarget: null, returnResource: null, resourceExhaustedStop: false, buildingTarget: null, farmId: null, gatherClock: 0, task: u.carry > 0 ? 'larder-deliver' : 'larder' });
     return true;
   }
