@@ -65,9 +65,31 @@ LIGHT = {
     "ottoman": {"coat": "#7a3b2a", "lapel": "#e6dfca", "collar": "#7a3b2a", "cuff": "#e6dfca", "turnback": "#7a3b2a",
                 "breeches": "#4a5a3a", "gaiter": "#e6dfca", "hair": "#2a1a12"},
 }
+# Look 6, the Guard, and look 7, the pioneers with apron and axe.
+GUARD = {
+    # White lace on collar and breast, white trousers.
+    "prussia": {"moustache": True, "breeches": "#e9e5d8", "gaiter": "#1a1a1a", "pompom": "#f4f1e8"},
+    # Hungarian grenadiers: tight sky-blue trousers over ankle boots, dark red facings.
+    "austria": {"moustache": True, "collar": "#7a1f2a", "cuff": "#7a1f2a", "turnback": "#7a1f2a", "breeches": "#5f8bb8", "gaiter": "#5f8bb8"},
+    # The Life Guard: a red plastron on the green coat, gold on collar and cuffs.
+    "russia": {"moustache": True, "lapel": "#b3262b", "button": "#e2bd4e", "strap": "#b3262b"},
+    # The New Order of Levend: red jacket laced with yellow, white trousers, tall red felt cap.
+    "ottoman": {"moustache": True, "coat": "#b02a2c", "lapel": "#b02a2c", "turnback": "#b02a2c", "gaiter": "#e9e2cf"},
+}
+PIONEER = {
+    "prussia": {"beard": True, "collar": "#17181c", "cuff": "#17181c", "hair": "#4a3020"},
+    "austria": {"beard": True, "coat": "#8f979e", "lapel": "#8f979e", "collar": "#9a2a38", "cuff": "#9a2a38", "turnback": "#9a2a38",
+                "breeches": "#8f979e", "strap": "#8f979e", "hair": "#33211a"},
+    "russia": {"beard": True, "collar": "#17181c", "cuff": "#17181c", "breeches": "#8b8c88", "gaiter": "#2a2a2a", "hair": "#7a5330"},
+    "ottoman": {"beard": True, "coat": "#7b5636", "lapel": "#7b5636", "collar": "#d9cba4", "cuff": "#d9cba4", "turnback": "#7b5636",
+                "breeches": "#7a2f28", "gaiter": "#3a2a20"},
+}
+APRON = {"prussia": "#e4dcc6", "austria": "#6a4a30", "russia": "#e4dcc6", "ottoman": "#4f3524"}
 LIGHT_HEAD = {"prussia": "covered", "austria": "corsican", "russia": "kiwer", "ottoman": "scarf"}
-LOOKS = {4: ELITE, 5: LIGHT}
+LOOKS = {4: ELITE, 5: LIGHT, 6: GUARD, 7: PIONEER}
 ELITE_HEAD = {"prussia": "plumed", "austria": "bearskin", "russia": "mitre", "ottoman": "bork"}
+GUARD_HEAD = {"prussia": "guardshako", "austria": "furcap", "russia": "guardkiwer", "ottoman": "barata"}
+PIONEER_HEAD = {"prussia": "covered", "austria": "corsican_red", "russia": "kiwer", "ottoman": "scarf"}
 HEAD = {"prussia": "covered", "austria": "peaked", "russia": "kiwer", "ottoman": "turban"}
 HEADGEAR = ("shako", "lid", "visor", "plate", "chinscale", "plume", "band", "pompom", "cord")
 
@@ -155,7 +177,7 @@ def headgear(head, kind) -> None:
     bare_head(head)
     black, brass, white = plain("#151515", 0.35), plain("#c9a33c", 0.3, 0.9), cloth("#f1eee4")
     visor = lambda: part("box", (0.13, 0.06, 0.014), (0, 0.1, 0.075), black, head, rot=(-12, 0, 0), name="nvisor")
-    if kind in ("covered", "plumed"):
+    if kind in ("covered", "plumed", "guardshako"):
         # Prussian shako, wider above, in its oilcloth; the grenadiers with plate and black plume.
         part("cyl", (0.1, 0.2, 0.122), (0, 0, 0.165), black, head, name="nshako")
         part("cyl", (0.124, 0.018), (0, 0, 0.27), black, head, name="nlid")
@@ -163,6 +185,15 @@ def headgear(head, kind) -> None:
         if kind == "covered":
             for size in ((0.075, 0.012, 0.022), (0.022, 0.012, 0.075)):
                 part("box", size, (0, 0.113, 0.185), white, head, name="ncross")
+        elif kind == "guardshako":
+            # The Guard: silver star, white cords and a tall white plume.
+            silver = plain("#d4d6d8", 0.3, 0.8)
+            for a in (0, 45):
+                part("box", (0.085, 0.014, 0.085), (0, 0.113, 0.18), silver, head, rot=(0, a, 0), name="nstar")
+            part("cyl", (0.126, 0.026), (0, 0, 0.245), white, head, name="nband")
+            part("cyl", (0.028, 0.3, 0.042), (0, 0.07, 0.42), white, head, name="nplume")
+            for x, a in ((0.05, 30), (-0.05, -30)):
+                part("box", (0.1, 0.018, 0.016), (x, 0.118, 0.105), white, head, rot=(0, a, 0), name="ncord")
         else:
             part("box", (0.08, 0.014, 0.08), (0, 0.113, 0.17), brass, head, name="nplate")
             part("cyl", (0.03, 0.3, 0.045), (0, 0.07, 0.42), cloth("#19181a", 0.95), head, name="nplume")
@@ -176,7 +207,7 @@ def headgear(head, kind) -> None:
         part("box", (0.075, 0.012, 0.085), (0, 0.108, 0.17), brass, head, name="nplate")
         part("ball", (0.042,), (0, 0.075, 0.31), cloth("#d9ad2c"), head, name="npompom")
         part("ball", (0.022,), (0, 0.11, 0.315), black, head, name="npompomheart")
-    elif kind == "kiwer":
+    elif kind in ("kiwer", "guardkiwer"):
         # Russian kiwer: drawn in at the waist, dished on top, white cords, an orange pompom.
         part("cyl", (0.106, 0.1, 0.096), (0, 0, 0.115), black, head, name="nshako")
         part("cyl", (0.096, 0.13, 0.128), (0, 0, 0.225), black, head, name="nshako")
@@ -187,11 +218,31 @@ def headgear(head, kind) -> None:
         for x, a in ((0.04, 34), (-0.04, -34)):
             part("box", (0.09, 0.018, 0.016), (x, 0.108, 0.235), white, head, rot=(0, a, 0), name="ncord")
         part("box", (0.014, 0.02, 0.15), (0.115, 0.03, 0.19), white, head, name="ntassel")
-        part("ball", (0.036, 1, 0.8, 1.2), (0, 0.09, 0.325), cloth("#e08a2c"), head, name="npompom")
+        if kind == "guardkiwer":      # the Guard's tall black plume over a double eagle
+            part("cyl", (0.022, 0.34, 0.04), (0, 0.08, 0.47), cloth("#19181a", 0.95), head, name="nplume")
+            part("box", (0.11, 0.012, 0.045), (0, 0.112, 0.175), brass, head, name="nplate")
+        else:
+            part("ball", (0.036, 1, 0.8, 1.2), (0, 0.09, 0.325), cloth("#e08a2c"), head, name="npompom")
     elif kind == "turban":
         part("cyl", (0.095, 0.17, 0.082), (0, 0, 0.17), cloth("#a62a2a"), head, name="nfez")
         part("cyl", (0.012, 0.1, 0.02), (-0.03, -0.085, 0.23), cloth("#22315e"), head, rot=(24, 0, 0), name="ntassel", segments=8)
         wrap(head, 0.105, 0.09, "#f0ebdc")
+    elif kind == "barata":
+        # The tall red felt cap of the palace guard, its end falling back, in a narrow black band.
+        felt = cloth("#b3262b")
+        part("cyl", (0.1, 0.3, 0.085), (0, 0, 0.22), felt, head, name="nbarata", segments=20)
+        part("ball", (0.087, 1, 1.1, 0.8), (0, -0.015, 0.37), felt, head, name="nbaratatop")
+        part("cyl", (0.05, 0.16, 0.08), (0, -0.1, 0.31), felt, head, rot=(-28, 0, 0), name="nbaratafall", segments=14)
+        part("cyl", (0.108, 0.05), (0, 0, 0.09), black, head, name="nband")
+        part("box", (0.05, 0.012, 0.07), (0, 0.1, 0.2), brass, head, name="nplate")
+    elif kind == "furcap":
+        # Hungarian grenadiers: a broader cap of brown fur, brass plate, yellow cords and a red-white tuft.
+        fur, gold = cloth("#3a2517", 0.95, scale=3), cloth("#d9ad2c")
+        part("cyl", (0.112, 0.28, 0.135), (0, -0.01, 0.17), fur, head, name="nbearskin", segments=20)
+        part("ball", (0.137, 1, 0.85, 0.9), (0, 0.01, 0.31), fur, head, name="nbearskintop")
+        part("box", (0.13, 0.014, 0.11), (0, 0.125, 0.15), brass, head, name="nplate")
+        part("box", (0.16, 0.02, 0.02), (0, 0.13, 0.25), gold, head, rot=(0, 24, 0), name="ncord")
+        part("ball", (0.036,), (0.12, 0.05, 0.3), gold, head, name="ntassel")
     elif kind == "bearskin":
         # Austrian grenadier: high before, low behind, a brass plate on the front.
         fur = cloth("#1b1410", 0.95, scale=3)
@@ -224,13 +275,13 @@ def headgear(head, kind) -> None:
             a = math.radians(-20 + i * 24)
             part("ball", (0.042, 0.6, 1.0, 1.0), (0, math.cos(a) * 0.125, 0.13 + math.sin(a) * 0.145),
                  cloth("#d9ad2c" if i % 2 else "#19181a"), head, name="ncrest", segments=10)
-    elif kind == "corsican":
+    elif kind in ("corsican", "corsican_red"):
         # The Jaeger's round hat, its brim turned up on the left with a green plume.
         part("cyl", (0.1, 0.16, 0.092), (0, 0, 0.17), black, head, name="nhat")
         part("cyl", (0.165, 0.016), (0.015, 0, 0.095), black, head, name="nbrim")
         part("box", (0.014, 0.24, 0.13), (-0.125, 0, 0.16), black, head, rot=(0, -10, 0), name="nbrimup")
-        part("cyl", (0.104, 0.03), (0, 0, 0.115), cloth("#3e6b3f"), head, name="nband")
-        part("cyl", (0.02, 0.2, 0.035), (-0.12, 0.02, 0.32), cloth("#2f5a33"), head, name="nplume")
+        part("cyl", (0.104, 0.03), (0, 0, 0.115), cloth("#3e6b3f" if kind == "corsican" else "#9a2a38"), head, name="nband")
+        part("cyl", (0.02, 0.2, 0.035), (-0.12, 0.02, 0.32), cloth("#2f5a33" if kind == "corsican" else "#19181a"), head, name="nplume")
     elif kind == "scarf":
         # The Arnaut's low red cap in a striped scarf.
         part("cyl", (0.098, 0.13, 0.09), (0, 0, 0.14), cloth("#a62a2a"), head, name="nfez")
@@ -393,16 +444,35 @@ def dress(side: str, variant: int, rig: dict) -> None:
     """The parts of the uniform that are more than another colour."""
     torso, head = rig["torso"], rig["head"]
     p = {**PALETTES[side], **LOOKS.get(variant, {}).get(side, {})}
-    headgear(head, {4: ELITE_HEAD, 5: LIGHT_HEAD}.get(variant, HEAD)[side])
+    headgear(head, {4: ELITE_HEAD, 5: LIGHT_HEAD, 6: GUARD_HEAD, 7: PIONEER_HEAD}.get(variant, HEAD)[side])
     if side in ("prussia", "russia"):
         slung_blanket(torso, p["roll"])
         for obj in bpy.data.objects:
             if obj.name.split(".")[0] == "roll":
                 obj.hide_render = True
-    if variant == 4 and side != "ottoman":
-        red = cloth("#b0282c" if side != "austria" else "#e2ddcc")
+    if variant in (4, 6) and side != "ottoman":
+        red = cloth({"austria": "#e2ddcc", "prussia": "#f1eee4" if variant == 6 else "#b0282c"}.get(side, "#b0282c"))
         for x in (0.2, -0.2):
             part("cyl", (0.08, 0.05, 0.1), (x, 0, 0.575), red, torso, name="epaulette")
+    if variant == 6 and side != "ottoman":
+        # Bars of lace down the breast: white, or gold in Russia.
+        lace = cloth("#e2bd4e" if side == "russia" else "#f4f1e8" if side == "prussia" else "#d9ad2c")
+        for i in range(5):
+            z = 0.24 + i * 0.064
+            for x in (0.055, -0.055):
+                fig.patch("glace", x - 0.032, x + 0.032, z - 0.009, z + 0.009, lace, torso, 0.016, nz=1)
+    if variant == 7:
+        # Leather apron to the knees and the felling axe on the back.
+        leather, steel = cloth(APRON[side]), plain("#a8aeb3", 0.32, 0.85)
+        # Round the belly and the thighs: a middle strip and one on either side, turned back.
+        y = 0.13 if side != "ottoman" else 0.195
+        part("box", (0.15, 0.02, 0.56), (0, y, 0.03), leather, torso, name="apron")
+        for x in (0.113, -0.113):
+            part("box", (0.1, 0.02, 0.5), (x, y - 0.022, 0.0), leather, torso, rot=(0, 0, -30 if x > 0 else 30), name="apron")
+        part("cyl", (0.176 if side != "ottoman" else 0.19, 0.03, 0.17), (0, 0.0, 0.1), leather, torso, name="apron", segments=20)
+        axe = empty("sapperaxe", torso, (0.05, -0.27, 0.24), (0, 20, 0))
+        part("cyl", (0.022, 0.74), (0, 0, 0), cloth("#7a5230"), axe, name="haft")
+        part("box", (0.035, 0.2, 0.14), (0, 0.05, 0.33), steel, axe, name="axehead")
     if side == "ottoman":
         # Wide trousers gathered under the knee, a broad sash, a short open jacket, no tails.
         hide = ("tails", "turnback", "gaitertop", "strap", "haversack")
