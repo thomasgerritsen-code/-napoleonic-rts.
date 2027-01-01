@@ -33,7 +33,7 @@ test('both online players see the formation break while the owner keeps control 
   for(const p of[a,b])await p.evaluate(id=>{
    window.__cohesionObserved=[];
    function observe(){const r=regiments.find(r=>r.id===id);
-    if(r&&['broken','withdrawing'].includes(r.cohesionPhase))__cohesionObserved.push({phase:r.cohesionPhase,since:r.cohesionSince,cohesion:r.cohesion,label:__BATTLE_COHESION_V1__.label(r),privateGoal:Object.hasOwn(r,'targetX')||Object.hasOwn(r,'goal')});
+    if(r&&['broken','withdrawing'].includes(r.cohesionPhase))__cohesionObserved.push({phase:r.cohesionPhase,since:r.cohesionSince,cohesion:r.cohesion,label:__BATTLE_COHESION_V1__.label(r),privateGoal:r.targetX!==undefined||r.goal!==undefined});
     requestAnimationFrame(observe);
    }requestAnimationFrame(observe);
   },id);
