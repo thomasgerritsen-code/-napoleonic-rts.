@@ -7,7 +7,7 @@
 (function installSoundscapeV1(root) {
   const AC = root.AudioContext || root.webkitAudioContext, cfg = root.NRTS_CONFIG.sound, BANK = 'src/systems/audio/sound-bank-v1.js?build=geluid1';
   const buffers = new Map(), stats = { played: {}, dropped: 0, ready: 0, voices: 0, peak: 0 }, loops = new Map(), last = new Map(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-  let ctx = null, on = false, bus = null, voices = 0, asked = false, viewed = false;
+  let ctx = null, on = false, bus = null, voices = 0, asked = false, viewed = false; const taste = { all: 1, battle: 1, land: 1 };
   const FIRST = ['musket', 'cannon', 'tick', 'order', 'steps', 'drum', 'roll', 'gallop', 'steel', 'shout', 'charge', 'wind', 'bird'];
   const REST = ['thud', 'crash', 'axe', 'hammer', 'pick', 'hoe', 'built', 'rain', 'river', 'fire', 'crickets', 'owl', 'crow', 'bell', 'victory', 'defeat', 'sea'];
 
@@ -16,7 +16,7 @@
     if (ctx || !AC) return !!ctx;
     ctx = new AC(); const press = ctx.createDynamicsCompressor(); press.threshold.value = -16; press.knee.value = 12; press.ratio.value = 5; press.attack.value = .004; press.release.value = .22; press.connect(ctx.destination);
     const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; }; const master = gain(0, press);
-    bus = { master, battle: gain(cfg.battle, master), land: gain(cfg.land, master), ui: gain(cfg.ui, master) };
+    bus = { master, battle: gain(cfg.battle * taste.battle, master), land: gain(cfg.land * taste.land, master), ui: gain(cfg.ui, master) };
     return true;
   }
   function keep(m) { const b = ctx.createBuffer(1, m.data.length, m.rate); b.getChannelData(0).set(m.data); if (!buffers.has(m.name)) buffers.set(m.name, []); buffers.get(m.name)[m.v] = b; stats.ready++; }
@@ -140,9 +140,11 @@
 
   async function setOn(v) {
     if (!v) { on = false; if (bus) bus.master.gain.setTargetAtTime(0, ctx.currentTime, .05); for (const l of loops.values()) l.s.stop(); loops.clear(); const c = ctx; setTimeout(() => { if (!on) c?.suspend(); }, 300); return false; }
-    if (!init()) return false; fetchBank(); try { await ctx.resume(); } catch (_) { /* stays off */ } on = ctx.state === 'running'; if (on) bus.master.gain.setTargetAtTime(cfg.master, ctx.currentTime, .2); return on;
+    if (!init()) return false; fetchBank(); try { await ctx.resume(); } catch (_) { /* stays off */ } on = ctx.state === 'running'; if (on) bus.master.gain.setTargetAtTime(cfg.master * taste.all, ctx.currentTime, .2); return on;
   }
+  // The player's own taste over the mix: { all, battle, land }, 1 as it was mixed.
+  function volume(v) { Object.assign(taste, v); if (!bus) return; const t = ctx.currentTime; if (on) bus.master.gain.setTargetAtTime(cfg.master * taste.all, t, .05); bus.battle.gain.setTargetAtTime(cfg.battle * taste.battle, t, .05); bus.land.gain.setTargetAtTime(cfg.land * taste.land, t, .05); }
   // Out of sight is out of earshot.
   document.addEventListener('visibilitychange', () => { if (!ctx || !on) return; document.hidden ? ctx.suspend() : ctx.resume(); });
-  root.__SOUNDSCAPE_V1__ = Object.freeze({ version: '1.0', supported: !!AC, setOn, isOn: () => on, play, shot, work, tick, place, stats: () => ({ ...stats, played: { ...stats.played }, voices, on, loops: Object.fromEntries([...loops].map(([k, l]) => [k, +l.level.toFixed(3)])) }), tap: () => bus && { ctx, out: bus.master } });
+  root.__SOUNDSCAPE_V1__ = Object.freeze({ version: '1.0', supported: !!AC, setOn, volume, isOn: () => on, play, shot, work, tick, place, stats: () => ({ ...stats, played: { ...stats.played }, voices, on, loops: Object.fromEntries([...loops].map(([k, l]) => [k, +l.level.toFixed(3)])) }), tap: () => bus && { ctx, out: bus.master, bus } });
 })(window);

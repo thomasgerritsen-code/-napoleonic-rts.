@@ -28,3 +28,15 @@ test('silent until the player touches the field; then shots, guns and the land a
   const button = page.locator('#topdown-audio-toggle'); await expect(button).toHaveAttribute('aria-pressed', 'true'); await button.click(); await expect(button).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => [__SOUNDSCAPE_V1__.isOn(), localStorage.getItem('nrts-sound')])).toEqual([false, '0']); expect(errors).toEqual([]);
 });
+
+test('the volume has sliders: under the button on a computer, in the menu on a phone; kept for next time', async ({ browser }) => {
+  for (const phone of [false, true]) {
+    const page = await browser.newPage(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1200, height: 800 } }), errors = []; page.on('pageerror', e => errors.push(e.message));
+    const ready = async () => { await page.goto('/play.html?view=iso&licht=1&geluid=1'); await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true, null, { timeout: 60000 }); }; await ready();
+    if (phone) await page.locator('#mobileMenuBtn').click(); else await page.locator('#topdown-audio-toggle').hover();
+    const slider = page.locator(`${phone ? '#phoneMenu' : '#soundPanel'} [data-volume=battle]`); await expect(slider).toBeVisible(); const box = await slider.boundingBox(); expect(box.x + box.width).toBeLessThanOrEqual(phone ? 390 : 1200);
+    await slider.fill('0'); await page.evaluate(() => __SOUNDSCAPE_V1__.setOn(true)); await page.waitForTimeout(700);
+    expect(await page.evaluate(() => { const b = __SOUNDSCAPE_V1__.tap().bus; return [b.battle.gain.value < .01, b.land.gain.value > .5]; })).toEqual([true, true]);
+    await ready(); expect(await page.evaluate(() => __SOUND_VOLUME_V1__.values())).toEqual({ all: 60, battle: 0, land: 60 }); expect(errors).toEqual([]); await page.close();
+  }
+});
