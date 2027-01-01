@@ -34,3 +34,15 @@ test('by the sea: weed and marram on the sand, boulders on the rocks, some of it
   });
   expect(cold[1]).toBe(0); expect(cold[2]).toBeGreaterThan(20); expect(cold[2]).toBeLessThan(cold[0]); expect(errors).toEqual([]);
 });
+
+test('in winter the sea keeps a strip of beach clear, with cakes of ice before it', async ({ page }) => {
+  const errors = await open(page, 'eilanden'); await page.evaluate(() => look(150, 1400, 1.3)); const near = await kinds(page, [150, 1400]);
+  expect(near.floe.n).toBeGreaterThan(10); expect(near.floe.high).toBeLessThan(10);
+  const r = await page.evaluate(() => {
+    const D = __SHORE_DETAIL_V1__, lines = D.snowline(), far = lines.flat().map(([x, y]) => D.ashore(x, y));
+    const counted = () => { const g = document.createElement('canvas').getContext('2d'); let n = 0; const real = g.drawImage; g.drawImage = function (...a) { n++; return real.apply(this, a); }; return [g, () => n]; };
+    const v = { sx: x => x, gy: (x, y) => (y - 1100) / 2, dpr: 1, part: [0, 0, 600, 600], left: 0, right: 600, top: 1100, bottom: 1900, strength: 1 }, [g, count] = counted(), drawn = D.draw(g, 1, v, null);
+    return { islands: lines.length === __SEA_V1__.islands.length, low: Math.min(...far), high: Math.max(...far), same: D.snowline() === lines, drawn, count: count() };
+  });
+  expect(r.islands && r.same).toBe(true); expect(r.low).toBeGreaterThan(2); expect(r.high).toBeLessThan(50); expect(r.drawn).toBe(r.count); expect(errors).toEqual([]);
+});

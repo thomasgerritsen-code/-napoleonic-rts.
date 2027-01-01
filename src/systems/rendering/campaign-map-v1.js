@@ -93,7 +93,10 @@
     g.lineCap = 'butt'; if (!data.sea) { stream(rw * 1.75, 'rgba(116,146,150,.20)'); stream(rw + 9, INK); stream(rw, '#a9bdb5'); stream(rw * .62, '#9db4b0'); stream(rw * .56, '#a9bdb5'); } g.lineCap = 'round';
     // Roads: two lines with paper between; tracks as dashes.
     const roads = [...data.roads].sort((a, b) => (a.cls === 'chaussee') - (b.cls === 'chaussee')), wide = r => (r.cls === 'chaussee' ? 34 : 22) * k;
-    const road = (r, width, style, dash) => { g.setLineDash(dash || []); g.strokeStyle = style; g.lineWidth = width; g.beginPath(); curve(r.points); g.stroke(); g.setLineDash([]); };
+    // A road that ends at the edge of the map goes on over it: no round end where land and paper meet.
+    const over = ([x, y], [px, py]) => { if (x > 110 && y > 110 && x < WORLD.width - 110 && y < WORLD.height - 110) return []; const l = Math.hypot(x - px, y - py) || 1; return [[x + (x - px) / l * 420, y + (y - py) / l * 420]]; };
+    const onward = P => [...over(P[0], P[1]), ...P, ...over(P.at(-1), P.at(-2))];
+    const road = (r, width, style, dash) => { g.setLineDash(dash || []); g.strokeStyle = style; g.lineWidth = width; g.beginPath(); curve(onward(r.points)); g.stroke(); g.setLineDash([]); };
     for (const r of roads) if (r.cls === 'track') road(r, Math.max(.8, 6 * k), INK, [22 * k, 16 * k]); else road(r, wide(r) + Math.max(1.4, 8 * k), INK);
     for (const r of roads) if (r.cls !== 'track') road(r, wide(r), r.cls === 'chaussee' ? '#ecdcb4' : '#e4d3aa');
     for (const b of data.bridges) {
