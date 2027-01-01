@@ -94,7 +94,8 @@
     for (const u of units) if (!u.dead && u.side === 'britain' && !u.regimentId) { const d = Math.hypot(u.x - X, u.y - Y) || 1; u.targetX = X + (u.x - X) / d * cfg.distance; u.targetY = Math.max(80, Math.min(WORLD.height - 80, Y + (u.y - Y) / d * cfg.distance)); }
   }
   function finish(result) {
-    state.over = result; gameOver = true; showBattleOutcome(...rules.outcome(result)); draw(); again.hidden = false;
+    state.over = result; gameOver = true; if (root.__CAMPAIGN_V1__?.over(result)) return draw();
+    showBattleOutcome(...rules.outcome(result)); draw(); again.hidden = false;
   }
   const outcome = result => result === 'gewonnen' ? ['HET FORT HOUDT STAND!', `Alle ${cfg.waves.length} golven zijn afgeslagen.`] : ['HET FORT IS GEVALLEN', `Je hield het vol tot golf ${state.wave} van ${cfg.waves.length}.`];
   function siege(dt) {

@@ -99,7 +99,7 @@
   // ---- the British commander's own ----
   let clock = 0, nextHire = cfg.ai.after;
   function british() {
-    if (root.__NRTS_HUMAN_BRITAIN__ || root.__FORT_SCENARIO_V1__ || gameOver) return;
+    if (root.__NRTS_HUMAN_BRITAIN__ || root.__FORT_SCENARIO_V1__ || root.__CAMPAIGN_V1__ || gameOver) return;
     const men = units.filter(u => u.side === 'britain' && is(u) && up(u));
     if (elapsed > nextHire) {
       nextHire = elapsed + cfg.ai.every; const b = buildings.find(q => q.side === 'britain' && q.type === 'barracks' && !q.dead && q.complete && q.queue.length < 3);

@@ -40,9 +40,9 @@ test('fishermen work on the bank, hunters bring in game, and the herds grow agai
     const hut = createBuilding('france', 'fishery', shore.x, shore.y, true); hands[0].x = shore.x - 60; hands[0].y = shore.y + 40; __LARDER_V1__.assign(hands[0], hut); run(45);
     const W = __WILDLIFE_V1__, deer = W.animals().filter(a => a.kind !== 'rabbit').sort((a, b) => Math.hypot(a.x - hall.x, a.y - hall.y) - Math.hypot(b.x - hall.x, b.y - hall.y))[0];
     const q = near('hunt', deer.x, deer.y, 60), lodge = createBuilding('france', 'hunt', q.x, q.y, true); hands.slice(1, 4).forEach((u, i) => { u.x = q.x + i * 20; u.y = q.y + 60; __LARDER_V1__.assign(u, lodge); });
-    const n = W.animals().length; run(75); const s = __LARDER_V1__.stats(), left = W.animals().length;
+    const herd = W.animals().map(a => a.id); run(75); const s = __LARDER_V1__.stats(), left = new Set(W.animals().map(a => a.id)); // one may be born meanwhile
     const kept = hands.slice(1, 4).every(u => u.larderId === lodge.id); hands.forEach(u => stopWorkerAtCurrentPosition(u)); hands.forEach(u => { u.larderId = null; }); const low = W.animals().length; run(75);
-    return { inland, fish: s.fish, wet: waterAtV067(hands[0].x, hands[0].y), shots: s.shots, bagged: s.bagged, meat: s.meat, gone: n - left, kept, born: W.animals().length - low };
+    return { inland, fish: s.fish, wet: waterAtV067(hands[0].x, hands[0].y), shots: s.shots, bagged: s.bagged, meat: s.meat, gone: herd.filter(id => !left.has(id)).length, kept, born: W.animals().length - low };
   });
   expect(r.inland).not.toBe(true); expect(r.fish).toBeGreaterThanOrEqual(20); expect(r.wet).toBe(false);
   expect(r.bagged).toBeGreaterThan(0); expect(r.shots).toBeGreaterThanOrEqual(r.bagged); expect(r.meat).toBeGreaterThan(0); expect(r.gone).toBeGreaterThan(0); expect(r.kept).toBe(true); expect(r.born).toBeGreaterThan(0); expect(errors).toEqual([]);

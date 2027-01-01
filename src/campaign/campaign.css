@@ -1,0 +1,45 @@
+/* De veldtocht: the map in the menu and the orders and reports in battle. Blue cloth and brass,
+   paper for what is written - the same hand as the menu and the battle's screen. */
+#campaignCard{box-sizing:border-box;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;padding:22px 26px 18px;border:1px solid #7d5f2c;color:#3a2c18;background:linear-gradient(#f3e8c9,#e4d3a8);box-shadow:0 0 0 4px #eadbb5,0 0 0 5px #7d5f2c,0 14px 44px #000c;font:17px/1.45 "Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif}
+#campaignCard::backdrop{background:#0d0a06a8}
+#campaignCard h2{margin:0 0 8px;font-size:clamp(28px,7vw,38px);line-height:1.1;color:#2c2012;letter-spacing:.02em}
+#campaignCard p{margin:0 0 10px}.vt-over{font-size:14px;color:#7a5a25;letter-spacing:.06em}.vt-tip{font-style:italic;color:#5b4522}.vt-more{color:#7d2c22;font-weight:700}
+.vt-aims{list-style:none;margin:0 0 12px;padding:10px 0;border:solid #a98a4e80;border-width:1px 0}.vt-aims li{position:relative;padding:3px 0 3px 26px}
+.vt-aims li::before{content:"";position:absolute;left:4px;top:.62em;width:10px;height:10px;border:1.5px solid #7d5f2c;transform:rotate(45deg)}
+.vt-aims li.met::before{background:#b98f3e}.vt-aims li.missed{opacity:.62}.vt-aims li:first-child{font-weight:700}
+.vt-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.vt-facts dt{font-size:13px;color:#7a5a25}.vt-facts dd{margin:0;font-size:22px;font-weight:700}
+#campaignCard footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:14px}
+#campaignCard footer button,.vt-start{font:700 17px/1.2 inherit;font-family:inherit;min-height:46px;padding:8px 20px;border:1px solid #c8a45c;border-radius:3px;color:#fff3d6;background:linear-gradient(#8a2f2a,#661f1c);cursor:pointer;text-decoration:none}
+#campaignCard footer button.vt-quiet{color:#3a2c18;background:none;border-color:#9c7c42;font-weight:400}
+#campaignCard footer button:focus-visible,.vt-start:focus-visible{outline:3px solid #b98f3e;outline-offset:3px}
+@media(max-width:480px){#campaignCard{padding:18px 18px 16px;font-size:16px}#campaignCard footer button{flex:1 1 40%;padding:8px 10px}#campaignCard footer button:last-child{flex:1 1 100%;order:-1}}
+.vt-medals{display:inline-flex;gap:8px}.vt-medals i{display:block;width:22px;height:28px;opacity:.5}.vt-medals svg{display:block;width:100%;height:100%}
+.vt-medals .lint{fill:#8b8271}.vt-medals .kruis{fill:#bdb097;stroke:#7d7462;stroke-width:1}.vt-medals .hart{fill:#cfc4ad;stroke:#7d7462}
+.vt-medals i.won{opacity:1}.vt-medals i.won .lint{fill:#9c2f2a}.vt-medals i.won .kruis{fill:#f6ecd2;stroke:#a07a30}.vt-medals i.won .hart{fill:#d9a93f;stroke:#8d6c33}
+#campaignCard .vt-medals{display:flex;justify-content:center;gap:14px;margin:6px 0 12px}#campaignCard .vt-medals i{width:52px;height:65px}
+#campaignBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(122px + env(safe-area-inset-top));z-index:41;padding:6px 14px;border-radius:3px;border:2px solid #8d6c33;background:linear-gradient(#1d2740,#131a2c);color:#f3ead3;font:600 15px/1.25 "Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif;box-shadow:0 3px 10px #0007,inset 0 0 0 1px #c8a45c66;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+@media(max-width:700px),(max-height:520px){#campaignBar{top:calc(var(--veld-top,60px) + 6px);font-size:13px;padding:5px 10px}}
+body.veldtocht aside.objective,body.veldtocht #territoriesButton,body.veldtocht .topbar .resources.resources.resources.resources,body.veldtocht [data-go=boeren],body.veldtocht [data-go=bouwen],body.veldtocht [data-go=dorp]{display:none!important}
+/* the map in the start menu */
+#startCampaign{width:100%;font:inherit;text-align:left;cursor:pointer;border-color:var(--gilt,#f0d796);background:linear-gradient(180deg,#31486f,#1f3052)}
+#campaignMap{box-sizing:border-box;width:min(1040px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 16px);padding:0;overflow:auto;border:1px solid #7d5f2c;color:#3a2c18;background:#e9dbb6;box-shadow:0 0 0 4px #eadbb5,0 0 0 5px #7d5f2c,0 18px 50px #000d;font:17px/1.45 "Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif}
+#campaignMap::backdrop{background:#0b0703c4}
+#campaignMap header{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 18px;padding:12px 64px 10px 20px;color:#f3ead3;background:linear-gradient(#1d2740,#131a2c);border-bottom:2px solid #8d6c33}
+#campaignMap h2{margin:0;font-size:26px;letter-spacing:.03em;color:#fbf3dd}.vt-sum{margin:0;color:#f0d796;font-size:15px}
+.vt-close{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:#f3ead3;font:28px/1 serif;cursor:pointer}
+.vt-sheet{position:relative;aspect-ratio:16/10;max-height:58dvh;width:100%;margin:auto;background:#d9c69a url(../menu/staff-map.webp) center/100% 100%;box-shadow:inset 0 0 50px #5b431a80}
+.vt-sheet svg{position:absolute;inset:0;width:100%;height:100%}.vt-sheet path{fill:none;stroke:#8a2f2a;stroke-width:3;stroke-dasharray:2 7;vector-effect:non-scaling-stroke;opacity:.4;stroke-linecap:round}.vt-sheet path.gone{stroke-dasharray:9 6;opacity:.95}
+.vt-pin{position:absolute;width:48px;height:56px;margin:-50px 0 0 -11px;padding:0;border:0;background:none;cursor:pointer;color:#fff3d6}
+.vt-pin::before{content:"";position:absolute;left:9px;bottom:6px;width:3px;height:48px;background:linear-gradient(90deg,#c8a45c,#6b4b1d);border-radius:2px}
+.vt-pin::after{content:"";position:absolute;left:4px;bottom:3px;width:13px;height:6px;border-radius:50%;background:#2c1d0a66}
+.vt-flag{background:center/100% 100%;position:absolute;left:12px;top:2px;width:33px;height:22px;box-shadow:0 1px 3px #0008;transform-origin:0 50%}
+.vt-pin b{position:absolute;left:0;bottom:-3px;min-width:21px;height:21px;border-radius:50%;border:1px solid #c8a45c;background:#1d2740;font-size:13px;line-height:20px;text-align:center}
+.vt-pin.later{filter:grayscale(.85);opacity:.62}.vt-pin.later .vt-flag{transform:scaleX(.45)}.vt-pin.next b{background:#8a2f2a}.vt-pin.next .vt-flag{animation:vt-wave 1.7s ease-in-out infinite}
+@keyframes vt-wave{50%{transform:skewY(7deg) scaleX(.93)}}
+.vt-pin.chosen b{box-shadow:0 0 0 3px #f0d796,0 0 0 4px #7d5f2c}.vt-pin:focus-visible{outline:3px solid #8a2f2a;outline-offset:2px}
+.vt-order{display:grid;grid-template-columns:1fr auto;gap:2px 24px;padding:14px 20px 18px;align-items:center;border-top:2px solid #8d6c33;background:linear-gradient(#f3e8c9,#e4d3a8)}
+.vt-order>*{grid-column:1/-1;margin:0}.vt-head{display:grid;grid-template-columns:1fr auto;column-gap:14px;align-items:center}.vt-head p{grid-column:1/-1;margin:0}.vt-head h3{margin:0;font-size:26px;line-height:1.15;color:#2c2012}
+.vt-task{font-weight:700}.vt-wait{font-style:italic;color:#7d2c22}.vt-order .vt-start{display:inline-flex;align-items:center;justify-self:end;margin-top:8px}
+@media(min-width:760px){.vt-order>.vt-task{grid-column:1}.vt-order>.vt-start{grid-column:2;margin:0}}
+@media(max-width:580px){#campaignMap{width:100vw;max-height:100dvh;border:0;font-size:16px}#campaignMap h2{font-size:22px}.vt-sheet{aspect-ratio:5/4;background-size:100% 100%}.vt-order{padding:12px 16px 16px}.vt-order .vt-start{justify-self:stretch;justify-content:center}.vt-pin{transform:scale(.86);transform-origin:11px 50px}}
+@media(prefers-reduced-motion:reduce){.vt-pin.next .vt-flag{animation:none}}
