@@ -156,7 +156,7 @@
     const W=frameWidth||innerWidth,H=frameHeight||innerHeight;
     g.save();
     // Snow lies on the islands, not on the sea.
-    if(global.__SEA_V1__){g.beginPath();for(const {shore} of global.__SEA_V1__.islands){shore.forEach((p,i)=>i?g.lineTo(sx(p[0]),gy(p[0],p[1])):g.moveTo(sx(p[0]),gy(p[0],p[1])));g.closePath();}g.clip();}
+    if(global.__SEA_V1__){g.beginPath();for(const shore of (season.snow>0&&global.__SHORE_DETAIL_V1__?.snowline())||global.__SEA_V1__.islands.map(i=>i.shore)){shore.forEach((p,i)=>i?g.lineTo(sx(p[0]),gy(p[0],p[1])):g.moveTo(sx(p[0]),gy(p[0],p[1])));g.closePath();}g.clip();}
     // Snow takes the green and the brown out of the land before it lies white on it.
     if(season.snow>0){g.globalAlpha=Math.min(1,season.snow)*.8;g.globalCompositeOperation='saturation';g.fillStyle='#888';g.fillRect(0,0,W,H);}
     g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle=season.groundTint;
@@ -2564,6 +2564,7 @@
   // How much of the staff map lies over unseen ground: all of it from far off, none near by.
   const PAPER_FAR = .34, PAPER_NEAR = .46;
   const paperShare = () => Math.round(Math.max(0, Math.min(1, (PAPER_NEAR - z()) / (PAPER_NEAR - PAPER_FAR))) * 4) / 4;
+  const EDGE_FADE = 6;      // steps of 7 game px (so few and thin that a man there is still seen) in which the land runs out into the paper at the edge of the map
   const FOG_K = MOBILE_RENDER ? 8 : 6, FOG_PAD = MOBILE_RENDER ? 34 : 45;   // game px per fog px; fog px of paper beyond the map
   const MAP_S = MOBILE_RENDER ? 2 : 2.4;                      // map px per fog px
   const FOG_REBUILD = MOBILE_RENDER ? 330 : 220;              // ms between rebuilds
@@ -2777,10 +2778,13 @@
     const share = view.fogShare, torn = share > 0 && !MOBILE_RENDER && tornEdges(win) || maskCv, f = paperCtx;
     f.globalCompositeOperation = 'copy'; f.globalAlpha = share; f.drawImage(torn, x, y, w, h, x, y, w, h); f.globalAlpha = 1; f.globalCompositeOperation = 'source-over';
     if (view.fogBare) { for (const [c] of held) c.restore(); return; }
-    // Beyond the edge of the map there is only paper.
+    // Beyond the edge of the map there is only paper; the land runs out into it over the last stretch, step by step.
     const r = fogX(WORLD.width), b = fogField.h - FOG_PAD; f.fillStyle = '#fff';
-    f.fillRect(0, 0, FOG_PAD, fogField.h); f.fillRect(r, 0, fogField.w - r, fogField.h); f.fillRect(0, b, fogField.w, FOG_PAD);
-    f.beginPath(); f.moveTo(0, 0); f.lineTo(0, fogY(0, 0)); for (let X = 0; X <= WORLD.width; X += 100) f.lineTo(fogX(X), fogY(X, 0) + 0.5); f.lineTo(fogField.w, fogY(WORLD.width, 0)); f.lineTo(fogField.w, 0); f.fill();
+    for (let n = EDGE_FADE; n >= 0; n--) {
+      const o = n * 7 / FOG_K; f.globalAlpha = n ? .1 : 1;
+      f.fillRect(0, 0, FOG_PAD + o, fogField.h); f.fillRect(r - o, 0, fogField.w - r + o, fogField.h); f.fillRect(0, b - o, fogField.w, FOG_PAD + o);
+      f.beginPath(); f.moveTo(0, 0); f.lineTo(0, fogY(0, 0) + o); for (let X = 0; X <= WORLD.width; X += 100) f.lineTo(fogX(X), fogY(X, 0) + 0.5 + o); f.lineTo(fogField.w, fogY(WORLD.width, 0) + o); f.lineTo(fogField.w, 0); f.fill();
+    }
     }
     const mask = paperCv;
     if (piece === 'shade') {
@@ -3162,7 +3166,7 @@
       if (crops && z() > .5) { crops.load(view.ground.dir + 'crops.png'); view.stats.crops = crops.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }); }
       if (ready) view.stats.roadDetail = global.__ROAD_DETAIL_V1__?.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }, view.mapData?.roads) || 0;
       if (ready) view.stats.shoreDetail = global.__SHORE_DETAIL_V1__?.draw(groundG, z(), { ...v, strength: 1 - (seasonState()?.snow || 0) }, view.ground) || 0;
-      drawSeasonGround(groundG); if (ready) global.__SHORE_DETAIL_V1__?.draw(groundG, z(), { ...v, strength: seasonState()?.snow || 0 }, view.ground, true);
+      drawSeasonGround(groundG); if (ready && global.__SHORE_DETAIL_V1__) { const cold = { ...v, strength: seasonState()?.snow || 0 }; global.__SHORE_DETAIL_V1__.slush(groundG, z(), cold); global.__SHORE_DETAIL_V1__.draw(groundG, z(), cold, view.ground, true); }
       if (ready) drawLeafLitter(groundG, at); drawWetTint(groundG);
       if (scrub && z() > .6) { scrub.load(view.ground.dir + 'scrub.bin'); view.stats.scrub = scrub.draw(groundG, z(), { ...v, k: spriteK(), image: plantImage, props: view.props }); }
       else view.stats.scrub = 0;

@@ -18,8 +18,8 @@
   const ashore = (x, y) => typeof riverHitV067 === 'function' && typeof RIVER_NAV_HALF_WIDTH_V067 === 'number' ? (riverHitV067(x, y)?.distance ?? Infinity) - RIVER_NAV_HALF_WIDTH_V067 : Infinity;
 
   // Kinds: box (game px), foot (part of the box above the ground point), variants.
-  const KIND = { pebble: [9, .5, 5], shell: [7, .5, 4], weed: [24, .5, 4], ripple: [44, .5, 3], marram: [34, .82, 5], boulder: [52, .62, 6], wetrock: [52, .62, 4], reed: [56, .88, 6], sedge: [26, .82, 4], lily: [22, .5, 4] };
-  const LASTS = { boulder: 1, wetrock: 1, reed: .9, marram: .6 };      // what still shows when snow lies, and how much
+  const KIND = { pebble: [9, .5, 5], shell: [7, .5, 4], weed: [24, .5, 4], ripple: [44, .5, 3], marram: [34, .82, 5], boulder: [52, .62, 6], wetrock: [52, .62, 4], reed: [56, .88, 6], sedge: [26, .82, 4], lily: [22, .5, 4], floe: [34, .5, 5] };
+  const LASTS = { boulder: 1, wetrock: 1, reed: .9, marram: .6, floe: 1 };      // what still shows when snow lies, and how much
   const cells = new Map(), pictures = new Map(); let warm;
   // Sand or rock: the painting knows. Read once, small.
   function readGround(ground) {
@@ -62,6 +62,8 @@
         else if (r > .5 && r < .5 + .16 * between(d, 1, 8, 20, 44)) { kind = 'sedge'; k = .6 + size * .6; }
         else if (stand < .5 && r > 1 - .1 * between(d, -3, 3, 14, 26)) { kind = 'pebble'; k = .7 + size ** 2 * 1.5; }
       }
+      // In winter alone: cakes of ice that the surf grinds round and pushes up against the shore.
+      if (sea && !kind && d > -46 && d < 9 && hash(gx * 3, gy * 7) < .2 * between(d, -46, -8, 2, 9) * (.15 + slow(x, y, 110, 14) * 1.5)) { kind = 'floe'; k = .22 + size ** 2 * .7; }
       if (!kind || d > 0 && road(x, y)) continue;
       // What the tide leaves lies along the water: the way the shore runs, as it looks on the screen.
       let turn = 0; if (kind === 'weed' || kind === 'ripple') { const t = root.__SEA_V1__.shoreward(x, y); turn = Math.atan(t.x * -.5 / (Math.abs(t.y) > .05 ? t.y : .05)) + (q - .5) * .5; }
@@ -84,6 +86,11 @@
     }
     else if (kind === 'ripple') for (let i = 0; i < 5; i++) {
       const y = m + (i - 2) * 3.4, l = 9 + r(i, 1) * 8, x = m + (r(i, 2) - .5) * 9; for (const [dy, paint] of [[0, 'rgba(112,82,46,.16)'], [-.9, 'rgba(255,246,218,.3)']]) { g.strokeStyle = paint; g.lineWidth = .9; g.beginPath(); g.moveTo(x - l, y + dy + 1); g.quadraticCurveTo(x - l / 3, y + dy - 1.6, x, y + dy); g.quadraticCurveTo(x + l / 2, y + dy + 1.5, x + l, y + dy); g.stroke(); }
+    }
+    else if (kind === 'floe') {
+      const w = box * .33, h = w * (.46 + r(1, 1) * .1), ring = (k, dy) => { g.beginPath(); for (let i = 0; i <= 11; i++) { const a = i / 11 * 6.283, q = k * (.84 + r(i % 11, 2) * .26); g.lineTo(m + Math.cos(a) * w * q, m + dy + Math.sin(a) * h * q); } g.closePath(); g.fill(); };
+      g.fillStyle = 'rgba(18,52,62,.32)'; ring(1.1, 2.2); g.fillStyle = '#9fbccb'; ring(1, 1.3); g.fillStyle = '#dfeaf0'; ring(1, 0); g.fillStyle = '#f6fafc'; ring(.8, -.3);
+      g.strokeStyle = 'rgba(140,172,190,.55)'; g.lineWidth = .5; g.beginPath(); g.moveTo(m - w * .5, m + (r(2, 3) - .5) * h); g.lineTo(m + (r(3, 3) - .5) * w * .4, m + (r(4, 3) - .5) * h * .5); g.lineTo(m + w * .6, m + (r(5, 3) - .5) * h); g.stroke();
     }
     else if (kind === 'lily') {
       for (let i = 0; i < 6; i++) { const x = m + (r(i, 1) - .5) * 15, y = m + (r(i, 2) - .5) * 8, w = 1.9 + r(i, 3) * 1.5, a = r(i, 4) * 6; oval(x + .4, y + .6, w, w * .55, 0, 'rgba(14,34,40,.35)'); g.fillStyle = pick(['#5d7f45', '#6f8f4e', '#4f7040', '#83995a'], i, 5); g.beginPath(); g.moveTo(x, y); g.ellipse(x, y, w, w * .55, 0, a, a + 5.7); g.closePath(); g.fill(); g.strokeStyle = 'rgba(214,228,168,.5)'; g.lineWidth = .3; g.stroke(); }
@@ -117,6 +124,25 @@
     pictures.set(id, c); return c;
   }
 
+  // How far down the snow comes by the sea: the waves wash a ragged strip of the beach clean. One line to an island, in game px.
+  let edges = null;
+  function snowline() {
+    if (edges) return edges; const S = root.__SEA_V1__; if (!S) return edges = [];
+    return edges = S.islands.map(({ shore }) => shore.flatMap(([ax, ay], n) => {
+      const [bx, by] = shore[(n + 1) % shore.length], many = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 7));
+      return Array.from({ length: many }, (_, i) => { const x = ax + (bx - ax) * i / many, y = ay + (by - ay) * i / many, t = S.shoreward(x, y), d = 9 + slow(x, y, 75, 21) * 20 + slow(x, y, 15, 22) * 9; return [x + t.x * d, y + t.y * d]; });
+    }));
+  }
+  // The thin slush before it and the low step of the snow itself.
+  function slush(g, zoom, v) {
+    if (v.strength < .03) return; const was = g.globalAlpha; g.lineJoin = 'round';
+    for (const line of snowline()) {
+      g.beginPath(); let on = false; for (const [x, y] of [...line, line[0]]) { const X = v.sx(x); if (X < v.part[0] - 60 || X > v.part[2] + 60) { on = false; continue; } const Y = v.gy(x, y); if (on) g.lineTo(X, Y); else { g.moveTo(X, Y); on = true; } }
+      for (const [wide, paint] of [[13, 'rgba(226,234,240,.28)'], [7, 'rgba(232,239,244,.4)'], [2.4, 'rgba(150,172,190,.3)']]) { g.globalAlpha = was * v.strength; g.strokeStyle = paint; g.lineWidth = wide * zoom; g.stroke(); }
+    }
+    g.globalAlpha = was;
+  }
+
   // v as for road-detail-v1; ground: iso-view's painted ground. Called a second time over the snow (cold): what stands out of it.
   function draw(g, zoom, v, ground, cold = false) {
     if (zoom < FROM || v.strength < .03) return stats.drawn = 0; if (warm === undefined) readGround(ground);
@@ -126,12 +152,12 @@
       const id = i + j * 1000; let cell = cells.get(id); if (!cell) { const t = performance.now(); cells.set(id, cell = fill(i, j)); stats.ms = Math.max(stats.ms, performance.now() - t); }
       for (const [x, y, kind, way, size, turn] of cell) {
         const X = v.sx(x), [box, foot] = KIND[kind], d = box * zoom * size; if (X + d < x0 || X - d > x1) continue; const Y = v.gy(x, y); if (Y + d < y0 || Y - d > y1) continue;
-        if (cold && !LASTS[kind]) continue; g.globalAlpha = alpha * (cold ? LASTS[kind] : 1);
+        if (cold ? !LASTS[kind] : kind === 'floe') continue; g.globalAlpha = alpha * (cold ? LASTS[kind] : 1);
         if (turn) { g.save(); g.translate(X, Y); g.rotate(turn); g.drawImage(picture(kind, way, scale, cold), -d / 2, -d / 2, d, d); g.restore(); } else g.drawImage(picture(kind, way, scale, cold), X - d / 2, Y - d * foot, d, d);
         n++;
       }
     }
     g.globalAlpha = was; if (cold) return stats.cold = n; return stats.drawn = n;
   }
-  root.__SHORE_DETAIL_V1__ = Object.freeze({ draw, ashore, stats: () => ({ ...stats, pictures: pictures.size, cells: cells.size }), all: () => [...cells.values()].flat() });
+  root.__SHORE_DETAIL_V1__ = Object.freeze({ draw, snowline, slush, ashore, stats: () => ({ ...stats, pictures: pictures.size, cells: cells.size }), all: () => [...cells.values()].flat() });
 })(window);
