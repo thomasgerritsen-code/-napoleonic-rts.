@@ -110,7 +110,7 @@
     if (u.task === 'larder') { work(u, dt); return; }
     if (u.task === 'larder-deliver') { deliver(u, dt); return; }
     const site = u.task === 'build' && is(u.buildingTarget) ? u.buildingTarget : null, r = baseWorker(u, dt);
-    if (site?.complete && !site.dead && u.task !== 'larder' && !(u.task === 'build' && u.buildingTarget !== site)) assign(u, site);
+    if (site?.complete && !u.mending && !site.dead && u.task !== 'larder' && !(u.task === 'build' && u.buildingTarget !== site)) assign(u, site);
     return r;
   };
 

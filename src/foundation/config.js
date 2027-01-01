@@ -180,6 +180,9 @@
     mining: OPEN_MAP ? Object.freeze({ wood:250, hp:700, depositRadius:80 }) : null,
     // The general store where the peasants bring everything; from: distance to the town hall at the start.
     // Houses that grow on their plot (house-growth-v1); the British commander enlarges his from `aiFrom` houses on.
+    // Mending a building (mending-v1): the share of its price for all of it, how much of it one man mends in a second, men at most and when
+    // nobody was chosen, how far they are fetched from and go on to a next one; `plain` for what has no price.
+    mending: OPEN_MAP ? Object.freeze({ cost:.5, rate:.02, crew:5, hands:3, reach:1800, onward:600, plain:Object.freeze({ wood:200 }) }) : null,
     houses: OPEN_MAP ? Object.freeze({ aiFrom:3, levels:Object.freeze([ { label:'Woning', pop:15, hp:450 }, { label:'Groot woonhuis', pop:30, hp:700, seconds:14, cost:Object.freeze({ wood:50, planks:20, stone:10 }) },
       { label:'Herenhuis', pop:50, hp:1000, seconds:22, cost:Object.freeze({ wood:40, planks:40, stone:35 }) } ].map(Object.freeze)) }) : null,
     // The villages (village-trades-v1): who makes what in a minute; `radius` px round the middle that counts as in it, seconds alone in it to

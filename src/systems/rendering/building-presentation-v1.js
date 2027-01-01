@@ -11,12 +11,12 @@
   function prepare(allUnits,allBuildings){
     active.clear();byBuilding.clear();draws=dustDraws=0;
     previous=current;current=new Set();created=0;
-    const sites=new Map();for(const b of allBuildings)if(!b.dead&&!b.complete)sites.set(`${b.x}:${b.y}:${b.type}`,b);
+    const sites=new Map();for(const b of allBuildings)if(!b.dead&&(!b.complete||b.hp<b.maxHp))sites.set(`${b.x}:${b.y}:${b.type}`,b);
     for(const u of allUnits){
       if(u.dead||u.routing||u.type!=='worker'||u.task!=='build'||!u.buildingTarget)continue;
       const t=u.buildingTarget,b=sites.get(`${t.x}:${t.y}:${t.type}`);if(!b||b.side!==u.side)continue;
       const edge=Math.hypot(Math.max(0,Math.abs(u.x-b.x)-b.w/2),Math.max(0,Math.abs(u.y-b.y)-b.h/2));
-      const working=b.type==='mine'||b.type==='lumbercamp'?edge<=64:Math.hypot(u.x-b.x,u.y-b.y)<=Math.max(b.w,b.h)*.75+2;if(!working)continue;
+      const working=b.complete?edge<=32&&!(b.burning>0):b.type==='mine'||b.type==='lumbercamp'?edge<=64:Math.hypot(u.x-b.x,u.y-b.y)<=Math.max(b.w,b.h)*.75+2;if(!working)continue;
       active.set(u.id,b);byBuilding.set(b.id,(byBuilding.get(b.id)||0)+1);
     }
   }
