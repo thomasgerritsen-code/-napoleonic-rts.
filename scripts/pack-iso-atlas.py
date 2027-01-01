@@ -93,6 +93,8 @@ ROLE_PIVOT = {"x": 88, "y": 140}
 CAV_CELL, CAV_PIVOT = (224, 192), {"x": 112, "y": 152}
 CAVALRY = {"cavalry": [("idle", 2), ("walk", 6), ("trot", 6)],
            "cavfight": [("gallop", 6), ("slash", 3), ("rear", 2), ("die", 4)],
+           # Poses of a horse that stands long; its own sheet, so that it can come later.
+           "cavrest": [("rest", 5)],
            # The horse alone (--loose), its own folder franceh / britainh.
            "loose": [("idle", 2), ("graze", 2), ("walk", 6), ("gallop", 6)],
            # The rider alone (--thrown).

@@ -17,7 +17,8 @@ function makeInfantryRegimentScenarioV062(side, x, y, count = 18) {
 }
 function makeCavalryRegimentScenarioV062(side,x,y,count=8){
   const made=[];for(let i=0;i<count;i++)made.push(createUnit(side,'cavalry',x+(i%4)*30,y+Math.floor(i/4)*32));
-  made.push(createUnit(side,'officer',x+45,y-38));
+  // (Horse only follows an officer on horseback.)
+  const officer=createUnit(side,'officer',x+45,y-38);window.__TROOPS_V1__?.applyTroop(officer,'mounted');made.push(officer);
   return createCavalryRegimentV06(side,made);
 }
 function makeBatteryScenarioV062(side,x,y){

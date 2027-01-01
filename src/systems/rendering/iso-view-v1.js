@@ -1393,7 +1393,23 @@
   // The horse of rider `id` in the plain sheets, which paint every one of them chestnut: 0 as painted,
   // else 10 for a bay, 20 a black, 30 a grey, 40 a sorrel (iso-gl-scene-v1). His own for life, and after it.
   const PLAIN_HORSE = /^(fr|br|pr|at|ru|ot)c$/;
-  const coatOf = (id, key) => { if (!PLAIN_HORSE.test(key)) return 0; const h = hash(id, 23); return h < .34 ? 0 : h < .64 ? 10 : h < .76 ? 20 : h < .84 ? 30 : 40; };
+  const coatOf = (id, key) => { if (!PLAIN_HORSE.test(key)) return 0; const h = hash(id, 23); return h < .24 ? 0 : h < .5 ? 10 : h < .68 ? 20 : h < .78 ? 30 : 40; };
+  // What a horse that stands does in turn, each in its own time: nose to the grass, a look to either side, a hoof
+  // that paws; with musketry about, its head stays up. Frames of the sheet 'cavrest', fetched when horse first stands.
+  const restAsked = new Set();
+  function restOf(u, key, now) {
+    const atlas = view.atlases[key]; if (!atlas) return -1;
+    if (!atlas.byAnim.has('rest_e')) {
+      if (assetState.ready && !restAsked.has(key)) { restAsked.add(key); loadSheet(key, 'cavrest').then(part => { for (const a of Object.keys(part.sheet.animations)) atlas.byAnim.set(a, part); }).catch(error => console.warn('iso: rustblad', key, error)); }
+      return -1;
+    }
+    const turn = now / 4.6 + hash(u.id, 51) * 8, n = Math.floor(turn), at = (turn - n) * 4.6, h = hash(u.id + n * 131, 52), calm = now - (view.regFire.get(u.regimentId) ?? -99) > 9;
+    if (h < .44) return -1;
+    if (h < .68) return !calm ? -1 : at < .4 || at > 4.2 ? 0 : 1;
+    if (h < .8) return at < 2.6 ? 2 : -1;
+    if (h < .92) return at < 2.6 ? 3 : -1;
+    return at < 2.4 && at % .8 < .45 ? 4 : -1;
+  }
   // The march frame of one who is no unit (bearers, drivers), by the ground he has covered.
   const strides = new WeakMap();
   function footstep(o) {
@@ -1424,10 +1440,13 @@
       // A real sword blow finishes even while the horse takes a small step.
       if (since >= 0 && since < 0.54) return [key, 'slash_' + DIRS[dirOf(u.facing || 0)], Math.min(2, Math.floor(since / 0.18))];
       if (m.moving) {
+        m.stoodAt = now;
         const gait = m.motion.gait;
         const stride = gait === 'gallop' ? 3.6 : gait === 'trot' ? 2.8 : 2.4;
         return [key, gait + '_' + d, step(stride, 6)];
       }
+      const rest = now - (m.stoodAt ??= now) > 2 ? restOf(u, key, now) : -1;
+      if (rest >= 0) { view.stats.resting++; return [key, 'rest_' + d, rest]; }
       return [key, 'idle_' + d, Math.floor(now / 0.7 + hash(u.id, 3) * 2) % 2];
     }
     if (u.type === 'worker') {
@@ -1580,7 +1599,8 @@
     // A wounded man (medics-v1) lies there alive: he is drawn with the wounded, not as a corpse.
     const w = global.__MEDICS_V1__?.byId?.(m.u.id);
     if (w) { w.iso = { ...f, t0: now }; return; }
-    pushCorpse(m.x, m.y, f, now, m.u.id, blow);
+    const horse = m.u.type === 'cavalry';      // (he lies where he was seen: a squadron is drawn opened out)
+    pushCorpse(m.x + (horse && m.ox || 0), m.y + (horse && m.oy || 0), f, now, m.u.id, blow);
   }
   function pushCorpse(x, y, f, t0, id = 0, blow = null) {
     // Carried on by the blow: a ball knocks him back a step, a shell flings him.
@@ -3288,7 +3308,7 @@
     view.frames++;
     if (view.frames % 30 === 1) refreshCrew();
     const st = view.stats; st.drawn = st.sprites = st.workers = st.props = st.houses = st.dressing = st.bridges = st.onBridge = st.stances = st.digging = st.leaning = st.gabions = st.fascines = st.underConstruction = 0;
-    view.stats.fieldworks = view.stats.onWalls = view.stats.orderArms = view.stats.lookingRound = view.stats.pacing = 0;
+    view.stats.fieldworks = view.stats.onWalls = view.stats.orderArms = view.stats.lookingRound = view.stats.pacing = view.stats.resting = 0;
     buildingPresentation?.prepare(units,buildings);
     panFix();
     ensureAttackHook();

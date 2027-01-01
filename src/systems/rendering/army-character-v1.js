@@ -12,7 +12,7 @@
   const spread = (id, salt) => hash(id, salt) + hash(id, salt + 1) - 1;             // -1..1, most men near the middle
   const TALL = { grenadier: .035, guard: .045, voltigeur: -.035, rifle: -.02 };
   // Reach of the drift in game px: standing, marching, running or fleeing.
-  const DRIFT = { infantry: [3.2, 7, 9], cavalry: [4, 8, 10], drummer: [2, 4, 8], officer: [0, 0, 0] };
+  const DRIFT = { infantry: [3.2, 7, 9], cavalry: [6.5, 9, 10], drummer: [2, 4, 8], officer: [0, 0, 0] };
 
   const men = new Map();
   function traits(u) {
@@ -24,6 +24,15 @@
     }
     return t;
   }
+  // A horse is longer than the place the game gives it, so a squadron stood in one heap. It is drawn opened out from
+  // its middle: most at rest, less on the move, not at all hand to hand, where every rider must be where he fights.
+  const OPEN = [.5, .34, .2], middles = new Map();
+  function middleOf(u) {
+    let c = middles.get(u.regimentId); if (c !== undefined) return c;
+    const reg = getRegiment(u.regimentId); c = null;
+    if (reg && !reg.destroyed) { let x = 0, y = 0, n = 0; for (const m of regimentMembers(reg)) if (!m.routing) { x += m.x; y += m.y; n++; } if (n > 2) { c = { x: x / n, y: y / n, open: 1 }; let far = 0; for (const m of regimentMembers(reg)) if (!m.routing) far = Math.max(far, Math.hypot(m.x - c.x, m.y - c.y)); c.open = Math.min(1, 64 / (far || 1)); } }
+    middles.set(u.regimentId, c); return c;
+  }
   // The man's drift from his exact place, eased in m.ox, m.oy. 'still' holds him on it (a wall, a bridge, a trench).
   function drift(u, m, now, dt, still) {
     const reach = DRIFT[u.type];
@@ -33,6 +42,8 @@
       // Slow wander on the march; at rest he stands where he came to stand.
       const w = m.moving ? now * .5 * t.pace : 0;
       x = Math.cos(t.a + w) * r * (.45 + .55 * hash(u.id, 47)); y = Math.sin(t.b + w * .8) * r * (.45 + .55 * hash(u.id, 48));
+      const c = u.type === 'cavalry' && u.regimentId && !u.routing && !(u.meleeActionUntil > elapsed) ? middleOf(u) : null, dx = c ? u.x - c.x : 0, dy = c ? u.y - c.y : 0;
+      if (c) { const o = c.open * (u.chargeTimer > 0 ? OPEN[2] : m.moving ? OPEN[1] : OPEN[0]); x += dx * o; y += dy * o; }
     }
     const k = 1 - Math.exp(-dt / (still ? .15 : m.moving ? .8 : 1.1 * (traits(u).pace + .3)));
     m.ox = (m.ox || 0) + (x - (m.ox || 0)) * k; m.oy = (m.oy || 0) + (y - (m.oy || 0)) * k;
@@ -95,6 +106,6 @@
     draw(sheets[u.nativeSide || u.side] || sheets.britain, f * W, 0, W, H, X - POLE * k, Y - (H - 4) * k - s * .25, W * k, H * k);
     shown.add(u.id); stats.flags = shown.size;                                      // a bearer behind a tree is drawn once more over it
   }
-  root.__ARMY_CHARACTER_V1__ = Object.freeze({ traits, drift, bearerOf, flag, begin() { shown.clear(); stats.flags = 0; }, reset() { men.clear(); bearers.clear(); }, stats: () => ({ ...stats, bearers: bearers.size }) });
+  root.__ARMY_CHARACTER_V1__ = Object.freeze({ traits, drift, bearerOf, flag, begin() { shown.clear(); middles.clear(); stats.flags = 0; }, reset() { men.clear(); bearers.clear(); }, stats: () => ({ ...stats, bearers: bearers.size }) });
   root.NRTS?.events?.on?.('game:reset', () => { men.clear(); bearers.clear(); stats.takenUp = 0; });
 })(window);
