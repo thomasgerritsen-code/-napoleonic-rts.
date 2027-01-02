@@ -180,7 +180,7 @@
   new MutationObserver(() => body.classList.toggle('phone-placing', !buildHintEl.classList.contains('hidden'))).observe(buildHintEl, { attributes: true, attributeFilter: ['class'] });
 
   // Soldiers: the orders that matter at once, the formations and the finer orders each on a page.
-  const FIRST = /^(halt|bayonet|charge|artillery-mode|create-regiment|create-cavalry-regiment|create-battery|crew-gun|select-nearby-infantry|assign-officer|reinforce-regiment|fort-hold|house-take|house-bar|fort-man|burn-wood|ship-\w+)$/;
+  const FIRST = /^(halt|bayonet|charge|artillery-mode|create-regiment|create-cavalry-regiment|create-battery|crew-gun|select-nearby-infantry|assign-officer|reinforce-regiment|fort-hold|house-take|house-bar|fort-man|burn-wood|burn-house|ship-\w+)$/;
   let page = '', pickedKey = '';
   const actions = actionsEl, open = {};
   for (const [id, label, rank] of [['formatie', 'Opstelling', 99000], ['meer', 'Meer', 99900]]) {

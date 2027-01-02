@@ -19,7 +19,7 @@
   ];
   const ACTION_GROUP = {
     'assign-officer': 'regiment', 'quick-cavalry-stable': 'productie', 'train-cavalry-missing': 'productie',
-    halt: 'bevel', bayonet: 'bevel', charge: 'bevel', 'artillery-mode': 'bevel', 'defend-stance': 'bevel', 'trench-upgrade': 'bevel', 'to-hospital': 'bevel', 'burn-wood': 'bevel',
+    halt: 'bevel', bayonet: 'bevel', charge: 'bevel', 'artillery-mode': 'bevel', 'defend-stance': 'bevel', 'trench-upgrade': 'bevel', 'to-hospital': 'bevel', 'burn-wood': 'bevel', 'burn-house': 'bevel',
     'rotate-left': 'formatie', 'rotate-right': 'formatie', skirmish: 'formatie',
     'create-regiment': 'regiment', 'reinforce-regiment': 'regiment', 'select-nearby-infantry': 'regiment', 'add-nearest-regiment': 'regiment',
     'toggle-regiment-tap-selection': 'regiment', 'create-cavalry-regiment': 'regiment', 'create-battery': 'regiment', 'crew-gun': 'regiment',
@@ -37,7 +37,7 @@
   // Order inside a group: the main choices first (formations, training,
   // standing orders), then the finer ones.
   const RANK = { line: 1, column: 2, square: 3, skirmish: 4, 'rotate-left': 6, 'rotate-right': 7, halt: 1, bayonet: 2, charge: 2, 'artillery-mode': 3,
-    'defend-stance': 4, 'fort-hold': 4, 'house-take': 3.5, 'house-bar': 3.5, 'fort-man': 4, 'burn-wood': 6, 'to-hospital': 5, 'trench-upgrade': 5, 'create-cavalry-regiment': 0, 'quick-cavalry-stable': 0, 'train-cavalry-missing': 1, 'create-regiment': 1, 'quick-regiment': 0, 'reinforce-regiment': 2, 'train-regiment': -1, 'quick-regiment-barracks': 5, 'train-missing': 6, 'auto-regiment': 7, 'set-rally': 9, 'farm-assign': 1, 'resume-construction': 2,
+    'defend-stance': 4, 'fort-hold': 4, 'house-take': 3.5, 'house-bar': 3.5, 'fort-man': 4, 'burn-wood': 6, 'burn-house': 3.8, 'to-hospital': 5, 'trench-upgrade': 5, 'create-cavalry-regiment': 0, 'quick-cavalry-stable': 0, 'train-cavalry-missing': 1, 'create-regiment': 1, 'quick-regiment': 0, 'reinforce-regiment': 2, 'train-regiment': -1, 'quick-regiment-barracks': 5, 'train-missing': 6, 'auto-regiment': 7, 'set-rally': 9, 'farm-assign': 1, 'resume-construction': 2,
     'building-repair': .5, 'build-house': 1, 'build-farm': 2, 'build-storehouse': 2.5, 'build-camp': 2.7, 'build-harbour': 1.5, 'build-ranch': 2.1, 'build-fishery': 2.2, 'build-hunt': 2.3, 'build-quarry': 6.2, 'build-goldmine': 6.3, 'build-market': 2.6, 'build-mill': 2.05, 'build-sawmill': 2.07, 'build-smithy': 6.5, 'build-church': 6.6, 'larder-assign': 1.5, 'camp-fort': 1, 'build-barracks': 2.02, 'build-tower': 4, 'build-fieldwall': 4, 'build-fieldgate': 4, 'build-fieldwalk': 4, 'build-forttower': 4, 'build-fieldbattery': 4, 'build-palisade': 4, 'build-fieldearth': 4, 'build-fort': -4, 'build-starfort': -3, 'build-fortress': -2, 'build-redoubt': -1, 'build-fleche': 0, 'build-fieldditch': 4, 'build-fieldabatis': 4, 'build-fieldcheval': 4, 'build-fieldbarricade': 4, 'build-fieldmagazine': 4, 'build-fieldpost': 4, 'build-fieldlookout': 4, 'build-fieldguerite': 4, 'build-bastion': 4, 'fort-strengthen': 4, 'build-stable': 5, 'build-foundry': 6 };
   const rank = el => 10 + (RANK[el.dataset.formation || el.dataset.action] ?? (el.dataset.action?.startsWith('train-') ? 0 : 8));
   function context() {
