@@ -33,7 +33,7 @@
   const stats = { orders: 0, entered: 0, left: 0, shells: 0, ruined: 0, fellBack: 0, forced: 0, taken: 0 }, say = text => { statusEl.textContent = text; }, cap = text => text[0].toUpperCase() + text.slice(1);
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
   const alive = u => !u.dead && !u.routing, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const NAME = { farmhouse: 'de hoeve', barn: 'de schuur', inn: 'de herberg', chapel: 'de kapel', barracks: 'de kazerne', governor: 'het gouverneurshuis', forge: 'de smederij', stores: 'het magazijn' }, nameOf = h => NAME[h.kind] || 'het huis';
+  const NAME = { farmhouse: 'de hoeve', barn: 'de schuur', inn: 'de herberg', chapel: 'de kapel', barracks: 'de kazerne', governor: 'het gouverneurshuis', forge: 'de smederij', stores: 'het magazijn', mill: 'de molen' }, nameOf = h => NAME[h.kind] || 'het huis';
   // Half length and width of the walls as drawn.
   const half = h => ({ a: h.w * cfg.scale / 2, b: h.h * cfg.scale / 2 });
   const local = (h, x, y) => { const c = Math.cos(h.angle), s = Math.sin(h.angle), dx = x - h.x, dy = y - h.y; return { u: dx * c + dy * s, v: -dx * s + dy * c }; };

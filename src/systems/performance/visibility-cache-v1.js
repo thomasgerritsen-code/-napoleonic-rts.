@@ -17,8 +17,9 @@
 
   function build() {
     const sources = frenchVisionSources();
-    let reach = 0;
-    const list = sources.map(s => { const r = visionRadius(s); if (r > reach) reach = r; return [s.x, s.y, r * r]; });
+    // One that sees very far (the mill, landmarks-v1) is asked apart: it would make the cells of all the others as wide.
+    let reach = 0; const list = [], far = [];
+    for (const s of sources) { const r = visionRadius(s), w = [s.x, s.y, r * r]; if (s.kind === 'landmark') far.push(w); else { if (r > reach) reach = r; list.push(w); } }
     const cell = Math.max(cfg.minCell, reach), cells = new Map();
     for (const w of list) {
       const k = key(Math.floor(w[0] / cell), Math.floor(w[1] / cell));
@@ -26,7 +27,7 @@
       bucket.push(w);
     }
     stats.builds++;
-    return { at: elapsed, count: units.length + buildings.length, epoch: root.__VISION_EPOCH__ || 0, cell, cells, answers: new Map() };
+    return { at: elapsed, count: units.length + buildings.length, epoch: root.__VISION_EPOCH__ || 0, cell, cells, far, answers: new Map() };
   }
   const fresh = () => grid && grid.at === elapsed && grid.count === units.length + buildings.length && grid.epoch === (root.__VISION_EPOCH__ || 0);
 
@@ -44,6 +45,7 @@
       const bucket = grid.cells.get(key(cx + dx, cy + dy)); if (!bucket) continue;
       for (const w of bucket) { const ex = entity.x - w[0], ey = entity.y - w[1], d2 = ex * ex + ey * ey; if (d2 <= w[2] && d2 <= hides) { seen = true; break; } }
     }
+    if (!seen) for (const w of grid.far) { const ex = entity.x - w[0], ey = entity.y - w[1], d2 = ex * ex + ey * ey; if (d2 <= w[2] && d2 <= hides) { seen = true; break; } }
     stats.answered++;
     if (keep) grid.answers.set(entity, seen);
     // Keep the scouts' last-known positions as the original chain did.

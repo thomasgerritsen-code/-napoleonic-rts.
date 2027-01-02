@@ -18,12 +18,12 @@
   // Each keeps its chapel or inn (if any) and the houses nearest its centre.
   // The village data is frozen, so the thinned villages replace it.
   const landmark = h => h.kind === 'chapel' || h.kind === 'inn';
-  const thinned = Object.freeze(kept.map(v => {
+  const thinned = Object.freeze([...kept.map(v => {
     const near = [...(v.houses || [])].sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y));
     const first = near.find(landmark);
     const houses = [...(first ? [first] : []), ...near.filter(h => !landmark(h))].slice(0, open.maxHouses);
     return Object.freeze({ ...v, structureCount: houses.length, houses: Object.freeze(houses) });
-  }));
+  }), ...global.__LANDMARKS_V1__?.hamlets || []]);
   global.__VILLAGE_SCENERY_V4_DATA__ = thinned;
   global.VILLAGE_SCENERY_V4 = thinned;
   // More relief: hills across the open country east and south of the river, clear
@@ -43,6 +43,6 @@
   }
   global.__OPEN_MAP_V1__ = Object.freeze({ hillsAdded,
     version: 'open-map-v1', before,
-    after: { villages: thinned.length, houses: thinned.reduce((n, v) => n + v.houses.length, 0) }
+    after: { villages: kept.length, houses: thinned.reduce((n, v) => n + (v.landmark ? 0 : v.houses.length), 0) }
   });
 })(window);

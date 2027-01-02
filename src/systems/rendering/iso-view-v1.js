@@ -625,7 +625,20 @@
     const held = inHouses.has(house.id); if (!held && !s.ruin) return null;
     return { held, ruin: s.ruin ? ruinOf(house, { image }, { x, y, w, h }, 0, name === 'barracks' ? .74 : .56) : null, after: held ? () => heldHouse(house, 1.25 * PPM * LIFT * z(), 1.35) : null };
   }
+  // The mill of landmarks-v1: its sails turn until men have shut themselves up in it or shells have struck it.
+  function millDrawable(house) {
+    const X = sx(house.x), Y = gy(house.x, house.y), reach = 260 * z(); if (X < -reach || X > innerWidth + reach || Y < -reach || Y > innerHeight + reach) return null;
+    const hold = global.__STRONGPOINT_V1__?.state(house), hurt = hold?.hp > 0 && hold.hp < house.hp * .96, held = inHouses.has(house.id), still = held || hurt || hold?.ruin;
+    const prop = view.props['windmill' + (still ? 0 : Math.floor(elapsed * 2.6) % 6)] || view.props.windmill0; if (!prop) { loadTrades(); return null; }
+    const k = DRESS_PPM * house.scale * z() / SPRITE_PPM, f = { x: 0, y: 0, w: prop.w, h: prop.h };
+    return { gpu: true, held, solid: !held, y: house.y + 8, box: box(X, Y, prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
+      const broken = hold?.ruin && global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, prop.image, [0, 0, prop.w, prop.h], .97);      // no sails left on a ruin
+      const image = hold?.ruin ? ruinOf(house, { image: broken || prop.image }, f, 0, .3) : hurt && global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, prop.image, [0, 0, prop.w, prop.h], 1 - hold.hp / house.hp) || prop.image;
+      drawScenery(image, X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k); view.stats.landmarks = (view.stats.landmarks || 0) + 1; heldHouse(house, 46 * z());
+    } };
+  }
   function houseDrawable(house) {
+    if (house.kind === 'mill') return millDrawable(house);
     const V = view.village, kind = V && kindOf(house), meta = V && V.kinds[kind];
     if (!meta) return null;
     const X = sx(house.x), Y = gy(house.x, house.y), reach = house.w * VILLAGE_SCALE * z();
@@ -700,7 +713,7 @@
   let tradesAsked = false;
   function loadTrades() {
     if (tradesAsked || !assetState.ready) return; tradesAsked = true;
-    fetch(ASSETS + 'iso/trades/props.json').then(r => r.json()).then(m => { for (const [kind, meta] of Object.entries(m.props)) if (!LIGHT || !/^windmill[1-9]/.test(kind))
+    fetch(ASSETS + 'iso/trades/props.json').then(r => r.json()).then(m => { for (const [kind, meta] of Object.entries(m.props)) if (!LIGHT || global.__LANDMARKS_V1__ || !/^windmill[1-9]/.test(kind))
       loadImage(ASSETS + 'iso/trades/' + meta.image).then(image => { view.props[kind] = { ...meta, image }; global.__SNOW_COVER_V1__?.register(image, kind); }).catch(() => {}); }).catch(error => console.warn('iso: ambachten', error));
   }
   // The sails turn while the village is at peace.

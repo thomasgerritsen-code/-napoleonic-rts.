@@ -2,7 +2,7 @@ const {readyPlayers}=require('./helpers/online-ready.js');
 const {test,expect}=require('@playwright/test');
 const {createServer}=require('../server/index.js');
 test.use({trace:'off'});
-test('holding three areas brings no victory; the authority awards Britain when the last French building and soldier fall, and freezes the statistics',async({browser})=>{
+test('holding all areas brings no victory; the authority awards Britain when the last French building and soldier fall, and freezes the statistics',async({browser})=>{
  test.setTimeout(60000);const c=await browser.newContext();await c.addInitScript(()=>{window.__NRTS_SERVER__=true;window.__NRTS_HUMAN_BRITAIN__=true;});const page=await c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{
   await page.goto('/play.html?view=iso&test=battle-state&gpu=off');await page.waitForFunction(()=>window.__BATTLE__&&window.__ONLINE_SIM_V1__&&window.__TERRITORIES__);
@@ -22,7 +22,7 @@ test('holding three areas brings no victory; the authority awards Britain when t
   expect(r.hunted.france.state.gameOver).toBe(false);const left=r.hunted.britain.state.battle.last.france.buildings;expect(left).toBeGreaterThan(0);expect(r.hunted.britain.state.buildings.filter(q=>q.nativeSide==='france').length).toBe(left);
   expect(r.before.france.state.gameOver).toBe(false);expect(r.before.france.state.battle.last.france.troops).toBe(0);
   expect(r.final.france.state.winner).toBe('britain');expect(r.final.britain.state.winner).toBe('britain');expect(r.final.france.state.battle).toEqual(r.final.britain.state.battle);
-  expect(r.final.france.state.battle.result.reason).toBe('elimination');expect(r.final.france.state.battle.result.stats.britain).toMatchObject({trained:3,unitsLost:0,unitsRemaining:9,territories:3});
+  expect(r.final.france.state.battle.result.reason).toBe('elimination');expect(r.final.france.state.battle.result.stats.britain).toMatchObject({trained:4,unitsLost:0,unitsRemaining:10,territories:4});
   expect(r.unchanged).toBe(true);expect(r.queue).toBe(0);expect(r.cmd.views.britain.acknowledgements.at(-1).ok).toBe(false);expect(r.reset.result).toBeNull();expect(r.reset.heldSeconds).toBe(0);expect(errors).toEqual([]);
  }finally{await c.close();}
 });

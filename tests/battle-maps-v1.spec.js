@@ -5,7 +5,7 @@ async function open(page, query = '') {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`/play.html?view=iso&test=kaarten${query}`);
-  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__TERRITORIES__?.state()?.points?.length === 3, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__TERRITORIES__?.state()?.points?.length >= 3, null, { timeout: 60000 });
   return errors;
 }
 
