@@ -4,7 +4,7 @@
   if(!root.NRTS_CONFIG?.troops)return;
   if(document.readyState!=='complete'){addEventListener('load',()=>installBattleCohesion(root),{once:true});return;}
   let states=new WeakMap(),offsets=new WeakMap(),active=new Set(),internal=0,ai=0;
-  const stats={wavers:0,breaks:0,withdrawals:0,rallies:0,reformed:0,interrupted:0,blocked:0};
+  const stats={wavers:0,breaks:0,withdrawals:0,rallies:0,reformed:0,interrupted:0,blocked:0,again:0};
   const labels={steady:'',wavering:'AARZELT',broken:'LINIE GEBROKEN',withdrawing:'TREKT TERUG',regrouping:'VERZAMELT',threatened:'ONDER DRUK',reforming:'FORMEERT',ready:'GEREED'};
   const full=reg=>!!root.__NERVE_V1__?.full(reg);
   // Horse of some strength: thrown back they gallop well clear before they rally.
@@ -42,6 +42,20 @@
     }
     stats.blocked++;return null;
   }
+  // Horse thrown back by horse keep the order they were on. Rallied, they ride at it again, with at least half of their
+  // riders and two times at most: a fight of horse goes to and fro, it is not over with the first clash.
+  const AGAIN=2;
+  function ownOrder(reg,s,m,threats){
+    if(!horse(reg)||!(threats.filter(u=>u.type==='cavalry').length*2>threats.length))return null;
+    if(elapsed-(s.startedAt??-999)>90)s.again=0;
+    const t=reg.finalTarget;if((s.again||0)>=AGAIN||!t||distance(t,centroid(m))<90&&!reg.path)return null;
+    return {x:t.x,y:t.y,facing:reg.finalFacing??reg.facing??0};
+  }
+  function rideAgain(reg,s,m,goal=s.standing){
+    s.standing=null;
+    if(!goal||m.length*2<(reg.initialStrength||reg.memberIds.length)||waterAtV067(goal.x,goal.y))return false;
+    s.again=(s.again||0)+1;stats.again++;order(reg,goal,'line',goal.facing);return true;
+  }
   function withdraw(reg,s,m,threats){
     if(crossing(reg,m))return false;
     const c=centroid(m);
@@ -49,6 +63,7 @@
     const foe=threats.length?centroid(threats):null;
     const heading=foe&&distance(foe,c)>40?Math.atan2(foe.y-c.y,foe.x-c.x):foe?(reg.facing??0):(reg.engagementV069?.heading??reg.facing??0);
     const goal=safeGoal(reg,m,c,heading);if(!goal)return false;
+    s.standing=ownOrder(reg,s,m,threats);
     s.goal=goal;s.originalFormation=reg.formation;s.heading=heading;s.startedAt=elapsed;s.rallyAt=null;s.boundAt=elapsed;s.bounds=0;
     s.cohesion=Math.min(s.cohesion,34);setPhase(reg,s,'broken');root.__TROOP_TRAITS_V1__?.gaveWay(reg);stats.breaks++;stats.withdrawals++;active.add(reg);
     reg.orderlyFallbackV289 = undefined;reg.regroupV290 = undefined;
@@ -78,18 +93,18 @@
         if(s.phase==='regrouping'||s.phase==='reforming')setPhase(reg,s,'threatened');
         s.rallyAt=null;
         // Still under their guns after stepping back: another bound to the rear, or turn and fight.
-        if(arrived&&full(reg)&&elapsed-(s.boundAt??s.startedAt)>3){
+        if(arrived&&steadyMen(reg)&&elapsed-(s.boundAt??s.startedAt)>3){
           const foe=threats.length?centroid(threats):null,next=foe&&(s.bounds||0)<3?safeGoal(reg,m,c,Math.atan2(foe.y-c.y,foe.x-c.x)):null;
           s.boundAt=elapsed;
           if(next){s.bounds=(s.bounds||0)+1;s.goal=next;order(reg,next,'line',Math.atan2(foe.y-c.y,foe.x-c.x));setPhase(reg,s,'withdrawing');}
-          else if(foe){s.bounds=0;interrupt(reg);}
+          else if(foe){const own=s.standing;s.bounds=0;interrupt(reg);if(own)rideAgain(reg,s,m,{x:foe.x,y:foe.y,facing:Math.atan2(foe.y-c.y,foe.x-c.x)});}
         }
         return;
       }
       if(!arrived)return;
       if(!lead||distance(lead,c)>95){setPhase(reg,s,'threatened');s.rallyAt=null;return;}
       if(s.phase==='reforming'){
-        if(elapsed-s.since>1&&inSlots){s.cohesion=100;setPhase(reg,s,'ready');stats.reformed++;restoreReg(reg);active.delete(reg);reg.manualDisengageUntilV070=elapsed+1;}
+        if(elapsed-s.since>1&&inSlots){s.cohesion=100;setPhase(reg,s,'ready');stats.reformed++;restoreReg(reg);active.delete(reg);reg.manualDisengageUntilV070=elapsed+1;rideAgain(reg,s,m);}
         return;
       }
       if(s.phase!=='regrouping'){setPhase(reg,s,'regrouping');s.rallyAt=elapsed;stats.rallies++;}
@@ -153,7 +168,7 @@
   };
   function interrupt(reg){
     const s=states.get(reg);if(!phaseActive(s))return;
-    s.goal=null;s.manualUntil=elapsed+6;s.pressure*=.6;setPhase(reg,s,'wavering');stats.interrupted++;
+    s.goal=null;s.standing=null;s.manualUntil=elapsed+6;s.pressure*=.6;setPhase(reg,s,'wavering');stats.interrupted++;
   }
   const baseOrder=orderGroupPathV06;
   orderGroupPathV06=function orderWithCohesion(reg,x,y,...args){

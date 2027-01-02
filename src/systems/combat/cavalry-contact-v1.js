@@ -5,7 +5,7 @@
   if(!root.NRTS_CONFIG?.troops)return;
   if(document.readyState!=='complete'){addEventListener('load',()=>installCavalryContact(root),{once:true});return;}
   let contacts=new WeakMap(),active=null;
-  const stats={acquired:0,released:0,strikes:0,blockedSteps:0};
+  const stats={acquired:0,released:0,strikes:0,blockedSteps:0,turnedBack:0},LEASH=280;
   const radius=u=>Number(TYPES[u.type]?.radius)||7;
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const valid=(u,e)=>!!(e&&!e.dead&&!e.routing&&e.kind==='unit'&&e.side!==u.side&&(e.type!=='worker'||root.__FOLK_IN_WAR_V1__?.prey(u,e)));
@@ -45,7 +45,7 @@
     if(!enemy)return null;
     const occupied=load.get(enemy.id)||0;
     const angle=Math.atan2(u.y-enemy.y,u.x-enemy.x)+(occupied?((u.id%2?1:-1)*Math.min(1.6,occupied*1.35)):0);
-    const s={enemy,angle,vx:0,vy:0,at:elapsed,goal:null};
+    const s={enemy,angle,vx:0,vy:0,at:elapsed,goal:null,fromX:u.x,fromY:u.y};
     contacts.set(u,s);u.cavalryTargetId=enemy.id;u.localAvoidanceV2=null;stats.acquired++;
     return s;
   }
@@ -88,6 +88,8 @@
     }
     let s=contacts.get(u);
     if(s&&(!valid(u,s.enemy)||distance(u,s.enemy)>145||!visibleApproach(u,s.enemy))){clear(u);s=null;}
+    // A rider on the heels of horse that gallops off turns back to his own regiment: some were 1200 behind the enemy's lines.
+    if(s&&Math.hypot(u.x-s.fromX,u.y-s.fromY)>LEASH){clear(u);u.cavalryDisengageUntil=elapsed+2.5;stats.turnedBack++;return baseUnit(u,dt);}
     if(!s)s=acquire(u,reg);
     if(!s)return baseUnit(u,dt);
     const spacing=radius(u)+radius(s.enemy)+2;
