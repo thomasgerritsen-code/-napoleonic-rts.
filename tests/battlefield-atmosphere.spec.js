@@ -144,7 +144,7 @@ test('a shower soaks the ground band by band, and leaves the same picture as pai
     const base=CanvasRenderingContext2D.prototype.drawImage;let last=null;
     CanvasRenderingContext2D.prototype.drawImage=function(i,...a){if(this.canvas.id==='game'&&a.length===2&&i.width>canvas.width)last=i;return base.call(this,i,...a);};
     const shot=()=>{const c=document.createElement('canvas');c.width=last.width;c.height=last.height;const g=c.getContext('2d');base.call(g,last,0,0);return g.getImageData(0,0,c.width,c.height).data;};
-    camera.zoom=1.4;camera.x=2000;camera.y=2000;__WEATHER_V1__.setWetness(.30);await wait(60);
+    camera.zoom=1.4;camera.x=2000;camera.y=2000;__WEATHER_V1__.setWetness(.30);await wait(110);
     const a=stats();__WEATHER_V1__.setWetness(.32);await wait(40);const b=stats(),A=shot();
     camera.zoom*=1+1e-9;await wait(30);const B=shot();let bad=0;for(let i=0;i<A.length;i+=4)if(Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])>12)bad++;
     const c=stats();__WEATHER_V1__.setWetness(1);await wait(3);const d=stats();
@@ -152,4 +152,29 @@ test('a shower soaks the ground band by band, and leaves the same picture as pai
   });
   console.log('GROUND_BANDS',JSON.stringify(r));
   expect(r.whole).toBe(0);expect(r.bands).toBeGreaterThanOrEqual(8);expect(r.bad).toBeLessThan(.001);expect(r.jump).toBeGreaterThan(0);
+});
+
+test('zooming and panning paint the ground a piece a frame, and the pieces make the same picture',async({page})=>{
+  test.setTimeout(120_000);await page.setViewportSize({width:900,height:500});
+  await page.goto('/play.html?view=iso&test=ground-pieces');
+  await page.waitForFunction(()=>window.__ISO_ASSETS_READY__===true,null,{timeout:90_000});
+  const r=await page.evaluate(async()=>{
+    paused=true;const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0;const pause=()=>new Promise(r=>raf(r)),stats=()=>({...__ISO_VIEW_V1__.stats()});
+    const base=CanvasRenderingContext2D.prototype.drawImage;let last=null;
+    // The ground picture goes onto the game's canvas at its own size when the view rests.
+    CanvasRenderingContext2D.prototype.drawImage=function(i,...a){if(this.canvas.id==='game'&&a.length===2&&i.width>canvas.width)last=i;return base.call(this,i,...a);};
+    let now=performance.now();const one=async()=>{now+=33;clampCamera();renderStableFrameV1(()=>{},now);await pause();};
+    const shot=()=>{const c=document.createElement('canvas');c.width=last.width;c.height=last.height;const g=c.getContext('2d');base.call(g,last,0,0);return g.getImageData(0,0,c.width,c.height).data;};
+    const off=(A,B)=>{let bad=0;for(let i=0;i<A.length;i+=4)if(Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])>12)bad++;return bad/(A.length/4);};
+    camera.x=2400;camera.y=2200;camera.zoom=1.5;for(let i=0;i<50;i++)await one();
+    const a=stats();let stretched=0;for(let i=0;i<45;i++){camera.zoom*=.987;await one();}stretched=stats().groundStretches-(a.groundStretches||0);
+    for(let i=0;i<70;i++)await one();const pieces=stats().groundPieces-(a.groundPieces||0),A=shot();
+    // A jump across the map paints the picture whole.
+    camera.x+=3000;for(let i=0;i<40;i++)await one();camera.x-=3000;const before=stats();await one();const whole=stats().groundPieces===before.groundPieces;for(let i=0;i<40;i++)await one();const B=shot();
+    // Panning: strips that came in out of sight are whole before they show.
+    const c=stats();for(let i=0;i<30;i++){camera.x+=9;await one();}for(let i=0;i<30;i++)await one();const d=stats(),C=shot();
+    return{stretched,pieces,whole,zoomed:off(A,B),strips:d.groundStrips-c.groundStrips,empty:(()=>{let n=0;for(let i=3;i<C.length;i+=4)if(C[i]<250)n++;return n;})()};
+  });
+  console.log('GROUND_PIECES',JSON.stringify(r));
+  expect(r.stretched).toBeGreaterThan(30);expect(r.pieces).toBeGreaterThan(20);expect(r.whole).toBe(true);expect(r.zoomed).toBeLessThan(.002);expect(r.strips).toBeGreaterThan(0);expect(r.empty).toBe(0);
 });
