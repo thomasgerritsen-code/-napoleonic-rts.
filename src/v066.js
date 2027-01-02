@@ -63,9 +63,23 @@ function closestPointOnSegmentV066(px,py,a,b){const vx=b.x-a.x,vy=b.y-a.y,len2=v
 function roadNetworkAtV066(x,y){let best=null;for(const road of ROAD_NETWORK_V066){for(let i=1;i<road.points.length;i++){const hit=closestPointOnSegmentV066(x,y,road.points[i-1],road.points[i]);if(hit.distance>road.width/2)continue;const priority=ROAD_CLASS_PRIORITY_V066[road.roadClass]||0,score=hit.distance/Math.max(1,road.width/2)-priority*.08;if(!best||score<best.score)best={...hit,road,segmentIndex:i-1,score};}}return best;}
 function roadSpeedV066(kind,roadOrClass){const roadClass=typeof roadOrClass==='string'?roadOrClass:roadOrClass?.roadClass,speeds=ROAD_CLASS_SPEEDS_V066[roadClass]||ROAD_CLASS_SPEEDS_V066.secondary;if(kind==='cavalry')return speeds.cavalry;if(kind==='artillery')return speeds.artillery;return speeds.infantry;}
 function nearestStrategicRoadPointV066(point,kind='infantry'){const already=roadNetworkAtV066(point.x,point.y);if(already)return{x:point.x,y:point.y,road:already.road,distance:0};let best=null;for(const road of ROAD_NETWORK_V066){if(road.roadClass==='track')continue;const speed=roadSpeedV066(kind,road);for(let i=1;i<road.points.length;i++){const hit=closestPointOnSegmentV066(point.x,point.y,road.points[i-1],road.points[i]),score=hit.distance/Math.max(1,speed);if(!best||score<best.score)best={x:hit.x,y:hit.y,road,distance:hit.distance,score};}}return best||{x:point.x,y:point.y,road:null,distance:0};}
-function fieldSpeedFactorV066(x,y,kind){if(TERRAIN_WOODS.some(w=>pointInRectV06(x,y,w))){if(kind==='cavalry')return .66;if(kind==='artillery')return .70;return .88;}if(TERRAIN_HILLS.some(h=>pointInEllipseV06(x,y,h)))return kind==='artillery'?.80:.90;return 1;}
+// Most of the land has neither wood nor hill near: a coarse grid knows where that is so, and the lists
+// are gone through only elsewhere. Made anew when a wood or hill was added.
+const plainGroundV066={woods:-1,hills:-1,cols:0,rows:0,cells:null};
+function plainGroundAtV066(x,y){
+  const g=plainGroundV066;
+  if(g.woods!==TERRAIN_WOODS.length||g.hills!==TERRAIN_HILLS.length){
+    g.woods=TERRAIN_WOODS.length;g.hills=TERRAIN_HILLS.length;g.cols=Math.ceil(WORLD.width/100);g.rows=Math.ceil(WORLD.height/100);g.cells=new Uint8Array(g.cols*g.rows).fill(1);
+    const mark=(x0,y0,x1,y1)=>{for(let j=Math.max(0,Math.floor(y0/100-.01));j<=Math.min(g.rows-1,Math.floor(y1/100+.01));j++)for(let i=Math.max(0,Math.floor(x0/100-.01));i<=Math.min(g.cols-1,Math.floor(x1/100+.01));i++)g.cells[j*g.cols+i]=0;};
+    for(const w of TERRAIN_WOODS)mark(w.x,w.y,w.x+w.w,w.y+w.h);
+    for(const h of TERRAIN_HILLS)mark(h.x-h.rx,h.y-h.ry,h.x+h.rx,h.y+h.ry);
+  }
+  const i=Math.floor(x/100),j=Math.floor(y/100);
+  return i>=0&&j>=0&&i<g.cols&&j<g.rows&&g.cells[j*g.cols+i]===1;
+}
+function fieldSpeedFactorV066(x,y,kind){if(plainGroundAtV066(x,y))return 1;if(TERRAIN_WOODS.some(w=>pointInRectV06(x,y,w))){if(kind==='cavalry')return .66;if(kind==='artillery')return .70;return .88;}if(TERRAIN_HILLS.some(h=>pointInEllipseV06(x,y,h)))return kind==='artillery'?.80:.90;return 1;}
 
-terrainAtV06=function terrainAtV066(x,y){if(roadNetworkAtV066(x,y))return'road';if(TERRAIN_HILLS.some(h=>pointInEllipseV06(x,y,h)))return'hill';if(TERRAIN_WOODS.some(w=>pointInRectV06(x,y,w)))return'woods';return'open';};
+terrainAtV06=function terrainAtV066(x,y){if(roadNetworkAtV066(x,y))return'road';if(plainGroundAtV066(x,y))return'open';if(TERRAIN_HILLS.some(h=>pointInEllipseV06(x,y,h)))return'hill';if(TERRAIN_WOODS.some(w=>pointInRectV06(x,y,w)))return'woods';return'open';};
 roadAtV064=function roadAtV066(x,y){return Boolean(roadNetworkAtV066(x,y));};
 terrainSpeedMultiplierV06=function terrainSpeedMultiplierV066(u){const road=roadNetworkAtV066(u.x,u.y)?.road;if(road){const q=window.NRTS_CONFIG?.movement?.roadMultipliers||{chaussee:1.24,secondary:1.13,track:1.05};return q[road.roadClass]||q.track;}if(TERRAIN_WOODS.some(w=>pointInRectV06(u.x,u.y,w))){if(u.type==='cavalry')return .66;if(u.type==='artillery')return .70;if(u.type==='worker')return .94;return .88;}if(TERRAIN_HILLS.some(h=>pointInEllipseV06(u.x,u.y,h)))return u.type==='artillery'?.80:.90;return 1;};
 

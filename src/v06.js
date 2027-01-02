@@ -207,12 +207,18 @@ function buildRegimentPathV06(start, goal) {
   const known = pathGroundV06; if (!(elapsed >= known.at && elapsed - known.at < 1) || known.of !== buildings.length) { known.cost.clear(); known.at = elapsed; known.of = buildings.length; }
   known.blocked.clear();
   const startCell = pathCellV06(start.x, start.y), goalCell = pathCellV06(goal.x, goal.y), startId = id(startCell), goalId = id(goalCell);
-  const open = new Map([[startId, { cell: startCell, g: 0, f: heuristicV06(startCell, goalCell) }]]), came = new Map(), gScore = new Map([[startId, 0]]), closed = new Set();
+  // The cheapest next, and of equals the one that was put on the list first: a heap by (f, turn). A cell found
+  // cheaper keeps its turn; its older card is passed over when it comes up.
+  const open = new Map(), heap = []; let turn = 0;
+  const before = (a, b) => a.f < b.f || a.f === b.f && a.turn < b.turn;
+  const put = n => { let i = heap.length; heap.push(n); while (i) { const up = (i - 1) >> 1; if (!before(n, heap[up])) break; heap[i] = heap[up]; i = up; } heap[i] = n; };
+  const take = () => { const top = heap[0], n = heap.pop(), size = heap.length; if (size) { let i = 0; for (;;) { let k = 2 * i + 1; if (k >= size) break; if (k + 1 < size && before(heap[k + 1], heap[k])) k++; if (!before(heap[k], n)) break; heap[i] = heap[k]; i = k; } heap[i] = n; } return top; };
+  const first = { id: startId, cell: startCell, g: 0, f: heuristicV06(startCell, goalCell), turn: turn++ }; open.set(startId, first); put(first);
+  const came = new Map(), gScore = new Map([[startId, 0]]), closed = new Set();
   let iterations = 0, found = null;
   while (open.size && iterations++ < 2400) {
-    let currentId = -1, currentNode = null;
-    for (const [k,n] of open) if (!currentNode || n.f < currentNode.f) { currentId = k; currentNode = n; }
-    open.delete(currentId); if (currentId === goalId) { found = currentNode.cell; break; } closed.add(currentId);
+    let currentNode = take(); while (open.get(currentNode.id) !== currentNode) currentNode = take();
+    const currentId = currentNode.id; open.delete(currentId); if (currentId === goalId) { found = currentNode.cell; break; } closed.add(currentId);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       if (!dx && !dy) continue;
       const nx = currentNode.cell.x + dx, ny = currentNode.cell.y + dy;
@@ -225,7 +231,7 @@ function buildRegimentPathV06(start, goal) {
       if (terrainCost === undefined) { const p = pathCenterV06(n), terrain = terrainAtV06(p.x, p.y); known.cost.set(nk, terrainCost = terrain === 'woods' ? 1.28 : terrain === 'hill' ? 1.12 : terrain === 'road' ? .83 : 1); }
       const tentative = currentNode.g + (dx && dy ? 1.414 : 1) * terrainCost;
       if (tentative >= (gScore.get(nk) ?? Infinity)) continue;
-      came.set(nk, currentId); gScore.set(nk, tentative); open.set(nk, { cell: n, g: tentative, f: tentative + heuristicV06(n, goalCell) });
+      came.set(nk, currentId); gScore.set(nk, tentative); const card = { id: nk, cell: n, g: tentative, f: tentative + heuristicV06(n, goalCell), turn: open.get(nk)?.turn ?? turn++ }; open.set(nk, card); put(card);
     }
   }
   if (!found) return [goal];

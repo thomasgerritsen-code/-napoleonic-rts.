@@ -35,6 +35,13 @@
   }
   // Buildings stand square (angle 0), so with a point or segment only those whose
   // box, grown by the pad, overlaps the segment's box can block it.
+  // A building's record is made once, and anew when it moved or grew.
+  const gameplayRecords=new WeakMap();
+  function gameplayRecord(g){
+    let o=gameplayRecords.get(g);
+    if(!o||o.x!==g.x||o.y!==g.y||o.w!==g.w||o.h!==g.h)gameplayRecords.set(g,o=Object.freeze({id:`g:${g.id}`,x:g.x,y:g.y,w:g.w,h:g.h,angle:0,kind:'gameplay'}));
+    return o;
+  }
   function gameplayObstacles(a=null,b=a,pad=clearance){
     const bounded=a&&b&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Number.isFinite(b.x)&&Number.isFinite(b.y)&&Number.isFinite(pad);let out=emptyVillages;
     const minX=bounded?Math.min(a.x,b.x)-pad:0,maxX=bounded?Math.max(a.x,b.x)+pad:0,minY=bounded?Math.min(a.y,b.y)-pad:0,maxY=bounded?Math.max(a.y,b.y)+pad:0;
@@ -43,7 +50,7 @@
     for(const g of list){
       if(g.dead||g.type==='farm')continue;
       if(bounded&&(g.x+g.w*.5<minX||g.x-g.w*.5>maxX||g.y+g.h*.5<minY||g.y-g.h*.5>maxY))continue;
-      if(out===emptyVillages)out=[];out.push({id:`g:${g.id}`,x:g.x,y:g.y,w:g.w,h:g.h,angle:0,kind:'gameplay'});
+      if(out===emptyVillages)out=[];out.push(gameplayRecord(g));
     }
     return out;
   }

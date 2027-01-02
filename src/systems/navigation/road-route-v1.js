@@ -24,23 +24,28 @@
 
   const paceOf = kind => TYPES[kind]?.speed || TYPES.infantry.speed;
   const onRoad = (road, kind) => kind === 'artillery' ? roadSpeedV066(kind, road) / paceOf(kind) : cfg.roadMultipliers[road.roadClass] || cfg.roadMultipliers.secondary;
+  // The best of roads for each kind of march.
+  const fastest = new Map(), topPace = kind => { let f = fastest.get(kind); if (!f) fastest.set(kind, f = Math.max(...Object.keys(cfg.roadMultipliers).map(roadClass => onRoad({ roadClass }, kind)))); return f; };
   const built = (x, y) => { for (const b of root.__BUILDINGS_AROUND_V1__?.(x, y, 25) || buildings) if (!b.dead && b.type !== 'farm' && Math.abs(x - b.x) < b.w / 2 + 24 && Math.abs(y - b.y) < b.h / 2 + 24) return true; return false; };
   // What a straight line costs, in paces over open grass; a road met on the way counts as road.
   function line(a, b, kind, limit = Infinity) {
-    const d = dist(a, b); if (d < 1) return 0; if (segmentCrossesBlockedWaterV067(a.x, a.y, b.x, b.y)) return Infinity;
-    const n = Math.max(1, Math.ceil(d / 60)); let cost = 0;
-    for (let i = 0; i < n && cost < limit; i++) {
-      const x = a.x + (b.x - a.x) * (i + .5) / n, y = a.y + (b.y - a.y) * (i + .5) / n, hit = roadNetworkAtV066(x, y);
+    const d = dist(a, b); if (d < 1) return 0;
+    const n = Math.max(1, Math.ceil(d / 60)), fast = topPace(kind), ahead = d / n / fast, at = root.NRTS_ROAD_INDEX_V2.segmentAt; let cost = 0;
+    // As soon as the rest, were it all the best of roads, would still bring it over the limit, it is out: most are.
+    for (let i = 0; i < n; i++) {
+      if (cost + (n - i) * ahead > limit + 1e-6) return Infinity;
+      const x = a.x + (b.x - a.x) * (i + .5) / n, y = a.y + (b.y - a.y) * (i + .5) / n, hit = at(x, y);
       cost += d / n / (hit ? onRoad(hit.road, kind) : fieldSpeedFactorV066(x, y, kind)); if (!hit && built(x, y)) cost += BUILT;
     }
-    return cost;
+    // Water last: only for a line that is worth it.
+    return segmentCrossesBlockedWaterV067(a.x, a.y, b.x, b.y) ? Infinity : cost;
   }
   function whole(start, path, kind) { let at = start, cost = 0; for (const p of path) { cost += line(at, p, kind); at = p; } return cost; }
 
   // Cheapest first over the road points; field at both ends. `limit`: what it has to beat.
   function plan(start, goal, kind = 'infantry', limit = line(start, goal, kind)) {
     if (!Number.isFinite(limit)) limit = dist(start, goal) * 1.6;
-    const fast = Math.max(...Object.keys(cfg.roadMultipliers).map(roadClass => onRoad({ roadClass }, kind))), rest = n => dist(n, goal) / fast;
+    const fast = topPace(kind), rest = n => dist(n, goal) / fast;
     // Each point waits under the least it could cost in all; the grass before it is measured only when its turn comes.
     const cost = new Map(), from = new Map(), done = new Set(), open = [];
     const reach = (n, c, back) => { const least = c + rest(n); if (least >= best || c >= (cost.get(n) ?? Infinity)) return; cost.set(n, c); from.set(n, back); open.push({ n, c, least, raw: false }); };

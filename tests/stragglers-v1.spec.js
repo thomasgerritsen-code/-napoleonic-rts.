@@ -46,3 +46,15 @@ test('too few to form up join a regiment of their kind; an order to a loose man 
   });
   expect(r.host, JSON.stringify(r)).toBe(27); expect(r.own).toBeLessThan(60); expect(r.reg).toBeNull(); expect(errors).toEqual([]);
 });
+
+test('the ways back are looked up one at a time, and nobody is forgotten', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const X = 2850, Y = 2100, q = createBuilding('france', 'barracks', X, Y - 160, true); q.complete = true; q.rallyX = X; q.rallyY = Y;
+    const g = foot(X + 900, Y + 100), men = regimentMembers(g); tick(1); dissolveGroupV06(g, 'gebroken', true); for (const u of men) u.routing = false;
+    const base = buildRegimentPathV06; let now = 0, most = 0, all = 0; buildRegimentPathV06 = (...a) => { now++; return base(...a); };
+    for (let i = 0; i < 300; i++) { now = 0; update(1 / 30); most = Math.max(most, now); all += now; }
+    buildRegimentPathV06 = base; return { most, all, men: men.length, stats: __STRAGGLERS_V1__.stats() };
+  });
+  expect(r.most, JSON.stringify(r)).toBe(1); expect(r.stats.toMast).toBe(r.men); expect(errors).toEqual([]);
+});

@@ -10,7 +10,8 @@
   const cfg = { far: 270, near: 120, wait: 3, calm: 7, share: 0.7, danger: 420, arrive: 170, pathsPerSecond: 6, foot: 12, horse: 4, room: 36, giveUp: 90 };
   const stats = { returning: 0, back: 0, calmed: 0, toMast: 0, reformed: 0, joined: 0 };
   const strays = new Map();      // unit -> { path, i, reg | home, slot, set, since }
-  let broken = new Map(), next = 0, budget = 0;
+  // A route takes some milliseconds: one at a time, and who had to wait is asked for again soon.
+  let broken = new Map(), next = 0, budget = 0, waiting = false;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const human = side => side === 'france' || !!root.__NRTS_HUMAN_BRITAIN__;
   function foeNear(u, r) {
@@ -31,7 +32,7 @@
   };
 
   function send(u, goal, extra) {
-    if (budget <= 0) return false; budget--;
+    if (budget <= 0) { waiting = true; return false; } budget--;
     const way = buildRegimentPathV06({ x: u.x, y: u.y }, goal) || [], path = way.filter(p => Number.isFinite(p?.x) && dist(p, u) > 30);
     if (!path.length || dist(path.at(-1), goal) > 60) path.push({ ...goal });
     strays.set(u, { path, i: 0, since: elapsed, slot: null, set: null, goal, ...extra }); return true;
@@ -107,11 +108,12 @@
   const baseUpdate = update;
   update = function updateWithStragglers(dt) {
     baseUpdate(dt);
-    if (elapsed < next && next - elapsed < 2) return; next = elapsed + 1; budget = cfg.pathsPerSecond;
+    if (elapsed < next && next - elapsed < 2) return; waiting = false; budget = 1;
     for (const [u, s] of strays) if (u.dead || u.routing || elapsed - s.since > 240) strays.delete(u);
     for (const u of units) if (u.routing && !u.dead && u.type !== 'worker' && u.type !== 'artillery') calmDown(u);
     for (const reg of regiments) if (!reg.destroyed) regimentStrays(reg);
     for (const b of [...broken.values()]) gather(b);
+    next = elapsed + (waiting ? 1 / cfg.pathsPerSecond : 1);
   };
   const baseUnit = updateUnit;
   updateUnit = function updateUnitStraggler(u, dt) {
