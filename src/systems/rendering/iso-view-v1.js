@@ -70,14 +70,15 @@
     hand.sort(nearer);
     for (let i = 0; i < n; i++) { list[i] = hand[i].d; hand[i].d = null; }
   }
-  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null, wear: 0, dpr: 0 };
+  const glFrame = { mode: '', hand: false, dirty: false, scene: null, current: null, area: null, wear: 0, dpr: 0, cut: null };
   function glSprite(image, args) {
     if (glFrame.dirty) glNote(glFrame.current);
     if (glFrame.scene.draw(image, args, ctx.globalAlpha, glBefore, glFrame.wear)) return true;
     // Not in the chip's memory (yet): by hand, and only the part it covers is copied.
     const m = ctx.getTransform(); if (m.b || m.c || m.e || m.f) return false;
     const [x, y, w, h] = args.slice(-4); glCover([x - 2, y - 2, x + w + 2, y + h + 2]);
-    ctx.drawImage(image, ...args); glFrame.dirty = false;
+    if (glFrame.cut) { ctx.save(); clipBelowLine(glFrame.cut); }
+    ctx.drawImage(image, ...args); if (glFrame.cut) ctx.restore(); glFrame.dirty = false;
     return true;
   }
   const shape = { scaleX: 1, scaleY: 1 };                   // reused for every man drawn (army-character-v1)
@@ -657,8 +658,8 @@
   const propOf = it => it.prop !== 'windmill' ? view.props[it.prop] : view.props['windmill' + (it.village?.uneasy ? 0 : Math.floor(elapsed * 3.2 + it.x) % 6)] || view.props.windmill0;
   function dressingDrawable(it) {
     if (!detailed()) return null;
-    const X = sx(it.x), Y = gy(it.x, it.y);
-    if (X < -150 || X > innerWidth + 150 || Y < -60 || Y > innerHeight + 220) return null;
+    const X = sx(it.x); if (X < -150 || X > innerWidth + 150) return null;
+    const Y = gy(it.x, it.y); if (Y < -60 || Y > innerHeight + 220) return null;
     if (it.prop) {
       if (it.when && !it.when()) return null;
       const prop = propOf(it); if (!prop) { if (it.late) loadTrades(); return null; }
@@ -871,8 +872,8 @@
     return out;
   }
   function woodTreeDrawable(tr) {
-    const X = sx(tr.x), Y = gy(tr.x, tr.y);
-    if (X < -150 || X > innerWidth + 150 || Y < -30 || Y > innerHeight + 260) return null;
+    const X = sx(tr.x); if (X < -150 || X > innerWidth + 150) return null;
+    const Y = gy(tr.x, tr.y); if (Y < -30 || Y > innerHeight + 260) return null;
     const prop = view.props[tr.kind]; if (!prop) return null;
     const k = spriteK() * tr.scale;
     if (tr.fellBy) {
@@ -3337,8 +3338,7 @@
     for (const u of units) {
       if (u.dead) continue;
       seen.add(u.id);
-      let onScreen = visible(u);
-      if (onScreen) { const ux = sx(u.x); onScreen = ux >= -80 && ux <= innerWidth + 80; }
+      const ux = sx(u.x); let onScreen = ux >= -80 && ux <= innerWidth + 80 && visible(u);
       if (onScreen) { const uy = gy(u.x, u.y); onScreen = uy >= -40 && uy <= innerHeight + 140; }
       const m = infoOf(u); track(u, m, t, dt, onScreen);
       if (C && u.type === 'infantry' && u.regimentId) { const c = companies.get(u.regimentId); if (c) c.push(u); else companies.set(u.regimentId, [u]); }
@@ -3412,14 +3412,15 @@
       // Leaning over a bank on the near side: drawn after the bank, but cut off
       // along its crest, so chest, arms and musket hang over it.
       const crest = m.parapet && Math.sin(sunk.facing) > 0 ? view.trenchCrests.get(sunk.id) : null;
-      const lip = !crest && (sunk ? view.trenchLips.get(sunk.id) : inDitch && global.__FIELDWORKS_ART_V1__.lip(inDitch, ditch.config, artView()));
+      const lip = !crest && (sunk ? view.trenchLips.get(sunk.id) : inDitch && lipLine(global.__FIELDWORKS_ART_V1__.lip(inDitch, ditch.config, artView()))), line = crest || lip;
       const rr = (u.type === 'cavalry' ? 0.95 : u.type === 'artillery' ? 1.1 : 0.42) * PPM * z(), ring = rings[u.side] || rings.britain;
       // (Down in a ditch it would lie on the grass before it.)
       if (!inDitch) ring.moveTo(X + rr, Y), ring.ellipse(X, Y, rr, rr * SQ, 0, 0, Math.PI * 2);
-      list.push({ gpu: !crest && !lip && (u.type !== 'worker' || !!view.atlases[NATIONS.look(NATIONS.prefix(u), 'w')]), y: key, unit: { x: X, y: Y - lift, wy: key, u }, draw: () => {
-        if (crest) { ctx.save(); const dy = CREST_OVERHANG * PPM * LIFT * z(); clipBelowLine(crest.map(q => [q[0], q[1] + dy])); }
-        else if (lip) { ctx.save(); clipAboveLip(lip); }
-        if (u.type === 'worker' && !view.atlases[NATIONS.look(NATIONS.prefix(u), 'w')]) { drawWorker(u, m); if (crest || lip) ctx.restore(); return; }
+      list.push({ gpu: (!line || u.type !== 'worker' && glScene()) && (u.type !== 'worker' || !!view.atlases[NATIONS.look(NATIONS.prefix(u), 'w')]), y: key, unit: { x: X, y: Y - lift, wy: key, u }, draw: () => {
+        // The graphics chip cuts him off along the line itself; the canvas clips.
+        const chip = line && glFrame.mode === 'scene' && !glFrame.hand;
+        if (chip) glFrame.scene.cut(glFrame.cut = line); else if (line) { ctx.save(); clipBelowLine(line); }
+        if (u.type === 'worker' && !view.atlases[NATIONS.look(NATIONS.prefix(u), 'w')]) { drawWorker(u, m); if (line) ctx.restore(); return; }
         const [key, anim, f] = frameFor(u, m, t);
         // Until its atlas has loaded a unit is simply not drawn yet.
         const buildPose=u.type==='worker'&&!m.moving?buildingPresentation?.worker(u,t):null;
@@ -3428,7 +3429,7 @@
         // His own build and the wear of his coat; none on the canvas path: there only his build shows.
         const own = C?.traits(u);
         if (own) { shape.scaleX = own.scaleX * (pose?.scaleX || 1); shape.scaleY = own.scaleY * (pose?.scaleY || 1); glFrame.wear = own.wear; }
-        glFrame.wear += coatOf(u.id, key);
+        glFrame.wear += coatOf(u.id, key); if (line && !m.parapet) glFrame.wear -= .7;      // in the shade down there
         const drawn = drawSprite(view.atlases[key], anim, f, X + dx, Y + dy, k, own ? shape : pose); glFrame.wear = 0;
         if (drawn) st.sprites++;
         if (bearers.has(u.id)) C.flag(drawImage, u, X + dx, Y + dy, PPM * z() * LIFT, t);
@@ -3437,7 +3438,7 @@
           const by=Y+dy-(u.type==='cavalry'?1.9:1.1)*LIFT*PPM*z()*(pose?.scaleY || 1);
           drawBandage(X+dx,by,z());
         }
-        if (crest || lip) ctx.restore();
+        if (chip) glFrame.scene.cut(glFrame.cut = null); else if (line) ctx.restore();
       } });
       st.drawn++;
     }
@@ -3477,7 +3478,7 @@
       art?.shadows(ctx, seen, artView());
       for (const f of forts) list.push(...global.__FORTRESS_ART_V1__.parts(f, artView(), drawScenery, global.__FORTRESS_V1__.gate, innerWidth, innerHeight, yardHouse));
     }
-    for (const tr of trenchList()) { const d = parapetDrawable(tr); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
+    for (const tr of trenchList()) { const d = parapetDrawable(asDug(tr)); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing().concat(global.__RURAL_LIFE_V1__?.items() || []);
     const own = global.__FORT_RING_V1__, ringed = own && global.__FIELDWORKS_V1__.works().length && own.lines().some(own.yard);
     const glacis = global.__FORT_GLACIS_V1__, cleared = forts.length || ringed || glacis ? (x, y) => glacis?.bare(x, y) || forts.length && global.__FORTRESS_V1__.covers(x, y) || ringed && own.covers(x, y) : null;
@@ -3493,8 +3494,9 @@
       list.push(M.drawable(b, X, Y, PPM * z(), t, drawScenery));
     }
     for (const r of resources) {
-      const X = sx(r.x), Y = gy(r.x, r.y);
-      if (X < -120 || X > innerWidth + 120 || Y < -30 || Y > innerHeight + 260) continue;
+      // Beside the screen first: the height of the ground is the dear part, and most of the map lies there.
+      const X = sx(r.x); if (X < -120 || X > innerWidth + 120) continue;
+      const Y = gy(r.x, r.y); if (Y < -30 || Y > innerHeight + 260) continue;
       const d = resourceDrawable(r); if (d) list.push(d);
     }
     drawRanges();
@@ -3890,9 +3892,9 @@
     ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   }
   function poly(pts, fill) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
-  // Clip to everything above the near lip of a cut (screen space), so the men
-  // standing in it are hidden below ground by its near wall.
-  function clipAboveLip(lip) {
+  // The line of the near lip of a cut (screen space): the men standing in it
+  // are hidden below ground by its near wall.
+  function lipLine(lip) {
     // The near lip is the lower envelope of the outline: for each screen x the
     // lowest point of the cut there.
     let x0 = Infinity, x1 = -Infinity;
@@ -3908,7 +3910,7 @@
       }
       if (y > -Infinity) low.push([x, y]);
     }
-    clipBelowLine(low);
+    return low;
   }
   // Clip away what lies below a line running left to right across the screen
   // (only between its ends).
@@ -3922,84 +3924,99 @@
   }
   function drawTrenchBeds(now) {
     view.trenchLips.clear(); view.trenchCrests.clear();
-    for (const t of trenchList()) {
-      const X = sx(t.x), Y = gy(t.x, t.y);
+    for (const works of trenchList()) {
+      const t = asDug(works), X = sx(t.x), Y = gy(t.x, t.y);
       if (X < -400 || X > innerWidth + 400 || Y < -200 || Y > innerHeight + 200) continue;
       const earth = global.__TRENCH_ART_V1__?.ready(ASSETS + 'iso/earth/', loadImage), f = trenchFrame(t), { half, w, at } = f, p = Math.min(1, t.progress), depth = TRENCH_SINK * p;
       const lip = trenchOutline(t, f);
-      view.trenchLips.set(t.id, lip);
+      view.trenchLips.set(t.id, lipLine(lip));
       const ps = parapetShape(t, f);
-      view.trenchCrests.set(t.id, ps.us.map(u => at(u, ps.lipV(u) + 7, ps.lift(u))).sort((a, b) => a[0] - b[0]));
-      // The ditch dug in front of the parapet (enemy side): a shallow trough,
-      // its far bank catching the light.
-      if (p >= 0.5) {
-        const dn = ps.us.map(u => u * 1.04), inner = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_FROM * f.reach(u / 1.04))), outer = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_TO * f.reach(u / 1.04)));
-        const [gx0, gy0] = at(0, w + DITCH_FROM), [gx1, gy1] = at(0, w + DITCH_TO), dg = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
-        dg.addColorStop(0, 'rgba(58,45,29,.25)'); dg.addColorStop(0.4, 'rgba(38,29,18,.6)'); dg.addColorStop(0.75, 'rgba(58,45,29,.35)'); dg.addColorStop(1, 'rgba(120,104,70,.1)');
-        ctx.globalAlpha = Math.min(1, (p - 0.5) * 2); const band = [...inner, ...outer.slice().reverse()];
-        if (earth?.fill(ctx, smoothFill, band, X, Y, z())) { smoothFill(band, dg); earth.edge(ctx, outer, z(), t.id + 3, 0, p); } else smoothFill(band, dg);
-        ctx.globalAlpha = 1;
-      }
-      // Trodden, spoil-strewn ground round the cut.
-      ctx.globalAlpha = 0.5 + 0.5 * p;
-      smoothFill(trenchOutline(t, f, 0, 0, 7), earth ? 'rgba(104,86,58,.3)' : 'rgba(104,86,58,.55)');
-      if (earth) earth.edge(ctx, trenchOutline(t, f, 0, 0, 4), z(), t.id, .35, p); else smoothFill(trenchOutline(t, f, 0, 0, 3), 'rgba(92,74,50,.8)');
-      ctx.globalAlpha = 1;
-      // The cut: inside the lip the far wall runs down to the bed; the bed is
-      // narrower (sloped walls) and lies the depth lower on screen.
-      ctx.save(); smoothFill(lip); ctx.clip();
-      const dpx = depth * PPM * LIFT * z(), ys = lip.map(q => q[1]), top = Math.min(...ys), bottom = Math.max(...ys) + dpx;
-      const g = ctx.createLinearGradient(0, top, 0, bottom);
-      g.addColorStop(0, '#7a6242'); g.addColorStop(0.45, '#4d3c28'); g.addColorStop(1, '#2a2016');
-      if (earth) earth.wall(ctx, smoothFill, lip, X, Y, z(), top, bottom, f.nx); else { ctx.fillStyle = g; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4); }
-      // Once dug, the walls are revetted with fascines (Blender brushwood
-      // bundles), darker towards the bottom.
-      const tile = view.props.fascine_wall;
-      // Fascines come with level 2 (bought), growing in while the men put them up.
-      const lvl = t.level || 1, revet = lvl >= 2 ? 1 : t.upgrade?.to === 2 ? t.upgrade.progress : 0;
-      if (tile && p > 0.6 && revet > 0) {
-        if (!tile.pattern) tile.pattern = ctx.createPattern(tile.image, 'repeat');
-        const k = PPM * z() / tile.pxPerM;
-        tile.pattern.setTransform(new DOMMatrix([k, 0, 0, k, sx(t.x), top]));
-        ctx.globalAlpha = Math.min(1, (p - 0.6) / 0.4) * revet; ctx.fillStyle = tile.pattern; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4);
-        const sh = ctx.createLinearGradient(0, top, 0, bottom);
-        sh.addColorStop(0, 'rgba(20,14,8,0)'); sh.addColorStop(1, 'rgba(20,14,8,.6)');
-        ctx.fillStyle = sh; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4); ctx.globalAlpha = 1;
-        view.stats.fascines = (view.stats.fascines || 0) + 1;
-      }
-      // Layers of soil showing in the far wall.
-      ctx.strokeStyle = 'rgba(30,22,14,.28)'; ctx.lineWidth = Math.max(0.6, 0.8 * z());
-      if (!earth) for (const k of [0.3, 0.62]) { smoothFill(trenchOutline(t, f, w * 0.12 * k, -depth * k)); ctx.stroke(); }
-      if (earth) earth.bed(ctx, smoothFill, trenchOutline(t, f, w * 0.18, -depth), X, Y, z(), t.id, f.nx); else smoothFill(trenchOutline(t, f, w * 0.18, -depth), '#3b2e20');
-      // The fire-step along the parapet wall: a ledge the front rank stands on.
-      if (p > 0.5) {
-        const n = Math.max(8, Math.round(half / 6)), us = [];
-        for (let i = 0; i <= n; i++) us.push(-(half - w * 0.4) * Math.cos(Math.PI * i / n));
-        const step = FIRE_STEP * p, edge = us.map(u => at(u, f.across(u) * 0.5, -step)), back = us.map(u => at(u, f.across(u) * 0.97, -step));
-        const riser = us.map(u => at(u, f.across(u) * 0.5, -depth));
-        smoothFill([...riser, ...edge.slice().reverse()], earth ? 'rgba(46,34,22,.55)' : '#2f2419');
-        if (earth) earth.fill(ctx, smoothFill, [...edge, ...back.slice().reverse()], X, Y, z()); else smoothFill([...edge, ...back.slice().reverse()], '#6a5536');
-        ctx.strokeStyle = earth ? 'rgba(160,134,92,.25)' : 'rgba(160,134,92,.6)'; ctx.lineWidth = Math.max(0.8, 1.2 * z());
-        ctx.beginPath(); ctx.moveTo(edge[0][0], edge[0][1]); for (const q of edge.slice(1)) ctx.lineTo(q[0], q[1]); ctx.stroke();
-      }
-      // Trodden duckboard line down the middle of the bed.
-      if (p >= 1 && !earth) {
-        ctx.strokeStyle = 'rgba(110,86,56,.55)'; ctx.lineWidth = Math.max(1, 2.2 * z());
-        ctx.beginPath(); const a0 = at(-half + w, 0, -depth), a1 = at(half - w, 0, -depth); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
-      }
-      ctx.restore();
-      // A crumbly light lip.
-      if (!earth) { ctx.strokeStyle = 'rgba(168,142,100,.6)'; ctx.lineWidth = Math.max(0.8, 1.1 * z()); smoothFill(lip); ctx.stroke(); }
+      view.trenchCrests.set(t.id, ps.us.map(u => at(u, ps.lipV(u) + 7, ps.lift(u))).sort((a, b) => a[0] - b[0]).map(q => [q[0], q[1] + CREST_OVERHANG * PPM * LIFT * z()]));
+      const fascines = view.props.fascine_wall && p > 0.6 && ((t.level || 1) >= 2 || t.upgrade?.to === 2 && t.upgrade.progress > 0);
+      if (fascines) view.stats.fascines = (view.stats.fascines || 0) + 1;
+      const pic = trenchPicture(t, 'bed', X, Y, () => around([...trenchOutline(t, f, 0, 0, 7), ...ps.us.map(u => at(u * 1.04, ps.lipV(u) + DITCH_TO))], 36), () => paintTrenchBed(t, f, ps, lip, earth, p, depth, X, Y));
+      if (pic) ctx.drawImage(pic.canvas, X + pic.x, Y + pic.y, pic.w, pic.h); else paintTrenchBed(t, f, ps, lip, earth, p, depth, X, Y);
       if ((t.progress < 1 || t.upgrade) && elapsed - (t.dugAt ?? -99) < 2) {
         // Earth flying from the spades towards the parapet.
         ctx.fillStyle = 'rgba(120,96,62,.9)';
         for (let i = 0; i < 9; i++) {
-          const ph = (now * 1.7 + i * 0.37) % 1, u = (hash(t.id, i) * 2 - 1) * (half - w * 0.5), [px, py] = at(u, w * (0.2 + ph), 0.5 + Math.sin(ph * Math.PI) * 0.9);
+          const ph = (now * 1.7 + i * 0.37) % 1, u = (hash(t.id, i) * 2 - 1) * (f.half - f.w * 0.5), [px, py] = f.at(u, f.w * (0.2 + ph), 0.5 + Math.sin(ph * Math.PI) * 0.9);
           ctx.beginPath(); ctx.arc(px, py, Math.max(1.2, 2.4 * z()) * (1 - ph * 0.5), 0, 7); ctx.fill();
         }
       }
       view.stats.trenches = (view.stats.trenches || 0) + 1;
     }
+  }
+  // While men dig, the work is shown to have come on by a fiftieth at a time: a picture lasts a second or so.
+  const asDug = t => t.progress >= 1 && !t.upgrade ? t : { ...t, progress: t.progress < 1 ? Math.max(.02, Math.floor(t.progress * 50) / 50) : t.progress, upgrade: t.upgrade && { ...t.upgrade, progress: Math.floor(t.upgrade.progress * 50) / 50 } };
+  // The picture of a trench or its bank (trench-pictures-v1); null while it changes every frame (the zoom moves).
+  const around = (pts, room) => { const e = room * z(); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0 - e, y0 - e, x1 + e, y1 + e]; };
+  function trenchPicture(t, part, X, Y, box, paint) {
+    if (!global.__TRENCH_PICTURES_V1__ || !global.__TRENCH_ART_V1__?.ready(ASSETS + 'iso/earth/', loadImage)) return null;
+    const scale = canvas.width / Math.max(1, innerWidth), key = [z(), scale, t.x, t.y, t.facing, t.length, t.width, t.level || 1, t.progress, t.upgrade?.to, t.upgrade?.progress, !!view.props.fascine_wall].join();
+    return global.__TRENCH_PICTURES_V1__.of(t.id + part, key, X, Y, scale, box, g => { const was = ctx; ctx = g; try { paint(); } finally { ctx = was; } });
+  }
+  function paintTrenchBed(t, f, ps, lip, earth, p, depth, X, Y) {
+    const { half, w, at } = f;
+    // The ditch dug in front of the parapet (enemy side): a shallow trough,
+    // its far bank catching the light.
+    if (p >= 0.5) {
+      const dn = ps.us.map(u => u * 1.04), inner = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_FROM * f.reach(u / 1.04))), outer = dn.map(u => at(u, ps.lipV(u / 1.04) + DITCH_TO * f.reach(u / 1.04)));
+      const [gx0, gy0] = at(0, w + DITCH_FROM), [gx1, gy1] = at(0, w + DITCH_TO), dg = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
+      dg.addColorStop(0, 'rgba(58,45,29,.25)'); dg.addColorStop(0.4, 'rgba(38,29,18,.6)'); dg.addColorStop(0.75, 'rgba(58,45,29,.35)'); dg.addColorStop(1, 'rgba(120,104,70,.1)');
+      ctx.globalAlpha = Math.min(1, (p - 0.5) * 2); const band = [...inner, ...outer.slice().reverse()];
+      if (earth?.fill(ctx, smoothFill, band, X, Y, z())) { smoothFill(band, dg); earth.edge(ctx, outer, z(), t.id + 3, 0, p); } else smoothFill(band, dg);
+      ctx.globalAlpha = 1;
+    }
+    // Trodden, spoil-strewn ground round the cut.
+    ctx.globalAlpha = 0.5 + 0.5 * p;
+    smoothFill(trenchOutline(t, f, 0, 0, 7), earth ? 'rgba(104,86,58,.3)' : 'rgba(104,86,58,.55)');
+    if (earth) earth.edge(ctx, trenchOutline(t, f, 0, 0, 4), z(), t.id, .35, p); else smoothFill(trenchOutline(t, f, 0, 0, 3), 'rgba(92,74,50,.8)');
+    ctx.globalAlpha = 1;
+    // The cut: inside the lip the far wall runs down to the bed; the bed is
+    // narrower (sloped walls) and lies the depth lower on screen.
+    ctx.save(); smoothFill(lip); ctx.clip();
+    const dpx = depth * PPM * LIFT * z(), ys = lip.map(q => q[1]), top = Math.min(...ys), bottom = Math.max(...ys) + dpx;
+    const g = ctx.createLinearGradient(0, top, 0, bottom);
+    g.addColorStop(0, '#7a6242'); g.addColorStop(0.45, '#4d3c28'); g.addColorStop(1, '#2a2016');
+    if (earth) earth.wall(ctx, smoothFill, lip, X, Y, z(), top, bottom, f.nx); else { ctx.fillStyle = g; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4); }
+    // Once dug, the walls are revetted with fascines (Blender brushwood
+    // bundles), darker towards the bottom.
+    const tile = view.props.fascine_wall;
+    // Fascines come with level 2 (bought), growing in while the men put them up.
+    const lvl = t.level || 1, revet = lvl >= 2 ? 1 : t.upgrade?.to === 2 ? t.upgrade.progress : 0;
+    if (tile && p > 0.6 && revet > 0) {
+      if (!tile.pattern) tile.pattern = ctx.createPattern(tile.image, 'repeat');
+      const k = PPM * z() / tile.pxPerM;
+      tile.pattern.setTransform(new DOMMatrix([k, 0, 0, k, sx(t.x), top]));
+      ctx.globalAlpha = Math.min(1, (p - 0.6) / 0.4) * revet; ctx.fillStyle = tile.pattern; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4);
+      const sh = ctx.createLinearGradient(0, top, 0, bottom);
+      sh.addColorStop(0, 'rgba(20,14,8,0)'); sh.addColorStop(1, 'rgba(20,14,8,.6)');
+      ctx.fillStyle = sh; ctx.fillRect(-1e4, top - 2, 2e4, bottom - top + 4); ctx.globalAlpha = 1;
+    }
+    // Layers of soil showing in the far wall.
+    ctx.strokeStyle = 'rgba(30,22,14,.28)'; ctx.lineWidth = Math.max(0.6, 0.8 * z());
+    if (!earth) for (const k of [0.3, 0.62]) { smoothFill(trenchOutline(t, f, w * 0.12 * k, -depth * k)); ctx.stroke(); }
+    if (earth) earth.bed(ctx, smoothFill, trenchOutline(t, f, w * 0.18, -depth), X, Y, z(), t.id, f.nx); else smoothFill(trenchOutline(t, f, w * 0.18, -depth), '#3b2e20');
+    // The fire-step along the parapet wall: a ledge the front rank stands on.
+    if (p > 0.5) {
+      const n = Math.max(8, Math.round(half / 6)), us = [];
+      for (let i = 0; i <= n; i++) us.push(-(half - w * 0.4) * Math.cos(Math.PI * i / n));
+      const step = FIRE_STEP * p, edge = us.map(u => at(u, f.across(u) * 0.5, -step)), back = us.map(u => at(u, f.across(u) * 0.97, -step));
+      const riser = us.map(u => at(u, f.across(u) * 0.5, -depth));
+      smoothFill([...riser, ...edge.slice().reverse()], earth ? 'rgba(46,34,22,.55)' : '#2f2419');
+      if (earth) earth.fill(ctx, smoothFill, [...edge, ...back.slice().reverse()], X, Y, z()); else smoothFill([...edge, ...back.slice().reverse()], '#6a5536');
+      ctx.strokeStyle = earth ? 'rgba(160,134,92,.25)' : 'rgba(160,134,92,.6)'; ctx.lineWidth = Math.max(0.8, 1.2 * z());
+      ctx.beginPath(); ctx.moveTo(edge[0][0], edge[0][1]); for (const q of edge.slice(1)) ctx.lineTo(q[0], q[1]); ctx.stroke();
+    }
+    // Trodden duckboard line down the middle of the bed.
+    if (p >= 1 && !earth) {
+      ctx.strokeStyle = 'rgba(110,86,56,.55)'; ctx.lineWidth = Math.max(1, 2.2 * z());
+      ctx.beginPath(); const a0 = at(-half + w, 0, -depth), a1 = at(half - w, 0, -depth); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
+    }
+    ctx.restore();
+    // A crumbly light lip.
+    if (!earth) { ctx.strokeStyle = 'rgba(168,142,100,.6)'; ctx.lineWidth = Math.max(0.8, 1.1 * z()); smoothFill(lip); ctx.stroke(); }
   }
   // Crest line of the parapet along the cut: where along it (u), how high (lift).
   function parapetShape(t, f) {
@@ -4020,7 +4037,7 @@
     // A rounded bank of thrown-up earth: a short steep face to the trench, a
     // long gentle slope out towards the enemy that greens over at its foot,
     // tapering off round the ends of the cut.
-    return { y: ridgeY, area: trenchArea(X, Y, half, w), draw: () => {
+    const paint = () => {
       const { n, us, lift, lipV } = parapetShape(t, f);
       const inner = us.map(u => at(u, lipV(u))), ridge = us.map(u => at(u, lipV(u) + 7, lift(u)));
       const outer = us.map((u, i) => at(u * 1.05, lipV(u) + (30 + 8 * hash(t.id + i, 4)) * f.reach(u)));
@@ -4042,7 +4059,9 @@
         ctx.fillStyle = i % 3 ? 'rgba(74,58,38,.55)' : 'rgba(150,128,90,.5)';
         ctx.beginPath(); ctx.ellipse(px, py, (1.5 + hash(i, 7) * 2) * z(), (1 + hash(i, 8)) * z(), 0, 0, 7); ctx.fill();
       }
-    } };
+    };
+    const pic = trenchPicture(t, 'bank', X, Y, () => { const { us, lift, lipV } = parapetShape(t, f); return around([...us.map(u => at(u, lipV(u))), ...us.map(u => at(u, lipV(u) + 7, lift(u))), ...us.map(u => at(u * 1.05, lipV(u) + 38))], 40); }, paint);
+    return { gpu: !!pic && glScene(), y: ridgeY, area: trenchArea(X, Y, half, w), draw: pic ? () => drawImage(pic.canvas, X + pic.x, Y + pic.y, pic.w, pic.h) : paint };
   }
   // Walls and gates of a fort (fieldworks-v1), drawn by fieldworks-art-v1.
   const artView = () => ({ light: LIGHT || MOBILE_RENDER, rise: (wx, wy) => heightPx(wx, wy) * LIFT, scale: ppm => PPM * z() / ppm, at: (wx, wy, up) => [sx(wx), gy(wx, wy) - up * LIFT * PPM * z()], zoom: z(), hash,
@@ -4090,7 +4109,7 @@
     const near = Math.sin(t.facing) > 0, ridge = t.y + Math.sin(t.facing) * (w + 7);
     const step = GABION_GAP * PPM, n = Math.max(1, Math.floor((2 * half - w * 1.2) / step));
     const k = spriteK(), out = [];
-    out.push({ y: ridge + (near ? 1 : 0.2), area: trenchArea(X, Y, half, w), draw: () => {
+    out.push({ gpu: glScene(), y: ridge + (near ? 1 : 0.2), area: trenchArea(X, Y, half, w), draw: () => {
       // Back to front on screen, so nearer baskets overlap farther ones.
       const spots = [];
       for (let i = 0; i <= n; i++) {
@@ -4099,7 +4118,7 @@
         spots.push(at(u, lipV(u) + 3, Math.min(lift(u), 0.12)));
       }
       spots.sort((a, b) => a[1] - b[1]);
-      const baskets = () => { for (const [x, y] of spots) ctx.drawImage(gab.image, x - gab.pivot.x * k, y - gab.pivot.y * k, gab.w * k, gab.h * k); };
+      const baskets = () => { for (const [x, y] of spots) drawImage(gab.image, x - gab.pivot.x * k, y - gab.pivot.y * k, gab.w * k, gab.h * k); };
       // Sandbags lie along X in their picture: only on a parapet running across
       // the screen; on the crest, so behind the baskets when the bank is far.
       const sacks = () => {
@@ -4107,7 +4126,7 @@
         const bs = 1.7 * PPM, m = Math.max(1, Math.floor((2 * half - w * 1.6) / bs));
         for (let i = 0; i <= m; i++) {
           const u = -m * bs / 2 + i * bs, [x, y] = at(u, lipV(u) + 8, lift(u) * 0.95);
-          ctx.drawImage(bags.image, x - bags.pivot.x * k * 0.8, y - bags.pivot.y * k * 0.8, bags.w * k * 0.8, bags.h * k * 0.8);
+          drawImage(bags.image, x - bags.pivot.x * k * 0.8, y - bags.pivot.y * k * 0.8, bags.w * k * 0.8, bags.h * k * 0.8);
         }
       };
       if (near) { baskets(); sacks(); } else { sacks(); baskets(); }
