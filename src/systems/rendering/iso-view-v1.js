@@ -749,9 +749,9 @@
         const r = hash(Math.round(x), Math.round(y) + i), tx = x + (r - 0.5) * 50, ty = y + (hash(Math.round(y), Math.round(x)) - 0.5) * 40;
         // Undergrowth between the trees: bracken, hazel and hawthorn.
         const u = hash(Math.round(x) + 17, Math.round(y) + i), ux = x + 35 + (u - 0.5) * 20, uy = y + 20;
-        if (u < 0.45 && !blocked(ux, uy)) trees.push({ x: ux, y: uy, kind: shrub('wood', ux, uy, pickKind(UNDERGROWTH, u / 0.45)), scale: 0.55 + u * 0.3 });
+        if (u < 0.45 && !blocked(ux, uy) && woodGrowsAtV06(w, ux, uy)) trees.push({ x: ux, y: uy, kind: shrub('wood', ux, uy, pickKind(UNDERGROWTH, u / 0.45)), scale: 0.55 + u * 0.3 });
         if (r < 0.12) continue;   // clearings
-        if (blocked(tx, ty) || atHome(tx, ty)) continue;
+        if (blocked(tx, ty) || atHome(tx, ty) || !woodGrowsAtV06(w, tx, ty)) continue;
         trees.push({ x: tx, y: ty, kind: tree(pickKind(WOOD_MIX[mix], hash(Math.round(tx), Math.round(ty)))), scale: 0.5 + r * 0.25, wood: true });
       }
     });

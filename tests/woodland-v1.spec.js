@@ -15,12 +15,12 @@ for (const map of ['', '&kaart=bergpas', '&kaart=eilanden']) test(`each wood has
       const trees = resources.filter(q => q.type === 'wood' && !q.dead && pointInRectV06(q.x, q.y, w)).length, [x, y] = at(w), n = buildings.length;
       // Told to come right in the middle of the wood.
       const g = __BUILD_GHOST_V1__.look('lumbercamp', x, y); placeBuilding('lumbercamp', x, y); const b = buildings.slice(n).find(q => q.type === 'lumbercamp');
-      return { trees, ok: g.ok, why: g.why, built: !!b, same: !!b && Math.hypot(b.x - g.x, b.y - g.y) < 1, far: b ? Math.round(Math.hypot(b.x - x, b.y - y)) : null, reach: b ? resources.filter(q => q.type === 'wood' && Math.hypot(q.x - b.x, q.y - b.y) <= __LUMBER_V1__.radius).length : 0 };
+      return { trees, round: !!w.round, ok: g.ok, why: g.why, built: !!b, same: !!b && Math.hypot(b.x - g.x, b.y - g.y) < 1, far: b ? Math.round(Math.hypot(b.x - x, b.y - y)) : null, reach: b ? resources.filter(q => q.type === 'wood' && Math.hypot(q.x - b.x, q.y - b.y) <= __LUMBER_V1__.radius).length : 0 };
     });
   });
   // On an island one's own peasants have to be there first: the woods of the home island count.
-  const mine = r.filter(w => !/eiland/.test(w.why || '')); expect(mine.length).toBe(map.includes('eilanden') ? 4 : r.length); for (const w of r) expect(w.trees).toBeGreaterThan(9);
-  for (const w of mine) { expect(w.trees, JSON.stringify(r)).toBeGreaterThan(9); expect(w.ok, JSON.stringify(r)).toBe(true); expect(w.built).toBe(true); expect(w.same).toBe(true); expect(w.reach).toBeGreaterThanOrEqual(3); }
+  const mine = r.filter(w => !/eiland/.test(w.why || '')); expect(mine.length).toBe(map.includes('eilanden') ? 4 : r.length); for (const w of r) expect(w.trees).toBeGreaterThan(w.round ? 6 : 9);
+  for (const w of mine) { expect(w.ok, JSON.stringify(r)).toBe(true); expect(w.built).toBe(true); expect(w.same).toBe(true); expect(w.reach).toBeGreaterThanOrEqual(3); }
   expect(errors).toEqual([]);
 });
 
@@ -45,6 +45,22 @@ test('a battle kept from before gets timber in its woods when it is taken up aga
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__WOODLAND_V1__ && window.__SAVED_GAME_V1__?.stats().loaded === 1, null, { timeout: 60_000 });
   await page.waitForFunction(() => resources.filter(r => r.woodland).length > 30);
+});
+
+test('a battle kept from before the copses gets those, and its old woods stay as they were cut', async ({ page }) => {
+  await page.goto('/play.html?view=iso&test=woodland&bewaar=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__WOODLAND_V1__ && window.__SAVED_GAME_V1__ && window.__ISO_VIEW_V1__?.stats().assets.ready, null, { timeout: 60_000 });
+  const count = () => page.evaluate(() => { const in_ = w => resources.filter(r => r.woodland && !r.dead && pointInRectV06(r.x, r.y, w)).length; return [TERRAIN_WOODS.slice(0, 5).map(in_), TERRAIN_WOODS.slice(5).map(in_)]; });
+  const whole = await count(); expect(whole[1].length).toBe(8);
+  await page.evaluate(async () => {
+    const own = resources.filter(r => !r.woodland || TERRAIN_WOODS.slice(0, 5).some(w => pointInRectV06(r.x, r.y, w)) && !pointInRectV06(r.x, r.y, TERRAIN_WOODS[3])); resources.length = 0; resources.push(...own);
+    const i = __SAVED_PARTS__.findIndex(p => p[0] === 'woods'); __SAVED_PARTS__.splice(i, 1); for (let k = 0; k < 40; k++) __RTS_DEBUG__.tick(.1); await __SAVED_GAME_V1__.save(true);
+  });
+  const again = async () => { await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.__WOODLAND_V1__ && window.__SAVED_GAME_V1__?.stats().loaded === 1, null, { timeout: 60_000 }); await page.waitForTimeout(300); return count(); };
+  const back = await again(); expect(back[1]).toEqual(whole[1]); expect(back[0][3]).toBe(0); expect(back[0][4]).toBe(whole[0][4]);
+  // Kept once more, now with the copses in it: nothing is planted twice, nor again where it was cut.
+  await page.evaluate(async () => { const own = resources.filter(r => !pointInRectV06(r.x, r.y, TERRAIN_WOODS[6])); resources.length = 0; resources.push(...own); for (let k = 0; k < 40; k++) __RTS_DEBUG__.tick(.1); await __SAVED_GAME_V1__.save(true); });
+  const third = await again(); expect(third[1][1]).toBe(0); expect(third[1][2]).toBe(whole[1][2]);
 });
 
 test('a wood makes way for what is built in it: a house and a fortress', async ({ page }) => {

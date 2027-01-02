@@ -27,8 +27,19 @@ const TERRAIN_WOODS = globalThis.__BATTLE_MAP__ ? globalThis.__BATTLE_MAP__.wood
   { x: 1320, y: 250, w: 540, h: 430 },
   { x: 2350, y: 360, w: 720, h: 440 },
   { x: 2350, y: 1190, w: 760, h: 430 },
-  { x: 3150, y: 1480, w: 500, h: 420 }
+  { x: 3150, y: 1480, w: 500, h: 420 },
+  // Copses out in the open country of the south and the east, clear of roads, fields, villages and water (`round`: without corners).
+  { x: 170, y: 3410, w: 430, h: 300, round: true },
+  { x: 3270, y: 3330, w: 410, h: 280, round: true },
+  { x: 4170, y: 3960, w: 430, h: 270, round: true },
+  { x: 5490, y: 3340, w: 400, h: 300, round: true },
+  { x: 6740, y: 2660, w: 420, h: 290, round: true },
+  { x: 7230, y: 1690, w: 430, h: 310, round: true },
+  { x: 4590, y: 780, w: 430, h: 270, round: true },
+  { x: 2420, y: 4180, w: 380, h: 260, round: true }
 ];
+// Whether trees of this wood grow here: a round one has none in its corners.
+function woodGrowsAtV06(w, x, y) { return !w.round || Math.abs((x - w.x) / w.w * 2 - 1) ** 2.6 + Math.abs((y - w.y) / w.h * 2 - 1) ** 2.6 <= 1; }
 const TERRAIN_HILLS = globalThis.__BATTLE_MAP__ ? globalThis.__BATTLE_MAP__.hills.map(h => ({ ...h })) : [
   { x: 1540, y: 1160, rx: 340, ry: 230 },
   { x: 2150, y: 520, rx: 300, ry: 200 },

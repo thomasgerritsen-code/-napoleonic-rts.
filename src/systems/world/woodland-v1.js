@@ -17,16 +17,18 @@
       !buildings.some(b => !b.dead && b.type === 'towncenter' && Math.hypot(b.x - x, b.y - y) < HOME) && !units.some(u => !u.dead && Math.hypot(u.x - x, u.y - y) < 90);
   }
   // By place alone, no dice of the game are thrown.
-  function plant() {
+  // `from`: the first wood to plant.
+  function plant(from = 0) {
     let n = 0;
     TERRAIN_WOODS.forEach((w, i) => {
-      const cols = Math.max(1, Math.round((w.w - INSET * 2) / STEP)), rows = Math.max(1, Math.round((w.h - INSET * 2) / STEP));
+      if (i < from) return;
+      const step = w.round ? 100 : STEP, cols = Math.max(1, Math.round((w.w - INSET * 2) / step)), rows = Math.max(1, Math.round((w.h - INSET * 2) / step));
       for (let j = 0; j <= rows; j++) for (let k = 0; k <= cols; k++) {
         const x = w.x + INSET + (w.w - INSET * 2) * k / cols, y = w.y + INSET + (w.h - INSET * 2) * j / rows;
         // A little out of line; where a house or a road is in the way, somewhere beside it.
         for (let t = 0; t < 5; t++) {
           const px = Math.round(Math.max(w.x + INSET * .7, Math.min(w.x + w.w - INSET * .7, x + (hash(k * 7 + t, j + i * 13) - .5) * 46))), py = Math.round(Math.max(w.y + INSET * .7, Math.min(w.y + w.h - INSET * .7, y + (hash(j * 5 + t, k + i * 17) - .5) * 40)));
-          if (!open(px, py)) continue;
+          if (!woodGrowsAtV06(w, px, py) || !open(px, py)) continue;
           const r = createResource('wood', px, py, AMOUNT); if (r) { r.woodland = true; n++; } break;
         }
       }
@@ -42,8 +44,12 @@
   const base = resetGame;
   resetGame = function resetGameWithWoods(...args) { const r = base.apply(this, args); plant(); return r; };
   plant();
-  // A battle kept from before this had its woods empty.
-  setTimeout(() => root.__SAVED_GAME_V1__?.ready.then(() => { if (resources.length && !resources.some(r => r.woodland)) plant(); }));
+  // A battle kept from before this had its woods empty, and one from before the copses came (the first five woods are older) has none there.
+  let kept = null; (root.__SAVED_PARTS__ ||= []).push(['woods', () => TERRAIN_WOODS.length, n => { kept = n; }]);
+  setTimeout(() => root.__SAVED_GAME_V1__?.ready.then(() => {
+    if (!resources.length) return; if (!resources.some(r => r.woodland)) { plant(); return; }
+    if (root.__SAVED_GAME_V1__.stats().loaded && !root.__BATTLE_MAP__) plant(kept ?? 5);
+  }));
   root.__WOODLAND_V1__ = Object.freeze({ version: '1.0', plant, fell, stats: () => ({ ...stats }) });
   root.NRTS?.subsystems?.register?.('woodland-v1', root.__WOODLAND_V1__, { phase: 'world', legacyBridge: false, responsibility: 'trees that can be felled stand in every wood of the map' });
 })(window);
