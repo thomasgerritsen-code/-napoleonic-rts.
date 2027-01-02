@@ -3147,7 +3147,7 @@
   let groundCv = document.createElement('canvas'), groundG = groundCv.getContext('2d'), spareCv = null, spareG = null, spareAt = 0;
   const groundIds = new WeakMap(); let groundIdNext = 1;
   const idOf = o => o ? (groundIds.get(o) || (groundIds.set(o, groundIdNext), groundIdNext++)) : 0;
-  let groundBake = null, groundNext = null; const BANDS = 10, PIECE_MS = 3;
+  let groundBake = null, groundNext = null; const BANDS = 20, PIECE_MS = 3;
   const zoomRun = { z: 0, at: -1e9, on: false };
   function groundKey() {
     const w = weather(), season = seasonState(), snow = season?.snow || 0, surfaceWet = w ? w.wetness * (1 - snow) : 0;
@@ -3159,8 +3159,20 @@
   }
   // The sky's hand in it: soaked earth, snow, the colour of the season. Near: so little changed that no seam shows.
   const skyNow = { key: '', snow: 0, wet: 0, litter: 0, tint: [0, 0, 0, 0] };
-  const skyNear = o => Math.abs(o.snow - skyNow.snow) < .05 && Math.abs(o.wet - skyNow.wet) < .05 && Math.abs(o.litter - skyNow.litter) < .15 &&
-    o.tint.every((v, i) => Math.abs(v * (i < 3 ? o.tint[3] : 1) - skyNow.tint[i] * (i < 3 ? skyNow.tint[3] : 1)) < (i < 3 ? 6 : .03));
+  const MEADOW = [105, 112, 66], overMeadow = (t, i) => MEADOW[i] + (t[i] - MEADOW[i]) * t[3];
+  // How far the land under the sky o differs from now, in levels of 255 on common ground: wet earth is darker by
+  // a fifth, snow takes the colour out, a litter of leaves lies there or not.
+  const skyStep = o => Math.max(...MEADOW.map((_, i) => Math.abs(overMeadow(o.tint, i) - overMeadow(skyNow.tint, i)))) + Math.abs(o.wet - skyNow.wet) * 45 + Math.abs(o.snow - skyNow.snow) * 20 + Math.abs(o.litter - skyNow.litter) * 50;
+  const skyNear = o => skyStep(o) < 12;
+  // Has it changed so much that it shows? The turn of a season and a shower
+  // change the sky many times a second for the better part of a minute, and painting the land over each time cost
+  // more than all the rest of the frame. What is left when the sky comes to rest is painted once at the end.
+  const SHOWS = 4, RESTS = 900;
+  const skyRun = { key: '', at: 0 };
+  function skyShows(o, clock) {
+    if (skyRun.key !== skyNow.key) { skyRun.key = skyNow.key; skyRun.at = clock; }
+    return o.key !== skyNow.key && (skyStep(o) > SHOWS || clock - skyRun.at > RESTS);
+  }
   // The ground functions draw for a frame of this (larger) size, centred on where the picture was made and at its zoom;
   // for a piece of it the frame is that piece with a border of m pixels round it, so what lies elsewhere costs nothing.
   function forPicture(B, run, p = null, m = 0) {
@@ -3224,7 +3236,8 @@
   let pieceCv = null, pieceG = null;
   function paintGround(dpr, p, m) {
     if (!pieceCv) { pieceCv = document.createElement('canvas'); pieceG = pieceCv.getContext('2d'); }
-    if (pieceCv.width < p.w || pieceCv.height < p.h) { pieceCv.width = Math.max(pieceCv.width, p.w); pieceCv.height = Math.max(pieceCv.height, p.h); }
+    // As small as the piece: the browser copies the whole canvas when it is painted on again after use.
+    if (pieceCv.width !== p.w || pieceCv.height !== p.h) { pieceCv.width = p.w; pieceCv.height = p.h; }
     const g = groundG; let whole; groundG = pieceG;
     try { pieceG.setTransform(1, 0, 0, 1, 0, 0); pieceG.clearRect(0, 0, pieceCv.width, pieceCv.height); whole = paintPart(dpr, { x: m, y: m, w: p.w, h: p.h }, m, m); } finally { groundG = g; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(p.x, p.y, p.w, p.h);
@@ -3338,7 +3351,7 @@
     const reach = view.ground ? GROUND_M / 2 : GROUND_M - 1;
     if (!B || due || Math.abs(dx) > reach || Math.abs(dy) > reach) bakeGround(dpr, key, B, dx, dy, due);
     else if (!B.todo.length) {
-      if (B.sky.key !== skyNow.key && !B.bands.length) {
+      if (!B.bands.length && skyShows(B.sky, clock)) {
         const h = Math.ceil(groundCv.height / BANDS); B.sky = { ...skyNow };
         for (let y = 0; y < groundCv.height; y += h) B.bands.push({ x: 0, y, w: groundCv.width, h: Math.min(h, groundCv.height - y) });
       }
