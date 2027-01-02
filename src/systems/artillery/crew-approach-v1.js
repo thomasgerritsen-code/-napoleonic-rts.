@@ -10,6 +10,7 @@
   const arrivalDistance=cfg.arrivalDistance ?? 8;
   const stagingBack=cfg.stagingBack ?? 19;
   const stagingLateral=cfg.stagingLateral ?? 18;
+  const squeezeAfter=cfg.squeezeAfter ?? 1.5;
 
   function stagingPoint(cannon,index){
     const facing=Number.isFinite(cannon.facing)?cannon.facing:0;
@@ -65,7 +66,13 @@
       member.formationFacing=member.facing;
       member.artilleryApproachV1=true;
       if(d<=arrivalDistance){member.x=target.x;member.y=target.y;member.arrivedAtTarget=true;ready++;return;}
-      if(dt>0)moveToward(member,target.x,target.y,dt,TYPES.infantry.speed*speedFactor);
+      if(dt>0){
+        moveToward(member,target.x,target.y,dt,TYPES.infantry.speed*speedFactor);
+        // Somebody stands in his way for good (a line drawn up round the gun): he squeezes past, or the gun would never fire.
+        const left=Math.hypot(member.x-target.x,member.y-target.y),best=state.best||(state.best={}),b=best[member.id];
+        if(!b||left<b.d-3)best[member.id]={d:left,at:elapsed};
+        else if(elapsed-b.at>squeezeAfter&&left>0){const step=Math.min(left,TYPES.infantry.speed*speedFactor*dt);member.x+=(target.x-member.x)/left*step;member.y+=(target.y-member.y)/left*step;}
+      }
       member.arrivedAtTarget=false;
     });
     state.lastDistance=totalDistance;

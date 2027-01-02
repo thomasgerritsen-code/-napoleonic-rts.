@@ -94,3 +94,13 @@ test('the walls are drawn, and the other maps have none', async ({ page }) => {
   await page.goto('/play.html?view=iso&test=walls&licht=1&kaart=bergpas'); await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && document.readyState === 'complete', null, { timeout: 60_000 });
   expect(await page.evaluate(() => window.__FIELD_WALLS_V1__ === undefined)).toBe(true);
 });
+
+test('a gunner whose way is barred by a standing man still gets to his gun', async ({ page }) => {
+  const errors = await open(page);
+  const ready = await page.evaluate(() => {
+    const u = createUnit('britain', 'artillery', 4000, 1500), c = [0, 10].map(y => createUnit('britain', 'infantry', 4020, 1500 + y)), reg = createArtilleryBatteryV06('britain', u, c);
+    const move = moveToward; moveToward = (m, ...a) => m === c[1] ? false : move(m, ...a);      // nothing gives way for him
+    run(12); moveToward = move; return !reg.crewApproachV1.active && canArtilleryOperateV06(u);
+  });
+  expect(ready).toBe(true); expect(errors).toEqual([]);
+});
