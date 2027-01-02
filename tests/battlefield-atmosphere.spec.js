@@ -145,13 +145,32 @@ test('a shower soaks the ground band by band, and leaves the same picture as pai
     CanvasRenderingContext2D.prototype.drawImage=function(i,...a){if(this.canvas.id==='game'&&a.length===2&&i.width>canvas.width)last=i;return base.call(this,i,...a);};
     const shot=()=>{const c=document.createElement('canvas');c.width=last.width;c.height=last.height;const g=c.getContext('2d');base.call(g,last,0,0);return g.getImageData(0,0,c.width,c.height).data;};
     camera.zoom=1.4;camera.x=2000;camera.y=2000;__WEATHER_V1__.setWetness(.30);await wait(110);
-    const a=stats();__WEATHER_V1__.setWetness(.32);await wait(40);const b=stats(),A=shot();
+    const a=stats();__WEATHER_V1__.setWetness(.32);const t=performance.now();while(performance.now()-t<1100)await wait(1);await wait(40);const b=stats(),A=shot();
     camera.zoom*=1+1e-9;await wait(30);const B=shot();let bad=0;for(let i=0;i<A.length;i+=4)if(Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])>12)bad++;
     const c=stats();__WEATHER_V1__.setWetness(1);await wait(3);const d=stats();
     return{whole:b.groundBakes-a.groundBakes,bands:(b.groundFresh||0)-(a.groundFresh||0),bad:bad/(A.length/4),jump:d.groundBakes-c.groundBakes};
   });
   console.log('GROUND_BANDS',JSON.stringify(r));
   expect(r.whole).toBe(0);expect(r.bands).toBeGreaterThanOrEqual(8);expect(r.bad).toBeLessThan(.001);expect(r.jump).toBeGreaterThan(0);
+});
+
+test('the turn of a season is painted in steps that show, never whole at a stroke, and ends on the right colours',async({page})=>{
+  test.setTimeout(120_000);await page.setViewportSize({width:390,height:844});
+  await page.goto('/play.html?view=iso&test=season-steps&licht=1');
+  await page.waitForFunction(()=>window.__ISO_ASSETS_READY__===true,null,{timeout:90_000});
+  const r=await page.evaluate(async()=>{
+    paused=true;const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0;const stats=()=>({...__ISO_VIEW_V1__.stats()});
+    const base=CanvasRenderingContext2D.prototype.drawImage;let last=null;
+    CanvasRenderingContext2D.prototype.drawImage=function(i,...a){if(this.canvas.id==='game'&&a.length===2&&i.width>canvas.width)last=i;return base.call(this,i,...a);};
+    const clock=performance.now.bind(performance);let now=clock();performance.now=()=>now;
+    const one=async()=>{now+=33;renderStableFrameV1(()=>{},now);await new Promise(f=>raf(f));};
+    const shot=()=>{const c=document.createElement('canvas');c.width=last.width;c.height=last.height;const g=c.getContext('2d');base.call(g,last,0,0);return g.getImageData(0,0,c.width,c.height).data;};
+    __WEATHER_V1__.setWetness(0);camera.zoom=1.1;camera.x=2000;camera.y=2000;elapsed=440;for(let i=0;i<60;i++)await one();
+    const a=stats();let steps=0,key='';while(elapsed<482){elapsed+=1/15;const k=__SEASONS_V1__.state().groundTint;if(k!==key)steps++;key=k;await one();}const b=stats();
+    for(let i=0;i<70;i++)await one();const A=shot();camera.zoom*=1+1e-9;for(let i=0;i<40;i++)await one();const B=shot();let bad=0;for(let i=0;i<A.length;i+=4)if(Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])>12)bad++;
+    const w=q=>q.groundBakes-(q.groundStrips||0);return{steps,whole:w(b)-w(a),bands:(b.groundFresh||0)-(a.groundFresh||0),bad:bad/(A.length/4)};
+  });
+  expect(r.steps,JSON.stringify(r)).toBeGreaterThan(150);expect(r.whole).toBe(0);expect(r.bands).toBeGreaterThan(40);expect(r.bands).toBeLessThan(r.steps);expect(r.bad).toBeLessThan(.001);
 });
 
 test('zooming and panning paint the ground a piece a frame, and the pieces make the same picture',async({page})=>{

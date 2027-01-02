@@ -71,7 +71,7 @@
   let sieve = null;
   function grain(g, ox, oy, zoom, w, h, alpha, masks, lay, dpr, part) {
     if (alpha <= .02 || !masks) return;
-    sieve ||= sheet(1, 1); const W = part.w, H = part.h; if (sieve.width < W || sieve.height < H) { sieve.width = Math.max(W, sieve.width); sieve.height = Math.max(H, sieve.height); }
+    sieve ||= sheet(1, 1); const W = part.w, H = part.h; if (sieve.width !== W || sieve.height !== H) { sieve.width = W; sieve.height = H; }
     const s = sieve.getContext('2d'), old = g.globalAlpha; s.save(); s.setTransform(1, 0, 0, 1, 0, 0); s.beginPath(); s.rect(0, 0, W, H); s.clip();
     masks.forEach((mask, i) => {
       s.setTransform(dpr, 0, 0, dpr, -part.x, -part.y); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, w, h); strew(s, i ? gritTile() : grainTile(), ox, oy, zoom, w, h);
