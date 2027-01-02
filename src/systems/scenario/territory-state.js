@@ -6,7 +6,7 @@
   function create(sites, {captureSeconds=15, radius=160}={}) {
     const points = sites.map(p => ({...p, owner:null, claim:null, progress:0, contested:false, incomeActive:false}));
     function state() { return {captureSeconds, radius, points:points.map(p=>({...p}))}; }
-    function step(dt, actors, credit) {
+    function step(dt, actors, credit, pays=()=>true) {
       if (!Number.isFinite(dt) || dt <= 0) return;
       for (const p of points) {
         let france=false, britain=false;
@@ -33,7 +33,7 @@
           }
         }
         p.incomeActive = !!p.owner && (!side || side===p.owner);
-        if (incomeSeconds > 1e-9) credit(p.owner, p.resource, p.rate*incomeSeconds);
+        if (incomeSeconds > 1e-9 && pays(p)) credit(p.owner, p.resource, p.rate*incomeSeconds);
       }
     }
     // The owners and progress of a saved battle.

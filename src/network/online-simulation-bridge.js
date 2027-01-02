@@ -92,6 +92,7 @@
         ...FORT().filter(s=>s.type==='forttower'&&s.complete&&!s.ruin&&s.side===side)]
         .concat((SHIPS()?.ships()||[]).filter(s=>!s.dead&&s.side===side))
         .concat(root.__FORTRESS_V1__?.watch(side)||[])
+        .concat(root.__LANDMARKS_V1__?.watch(side)||[])
         .map(w=>({x:w.x,y:w.y,r2:visionRadius(w)**2}));
       const seen=new Map();
       const canSee=e=>{

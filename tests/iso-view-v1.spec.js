@@ -269,7 +269,7 @@ test('iso view: an open map with fewer roads, and men cross the river on Blender
   const errors = await openGame(page, 'test=iso-bridge&view=iso');
   const map = await page.evaluate(() => ({
     roads: window.NRTS_ROAD_NETWORK_V7.length, variant: window.NRTS_CONFIG.world.mapVariant,
-    villages: window.VILLAGE_SCENERY_V4.length, obstacles: window.VILLAGE_SCENERY_V4.flatMap(v => v.houses).length
+    villages: window.VILLAGE_SCENERY_V4.filter(v => !v.landmark).length, obstacles: window.VILLAGE_SCENERY_V4.flatMap(v => v.houses).length
   }));
   expect(map.variant).toBe('open');
   expect(map.roads).toBeLessThan(25);

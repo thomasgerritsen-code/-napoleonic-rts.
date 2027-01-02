@@ -15,14 +15,14 @@
       for(let r=0;r<=300;r+=20)for(let i=0;i<(r?16:1);i++){const p={x:x+Math.cos(i*Math.PI/8)*r,y:y+Math.sin(i*Math.PI/8)*r};if(isOpen(p))return{...site,...p};}
       throw Error('Geen veilig terrein voor '+site.label);
     });
-    return root.NRTS_TERRITORY_PLACEMENT.place({...cfg,homes:[a,b],world:WORLD,isOpen,
+    return [...root.NRTS_TERRITORY_PLACEMENT.place({...cfg,homes:[a,b],world:WORLD,isOpen,
       roadDistance:p=>{
         let nearest=Infinity;
         for(const road of root.NRTS_ROAD_NETWORK_V7||ROAD_NETWORK_V066)
           for(let i=1;i<road.points.length;i++)nearest=Math.min(nearest,closestPointOnSegmentV066(p.x,p.y,road.points[i-1],road.points[i]).distance);
         return Number.isFinite(nearest)?nearest:0;
       }
-    });
+    }),...root.__LANDMARKS_V1__?.posts()||[]];
   }
   function reset() { model=root.NRTS_TERRITORY_STATE.create(sites(),cfg); latest=model.state(); remote=null;clock=0;renderUI(); }
   // A battle with a goal of its own (campaign-v1) shows that instead of the three posts.
@@ -39,7 +39,7 @@
     clock+=dt;
     if(clock+1e-9>=cfg.updateSeconds){
       const steps=Math.floor((clock+1e-9)/cfg.updateSeconds),seconds=steps*cfg.updateSeconds;clock=Math.max(0,clock-seconds);
-      model.step(seconds,units,(side,resource,amount)=>{economies[side][resource]+=amount;});latest=model.state();root.__BATTLE__?.territoryStep(seconds,latest);renderUI();
+      model.step(seconds,units,(side,resource,amount)=>{economies[side][resource]+=amount;},p=>!p.landmark||!root.__LANDMARKS_V1__.ruined(p.id));latest=model.state();root.__BATTLE__?.territoryStep(seconds,latest);renderUI();
     }
     return result;
   };
@@ -68,12 +68,12 @@
   const button=document.createElement('button');button.type='button';button.id='territoriesButton';button.setAttribute('aria-haspopup','dialog');
   document.querySelector('.topbar').appendChild(button);
   const dialog=document.createElement('dialog');dialog.id='territoriesPanel';dialog.setAttribute('aria-labelledby','territoriesTitle');
-  dialog.innerHTML='<button type="button" id="territoriesClose">Sluiten</button><h2 id="territoriesTitle">Bevoorradingsposten</h2><p>De drie posten liggen verspreid over het noordelijke, centrale en zuidelijke front. Elke post verzekert de aanvoer van voedsel, hout of ijzer.</p><p>Stuur soldaten naar een vlag en houd het gebied 15 seconden vast. Alleen gevechtseenheden tellen mee.</p><p>Bij vijandelijke aanwezigheid stopt de opbrengst. Zonder soldaten blijft een veroverd gebied van jou.</p>';
+  dialog.innerHTML='<button type="button" id="territoriesClose">Sluiten</button><h2 id="territoriesTitle">Bevoorradingsposten</h2><p>De posten liggen verspreid over het noordelijke, centrale en zuidelijke front. Elke post verzekert de aanvoer van voedsel, hout of ijzer. De molen op de hei maalt brood en laat je ver over het land kijken; kanonnen kunnen hem stukschieten.</p><p>Stuur soldaten naar een vlag en houd het gebied 15 seconden vast. Alleen gevechtseenheden tellen mee.</p><p>Bij vijandelijke aanwezigheid stopt de opbrengst. Zonder soldaten blijft een veroverd gebied van jou.</p>';
   document.body.appendChild(dialog);button.onclick=()=>{renderUI();dialog.showModal();};dialog.querySelector('#territoriesClose').onclick=()=>dialog.close();
-  const names={france:'Frankrijk',britain:'Groot-Brittannië'},icons={food:'🍞',wood:'🪵',iron:'⛏️'},cards=new Map();
+  const names={france:'Frankrijk',britain:'Groot-Brittannië'},icons={food:'🍞',wood:'🪵',iron:'⛏️',bread:'🥖'},cards=new Map();
   for(const p of latest.points){
     const card=document.createElement('article'),title=document.createElement('strong'),detail=document.createElement('p'),income=document.createElement('p'),go=document.createElement('button');
-    title.textContent=p.label;detail.className='territory-status';income.textContent=`+${p.rate} ${icons[p.resource]} per seconde voor de eigenaar`;
+    title.textContent=p.label;detail.className='territory-status';income.textContent=`+${p.rate} ${icons[p.resource]} per seconde voor de eigenaar${p.landmark?' · wie hem heeft, kijkt ver over het land':''}`;
     go.type='button';go.textContent='Bekijk gebied';go.dataset.territory=p.id;
     go.onclick=()=>{const point=state().points.find(q=>q.id===p.id);camera.x=point.x;camera.y=point.y;clampCamera();dialog.close();};
     card.append(title,detail,income,go);dialog.appendChild(card);cards.set(p.id,detail);

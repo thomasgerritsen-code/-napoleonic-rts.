@@ -11,7 +11,7 @@
   const cfg = root.NRTS_CONFIG?.villages;
   if (!cfg) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => installVillageTradesV1(root), { once: true }); return; }
-  const scenery = root.VILLAGE_SCENERY_V4 || root.__VILLAGE_SCENERY_V4_DATA__;
+  const scenery = (root.VILLAGE_SCENERY_V4 || root.__VILLAGE_SCENERY_V4_DATA__)?.filter(v => !v.landmark);
   if (root.__VILLAGE_TRADES_V1__ || !scenery?.length || !root.__MEDICS_V1__?.step || typeof updateBuildings !== 'function') return;
   const GOODS = ['food', 'wood', 'iron'], SIDES = ['france', 'britain'], stats = { trips: 0, delivered: 0, robbed: 0, taken: 0 };
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
