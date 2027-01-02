@@ -88,20 +88,42 @@
 
   // ---- shot holes and soot ----
   const CW = 192, CH = 112, KINDS = 6; let craterSheet = null;
+  // A hole as a small landscape: a pit, the earth heaped round it and thrown out in tongues, lit by the sun from the upper left.
+  function hole(R, rnd) {
+    const c = sheet(CW, CH), g = c.getContext('2d'), out = g.createImageData(CW, CH), D = out.data, N = 64, rough = Array.from({ length: N * N }, rnd);
+    const at = (x, y) => rough[(y & N - 1) * N + (x & N - 1)], noise = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y; return (at(X, Y) * (1 - u) + at(X + 1, Y) * u) * (1 - v) + (at(X, Y + 1) * (1 - u) + at(X + 1, Y + 1) * u) * v; };
+    const w = Array.from({ length: 5 }, (_, i) => [i + 2, rnd() * TAU, .05 / (1 + i * .35)]), t = Array.from({ length: 13 }, () => [rnd() * TAU, .1 + rnd() * .16, .5 + rnd() * .85]);
+    // What only hangs on the direction is worked out once for every way out.
+    const WAYS = 512, edges = new Float32Array(WAYS), fars = new Float32Array(WAYS);
+    for (let i = 0; i < WAYS; i++) {
+      const a = i / WAYS * TAU - Math.PI; let edge = .62, far = .28; for (const [n, p, s] of w) edge += Math.sin(a * n + p) * s;
+      for (const [b, wide, long] of t) { const off = Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); if (off < wide) far = Math.max(far, long * (1 - off / wide)); }
+      edges[i] = edge; fars[i] = far;
+    }
+    const H = new Float32Array(CW * CH), A = new Float32Array(CW * CH);
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+      const gx = (x - CW / 2) / R, gy = (y - CH / 2) / (R * .56), way = Math.floor((Math.atan2(gy, gx) + Math.PI) / TAU * WAYS) % WAYS, edge = edges[way], far = fars[way], r = Math.sqrt(gx * gx + gy * gy), q = r / edge;
+      if (r - edge >= far) continue;
+      const n = noise(x * .16, y * .28) * .6 + noise(x * .42 + 9, y * .74) * .4;
+      const over = (r - edge) / far;
+      H[y * CW + x] = (-.34 * Math.exp(-((q / .62) ** 2)) + .17 * Math.exp(-(((q - 1.02) / .34) ** 2))) + (n - .5) * .085;
+      A[y * CW + x] = over <= 0 ? 1 : Math.max(0, Math.min(1, (1 - over) * 1.25 - (1 - n) * .8));
+    }
+    for (let y = 1; y < CH - 1; y++) for (let x = 1; x < CW - 1; x++) {
+      const i = y * CW + x; if (A[i] <= 0) continue; const h = H[i], dx = (H[i + 1] - H[i - 1]) * R * .5, dy = (H[i + CW] - H[i - CW]) * R * .5 * .56;
+      // Slopes that face the sun are light; the deeper, the darker and damper.
+      const sun = Math.max(.45, Math.min(1.32, .92 + dx * .5 + dy * .6)), deep = Math.max(.4, 1 + Math.min(0, h) * 2), n = noise(x * .5 + 31, y * .8 + 7) * .22 + .89, l = sun * deep * n;
+      D[i * 4] = 112 * l; D[i * 4 + 1] = 85 * l; D[i * 4 + 2] = 55 * l; D[i * 4 + 3] = 242 * A[i] * A[i] * (3 - 2 * A[i]);
+    }
+    g.putImageData(out, 0, 0); return c;
+  }
   function craters() {
     if (craterSheet) return craterSheet;
     const c = craterSheet = sheet(CW * KINDS, CH * 2), g = c.getContext('2d'), rnd = dice(1809);
     for (let i = 0; i < KINDS; i++) {
       const x = CW * i + CW / 2, y = CH / 2, R = 44;
       g.save(); g.beginPath(); g.rect(CW * i, 0, CW, CH); g.clip();
-      // Earth thrown out in rays, thick by the hole and thin at the ends.
-      for (let k = 0; k < 26; k++) { const a = rnd() * TAU, r0 = R * .5, r1 = R * (1 + rnd() * .95), w = 2 + rnd() * 5, dx = Math.cos(a), dy = Math.sin(a) * .55; g.fillStyle = `rgba(${72 + rnd() * 34 | 0},${54 + rnd() * 24 | 0},34,${.2 + rnd() * .25})`; g.beginPath(); g.moveTo(x + dx * r0 - dy * w, y + dy * r0 + dx * w * .5); g.lineTo(x + dx * r1, y + dy * r1); g.lineTo(x + dx * r0 + dy * w, y + dy * r0 - dx * w * .5); g.fill(); }
-      const soil = g.createRadialGradient(x, y, R * .3, x, y, R * 1.15); soil.addColorStop(0, 'rgba(78,58,37,.95)'); soil.addColorStop(.62, 'rgba(92,70,45,.8)'); soil.addColorStop(1, 'rgba(92,70,45,0)');
-      g.save(); g.translate(0, y * .44); g.scale(1, .56); g.fillStyle = soil; blob(g, x, y, R * 1.02, 1, .13, rnd); g.fill(); g.restore();
-      // The lip: lit towards the sun (upper left), in shade on the far side.
-      for (let k = 0; k < 5; k++) { g.lineWidth = 3 + k * 2.4; g.strokeStyle = 'rgba(166,137,95,.13)'; g.beginPath(); g.ellipse(x, y, R * .6, R * .33, 0, Math.PI * (.85 + k * .02), Math.PI * (1.7 - k * .02)); g.stroke(); g.strokeStyle = 'rgba(34,23,13,.12)'; g.beginPath(); g.ellipse(x, y + 1, R * .62, R * .35, 0, -Math.PI * .12, Math.PI * .68); g.stroke(); }
-      // The pit: its near wall dark, the far wall catching some light.
-      for (let k = 0; k < 9; k++) { const q = 1 - k / 9; g.fillStyle = `rgba(${30 - k * 2},${20 - k},${12 - k * .7},.2)`; blob(g, x - R * .05 * (1 - q), y - R * .04 * (1 - q), R * (.14 + .38 * q), .54, .1, rnd); g.fill(); }
+      g.drawImage(hole(R, rnd), CW * i, 0);
       for (let k = 0; k < 26; k++) { const a = rnd() * TAU, r = R * (.62 + rnd() * .85), px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * .56, s = 1 + rnd() * 2.3; g.fillStyle = 'rgba(20,13,7,.45)'; g.beginPath(); g.ellipse(px + s * .5, py + s * .4, s, s * .6, 0, 0, TAU); g.fill(); g.fillStyle = rnd() < .5 ? '#7b5f3e' : '#5b442b'; g.beginPath(); g.ellipse(px, py, s, s * .75, 0, 0, TAU); g.fill(); }
       g.restore(); g.save(); g.beginPath(); g.rect(CW * i, CH, CW, CH); g.clip();
       const Y = CH * 1.5; for (let k = 0; k < 16; k++) { const a = rnd() * TAU, d = R * (.2 + rnd() * .55), r = R * (.16 + rnd() * .24); g.fillStyle = `rgba(24,18,13,${.07 + rnd() * .1})`; blob(g, x + Math.cos(a) * d, Y + Math.sin(a) * d * .55, r, .55, .22, rnd); g.fill(); }
@@ -172,6 +194,6 @@
     const f = Math.max(0, Math.min(1, share)), n = Math.round((W - 1) * f), hue = 8 + f * 82;
     g.fillStyle = `hsl(${hue},${62 - f * 12}%,${40 + f * 4}%)`; g.fillRect(L, T, n, h); g.fillStyle = 'rgba(255,246,210,.28)'; g.fillRect(L, T, n, Math.max(1, h >> 1));
   }
-  root.__FIELD_MARKS_V1__ = Object.freeze({ version: '1.1', grain, covers, crater: (g, x, y, r, a, seed) => mark(g, 0, x, y, r, a, seed), scorch: (g, x, y, r, a, seed) => mark(g, 1, x, y, r, a, seed), blood, plaque, flame,
+  root.__FIELD_MARKS_V1__ = Object.freeze({ version: '1.2', warm: () => { craters(); }, grain, covers, crater: (g, x, y, r, a, seed) => mark(g, 0, x, y, r, a, seed), scorch: (g, x, y, r, a, seed) => mark(g, 1, x, y, r, a, seed), blood, plaque, flame,
     earth: (g, x, y, m, size, t, seed) => burst(g, 0, x, y, m, size, t, seed), fire: (g, x, y, m, size, t, seed) => burst(g, 1, x, y, m, size, t, seed) });
 })(window);
