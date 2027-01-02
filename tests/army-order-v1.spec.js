@@ -61,13 +61,32 @@ test('on an attack the guns stay back and the horse goes in once the lines are f
   expect(errors).toEqual([]);
 });
 
+test('horse thrown back by horse rallies and rides at its order again, two times at most', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    aiMilitaryOrder = () => {};
+    const A = mk('france', 'cavalry', 12, 3400, 2300), B = mk('britain', 'cavalry', 12, 3800, 2300), C = __BATTLE_COHESION_V1__; run(.6);
+    orderGroupPathV06(A, 3800, 2300, 'line', 0);
+    // The clash itself is left to chance elsewhere: here only what comes after being thrown back.
+    const clash = () => { for (let i = 0; i < 400 && mid(A).x < 3620; i++) run(.1); for (const u of regimentMembers(A)) u.morale = 40; for (let i = 0; i < 150 && C.state(A).phase !== 'broken' && C.state(A).phase !== 'withdrawing'; i++) { run(.1); for (const u of regimentMembers(A)) u.morale = Math.min(u.morale, 40); } return C.state(A).phase; };
+    const heal = () => { for (const u of [...regimentMembers(A), ...regimentMembers(B)]) u.hp = u.maxHp; };
+    const out = { phases: [], rides: [] };
+    for (let n = 0; n < 3; n++) { out.phases.push(clash()); heal(); for (let i = 0; i < 300 && C.state(A).phase !== 'ready'; i++) { run(.1); heal(); for (const u of regimentMembers(A)) u.morale = Math.max(u.morale, 62); } out.rides.push(C.stats().again); if (n < 2) out.goal = [Math.round(A.finalTarget.x), Math.round(A.finalTarget.y)]; }
+    const at = mid(A); run(8); out.rest = Math.hypot(mid(A).x - at.x, mid(A).y - at.y) < 60; return out;
+  });
+  expect(errors).toEqual([]);
+  expect(r.phases.every(p => ['broken', 'withdrawing'].includes(p))).toBe(true);
+  expect(r).toMatchObject({ rides: [1, 2, 2], goal: [3800, 2300], rest: true });
+});
+
 test('horse against horse: a fight, not a flight at the first blow', async ({ page }) => {
   const errors = await open(page);
   const r = await page.evaluate(() => {
+    aiMilitaryOrder = () => {};      // the enemy's commander would call his riders home after the first clash
     const A = mk('france', 'cavalry', 12, 3400, 2300), B = mk('britain', 'cavalry', 12, 3950, 2300); run(.6);
     orderGroupPathV06(A, 3950, 2300, 'line', 0); orderGroupPathV06(B, 3400, 2300, 'line', Math.PI);
     const alive = r => r.memberIds.filter(id => units.some(u => u.id === id && !u.dead)).length;
-    let least = 26; for (let i = 0; i < 100 && !A.destroyed && !B.destroyed; i++) { run(.25); least = alive(A) + alive(B); }
+    let least = 26; for (let i = 0; i < 480 && !A.destroyed && !B.destroyed; i++) { run(.25); least = alive(A) + alive(B); }
     return { least, over: A.destroyed || B.destroyed };
   });
   expect(r.over).toBe(true); expect(r.least).toBeLessThan(23);
