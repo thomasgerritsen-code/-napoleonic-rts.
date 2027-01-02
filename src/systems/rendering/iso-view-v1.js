@@ -397,8 +397,7 @@
     const first = NP.map(p => () => load(p, INFANTRY));
     for (const p of NP) first.push(() => load(p + 'o', ['officer']), () => load(p + 'd', ['drummer']),
       () => load(p + 'c', ['cavalry', 'cavfight']), () => load(p + 'g', ['gun']), () => load(p + 'a', ['gunner', 'gunner2']));
-    first.push(loadProps, loadVillage, loadGround, loadNationProps, () => load('frw', ['worker']), () => load('brw', ['worker']));
-    if (NP.includes('ot')) first.push(() => load('otw', ['worker']));
+    first.push(loadProps, loadVillage, loadGround, loadNationProps, ...NP.map(p => () => load(NATIONS.look(p, 'w'), ['worker'])));      // each country its own peasants
     assetState.total = first.length; progress.max = first.length; progress.value = 0;
     let index = 0;
     try {
@@ -4258,7 +4257,7 @@
       wetTracks: wetTracks.stats(), groundDetail:groundDetail.stats(), seasonalProps: global.__SEASONAL_PROPS_V1__?.stats(), buildingPresentation:buildingPresentation?.stats(),
       fogGeometryPoints: (fogGeometry.seen?.cells.size || 0) + (fogGeometry.sight?.points.length || 0) / 3,
       sharpSheets: sharp.parts.size, sharpMB: Math.round(sharp.bytes / 2 ** 20), sharpBudgetMB: SHARP_BUDGET / 2 ** 20, sharpLoading: sharp.loading,
-      workerSprites: !!view.atlases.frw, digSprites: !!view.atlases['fr:dig'] && !!view.atlases['br:dig'], labAudio: !!SOUND, overview: !!view.overview, detailed: detailed(), villageKinds: view.village ? Object.keys(view.village.kinds).length : 0,
+      workerSprites: NP.every(p => view.atlases[NATIONS.look(p, 'w')]), digSprites: !!view.atlases['fr:dig'] && !!view.atlases['br:dig'], labAudio: !!SOUND, overview: !!view.overview, detailed: detailed(), villageKinds: view.village ? Object.keys(view.village.kinds).length : 0,
       relief: view.relief ? view.relief.maxM : 0, heightSight: !!view.heightSight, villageHouses: villageHouses().length, openMap: global.__OPEN_MAP_V1__?.after || null, dressingItems: view.dressing ? view.dressing.length : 0, ppm: PPM, zoom: camera.zoom, missingNames: [...view.missingNames] }),
     tracks: () => wetTracks.snapshot(),
     atmosphere: () => ({ smoke:view.smoke.map(s=>({...s,...atmosphere.smokeProfile(s,performance.now()/1000)})), hits:view.impacts.map(p=>({...p})) }),

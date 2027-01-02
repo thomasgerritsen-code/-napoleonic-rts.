@@ -230,6 +230,8 @@ def build_role(side: str, role: str) -> dict:
             for obj in bpy.data.objects:
                 if obj.name.split(".")[0] == "shin":
                     obj.data.materials[0] = material("#c08a62", 0.7, pattern="skin")
+        elif side in iso_nations.FOLK:
+            iso_nations.dress_peasant(side, rig)
         else:
             part("cyl", (0.2, 0.025), (0, 0, 0.17), straw, head, name="brim", segments=20)
             part("cyl", (0.1, 0.12, 0.085), (0, 0, 0.23), straw, head, name="crown", segments=16)
