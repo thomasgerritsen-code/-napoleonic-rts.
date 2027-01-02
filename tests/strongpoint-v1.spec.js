@@ -1,8 +1,8 @@
 const { test, expect } = require('@playwright/test');
 // A village house held as a strongpoint (strongpoint-v1).
-async function open(page) {
+async function open(page, extra = '') {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/play.html?view=iso&test=strongpoint', { waitUntil: 'domcontentloaded' });
+  await page.goto('/play.html?view=iso&test=strongpoint' + extra, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__RTS_DEBUG__?.tick && window.__STRONGPOINT_V1__ && window.__ISO_ASSETS_READY__ === true, null, { timeout: 60_000 });
   await page.evaluate(() => {
     for (const u of units) if (u.type !== 'worker' || u.side === 'britain') u.dead = true; aiMilitaryOrder = () => {}; elapsed = 700;
@@ -125,4 +125,18 @@ test('the regiment that breaks the door in takes the house itself', async ({ pag
     return { before, told, taken: P.stats().taken, ours: P.inside(H).filter(u => u.side === 'france').length, theirs: P.inside(H).filter(u => u.side === 'britain').length, bayonets: men(fr).some(u => u.attackMode === 'bayonet') };
   });
   expect(r.before).toBeGreaterThan(8); expect(r.told).toContain('forceren'); expect(r).toMatchObject({ taken: 1, theirs: 0, bayonets: false }); expect(r.ours).toBeGreaterThan(8); expect(errors).toEqual([]);
+});
+
+test('a held house with its muskets and barred door goes to the graphics chip as pictures, without copying the screen', async ({ page }) => {
+  const errors = await open(page, '&gl=1');
+  const r = await page.evaluate(async () => {
+    // A house with its door on the side we see.
+    const h = P.houses.filter(q => Math.sin(P.door(q).facing) > .5).sort((a, b) => Math.hypot(a.x - H.x, a.y - H.y) - Math.hypot(b.x - H.x, b.y - H.y))[0];
+    for (const u of men(fr)) { u.x = u.targetX = h.x + (u.id % 6) * 9 - 30; u.y = u.targetY = h.y - 130 - (u.id % 5) * 9; } choose(fr); issueMove(h.x + 5, h.y + 3); run(60, () => P.state(h)?.cut >= 1); P.state(h).bar = 1; fr.housePost.bar = true; __WEATHER_V1__.set('clear', 9999);
+    const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = () => 0; window.isVisibleToFrance = () => true; camera.zoom = 1; lookAtPlace(h.x, h.y); let now = performance.now();
+    const frames = async n => { for (let i = 0; i < n; i++) { now += 33; renderStableFrameV1(() => {}, now); await new Promise(f => raf(f)); } };
+    await frames(60); const G = __ISO_GL_SCENE_V1__, a = G.stats(); await frames(20); const b = G.stats(), e = __ISO_VIEW_V1__.stats();
+    return { active: b.active, inside: P.inside(h).length, inserts: b.inserts - a.inserts, uploads: b.uploads - a.uploads, loopholes: e.loopholes, barred: e.barred };
+  });
+  expect(r, JSON.stringify(r)).toMatchObject({ active: true, inserts: 0, uploads: 0 }); expect(r.inside).toBeGreaterThan(8); expect(r.loopholes).toBeGreaterThan(2); expect(r.barred).toBeGreaterThan(0); expect(errors).toEqual([]);
 });
