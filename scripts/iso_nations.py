@@ -308,6 +308,62 @@ def undress(names) -> None:
             obj.hide_render = True
 
 
+# The peasants of the countries that came later: shirt, sleeve, breeches and lower leg.
+FOLK = {"prussia": ("#8299b0", "#8299b0", "#6b5138", "#a9a294"), "austria": ("#41603d", "#efe7d3", "#7b5332", "#e9e1cc"),
+        "russia": ("#e9e0ca", "#e9e0ca", "#465a80", "#bda37a")}
+
+
+def dress_peasant(side: str, rig: dict) -> None:
+    """Prussia: the faded blue smock, a leather apron and a round brown hat; Austria: shirt sleeves, a green waistcoat, leather breeches and a
+    feathered hat; Russia: a long linen shirt with a red belt and hem, foot cloths, a beard and a tall felt hat."""
+    head, torso = rig["head"], rig["torso"]
+    shirt, sleeve, legs, shin = (cloth(c) for c in FOLK[side])
+    leather = plain("#4a3524", 0.7)
+    for obj in bpy.data.objects:
+        base, paint = obj.name.split(".")[0], None
+        if base in ("coat", "chest", "tails", "lapel"):
+            paint = shirt
+        elif base in ("upperarm", "forearm", "cuff"):
+            paint = sleeve
+        elif base in ("thigh", "waist"):
+            paint = legs
+        elif base == "shin":
+            paint = shin
+        elif base == "collar":
+            paint = cloth("#e6ddc8") if side != "russia" else shirt
+        if paint and obj.data:
+            obj.data.materials[0] = paint
+        if base == "tails" and side == "austria":
+            obj.hide_render = True
+    if side == "prussia":
+        part("cyl", (0.215, 0.42, 0.172), (0, 0, -0.06), shirt, torso, name="folksmock", segments=22)
+        part("cyl", (0.1, 0.05, 0.08), (0, 0.01, 0.56), cloth("#b8413a"), torso, name="folkkerchief", segments=16)
+        part("cyl", (0.205, 0.4, 0.168), (0, 0.045, -0.1), plain("#7a4f2c", 0.8), torso, name="folkapron", segments=22)
+        part("box", (0.2, 0.02, 0.24), (0, 0.14, 0.2), plain("#7a4f2c", 0.8), torso, name="folkbib")
+        felt = cloth("#4b3a2c")
+        part("cyl", (0.19, 0.022), (0, 0, 0.155), felt, head, name="folkbrim", segments=22)
+        part("ball", (0.12, 1.0, 1.0, 0.85), (0, 0, 0.17), felt, head, name="folkcrown", segments=18)
+    elif side == "austria":
+        for x in (0.07, -0.07):
+            part("box", (0.03, 0.02, 0.42), (x, 0.13, 0.3), cloth("#b8413a"), torso, name="folkbrace")
+        part("cyl", (0.172, 0.06), (0, 0, 0.02), leather, torso, name="folkbelt", segments=20)
+        felt = cloth("#2f3a2c")
+        part("cyl", (0.205, 0.024), (0, 0, 0.16), felt, head, name="folkbrim", segments=24)
+        part("cyl", (0.115, 0.17, 0.078), (0, 0, 0.25), felt, head, name="folkcrown", segments=18)
+        part("cyl", (0.119, 0.035, 0.113), (0, 0, 0.19), cloth("#c9a33c"), head, name="folkribbon", segments=18)
+        part("cyl", (0.02, 0.24, 0.03), (0.1, -0.05, 0.33), cloth("#f3efe4"), head, rot=(18, 0, 0), name="folkfeather", segments=8)
+    else:
+        red = cloth("#b23a30")
+        part("cyl", (0.225, 0.36, 0.17), (0, 0, -0.12), shirt, torso, name="folkshirt", segments=22)
+        part("cyl", (0.229, 0.035, 0.226), (0, 0, -0.285), red, torso, name="folkhem", segments=22)
+        part("cyl", (0.178, 0.055), (0, 0, 0.05), red, torso, name="folkbelt", segments=20)
+        part("box", (0.03, 0.02, 0.24), (0.05, 0.135, 0.43), red, torso, name="folkplacket")
+        part("ball", (0.085, 1.0, 0.75, 1.15), (0, 0.075, -0.045), cloth("#6b4a2c"), head, name="folkbeard", segments=14)
+        felt = cloth("#8b7a63")
+        part("cyl", (0.125, 0.045), (0, 0, 0.125), felt, head, name="folkbrim", segments=20)
+        part("cyl", (0.106, 0.19, 0.084), (0, 0, 0.23), felt, head, name="folkcrown", segments=18)
+
+
 def dress_officer(side: str, rig: dict, gold) -> None:
     head, torso = rig["head"], rig["torso"]
     for obj in bpy.data.objects:

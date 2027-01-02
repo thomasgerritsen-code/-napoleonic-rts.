@@ -29,9 +29,9 @@
 
   // ---- sheets of soldiers ----
   // The four countries that came later have a line, an elite (4), a light (5), a guard (6) and a pioneer's (7) uniform, and their own
-  // officer, drummer, light horse, cuirassiers (ck), lancers (cl), gun and gunners. The rest of the troop types wear the nearest of these.
+  // peasant (w), officer, drummer, light horse, cuirassiers (ck), lancers (cl), gun and gunners. The rest of the troop types wear the nearest of these.
   const NEAREST = { 2: '', 3: '', 8: '5', c2: 'c', cg: 'c', co: 'c', g12: 'g', gh: 'g', gl: 'g' };
-  const look = (p, s = '') => old(p) ? p + s : s === 'w' && p !== 'ot' ? (p === 'at' ? 'brw' : 'frw') : p + (NEAREST[s] ?? s);
+  const look = (p, s = '') => p + (old(p) ? s : NEAREST[s] ?? s);
 
   // ---- buildings ----
   const SIDED = new Set(['barracks', 'tower', 'hospital', 'townhall', 'foundry', 'mine', 'woodyard', 'store', 'camp', 'sawmill']), HOMES = new Set(['cottage', 'farmhouse', 'church', 'barn']);

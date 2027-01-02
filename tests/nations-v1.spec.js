@@ -41,7 +41,7 @@ test('another country brings its soldiers, buildings and names', async ({ page }
   });
   expect(r.props).toEqual(Array(6).fill(true)); expect(r.foreign).toBe(false);
   expect(r.status).toBe('De Ottomanen vallen je Pruisische linie aan.'); expect(r.page).toBeNull();
-  expect(r.looks).toEqual(['pr', 'pr', 'pr6', 'pr7', 'pr5', 'frw', 'prck', 'prg']);
+  expect(r.looks).toEqual(['pr', 'pr', 'pr6', 'pr7', 'pr5', 'prw', 'prck', 'prg']);
   expect(r.troop).toBe('Fuseliers'); expect(r.sides).toEqual(['britain', 'france']);
   expect(failed).toEqual([]);
 });
@@ -131,4 +131,17 @@ test('each country has its own fort: towers, commander\'s tent and the flag over
   expect(flag).toEqual(['flag_ru:1', 'flag_ot:1']);
   await expect.poll(() => [...asked].sort(), { timeout: 30_000 }).toEqual(['post_ru', 'tower_ru']);
   expect(errors).toEqual([]);
+});
+
+test('each country has its own peasants, and only theirs are fetched', async ({ page }) => {
+  const fs = require('fs'), dir = 'graphics-lab/assets/sprites/iso/';
+  const names = JSON.stringify(Object.keys(JSON.parse(fs.readFileSync(dir + 'frw_iso_worker_atlas.json', 'utf8')).animations)).replaceAll('frw_', '');
+  for (const p of ['pr', 'at', 'ru', 'ot']) {
+    const sheet = JSON.parse(fs.readFileSync(`${dir}${p}w_iso_worker_atlas.json`, 'utf8'));
+    expect(JSON.stringify(Object.keys(sheet.animations)).replaceAll(p + 'w_', '')).toBe(names); for (const f of [sheet.meta.image, sheet.meta.half.image]) expect(fs.existsSync(dir + f)).toBe(true);
+  }
+  const asked = new Set(); page.on('request', r => { const m = /iso\/(\w+)_iso_worker_atlas\.json/.exec(r.url()); if (m) asked.add(m[1]); });
+  await open(page, '&land=rusland&tegen=oostenrijk');
+  expect([...asked].sort()).toEqual(['atw', 'ruw']);
+  expect(await page.evaluate(() => [__ISO_VIEW_V1__.stats().workerSprites, __RURAL_LIFE_V1__.sheet('reaper')])).toEqual([true, ['ruw']]);
 });

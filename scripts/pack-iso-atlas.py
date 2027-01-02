@@ -293,8 +293,8 @@ def main(argv: list[str]) -> int:
         jobs = [(side, kind) for side in SIDES for kind in SHEETS if kind != "hurt" or side[-1].isalpha()]
         jobs += [(side, role) for side in ("france", "britain") for role in ROLES if side == "france" or role not in COUNTRY]
         jobs += [(side, kind) for side in ("france", "britain") for kind in ARTILLERY]
-        # The other nations: their own officer, drummer, gun and gunners; only the Ottomans their own peasants.
-        jobs += [(side, kind) for side in NATIONS for kind in ("officer", "drummer", "gun", "gunner", "gunner2")] + [("ottoman", "worker")]
+        # The other nations: their own officer, drummer, peasants, gun and gunners.
+        jobs += [(side, kind) for side in NATIONS for kind in ("worker", "officer", "drummer", "gun", "gunner", "gunner2")]
         jobs += [(side, kind) for side in CAV_SIDES for kind in CAVALRY 
                  if kind == ("loose" if side in LOOSE_SIDES else "thrown" if side in THROWN_SIDES else kind)
                  and (kind not in ("loose", "thrown") or side in LOOSE_SIDES or side in THROWN_SIDES)]

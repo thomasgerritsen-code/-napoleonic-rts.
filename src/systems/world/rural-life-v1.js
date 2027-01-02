@@ -306,8 +306,8 @@
     const rate = state === 'march' ? (a.hurry ? 0.08 : 0.15) : state === 'walk' ? (a.hurry ? 0.09 : 0.19) : state === 'farm' || state === 'work' || state === 'build' ? 0.34 : 1.3;
     return [state, Math.floor(now / rate + a.id * 2.7) % n];
   }
-  // [atlas, sheet kind] a kind is drawn from; the reaper is the hoeing peasant's, which the view always has.
-  const SHEET = { cow: ['wcw', 'cow'], cow2: ['wcd', 'cow2'], sheep: ['wsh', 'sheep'], sheep2: ['wsd', 'sheep2'], shepherd: ['frs', 'shepherd'], woman: ['frf', 'woman'], reaper: ['frw'],
+  // [atlas, sheet kind] a kind is drawn from; the reaper is a peasant of the player's own country, whom the view always has.
+  const SHEET = { cow: ['wcw', 'cow'], cow2: ['wcd', 'cow2'], sheep: ['wsh', 'sheep'], sheep2: ['wsd', 'sheep2'], shepherd: ['frs', 'shepherd'], woman: ['frf', 'woman'], reaper: [root.__NATIONS_V1__ ? root.__NATIONS_V1__.look(root.__NATIONS_V1__.sides.france.prefix, 'w') : 'frw'],
     smith: ['frvs', 'smith'], baker: ['frvb', 'baker'], innkeeper: ['frvi', 'innkeeper'], priest: ['frvp', 'priest'], townswoman: ['frvt', 'townswoman'], craftsman: ['frvw', 'craftsman'] };
   const sheet = (kind, light) => SHEET[light ? kind.replace('2', '') : kind];
   root.__RURAL_LIFE_V1__ = Object.freeze({ version: '1.0', groups: () => groups, items: () => { if (!built) build(); return items; }, update, frame, taken, sheet,

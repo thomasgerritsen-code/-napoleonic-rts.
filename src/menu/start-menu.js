@@ -126,9 +126,9 @@
       // The sheets of the countries that play, in the place of the French and the British.
       const plays=[picked(lands),picked(against)].map(l=>NATIONS.ALL[l].prefix),files=new Set();
       for(const file of list.files||[]){
-        const [,p,rest]=file.match(/sprites\/iso\/(fr|br)([a-z]?_iso_.*)$/)||[];
-        if(!p||rest[0]==='w'||plays.includes(p))files.add(file);
-        if(p&&rest[0]!=='w')for(const q of plays)if(q!=='fr'&&q!=='br')files.add(file.replace(/(fr|br)([a-z]?_iso_[^/]*)$/,(m,_,r)=>q+r));
+        const [,p]=file.match(/sprites\/iso\/(fr|br)[a-z]?_iso_/)||[];
+        if(!p||plays.includes(p))files.add(file);
+        if(p)for(const q of plays)if(q!=='fr'&&q!=='br')files.add(file.replace(/(fr|br)([a-z]?_iso_[^/]*)$/,(m,_,r)=>q+r));
       }
       for(const file of files)if(!other||!file.includes('/iso/game/'))prefetch(new URL(file,location.href).href);
       warmMap();
