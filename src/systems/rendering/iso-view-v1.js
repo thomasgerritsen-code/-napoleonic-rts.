@@ -141,6 +141,13 @@
     gpu?.end(); ctx.save(); ctx.translate(px, py); ctx.rotate(angle); ctx.translate(-px, -py);
     ctx.drawImage(image, ...args); ctx.restore();
   }
+  // A man lying on the ground, turned over it about (px, py), where he stood (battle-remains-v1); q: how far down he is.
+  function layDown(px, py, id, anim, q, draw) {
+    const way = q > 0 && global.__BATTLE_REMAINS_V1__?.lies(id, anim, q); if (!way) return draw(); const [a, b, c, d] = way;
+    if (glFrame.mode === 'scene' && !glFrame.hand && glFrame.scene.lay) { glFrame.scene.lay(px, py, a, b, c, d); try { return draw(); } finally { glFrame.scene.lean(null); } }
+    gpu?.end(); ctx.save(); ctx.transform(a, b, c, d, px - a * px - c * py, py - b * px - d * py); const was = glFrame.mode; glFrame.mode = 'hand';
+    try { return draw(); } finally { gpu?.end(); glFrame.mode = was; ctx.restore(); }
+  }
   // Foam and water against a hull: a small picture, see-through by 'alpha'.
   function drawFaint(alpha, image, ...args) { const was = ctx.globalAlpha; ctx.globalAlpha = was * alpha; drawImage(image, ...args); ctx.globalAlpha = was; }
   function layScenery(image, ...args) {
@@ -406,7 +413,7 @@
         while (index < first.length) { const job = first[index++]; await job(); assetState.completed++; progress.value = assetState.completed; }
       }));
       await warmSheets();
-      assetState.ready = true; global.__ISO_ASSETS_READY__ = true; global.__POWDER_SMOKE_ART_V1__?.warm();
+      assetState.ready = true; global.__ISO_ASSETS_READY__ = true; global.__POWDER_SMOKE_ART_V1__?.warm(); marks?.warm();
       global.RTS_VERSION_INFO?.finalizeBoot();
       canvas.setAttribute('aria-busy', 'false'); panel.remove(); frameStartingForce(); global.__PLAYER_TEXT__?.placeOverview();
     } catch (error) {
@@ -1634,7 +1641,7 @@
     let lying = 0, teams = 0; const k0 = Math.max(0.6, z());
     for (const w of M.wounded()) {
       if (!w.iso) w.iso = { ...(fallOf(w.u, 'e') || { key: '', anim: '' }), t0: t - 1 };
-      if (w.state === 'dead' && !w.corpse) { w.corpse = true; if (w.iso.key) pushCorpse(w.x, w.y, w.iso, w.iso.t0); continue; }
+      if (w.state === 'dead' && !w.corpse) { w.corpse = true; if (w.iso.key) pushCorpse(w.x, w.y, w.iso, w.iso.t0, w.id); continue; }
       if (w.state !== 'lying' || !seen(w)) continue;
       const X = sx(w.x), Y = gy(w.x, w.y);
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
@@ -1643,7 +1650,7 @@
         const hurt = w.up && hurtAtlas(NATIONS.prefix(w.u?.nativeSide || w.side)), crept = w.crept || 0;
         if (!hurt || crept < 14) bloodPool(X, Y, t - w.iso.t0, hash(w.id, 7));
         if (hurt) drawSprite(hurt, w.way + '_' + DIRS[dirOf(w.facing || 0)], w.going ? Math.floor(crept / HURT_STEP[w.way] + hash(w.id, 9) * 6) % 6 : 0, X, Y, k);
-        else drawSprite(view.atlases[w.iso.key], w.iso.anim, Math.min(3, Math.floor((t - w.iso.t0) / DIE_FRAME)), X, Y, k);
+        else layDown(X, Y, w.id, w.iso.anim, Math.min(1, (t - w.iso.t0) / .62), () => drawSprite(view.atlases[w.iso.key], w.iso.anim, Math.min(3, Math.floor((t - w.iso.t0) / DIE_FRAME)), X, Y, k));
         // Alive: a small white mark over him, slowly fading in and out.
         const a = 0.55 + 0.35 * Math.sin(t * 2.4 + w.id), mr = Math.max(2.2, 3 * z()), my = Y - (hurt && (w.way === 'limp' || w.way === 'hop') ? 2.05 : 0.7) * LIFT * PPM * z();
         const old = ctx.globalAlpha; ctx.globalAlpha = old * a; drawImage(woundMark(), X - mr, my - mr, mr * 2, mr * 2); ctx.globalAlpha = old;
@@ -3518,7 +3525,10 @@
       const age = t - c.t0, fly = c.far && age < .6 ? 1 - age / .6 : 0, back = c.far * fly * fly;
       const X = sx(c.x - Math.cos(c.dir) * back), Y = gy(c.x, c.y - Math.sin(c.dir) * back) - Math.sin(fly * Math.PI) * c.up * LIFT * PPM * z();
       if (X < -60 || X > innerWidth + 60 || Y < -40 || Y > innerHeight + 80) continue;
-      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => { if (!fly) bloodPool(X, Y, age, hash(c.x, c.y)); glFrame.wear = coatOf(c.id, c.key); drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, t - c.t0), X, Y, k); glFrame.wear = 0; } });
+      list.push({ gpu: glScene(), y: c.y - 0.5, area: [X - 90 * Math.max(0.5, z()), Y - 90 * Math.max(0.5, z()), X + 90 * Math.max(0.5, z()), Y + 50 * Math.max(0.5, z())], draw: () => {
+        const down = Math.min(1, age / .62), horse = c.anim.startsWith('die_') && /c[a-z0-9]*$/.test(c.key.slice(2)); if (!fly) bloodPool(X, Y, age, hash(c.x, c.y));
+        glFrame.wear = coatOf(c.id, c.key); layDown(X, Y, c.id || Math.round(c.x * 7 + c.y), c.anim, horse ? 0 : down, () => drawSprite(view.atlases[c.key], c.anim, presentation.fallFrame(c.id, age), X, Y, k)); glFrame.wear = 0;
+      } });
     }
     st.corpses = view.corpses.length;
     gunTeamDrawables(list, t, k);

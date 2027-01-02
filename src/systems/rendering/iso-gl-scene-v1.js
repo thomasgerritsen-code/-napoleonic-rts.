@@ -244,7 +244,9 @@
   // before it is queued (what was drawn by hand until now goes first).
   // A picture that heels over: all that is drawn until lean(null) turns by 'angle' about a point.
   let heel = null;
-  const lean = (x, y, angle) => { heel = x === null ? null : { x, y, c: Math.cos(angle), s: Math.sin(angle) }; };
+  const lean = (x, y, angle) => { heel = x === null ? null : { x, y, a: Math.cos(angle), b: Math.sin(angle), c: -Math.sin(angle), d: Math.cos(angle) }; };
+  // The same with a turn over the ground instead of the screen: (a, b) is where its x goes, (c, d) its y; until lean(null).
+  const lay = (x, y, a, b, c, d) => { heel = { x, y, a, b, c, d }; };
   // A line across the screen (points from left to right) below which nothing shows, between its ends: a man in a
   // trench behind its near bank. Holds until cut(null). The picture is cut in upright strips along it.
   let edge = null;
@@ -300,7 +302,7 @@
     return true;
   }
   function vertex(offset, x, y, u, v, p) {
-    const h = p.heel; if (h) { const a = x - h.x, b = y - h.y; x = h.x + a * h.c - b * h.s; y = h.y + a * h.s + b * h.c; }
+    const h = p.heel; if (h) { const a = x - h.x, b = y - h.y; x = h.x + a * h.a + b * h.c; y = h.y + a * h.b + b * h.d; }
     vertices[offset] = x; vertices[offset + 1] = y; vertices[offset + 2] = u; vertices[offset + 3] = v; vertices[offset + 4] = p.layer; vertices[offset + 5] = p.a; vertices[offset + 6] = p.wear;
   }
   function flush() {
@@ -346,7 +348,7 @@
       return true;
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
   }
-  root.__ISO_GL_SCENE_V1__ = Object.freeze({ lean, cut, ready,
+  root.__ISO_GL_SCENE_V1__ = Object.freeze({ lean, lay, cut, ready,
     active, beginFrame, draw, warm, flush, insert, show, settleFx, scratch, scratchCtx, fx, fxCtx, layer: el,
     // Off and on again in a running game (comparisons, a fallback switch); only where it was enabled.
     setPaused(on) { paused = !!on; },

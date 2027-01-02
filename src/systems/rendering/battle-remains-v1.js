@@ -3,6 +3,7 @@
 // here is hit, blocks a way or touches the battle, so it runs by itself on every screen.
 //   - a rider shot from the saddle: the man falls, his horse bolts, runs itself tired,
 //     walks on and in the end stands grazing; gunfire near it sets it off again;
+//   - the fallen lie this way and that: the sheets lay every man straight across the screen;
 //   - muskets, shakos and drums thrown away by men in flight, lying where they dropped them.
 (function installBattleRemainsV1(root) {
   if (root.__BATTLE_REMAINS_V1__ || typeof document === 'undefined') return;
@@ -50,6 +51,20 @@
   const frame = (h, now) => h.state === 'run' ? ['gallop', Math.floor(h.stride / 81 * 6) % 6] : h.state === 'walk' ? ['walk', Math.floor(h.stride / 54 * 6) % 6]
     : [h.state, Math.floor(now / (h.state === 'graze' ? .9 : 1.7) + hash(h.id, 3) * 2) % 2];
 
+  // ---- how the fallen lie ----
+  // Each man has a way of his own to lie, and turns into it as he goes down (q: 0 on his feet, 1 down). Gives where
+  // the x and the y of his picture go, (a, b) and (c, d), for a turn over the ground; null when he lies as drawn.
+  // SLOPE: how far each fall slopes on the sheets already (degrees on the screen, for the eight ways he faced; measured).
+  const WAYS = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'], FLAT = .5;
+  const SLOPE = { die: [-10, 4, -13, -6, 9, -1, 6, -1], diefwd: [6, -4, 3, 2, 17, 6, -16, -9], dieside: [17, 10, 28, 15, -4, 3, -6, 8] };
+  function lies(id, anim, q) {
+    const cut = anim.lastIndexOf('_'), slope = SLOPE[anim.slice(0, cut)]?.[WAYS.indexOf(anim.slice(cut + 1))]; if (slope === undefined) return null;
+    const h = hash(id, 61) * 2 - 1, want = Math.sign(h) * Math.abs(h) ** .8 * .95 - Math.atan(Math.tan(slope * Math.PI / 180) / FLAT), turn = Math.max(-1.1, Math.min(1.1, want)) * q * q;
+    if (Math.abs(turn) < .02) return null;
+    // The ground is half as deep as wide; he has some height, so he leans less than a flat thing would.
+    return [Math.cos(turn), Math.sin(turn) * FLAT, -Math.sin(turn) * .95, Math.cos(turn) * .9 + .1];
+  }
+
   // ---- thrown away ----
   function drop(kind, x, y, seed, side) { kit.push({ kind, x, y, turn: hash(seed, 71) * 16 | 0, side }); if (kit.length > KIT) kit.shift(); stats.dropped++; }
   // A man breaks and runs.
@@ -60,28 +75,44 @@
     if (hash(u.id, 64) < .3) drop('shako', x + (hash(u.id, 65) - .5) * 20, y + (hash(u.id, 66) - .5) * 20, u.id, u.nativeSide || u.side);
   }
   // Drawn once, 16 turns of a musket and a few hats and drums; 2 px a cm-and-a-bit (50 px a metre).
-  const CELL = 96, ROWS = { musket: 0, shako: 1, drum: 2 }; let art = null;
+  const CELL = 96, ROWS = { musket: 0, shako: 1, drum: 2 }, TAU = Math.PI * 2; let art = null;
   function sheet() {
     if (art) return art;
     const c = art = document.createElement('canvas'); c.width = CELL * 16; c.height = CELL * 3; const g = c.getContext('2d'); g.lineCap = 'round';
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * Math.PI * 2, X = CELL * i + CELL / 2, Y = CELL / 2;
-      const line = (from, to, w, colour, dy = 0) => { g.strokeStyle = colour; g.lineWidth = w; g.beginPath(); g.moveTo(X + Math.cos(a) * from, Y + Math.sin(a) * from * .5 + dy); g.lineTo(X + Math.cos(a) * to, Y + Math.sin(a) * to * .5 + dy); g.stroke(); };
-      line(-34, 40, 4, 'rgba(20,16,8,.35)', 3); line(-36, -22, 6, '#4a2d18'); line(-24, 24, 4, '#63401f'); line(-14, 34, 1.6, '#b9bcc0', -1); line(34, 43, 1.2, '#dfe3e6', -1); line(-13, -10, 4, '#c5a04a');
-      // A shako on its side; even cells French (red-white-blue cockade), odd British (white tuft).
+      // A musket: a stock that swells to the butt, the steel of the barrel along it, brass bands, its bayonet.
+      const ca = Math.cos(a), sa = Math.sin(a), at = (u, v) => [X + ca * u - sa * v, Y + (sa * u + ca * v) * .5];
+      const shape = (points, colour, dx = 0, dy = 0) => { g.fillStyle = colour; g.beginPath(); points.forEach(([u, v], n) => { const [x, y] = at(u, v); n ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy); }); g.closePath(); g.fill(); };
+      const line = (from, to, v, w, colour, up = 0) => { const p = at(from, v), q = at(to, v); g.strokeStyle = colour; g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1] - up); g.lineTo(q[0], q[1] - up); g.stroke(); };
+      const stock = [[-36, -3.4], [-35, 3.6], [-22, 2.6], [-15, 1.2], [-6, 2], [24, 1.3], [24, -1.3], [-6, -1.8], [-15, -1.4], [-24, -2.2]];
+      shape(stock, 'rgba(18,16,8,.38)', 1.5, 2.6); line(20, 42, 0, 1.6, 'rgba(18,16,8,.28)', -2.4);
+      shape(stock, '#3a2414', 0, .7); shape(stock, '#6d4626', 0, -.6); line(-33, 20, -.9, .7, 'rgba(214,160,104,.55)', .9);
+      line(-9, 31, 0, 1.7, '#6f7478', .9); line(-9, 31, -.5, .7, '#d4d9dc', 1.3); line(31, 43, 1, 1.1, '#c9d0d4', .9);
+      for (const u of [2, 13, 23]) line(u, u + 1.6, 0, 2.9, '#b08a3c', .7); line(-13, -9, 1, 2.2, '#55595c', .8);
+      // A shako on its side; even cells French (red plume), odd British (white tuft).
       const sx = X, sy = Y + CELL, fr = i % 2 === 0, lean = (i / 16 - .5) * 2.4;
-      g.fillStyle = 'rgba(20,16,8,.35)'; g.beginPath(); g.ellipse(sx + 3, sy + 7, 12, 4.5, 0, 0, 7); g.fill();
-      g.save(); g.translate(sx, sy); g.rotate(lean + Math.PI / 2); g.fillStyle = '#191716'; g.beginPath(); g.moveTo(-5.5, 8); g.lineTo(-7.5, -8); g.lineTo(7.5, -8); g.lineTo(5.5, 8); g.closePath(); g.fill();
-      g.fillStyle = '#35312d'; g.beginPath(); g.ellipse(0, -8, 7.5, 3, 0, 0, 7); g.fill(); g.fillStyle = '#c9a33c'; g.fillRect(-2.5, -3, 5, 5); g.fillStyle = fr ? '#b03a2e' : '#f1ebdd'; g.fillRect(-1.5, -13, 3, 6); g.restore();
-      // A drum, rolled over.
-      const dx = X, dy = Y + CELL * 2; g.fillStyle = 'rgba(20,16,8,.35)'; g.beginPath(); g.ellipse(dx + 3, dy + 9, 16, 5, 0, 0, 7); g.fill();
-      g.save(); g.translate(dx, dy); g.rotate((i / 16 - .5) * 1.2); g.fillStyle = '#b8862f'; g.fillRect(-11, -10, 22, 19); g.fillStyle = fr ? '#2b4590' : '#a32c2c'; g.fillRect(-7, -10, 14, 19);
-      g.strokeStyle = '#efe6cf'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 5; k++) { g.moveTo(-7, -9 + k * 4); g.lineTo(7, -7 + k * 4); } g.stroke(); g.fillStyle = '#efe6cf'; g.beginPath(); g.ellipse(11, -.5, 4, 9.5, 0, 0, 7); g.fill(); g.restore();
+      const soft = g.createRadialGradient(0, 0, 0, 0, 0, 12); soft.addColorStop(0, 'rgba(18,16,8,.5)'); soft.addColorStop(1, 'rgba(18,16,8,0)');
+      g.save(); g.translate(sx + 2, sy + 4.5); g.scale(1, .45); g.fillStyle = soft; g.fillRect(-12, -12, 24, 24); g.restore();
+      g.save(); g.translate(sx, sy); g.rotate(lean + Math.PI / 2); g.scale(.82, .82);
+      const felt = g.createLinearGradient(-7, 0, 7, 0); felt.addColorStop(0, '#4b4640'); felt.addColorStop(.35, '#2b2724'); felt.addColorStop(1, '#100e0d');
+      g.fillStyle = '#0e0c0b'; g.beginPath(); g.ellipse(0, 7.6, 6.4, 3.4, 0, 0, Math.PI); g.fill();
+      g.fillStyle = felt; g.beginPath(); g.moveTo(-5.4, 7); g.quadraticCurveTo(-5.6, 0, -7, -7); g.quadraticCurveTo(0, -4.6, 7, -7); g.quadraticCurveTo(5.6, 0, 5.4, 7); g.quadraticCurveTo(0, 9.6, -5.4, 7); g.fill();
+      g.fillStyle = '#57514a'; g.beginPath(); g.ellipse(0, -7, 7, 2.5, 0, 0, TAU); g.fill(); g.fillStyle = '#26221f'; g.beginPath(); g.ellipse(0, -7, 5.9, 1.8, 0, 0, TAU); g.fill();
+      g.strokeStyle = '#e8dfc8'; g.lineWidth = .9; g.beginPath(); g.moveTo(-6.3, -4.4); g.quadraticCurveTo(0, 2.4, 6.3, -4.4); g.stroke();
+      g.fillStyle = '#b8923c'; g.beginPath(); g.ellipse(0, 2.6, 1.9, 2.3, 0, 0, TAU); g.fill(); g.fillStyle = fr ? '#a8342a' : '#eae3d2'; g.beginPath(); g.ellipse(.4, -9.6, 1.5, 3.1, .12, 0, TAU); g.fill(); g.restore();
+      // A drum, rolled over: a round shell in the colours, two hoops, cords, and the pale skin at its end.
+      const dx = X, dy = Y + CELL * 2; g.save(); g.translate(dx + 3, dy + 8); g.scale(1.5, .5); g.fillStyle = soft; g.fillRect(-12, -12, 24, 24); g.restore();
+      g.save(); g.translate(dx, dy); g.rotate((i / 16 - .5) * 1.2); g.scale(.9, .9);
+      const shell = g.createLinearGradient(0, -10, 0, 10), shade = ['rgba(255,244,214,.24)', 'rgba(255,244,214,.05)', 'rgba(8,6,4,.55)']; shade.forEach((q, n) => shell.addColorStop([0, .4, 1][n], q));
+      const round = (x0, x1) => { g.beginPath(); g.moveTo(x0, -9.5); g.lineTo(x1, -9.5); g.ellipse(x1, 0, 3.6, 9.5, 0, -Math.PI / 2, Math.PI / 2); g.lineTo(x0, 9.5); g.ellipse(x0, 0, 3.6, 9.5, 0, Math.PI / 2, Math.PI * 1.5); g.fill(); };
+      g.fillStyle = '#9a7430'; round(-11, 11); g.fillStyle = fr ? '#2b4590' : '#98291f'; round(-7.5, 7.5); g.strokeStyle = '#e6dcc2'; g.lineWidth = .8; g.beginPath(); for (let k = 0; k < 4; k++) { const y = -8.4 + k * 4; g.moveTo(-9, y); g.lineTo(9, y + 2); g.lineTo(-9, y + 4); } g.stroke();
+      g.fillStyle = shell; round(-11, 11); g.fillStyle = '#7d5c26'; g.beginPath(); g.ellipse(11, 0, 3.9, 9.8, 0, 0, TAU); g.fill(); g.fillStyle = '#e4dac0'; g.beginPath(); g.ellipse(11.3, 0, 3, 8.5, 0, 0, TAU); g.fill(); g.restore();
     }
     return c;
   }
   // Source cell of a piece on the sheet: [canvas, x, y, size].
   function cell(k) { const c = sheet(), i = k.kind === 'musket' ? k.turn : k.turn & 14 | (k.side === 'france' ? 0 : 1); return [c, i * CELL, ROWS[k.kind] * CELL, CELL]; }
   function reset() { horses.length = kit.length = 0; last = listen = 0; for (const k of Object.keys(stats)) stats[k] = 0; }
-  root.__BATTLE_REMAINS_V1__ = Object.freeze({ version: '1.0', parts, bolt, flees, drop, update, frame, cell, scale: 50, horses: () => horses, kit: () => kit, reset, stats: () => ({ ...stats, horses: horses.length, kit: kit.length }) });
+  root.__BATTLE_REMAINS_V1__ = Object.freeze({ version: '1.0', parts, lies, bolt, flees, drop, update, frame, cell, scale: 50, horses: () => horses, kit: () => kit, reset, stats: () => ({ ...stats, horses: horses.length, kit: kit.length }) });
 })(window);
