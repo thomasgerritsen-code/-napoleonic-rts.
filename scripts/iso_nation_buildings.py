@@ -93,7 +93,7 @@ def arch(root, x, y, z, w, h, nx=0, ny=-1, dark=None, trim=None, deep=0.1):
         slab(w + 0.32, h, h / 2, 0.0, trim, "frame")
         part("cyl", (w / 2 + 0.16, deep), (x, y, z + h), trim, root, rot=rot, name="frame", segments=24)
     slab(w, h, h / 2, 0.03, dark, "opening")
-    part("cyl", (w / 2, deep), (x + nx * 0.03, y + ny * 0.03, z + h), dark, root, rot=rot, name="opening", segments=24)
+    part("cyl", (w / 2, deep), (x + nx * 0.024, y + ny * 0.024, z + h), dark, root, rot=rot, name="opening", segments=24)
 
 
 def glazed(root, x, y, z, w, h, nx=0, ny=-1, trim="#efe9d8"):

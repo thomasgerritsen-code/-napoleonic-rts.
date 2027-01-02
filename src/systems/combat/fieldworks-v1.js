@@ -63,7 +63,7 @@
     }
     if (buildings.some(b => !b.dead && Math.abs(b.x - x) < b.w / 2 + 14 && Math.abs(b.y - y) < b.h / 2 + 14)) return 'door een gebouw';
     for (const v of root.VILLAGE_SCENERY_V4 || []) for (const h of v.houses || [])
-      if (Math.hypot(h.x - x, h.y - y) < Math.hypot(h.w, h.h) / 2 + 10) return 'door een huis';
+      if (Math.hypot(h.x - x, h.y - y) < Math.hypot((h.solid || h).w, (h.solid || h).h) / 2 + 10) return 'door een huis';
     return null;
   };
   // A new line joins the end of a standing one close by.

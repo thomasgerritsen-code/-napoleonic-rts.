@@ -33,7 +33,7 @@ test('balanced authoritative starts, fair supply positions, capture and conteste
   expect(result.separation).toBeGreaterThanOrEqual(1700);expect(result.frontSpan).toBeGreaterThan(3500);
   console.log('SUPPLY_FRONTS',JSON.stringify({placements:result.placements,separation:result.separation,frontSpan:result.frontSpan}));
   expect(result.before.points.every(p=>p.owner===null)).toBe(true);
-  expect(result.captured.france.state.territories.points.map(p=>p.owner)).toEqual(['france',null,'britain',null]);
+  expect(result.captured.france.state.territories.points.map(p=>p.owner)).toEqual(['france',null,'britain',null,null]);
   expect(result.captured.france.state.territories).toEqual(result.captured.britain.state.territories);
   expect(result.earned.france.state.economy.food-result.captured.france.state.economy.food).toBeCloseTo(6,5);
   expect(result.earned.britain.state.economy.iron-result.captured.britain.state.economy.iron).toBeCloseTo(2,5);
@@ -51,7 +51,7 @@ test('mobile players can find supply flags, capture them and inspect their resou
   await page.goto('/play.html?view=iso&test=territories-ui&gpu=off');await page.waitForFunction(()=>window.__TERRITORIES__&&window.__BALANCED_START__&&window.__ISO_ASSETS_READY__===true);
   expect(await page.evaluate(()=>aiStrategicTarget().kind)).toBe('control-point');
   const button=page.locator('#territoriesButton'),open=async()=>{await page.locator('#mobileMenuBtn').tap();await page.locator('#phoneMenu [data-for="territoriesButton"]').tap();};await open();await expect(page.locator('#territoriesPanel')).toBeVisible();
-  await expect(page.locator('#territoriesPanel article')).toHaveCount(4);await page.click('[data-territory="estate"]');await expect(page.locator('#territoriesPanel')).not.toBeVisible();
+  await expect(page.locator('#territoriesPanel article')).toHaveCount(5);await page.click('[data-territory="estate"]');await expect(page.locator('#territoriesPanel')).not.toBeVisible();
   await expect.poll(()=>page.evaluate(()=>__ISO_VIEW_V1__.stats().territories)).toBeGreaterThan(0);
   const captured=await page.evaluate(()=>{
    const p=__TERRITORIES__.state().points[0],u=createUnit('france','infantry',p.x,p.y);
@@ -95,7 +95,7 @@ test('two real online players capture supplies by movement orders, see canonical
    selectedUnits.clear();selectedUnits.add(u);issueMove(p.x,p.y);
   },{index,type});
   await order(a,0,'infantry');await order(b,2,'infantry');
-  for(const p of[a,b])await expect.poll(()=>p.evaluate(()=>__ONLINE_MATCH_V1__.view.state.territories.points.map(p=>p.owner)),{timeout:35000}).toEqual(['france',null,'britain',null]);
+  for(const p of[a,b])await expect.poll(()=>p.evaluate(()=>__ONLINE_MATCH_V1__.view.state.territories.points.map(p=>p.owner)),{timeout:35000}).toEqual(['france',null,'britain',null,null]);
   await expect.poll(()=>a.evaluate(()=>__ONLINE_MATCH_V1__.view.state.economy.food),{timeout:10000}).toBeGreaterThan(1103);
   await expect.poll(()=>b.evaluate(()=>__ONLINE_MATCH_V1__.view.state.economy.iron),{timeout:10000}).toBeGreaterThan(101);
   await order(b,0,'cavalry');
@@ -105,7 +105,7 @@ test('two real online players capture supplies by movement orders, see canonical
   expect(await a.evaluate(()=>__ONLINE_MATCH_V1__.view.state.economy.food)).toBe(before.food);
   await b.reload();await b.waitForFunction(()=>__ONLINE_MATCH_V1__.phase==='playing');await b.evaluate(()=>document.getElementById('onlineLobby').close());
   const views=await Promise.all([a,b].map(p=>p.evaluate(()=>__ONLINE_MATCH_V1__.view.state.territories)));
-  expect(views[0]).toEqual(views[1]);expect(views[1].points.map(p=>p.owner)).toEqual(['france',null,'britain',null]);
+  expect(views[0]).toEqual(views[1]);expect(views[1].points.map(p=>p.owner)).toEqual(['france',null,'britain',null,null]);
   await b.click('#mobileMenuBtn');await b.click('#phoneMenu [data-for="territoriesButton"]');await expect(b.locator('#territoriesPanel article').nth(2)).toContainText('Groot-Brittannië');
   await b.screenshot({path:test.info().outputPath('territories-online-mobile.png')});
   expect(await b.evaluate(()=>NRTS_COMMAND_PROTOCOL.normalize({v:1,seq:999,type:'capture-territory',unitIds:[1],buildingId:null,data:{owner:'britain'}}).ok)).toBe(false);

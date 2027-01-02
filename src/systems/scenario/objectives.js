@@ -68,12 +68,12 @@
   const button=document.createElement('button');button.type='button';button.id='territoriesButton';button.setAttribute('aria-haspopup','dialog');
   document.querySelector('.topbar').appendChild(button);
   const dialog=document.createElement('dialog');dialog.id='territoriesPanel';dialog.setAttribute('aria-labelledby','territoriesTitle');
-  dialog.innerHTML='<button type="button" id="territoriesClose">Sluiten</button><h2 id="territoriesTitle">Bevoorradingsposten</h2><p>De posten liggen verspreid over het noordelijke, centrale en zuidelijke front. Elke post verzekert de aanvoer van voedsel, hout of ijzer. De molen op de hei maalt brood en laat je ver over het land kijken; kanonnen kunnen hem stukschieten.</p><p>Stuur soldaten naar een vlag en houd het gebied 15 seconden vast. Alleen gevechtseenheden tellen mee.</p><p>Bij vijandelijke aanwezigheid stopt de opbrengst. Zonder soldaten blijft een veroverd gebied van jou.</p>';
+  dialog.innerHTML='<button type="button" id="territoriesClose">Sluiten</button><h2 id="territoriesTitle">Bevoorradingsposten</h2><p>De posten liggen verspreid over het noordelijke, centrale en zuidelijke front. Elke post verzekert de aanvoer van voedsel, hout of ijzer. De molen op de hei maalt brood en laat je ver over het land kijken. In het klooster kan een heel regiment zich verschansen, en wie eromheen uitrust wordt verzorgd. Kanonnen kunnen ze stukschieten.</p><p>Stuur soldaten naar een vlag en houd het gebied 15 seconden vast. Alleen gevechtseenheden tellen mee.</p><p>Bij vijandelijke aanwezigheid stopt de opbrengst. Zonder soldaten blijft een veroverd gebied van jou.</p>';
   document.body.appendChild(dialog);button.onclick=()=>{renderUI();dialog.showModal();};dialog.querySelector('#territoriesClose').onclick=()=>dialog.close();
   const names={france:'Frankrijk',britain:'Groot-Brittannië'},icons={food:'🍞',wood:'🪵',iron:'⛏️',bread:'🥖'},cards=new Map();
   for(const p of latest.points){
     const card=document.createElement('article'),title=document.createElement('strong'),detail=document.createElement('p'),income=document.createElement('p'),go=document.createElement('button');
-    title.textContent=p.label;detail.className='territory-status';income.textContent=`+${p.rate} ${icons[p.resource]} per seconde voor de eigenaar${p.landmark?' · wie hem heeft, kijkt ver over het land':''}`;
+    title.textContent=p.label;detail.className='territory-status';income.textContent=`+${p.rate} ${icons[p.resource]} per seconde voor de eigenaar${p.landmark?' · '+root.__LANDMARKS_V1__.sites.find(s=>s.id===p.id).note:''}`;
     go.type='button';go.textContent='Bekijk gebied';go.dataset.territory=p.id;
     go.onclick=()=>{const point=state().points.find(q=>q.id===p.id);camera.x=point.x;camera.y=point.y;clampCamera();dialog.close();};
     card.append(title,detail,income,go);dialog.appendChild(card);cards.set(p.id,detail);

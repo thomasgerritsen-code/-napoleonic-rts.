@@ -1,5 +1,19 @@
 {
  "props": {
+  "abbey": {
+   "footprint": {
+    "d": 25.68,
+    "w": 28.22
+   },
+   "h": 957,
+   "heightM": 15.05,
+   "image": "abbey.webp",
+   "pivot": {
+    "x": 609,
+    "y": 569
+   },
+   "w": 1434
+  },
   "camp_br": {
    "footprint": {
     "d": 10.58,

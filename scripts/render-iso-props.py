@@ -1315,7 +1315,7 @@ def world_points():
 
 
 # Buildings turn to the camera at an angle so two facades and a gable show.
-YAW = {"markethall": -24, "church": -28, "smithy": 26, "woodpile": -24, "market": 22, "lodge": 24, "fishery": -20, "harbour": -22, "ranch": 18, "quarry": 18, "goldmine": 20, **{f"windmill{i}": 24 for i in range(6)}, "lumbercamp_fr": 28, "lumbercamp_br": -28, "sawmill_fr": 28, "sawmill_br": -28, "windmill_fr": 20, "windmill_br": -20, "smithy_fr": 26, "smithy_br": -26, "telegraph_fr": 24, "telegraph_br": -24, "headquarters_fr": 30, "headquarters_br": -30, "tower_fr": 20, "tower_br": -20, "hospital_fr": 24, "hospital_br": -24, "barracks_fr": 32, "barracks_br": -32, "farmhouse": -28, "barn": 30, "cottage": 38, "well": 20}
+YAW = {"markethall": -24, "church": -28, "smithy": 26, "woodpile": -24, "market": 22, "lodge": 24, "fishery": -20, "harbour": -22, "ranch": 18, "quarry": 18, "abbey": 22, "goldmine": 20, **{f"windmill{i}": 24 for i in range(6)}, "lumbercamp_fr": 28, "lumbercamp_br": -28, "sawmill_fr": 28, "sawmill_br": -28, "windmill_fr": 20, "windmill_br": -20, "smithy_fr": 26, "smithy_br": -26, "telegraph_fr": 24, "telegraph_br": -24, "headquarters_fr": 30, "headquarters_br": -30, "tower_fr": 20, "tower_br": -20, "hospital_fr": 24, "hospital_br": -24, "barracks_fr": 32, "barracks_br": -32, "farmhouse": -28, "barn": 30, "cottage": 38, "well": 20}
 
 
 for _name, _yaw in iso_town_buildings.YAW.items():

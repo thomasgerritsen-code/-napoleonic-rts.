@@ -12,7 +12,7 @@ import random
 import bpy
 
 import iso_building_kit as kit
-from iso_building_kit import chimney, clutter, door, gable_roof, house, ivy
+from iso_building_kit import chimney, clutter, door, gable_roof, house, ivy, quoins, weathered
 from iso_blender_common import empty, material, part
 
 
@@ -587,7 +587,88 @@ def build_goldsite(root, side=None):
             part("box", (s * 1.4, s * 1.2, s), (x, y, s * 0.35), gold if rng.random() < 0.25 else M(QUARTZ, "dirt", 0.95, scale=1.4, alt=QUARTZ2), root, rot=(rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)), name="chip")
 
 
-PITS = {"quarry": build_quarry, "goldmine": build_goldmine, "stonesite": build_stonesite, "goldsite": build_goldsite}
+def build_abbey(root, side=None):
+    """An abbey in the fields: the church with its square tower along the back, the monks' wing beside it, a cloister
+    walk along both, the garth with its well and herb beds, and before it all the precinct wall with a gatehouse."""
+    from iso_nation_buildings import arch, course, glazed, pilasters
+    rng = random.Random(57)
+    stone, slate, trim = "#d3c7a9", "#59626c", M("#e4dcc4", "wall", 0.9)
+    lead = M("#6c747a", "plain", 0.6)
+    kit.yard(root, 10.0, 8.0, (0, 0), "#8b7d58")
+    part("box", (11.6, 8.0, 0.06), (-2.2, -2.0, 0.03), M("#6f8a45", "cloth", 0.95, scale=2.0, alt="#5d7a3a"), root, name="garth")
+    # The church: nave with buttresses and tall windows, a low apse at the east end.
+    nave = empty("nave", root, (0.4, 4.1, 0))
+    house(nave, 10.4, 4.4, 4.8, stone, slate, roof_pat="slate", roof_h=3.0, wall_pat="wall", overhang=0.2)
+    for s in (-1, 1):
+        for x in (-3.6, -1.5, 0.6, 2.7): glazed(nave, x, s * 2.2, 2.5, 0.62, 1.5, 0, s, trim="#e4dcc4")
+        for x in (-4.6, -2.55, -0.45, 1.65, 3.7):
+            part("box", (0.38, 0.5, 3.9), (x, s * 2.38, 1.95), M("#c2b798", "wall", 0.95), nave, name="buttress")
+            part("box", (0.44, 0.58, 0.12), (x, s * 2.36, 3.95), trim, nave, rot=(s * -24, 0, 0), name="cope")
+    tower = empty("tower", root, (-6.5, 4.1, 0))
+    part("box", (3.5, 3.5, 9.4), (0, 0, 4.7), weathered(None, stone=stone), tower, name="walls")
+    quoins(tower, 3.5, 3.5, 0.2, 9.2)
+    for z in (0.3, 4.6, 7.0, 9.4): course(tower, 3.5, 3.5, z, trim)
+    for nx, ny in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+        for o in (-0.62, 0.62):
+            x, y = nx * 1.76 + (o if ny else 0), ny * 1.76 + (o if nx else 0)
+            arch(tower, x, y, 7.45, 0.62, 1.05, nx, ny, M("#2b2620", "plain", 0.9), trim)
+            for k in range(4): part("box", (0.6, 0.14, 0.05) if ny else (0.14, 0.6, 0.05), (x, y, 7.6 + k * 0.27), M("#7a6a52", "planks", 0.9), tower, rot=(24 * -ny, 24 * nx, 0), name="louvre")
+        glazed(tower, nx * 1.75, ny * 1.75, 5.1, 0.6, 1.0, nx, ny, trim="#e4dcc4")
+    arch(tower, 0, -1.78, 0.2, 1.3, 1.9, 0, -1, M("#4b2f20", "planks", 0.85), trim, 0.16)
+    kit.pyramid(tower, 3.8, 9.45, 4.6, "slate", slate)
+    gold = M("#c9a24a", "plain", 0.35, metal=0.9)
+    part("box", (0.08, 0.08, 1.1), (0, 0, 14.5), gold, tower, name="cross"); part("box", (0.56, 0.08, 0.08), (0, 0, 14.7), gold, tower, name="arm")
+    # The monks' wing: refectory below, a row of cell windows above, tiled.
+    wing = empty("wing", root, (6.3, -1.3, 0), (0, 0, 90))
+    house(wing, 10.4, 4.2, 4.4, "#e3d6b4", "#a5573c", roof_h=2.5, chimneys=(-3.2,), corners=True)
+    for s in (-1, 1):
+        for i in range(6): kit._window(wing, -4.2 + i * 1.68, s * 2.1, 3.5, 0, s, "#efe8d6", None, w=0.55, h=0.85)
+    for s in (-1, 1):
+        for o in (-1.05, 1.05): kit._window(wing, s * 5.2, o, 1.6, s, 0, "#efe8d6", "#7c5a3a", w=0.7, h=1.1)
+        kit._window(wing, s * 5.2, 0, 3.7, s, 0, "#efe8d6", None, w=0.7, h=1.0)
+    for i in range(4): kit._window(wing, -3.6 + i * 2.2, -2.1, 1.6, 0, -1, "#efe8d6", "#7c5a3a", w=0.7, h=1.1)
+    # The cloister walk: round arches on short piers under a lean-to roof, along the church and along the wing.
+    dark, pier = M("#4a4132", "plain", 0.95), M("#dcd1b4", "wall", 0.9)
+    def walk(o, length, bays):
+        part("box", (length, 0.1, 2.5), (0, 0.9, 1.25), dark, o, name="shade")
+        part("box", (length, 0.34, 0.55), (0, 0, 2.5), pier, o, name="wall")
+        part("box", (length, 0.34, 0.5), (0, 0, 0.25), pier, o, name="sill")
+        step = length / bays
+        for i in range(bays + 1): part("box", (0.3, 0.36, 2.3), (-length / 2 + i * step, 0, 1.15), pier, o, name="pier")
+        for i in range(bays):                                     # the haunches that make the openings round
+            for s in (-1, 1):
+                for out, z, turn in ((0.14, 2.0, 68), (0.24, 2.2, 40)): part("box", (0.4, 0.3, 0.2), (-length / 2 + (i + 0.5) * step + s * (step / 2 - out), 0, z), pier, o, rot=(0, s * turn, 0), name="haunch")
+        run_, rise = math.hypot(2.1, 1.1), 1.1
+        kit.slope(o, (-length / 2 - 0.1, -0.35, 2.76), (1, 0, 0), (0, 2.1 / run_, rise / run_), lambda v: run_ if v is None else (0, length + 0.2), "tiles", "#a5573c", 9)
+    walk(empty("north", root, (-0.55, 0.2, 0)), 9.1, 7)
+    # Garth: a cross of paths, the well, herb beds, two trees.
+    path = M("#b7a67e", "dirt", 0.95)
+    part("box", (0.9, 6.6, 0.05), (-1.3, -3.0, 0.08), path, root, name="path"); part("box", (10.4, 0.9, 0.05), (-2.4, -2.2, 0.08), path, root, name="path")
+    part("cyl", (0.78, 0.8), (-1.3, -2.2, 0.4), M("#b9ae94", "wall", 0.95), root, name="well", segments=18); part("cyl", (0.56, 0.84), (-1.3, -2.2, 0.42), M("#23282a", "plain", 0.6), root, name="water", segments=18)
+    for x in (-0.7, 0.7): part("box", (0.11, 0.11, 2.0), (-1.3 + x, -2.2, 1.0), M("#5d3f25", "planks", 0.85), root, name="post")
+    gable_roof(root, 1.9, 1.3, 2.0, 0.55, slate, "slate", at=(-1.3, -2.2))
+    for bx, by in ((-5.9, -0.9), (-5.9, -3.5), (1.7, -0.95)):
+        part("box", (3.0, 1.3, 0.16), (bx, by, 0.1), M("#5b432b", "dirt", 0.95), root, name="bed")
+        for r in range(3):
+            for c in range(9): part("ball", (0.14 + rng.random() * 0.06,), (bx - 1.3 + c * 0.325, by - 0.42 + r * 0.42, 0.25), M(("#5f8a3c", "#7f9d54", "#8a6fa0")[r if bx < 0 else (r + 1) % 3], "leaves", 0.9), root, name="herb")
+    # The precinct wall with a tiled cope, and the gatehouse in the middle of the front.
+    wall = weathered(None, stone="#c6bb9c")
+    def run(x0, y0, x1, y1, high=1.9):
+        ln, a = math.hypot(x1 - x0, y1 - y0), math.degrees(math.atan2(y1 - y0, x1 - x0))
+        o = empty("run", root, ((x0 + x1) / 2, (y0 + y1) / 2, 0), (0, 0, a))
+        part("box", (ln, 0.42, high), (0, 0, high / 2), wall, o, name="precinct")
+        gable_roof(o, ln, 0.5, high, 0.26, "#a5573c", "tiles")
+    run(-8.3, -6.4, -1.3, -6.4); run(1.3, -6.4, 4.2, -6.4); run(-8.3, 2.4, -8.3, -6.4)
+    gate = empty("gate", root, (0, -6.3, 0))
+    part("box", (2.8, 1.7, 3.1), (0, 0, 1.55), weathered(None, stone=stone), gate, name="walls"); quoins(gate, 2.8, 1.7, 0.1, 3.0)
+    gable_roof(gate, 2.8, 1.7, 3.1, 1.25, "#a5573c", "tiles", wall=weathered(None, stone=stone), turn=False)
+    arch(gate, 0, -0.87, 0.02, 1.45, 1.45, 0, -1, M("#553722", "planks", 0.85), trim, 0.16)
+    part("box", (0.05, 0.1, 2.1), (0, -1.0, 1.05), M("#2c1d12", "plain", 0.9), gate, name="leaf")
+    for x in (-0.36, 0.36): part("box", (0.62, 0.1, 0.07), (x, -1.0, 0.6), M("#2d2a27", "plain", 0.5, metal=0.6), gate, name="hinge"); part("box", (0.62, 0.1, 0.07), (x, -1.0, 1.5), M("#2d2a27", "plain", 0.5, metal=0.6), gate, name="hinge")
+    return {"w": 17, "d": 13, "h": 4.4, "top": 9.4}
+
+
+PITS = {"abbey": build_abbey, "quarry": build_quarry, "goldmine": build_goldmine, "stonesite": build_stonesite, "goldsite": build_goldsite}
 
 TOWN = {"store": build_store, "deposit": build_deposit, "townhall": build_townhall, "foundry": build_foundry, "mine": build_mine, "woodyard": build_woodyard}
 YAW = {"store": 28, "deposit": 0, "townhall": 30, "foundry": 28, "mine": 24, "woodyard": 28}

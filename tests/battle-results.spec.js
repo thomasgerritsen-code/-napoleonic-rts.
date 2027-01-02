@@ -22,7 +22,7 @@ test('holding all areas brings no victory; the authority awards Britain when the
   expect(r.hunted.france.state.gameOver).toBe(false);const left=r.hunted.britain.state.battle.last.france.buildings;expect(left).toBeGreaterThan(0);expect(r.hunted.britain.state.buildings.filter(q=>q.nativeSide==='france').length).toBe(left);
   expect(r.before.france.state.gameOver).toBe(false);expect(r.before.france.state.battle.last.france.troops).toBe(0);
   expect(r.final.france.state.winner).toBe('britain');expect(r.final.britain.state.winner).toBe('britain');expect(r.final.france.state.battle).toEqual(r.final.britain.state.battle);
-  expect(r.final.france.state.battle.result.reason).toBe('elimination');expect(r.final.france.state.battle.result.stats.britain).toMatchObject({trained:4,unitsLost:0,unitsRemaining:10,territories:4});
+  expect(r.final.france.state.battle.result.reason).toBe('elimination');expect(r.final.france.state.battle.result.stats.britain).toMatchObject({trained:5,unitsLost:0,unitsRemaining:11,territories:5});
   expect(r.unchanged).toBe(true);expect(r.queue).toBe(0);expect(r.cmd.views.britain.acknowledgements.at(-1).ok).toBe(false);expect(r.reset.result).toBeNull();expect(r.reset.heldSeconds).toBe(0);expect(errors).toEqual([]);
  }finally{await c.close();}
 });

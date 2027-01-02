@@ -49,6 +49,8 @@
   setTimeout(() => root.__SAVED_GAME_V1__?.ready.then(() => {
     if (!resources.length) return; if (!resources.some(r => r.woodland)) { plant(); return; }
     if (root.__SAVED_GAME_V1__.stats().loaded && !root.__BATTLE_MAP__) plant(kept ?? 5);
+    // (Where the abbey stands now a copse stood for a few hours.)
+    for (const h of (root.__LANDMARKS_V1__?.hamlets || []).flatMap(v => v.houses)) if (h.solid) fell(r => Math.hypot(r.x - h.x, r.y - h.y) < Math.hypot(h.solid.w, h.solid.h) / 2);
   }));
   root.__WOODLAND_V1__ = Object.freeze({ version: '1.0', plant, fell, stats: () => ({ ...stats }) });
   root.NRTS?.subsystems?.register?.('woodland-v1', root.__WOODLAND_V1__, { phase: 'world', legacyBridge: false, responsibility: 'trees that can be felled stand in every wood of the map' });
