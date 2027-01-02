@@ -76,3 +76,21 @@ test('the fire is drawn, and costs nothing when nothing burns', async ({ page })
   });
   expect(errors).toEqual([]); expect(r.cold).toBe(0); expect(r.hot.flames).toBeGreaterThan(3); expect(r.hot.smoke).toBeGreaterThan(3);
 });
+test('a house that burns has flames on what still stands of it, and its smoke rises from there', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/play.html?view=iso&test=vuurbeeld&licht=1'); await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__FIRE_ART_V1__, null, { timeout: 90_000 });
+  const r = await page.evaluate(async () => {
+    const A = __FIRE_ART_V1__; A.load(); for (let i = 0; i < 200 && !A.ready(); i++) await new Promise(q => setTimeout(q, 50));
+    const soot = document.createElement('canvas'); soot.width = soot.height = 33;
+    // The same house, whole and in ruins: where its flames stand, and where its smoke is.
+    const look = (hp, fire) => {
+      const feet = [], clouds = [], g = new Proxy({ drawImage(image, ...a) { if (a.length === 8 && image.width > 2000) feet.push(a[5] + a[7]); else if (image.width === 48) clouds.push(a[1] + a[3] / 2); }, save() {}, restore() {}, translate() {}, scale() {}, fillRect() {} }, { set: () => true, get: (t, k) => t[k] });
+      A.house(g, { zoom: 1, ppm: 22.5, m: 22.5, wind: { x: .9, y: -.4 }, soot, light: false, thin: 1, night: 0 }, { id: 7, w: 75, h: 67, hp, maxHp: 1 }, 300, 300, fire, 40);
+      return { n: feet.length, top: 300 - Math.min(...feet), low: 300 - Math.max(...feet), puffs: clouds.length, smokeFoot: 300 - Math.max(...clouds), smokeTop: 300 - Math.min(...clouds) };
+    };
+    return { whole: look(1, .4), ruin: look(.15, .4), blaze: look(1, 1) };
+  });
+  console.log('HOUSE_FIRE', JSON.stringify(r));
+  for (const q of Object.values(r)) { expect(q.low).toBeGreaterThan(0); expect(q.n).toBeGreaterThan(5); expect(q.puffs).toBeGreaterThan(8); expect(q.smokeTop).toBeGreaterThan(q.top + 60); expect(q.smokeFoot).toBeLessThan(q.top + 40); }
+  expect(r.ruin.top).toBeLessThan(r.whole.top * .65); expect(r.blaze.n).toBeGreaterThan(r.whole.n); expect(errors).toEqual([]);
+});

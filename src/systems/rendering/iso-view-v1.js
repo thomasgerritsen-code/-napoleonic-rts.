@@ -2376,42 +2376,30 @@
   function drawBuildingDamage(now) {
     view.stats.damageSmoke = view.stats.damageFlames = 0;
     if (z() < .45) return;
-    const wind = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .72, y: -.28 }, soot = puff('soot'), flame = puff('flame');
-    const thin = view.overview ? .5 : 1, wx = Math.max(-1, Math.min(1, wind.x)), wy = Math.max(-1, Math.min(1, wind.y));
-    const S = global.__STRONGPOINT_V1__, hit = S?.held().size ? S.burning() : [];
+    const v = fireView(), S = global.__STRONGPOINT_V1__, hit = S?.held().size ? S.burning() : [];
     for (const b of hit.length ? [...buildings, ...hit] : buildings) {
       if (b.dead || b.complete === false || !(b.maxHp > 0)) continue;
       const health = b.hp / b.maxHp; if (!(health < .6)) continue;
       if (b.side === 'britain' && typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) continue;
       const X = sx(b.x), G = gy(b.x, b.y), roof = Math.max(b.w || 40, b.h || 40) * z() * .55;
       if (X < -200 || X > innerWidth + 200 || G < -60 || G - roof > innerHeight + 60) continue;
-      const bad = Math.min(1, (.6 - health) / .45), n = 5 + Math.round(bad * 6), seed = hash(b.id || 0, 77);
-      for (let i = 0; i < n; i++) {
-        const age = (now * (.22 + seed * .06) + i / n + seed) % 1, rise = age * (5 + bad * 4) * PPM;
-        const ox = (hash(i, 78) - .5) * (b.w || 40) * .3;
-        const px = b.x + ox + wx * rise * .9, py = b.y + wy * rise * .9;
-        const r = (.9 + age * 3) * PPM * z() * (.8 + bad * .4);
-        const Y = gy(px, py) - roof - rise * LIFT * z() * .5;
-        ctx.globalAlpha = Math.min(1, .55 + bad * .4) * Math.sin(Math.min(1, age * 5) * Math.PI / 2) * (1 - age * .85) * thin;
-        ctx.drawImage(soot, sx(px) - r, Y - r * .8, r * 2, r * 1.6); view.stats.damageSmoke++;
-      }
-      const fire = global.__FIRE_ART_V1__;
-      if (health < .3 && !view.overview && fire && !(b.burning > 0)) {
-        // Fire breaks out of the roof: a few low flames, taller the nearer its end.
-        fire.load(); const r = 2.6 * PPM * z(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .3; ctx.drawImage(flame, X - r, G - roof * .7 - r * .7, r * 2, r * 1.4); ctx.globalCompositeOperation = 'source-over';
-        for (let i = 0; i < 4; i++) {
-          fire.flame(ctx, X + (hash(i, 79 + (b.id || 0)) - .5) * (b.w || 40) * .55 * z(), G - roof * (.55 + hash(i, 80) * .25), (1.4 + hash(i, 81) * 1.1 + (.3 - health) * 4) * PPM * z(), now, hash(i, (b.id || 0) + 31), .95, i % 2 === 0);
-          view.stats.damageFlames++;
-        }
-      }
+      const bad = Math.min(1, (.6 - health) / .45), fire = global.__FIRE_ART_V1__; if (!fire || b.burning > 0) continue;
+      const was = fire.stats().smoke;
+      // Near its end fire breaks out of the roof, taller the nearer it is.
+      if (health < .3 && !view.overview) view.stats.damageFlames += fire.house(ctx, v, b, X, G, .25 + (.3 - health) * 1.6, now);
+      else fire.column(ctx, v, X, G - roof * (1 - bad * .45), now, hash(b.id || 0, 77), bad * .6, Math.round((8 + bad * 5) * (LIGHT ? .8 : 1)), (b.w || 40) * z() * .35, false);
+      view.stats.damageSmoke += fire.stats().smoke - was;
     }
     ctx.globalAlpha = 1;
   }
   // ---- what soldiers have set on fire (arson-v1, painted by fire-art-v1) ----
   function drawFires(now) {
-    const art = global.__FIRE_ART_V1__; if (!art) return; const w = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .7, y: -.28 }, k = Math.hypot(w.x, w.y) || 1;
-    art.draw(ctx, { at: (x, y, up) => [sx(x), gy(x, y) - up * LIFT * PPM * z()], zoom: z(), ppm: PPM, m: PPM * z(), wind: { x: w.x / k, y: w.y / k }, soot: puff('soot'), light: LIGHT, thin: view.overview ? .5 : 1,
-      night: global.__DAY_NIGHT_V1__?.state?.().night || 0, seen: b => b.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b) }, now);
+    global.__FIRE_ART_V1__?.draw(ctx, fireView(), now);
+  }
+  function fireView() {
+    const w = global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.() || { x: .7, y: -.28 }, k = Math.hypot(w.x, w.y) || 1;
+    return { at: (x, y, up) => [sx(x), gy(x, y) - up * LIFT * PPM * z()], zoom: z(), ppm: PPM, m: PPM * z(), wind: { x: w.x / k, y: w.y / k }, soot: puff('soot'), light: LIGHT, thin: view.overview ? .5 : 1,
+      night: global.__DAY_NIGHT_V1__?.state?.().night || 0, seen: b => b.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b) };
   }
   // ---- dust behind riders: a horse going fast over dry ground kicks up a trail ----
   // Drawing only. Each rider's pace is read from where it was a moment ago (a

@@ -28,9 +28,9 @@ def fire(seed, seats):
     for f in range(FRAMES):
         t = f / FRAMES
         # The higher, the more it wanders; the noise is stretched along the flame.
-        bend = (sway(x * 3 + 5, y * 3 - t * 4) - .5) * .42 * np.clip(y, 0, 1) ** 1.1
+        bend = (sway(x * 3 + 5, y * 3 - t * 4) - .5) * .30 * np.clip(y, 0, 1) ** 1.2
         X = x + bend
-        n = big(X * 9 + 5, y * 3.6 - t * 8) * .5 + mid(X * 19 + 9, y * 7 - t * 12) * .32 + fine(X * 40 + 20, y * 15 - t * 24) * .18
+        n = big(X * 9 + 5, y * 3.6 - t * 8) * .42 + mid(X * 19 + 9, y * 7 - t * 12) * .34 + fine(X * 40 + 20, y * 15 - t * 24) * .24
         heat = np.zeros_like(x)
         for cx, wide, high in seats:
             up = np.clip(y / high, 0, 1.6)
@@ -38,17 +38,18 @@ def fire(seed, seats):
             core = 1 - np.abs(X - cx * (1 - .35 * up)) / body
             heat = np.maximum(heat, np.clip(core * .85 + .25 + (n - .5) * (.7 + 3.4 * up) - up * .55, 0, 1.2) * (np.abs(X - cx) < body * 2.2))
         heat *= np.clip((y + .035) / .13, 0, 1) * np.clip((1 - y) / .12, 0, 1) * np.clip((W / H / 2 - np.abs(x)) / .05, 0, 1)
-        yield gaussian_filter(heat, .8 * SS)
+        # The foot melts into what burns: no hard edge to stand on.
+        yield gaussian_filter(heat, .9 * SS), np.clip((y + .03) / .2, 0, 1) ** .8
 
 
-RAMP = np.array([  # heat, red, green, blue, cover
-    [0, 70, 16, 6, 0], [.08, 110, 24, 6, .06], [.22, 176, 46, 8, .38], [.40, 222, 82, 14, .70],
-    [.62, 242, 122, 26, .86], [.84, 252, 170, 58, .93], [1.0, 255, 208, 112, .96], [1.2, 255, 232, 164, .98]])
+RAMP = np.array([  # heat, red, green, blue, cover: light at the edge, for a flame is thinnest there, not darkest
+    [0, 214, 74, 14, 0], [.10, 222, 74, 12, .06], [.24, 234, 84, 14, .28], [.42, 244, 106, 20, .56],
+    [.62, 250, 136, 32, .80], [.84, 255, 178, 62, .92], [1.0, 255, 214, 118, .97], [1.2, 255, 244, 200, .98]])
 
 
-def paint(heat):
+def paint(heat, foot):
     f = np.stack([np.interp(heat, RAMP[:, 0], RAMP[:, c]) for c in range(1, 5)], -1)
-    a = f[..., 3:4]
+    a = f[..., 3:4] * foot[..., None]
     small = np.concatenate([f[..., :3] * a, a], -1).reshape(H, SS, W, SS, 4).mean((1, 3))
     a = small[..., 3:4]
     return np.dstack([np.where(a > .002, small[..., :3] / np.maximum(a, .002), 0), a * 255]).clip(0, 255).astype(np.uint8)
@@ -60,6 +61,6 @@ FIRES = [(3, [(0, .13, .8), (.07, .08, .45)]), (11, [(-.05, .12, .7), (.07, .11,
 if __name__ == '__main__':
     sheet = Image.new('RGBA', (W * FRAMES, H * len(FIRES)))
     for row, spec in enumerate(FIRES):
-        for i, heat in enumerate(fire(*spec)):
-            sheet.paste(Image.fromarray(paint(heat)), (i * W, row * H))
-    sheet.save(sys.argv[1], quality=64, method=6)
+        for i, (heat, foot) in enumerate(fire(*spec)):
+            sheet.paste(Image.fromarray(paint(heat, foot)), (i * W, row * H))
+    sheet.save(sys.argv[1], quality=70, method=6)
