@@ -33,18 +33,19 @@
   }
 
   // ---- ordinary buildings: a few steps aside ----
-  const ASIDE = 150, SPECIAL = new Set(['farm', 'mine', 'lumbercamp', 'quarry', 'goldmine']);
+  // A logging camp told to come in the middle of a wood goes out to its edge.
+  const ASIDE = 150, aside = type => type === 'lumbercamp' ? 380 : ASIDE, SPECIAL = new Set(['farm', 'mine', 'quarry', 'goldmine']);
   addEventListener('load', () => {
     if (typeof placeBuilding !== 'function') return;
     const base = placeBuilding;
     const placed = function placeBuildingNearby(type, x, y, ...rest) {
       if (BUILDINGS[type] && !SPECIAL.has(type) && x > 90 && y > 90 && x < WORLD.width - 90 && y < WORLD.height - 90 && !validBuildingSpot(type, x, y)) {
-        const p = near('building:' + type, x, y, ASIDE, (a, b) => !validBuildingSpot(type, a, b), root.__FIELDWORKS_V1__?.works().length);
+        const p = near('building:' + type, x, y, aside(type), (a, b) => !validBuildingSpot(type, a, b), root.__FIELDWORKS_V1__?.works().length);
         if (p) { x = p.x; y = p.y; }
       }
       return base.call(this, type, x, y, ...rest);
     };
     placeBuilding = Object.assign(placed, base);
   }, { once: true });
-  root.__FREE_SPOT_V1__ = Object.freeze({ version: '1.0', near, stats: () => ({ ...stats }) });
+  root.__FREE_SPOT_V1__ = Object.freeze({ version: '1.1', near, aside, stats: () => ({ ...stats }) });
 })(window);
