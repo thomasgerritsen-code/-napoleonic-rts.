@@ -100,6 +100,14 @@ test('on a phone wounded men, a trench and a whole fort stay a handful of copies
   await field.evaluate(() => { __REGIMENT_ORDERS_V1__.trenches()[0].progress = .603; }); await measure(field);
   await field.evaluate(() => { __REGIMENT_ORDERS_V1__.trenches()[0].progress = .607; }); await measure(field);
   expect((await field.evaluate(() => __TRENCH_PICTURES_V1__.stats())).painted).toBe(kept.painted + 2);
+  // While the zoom moves they are stretched, and nothing is painted by hand or anew for each frame; at rest they are sharp again.
+  const zoomed = await field.evaluate(() => {
+    const T = __TRENCH_PICTURES_V1__, G = __ISO_GL_SCENE_V1__; let now = performance.now() + 5000; const one = () => { now += 33; renderStableFrameV1(() => {}, now); };
+    for (let i = 0; i < 20; i++) one(); const a = T.stats(), g = G.stats();
+    for (let i = 0; i < 40; i++) { camera.zoom *= 1.015; one(); } const b = T.stats(), h = G.stats(); for (let i = 0; i < 20; i++) one(); const c = T.stats(); one();
+    return { moving: b.painted - a.painted, stretched: b.stretched - a.stretched, copies: (h.inserts - g.inserts) / 40, byHand: h.fallbacks - g.fallbacks, rest: T.stats().stretched - c.stretched, kept: c.kept };
+  });
+  expect(zoomed.moving).toBeLessThanOrEqual(4); expect(zoomed.stretched).toBeGreaterThan(50); expect(zoomed.copies).toBeLessThanOrEqual(1); expect(zoomed.byHand).toBe(0); expect(zoomed.rest).toBe(0); expect(zoomed.kept).toBe(2);
   await field.close();
   // A fort is a hundred little pieces: they share the chip's memory and stay in it.
   const fort = await context.newPage();

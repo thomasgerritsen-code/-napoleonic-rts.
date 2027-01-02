@@ -207,6 +207,22 @@
     uploaded += Math.max(1 / 8, tw * th / (STORAGE * STORAGE)); stats.uploads++;
     return entry;
   }
+  // Is this cut of a picture on the chip? With 'bring' it is put there if it is not, a few tiles a frame. For who can
+  // draw the same thing from another sheet for a moment: an army that changes sheets all at once (at some zoom) would
+  // ask for more than a frame can bring, and be drawn by hand.
+  const A_FEW = 2;
+  function ready(image, sx, sy, sw, sh, bring) {
+    if (!active()) return true;
+    const id = sourceIds.get(image)?.id, endX = Math.min(image.width, sx + sw), endY = Math.min(image.height, sy + sh);
+    try {
+      for (let y = Math.floor(sy / TILE) * TILE; y < endY; y += TILE) for (let x = Math.floor(sx / TILE) * TILE; x < endX; x += TILE) {
+        const w = Math.min(TILE, image.width - x), h = Math.min(TILE, image.height - y);
+        if (id && textures.has(`${id}:${x}:${y}:${w}:${h}`)) continue;
+        if (!bring || uploaded >= A_FEW || !textureOf(image, x, y, w, h)) return false;
+      }
+    } catch (error) { failed = true; stats.lastError = error.message; return false; }
+    return true;
+  }
   // Put a whole sheet on the chip before it is drawn (while the battle loads), a tile at a
   // time: `next` says where to go on, and is done when it returns false. It leaves a third of
   // the room for what the field itself brings, and these pictures stay while there is room.
@@ -330,7 +346,7 @@
       return true;
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
   }
-  root.__ISO_GL_SCENE_V1__ = Object.freeze({ lean, cut,
+  root.__ISO_GL_SCENE_V1__ = Object.freeze({ lean, cut, ready,
     active, beginFrame, draw, warm, flush, insert, show, settleFx, scratch, scratchCtx, fx, fxCtx, layer: el,
     // Off and on again in a running game (comparisons, a fallback switch); only where it was enabled.
     setPaused(on) { paused = !!on; },

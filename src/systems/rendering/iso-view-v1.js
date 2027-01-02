@@ -184,7 +184,7 @@
   // ---- projection ----
   // Reading window dimensions in every projected point can repeatedly enter
   // the layout engine. A frame has one viewport; input outside a frame reads live.
-  let frameWidth = 0, frameHeight = 0;
+  let frameWidth = 0, frameHeight = 0, frameBorder = 0;
   const z = () => camera.zoom;
   const sx = wx => (wx - camera.x) * z() + (frameWidth || innerWidth) / 2;
   const sy = wy => (wy - camera.y) * z() * SQ + (frameHeight || innerHeight) / 2;
@@ -1095,6 +1095,10 @@
     };
     try { return fn(); } finally { drawHouseV069 = base; }
   }
+  function onChip(src, anim, f, fr, box, s, near, bring) {
+    if (!near) return glFrame.scene.ready(src.image, (fr.x + box[0]) * s, (fr.y + box[1]) * s, box[2] * s, box[3] * s, bring);
+    const q = src.plan.at[anim]; return glFrame.scene.ready(src.close, q.x + f * q.step, q.y, q.b[2] * CLOSE, q.b[3] * CLOSE, bring);
+  }
   function drawSprite(atlas, anim, f, x, y, k, pose) {
     if (atlas && !atlas.byAnim.has(anim) && lateParts.has(atlas.key)) {
       loadLate(atlas);
@@ -1112,7 +1116,11 @@
     glFrame.wear += 10;      // (MAN in iso-gl-scene-v1)
     // Only the part of the cell with the figure in it (iso-sprite-boxes): the rest is empty, and two thirds of the work.
     const box = src.boxes?.[anim];
-    if (magnified && src.close) {
+    let near = !!(magnified && src.close);
+    // Just changed from the one sheet to the other: until a move is on the chip it is drawn from the sheet that was.
+    if (src.near !== near) { src.near = near; src.turned = view.frames; }
+    if (src.close && box && view.frames - src.turned < 90 && glFrame.mode === 'scene' && !glFrame.hand && !onChip(src, anim, f, fr, box, s, near, true) && onChip(src, anim, f, fr, box, s, !near, false)) near = !near;
+    if (near) {
       const q = src.plan.at[anim], b = q.b; drawImage(src.close, q.x + f * q.step, q.y, b[2] * CLOSE, b[3] * CLOSE, x + (b[0] - p.x) * kx, y + (b[1] - p.y) * ky, b[2] * kx, b[3] * ky);
     } else if (box) drawImage(src.image, (fr.x + box[0]) * s, (fr.y + box[1]) * s, box[2] * s, box[3] * s, x + (box[0] - p.x) * kx, y + (box[1] - p.y) * ky, box[2] * kx, box[3] * ky);
     else drawImage(src.image, fr.x * s, fr.y * s, fr.w * s, fr.h * s, x - p.x * kx, y - p.y * ky, fr.w * kx, fr.h * ky);
@@ -1148,7 +1156,7 @@
     view.stats.groundDetailDraws = 0;
     if (!assetState.ready || !detailed() || z() < .85) return;
     if (detailRelief !== view.relief) { groundDetail.reset(); detailRelief = view.relief; }
-    const a = isoScreenToWorld(-40, -40), b = isoScreenToWorld((frameWidth || innerWidth) + 40, (frameHeight || innerHeight) + 40), cell = groundDetail.cell;
+    const e = 40 - frameBorder, a = isoScreenToWorld(-e, -e), b = isoScreenToWorld((frameWidth || innerWidth) + e, (frameHeight || innerHeight) + e), cell = groundDetail.cell;
     const want = [], cx = camera.x / cell, cy = camera.y / cell;
     for (let y = Math.max(0,Math.floor(a.y/cell)); y <= Math.min(Math.ceil(WORLD.height/cell)-1,Math.floor(b.y/cell)); y++)
       for (let x = Math.max(0,Math.floor(a.x/cell)); x <= Math.min(Math.ceil(WORLD.width/cell)-1,Math.floor(b.x/cell)); x++) want.push([x,y]);
@@ -1198,8 +1206,7 @@
     return tile;
   }
   function drawGround(g = ctx) {
-    const dpr = canvas.width / Math.max(1, innerWidth);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (g === ctx) { const dpr = canvas.width / Math.max(1, innerWidth); g.setTransform(dpr, 0, 0, dpr, 0, 0); }
     g.fillStyle = '#241a12'; g.fillRect(0, 0, (frameWidth || innerWidth), (frameHeight || innerHeight));
     layGround(g, view.ground.img);
   }
@@ -1235,8 +1242,7 @@
       if (!t && budget > 0) { budget--; const c = bakeTile(key, tx, ty, T); if (c) { t = { c, used: 0 }; view.tiles.set(key, t); } }
       tiles.push([tx, ty, t]);
     }
-    const dpr = canvas.width / Math.max(1, innerWidth);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (g === ctx) { const dpr = canvas.width / Math.max(1, innerWidth); g.setTransform(dpr, 0, 0, dpr, 0, 0); }
     g.fillStyle = '#241a12'; g.fillRect(0, 0, frameWidth || innerWidth, frameHeight || innerHeight);
     g.fillStyle = '#5f7448';
     g.fillRect(sx(0), sy(0), WORLD.width * z(), WORLD.height * z() * SQ);
@@ -3137,42 +3143,106 @@
   // Parts whose tiles are still being made are drawn again when those are ready.
   // When the camera pans on, the picture is moved along and only the strips that
   // came in are drawn; during a pinch or a turn of the wheel it is stretched, and
-  // drawn sharp again when the zoom comes to rest. So neither makes the game stutter.
+  // drawn sharp again when the zoom comes to rest. Neither is done at a stroke, or the game would
+  // stand still for it: strips lie out of sight when they come in and are painted piece by piece before
+  // they show, and the sharp picture grows on a second canvas that takes the place of the first when it is whole.
   // A shower soaks the earth and a season colours it in many small steps, one or more a second:
   // each step is painted over the picture band by band, a band a frame, and nobody sees the seam.
   const GROUND_M = 160;
-  const groundCv = document.createElement('canvas'), groundG = groundCv.getContext('2d');
+  let groundCv = document.createElement('canvas'), groundG = groundCv.getContext('2d'), spareCv = null, spareG = null, spareAt = 0;
   const groundIds = new WeakMap(); let groundIdNext = 1;
   const idOf = o => o ? (groundIds.get(o) || (groundIds.set(o, groundIdNext), groundIdNext++)) : 0;
-  let groundBake = null; const BANDS = 10;
+  let groundBake = null, groundNext = null; const BANDS = 10, PIECE_MS = 3;
   const zoomRun = { z: 0, at: -1e9, on: false };
-  function groundKey(dpr) {
+  function groundKey() {
     const w = weather(), season = seasonState(), snow = season?.snow || 0, surfaceWet = w ? w.wetness * (1 - snow) : 0;
     const wet = surfaceWet > 0.02 ? Math.round(surfaceWet * 60) / 60 : 0;
     skyNow.key = (season?.groundTint ? grade.round(season.groundTint) : '') + '|' + Math.round(snow * 50) + '|' + wet + '|' + (skyNow.litter = litterNow(season));
     skyNow.snow = snow; skyNow.wet = wet; skyNow.tint = (season?.groundTint?.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number);
-    return [dpr, innerWidth, innerHeight, idOf(view.ground), idOf(view.relief), view.village ? 1 : 0, detailed() ? 1 : 0,
+    return [innerWidth, innerHeight, idOf(view.ground), idOf(view.relief), view.village ? 1 : 0, view.overview ? 1 : 0,
       assetState.ready ? 1 : 0, global.__SCRUB_V1__?.key() || 0, global.__CROP_DETAIL_V1__?.key() || 0, view.mapData?.roads ? 1 : 0].join('|');
   }
   // The sky's hand in it: soaked earth, snow, the colour of the season. Near: so little changed that no seam shows.
   const skyNow = { key: '', snow: 0, wet: 0, litter: 0, tint: [0, 0, 0, 0] };
   const skyNear = o => Math.abs(o.snow - skyNow.snow) < .05 && Math.abs(o.wet - skyNow.wet) < .05 && Math.abs(o.litter - skyNow.litter) < .15 &&
     o.tint.every((v, i) => Math.abs(v * (i < 3 ? o.tint[3] : 1) - skyNow.tint[i] * (i < 3 ? skyNow.tint[3] : 1)) < (i < 3 ? 6 : .03));
+  // The ground functions draw for a frame of this (larger) size, centred on where the picture was made and at its zoom;
+  // for a piece of it the frame is that piece with a border of m pixels round it, so what lies elsewhere costs nothing.
+  function forPicture(B, run, p = null, m = 0) {
+    const oldW = frameWidth, oldH = frameHeight, { x, y, zoom } = camera;
+    frameWidth = innerWidth + 2 * GROUND_M; frameHeight = innerHeight + 2 * GROUND_M; camera.x = B.x; camera.y = B.y; camera.zoom = B.z;
+    if (p) {
+      camera.x += ((p.x + p.w / 2) / B.dpr - frameWidth / 2) / B.z; camera.y += ((p.y + p.h / 2) / B.dpr - frameHeight / 2) / (B.z * SQ);
+      frameWidth = (p.w + 2 * m) / B.dpr; frameHeight = (p.h + 2 * m) / B.dpr; frameBorder = m / B.dpr;
+    }
+    try { return run(); } finally { frameWidth = oldW; frameHeight = oldH; frameBorder = 0; camera.x = x; camera.y = y; camera.zoom = zoom; }
+  }
+  function paintPiece(B, p) {
+    const whole = !view.ground || p.w >= groundCv.width && p.h >= groundCv.height, m = whole ? 0 : Math.ceil(64 * B.dpr);
+    if (!forPicture(B, () => whole ? paintPart(B.dpr, p, 0, 0) : paintGround(B.dpr, p, m), whole ? null : p, m)) { B.redo.push(p); B.frame = view.frames; }
+  }
   // One band of the picture as the sky has it now.
-  function freshenGround(dpr, B) {
-    const oldW = frameWidth, oldH = frameHeight, camX = camera.x, camY = camera.y, p = B.bands.shift();
-    frameWidth = innerWidth + 2 * GROUND_M; frameHeight = innerHeight + 2 * GROUND_M; camera.x = B.x; camera.y = B.y;
-    try { if (!paintGround(dpr, frameWidth, frameHeight, p)) B.redo.push(p); }
-    finally { frameWidth = oldW; frameHeight = oldH; camera.x = camX; camera.y = camY; }
+  function freshenGround(B) {
+    paintPiece(B, B.bands.shift());
     view.stats.groundFresh = (view.stats.groundFresh || 0) + 1;
   }
+  // A part cut up in pieces that each take a moment only.
+  function pieces(p, to) {
+    const size = Math.max(160, Math.ceil(groundCv.width * groundCv.height / 16)), n = Math.max(1, Math.round(p.w * p.h / size)), upright = p.h > p.w;
+    for (let i = 0; i < n; i++) { const a = Math.round((upright ? p.h : p.w) * i / n), b = Math.round((upright ? p.h : p.w) * (i + 1) / n); to.push(upright ? { x: p.x, y: p.y + a, w: p.w, h: b - a } : { x: p.x + a, y: p.y, w: b - a, h: p.h }); }
+  }
+  // What was still to be painted: all that shows ('seen', in the pixels of the picture; null is nothing), and a little more.
+  function paintPieces(B, seen, end) {
+    const shows = p => seen && p.x < seen[2] && p.y < seen[3] && p.x + p.w > seen[0] && p.y + p.h > seen[1];
+    for (let i = 0; i < B.todo.length;) if (shows(B.todo[i])) paintPiece(B, B.todo.splice(i, 1)[0]); else i++;
+    for (let first = true; B.todo.length && (first || performance.now() < end); first = false) { paintPiece(B, B.todo.shift()); view.stats.groundPieces = (view.stats.groundPieces || 0) + 1; }
+  }
+  const groundCvOf = P => P === groundNext ? spareCv : groundCv;
+  // Paint on the other canvas.
+  function onSpare(run) {
+    const cv = groundCv, g = groundG; groundCv = spareCv; groundG = spareG; try { run(); } finally { groundCv = cv; groundG = g; }
+  }
+  // The sharp picture of this zoom, a little further on; at once if it must be. True when it took the place of the old one.
+  function growNext(all) {
+    const N = groundNext, end = performance.now() + PIECE_MS; let whole = false; spareAt = view.frames;
+    onSpare(() => {
+      // First its tiles, or every piece would be painted twice.
+      if (!all && N.todo.length === N.pieces && ++N.waited < (zoomRun.on ? 2 : 12) && !tilesReady(N)) return;
+      paintPieces(N, null, all ? Infinity : end); whole = !N.todo.length;
+    });
+    if (!whole) return false;
+    [groundCv, groundG, spareCv, spareG] = [spareCv, spareG, groundCv, groundG]; groundBake = N; groundNext = null;
+    view.stats.groundBakes = (view.stats.groundBakes || 0) + 1; return true;
+  }
+  // For a view that is still moving: of fewer pixels, for it lasts until the view rests; and one that
+  // draws back gets a zoom a little less than now, or it would not fill the screen for long.
+  function startNext(dpr, key, zoom) {
+    if (!spareCv) { spareCv = document.createElement('canvas'); spareG = spareCv.getContext('2d'); }
+    const bw = Math.floor((innerWidth + 2 * GROUND_M) * dpr), bh = Math.floor((innerHeight + 2 * GROUND_M) * dpr), todo = [];
+    if (spareCv.width !== bw || spareCv.height !== bh) { spareCv.width = bw; spareCv.height = bh; }
+    onSpare(() => pieces({ x: 0, y: 0, w: bw, h: bh }, todo));
+    groundNext = { key, dpr, detail: detailed(), z: zoom, x: camera.x, y: camera.y, todo, pieces: todo.length, waited: 0, redo: [], bands: [], frame: view.frames, sky: { ...skyNow } };
+  }
   // The ground in one part of the picture (device pixels). True when it is whole.
-  function paintGround(dpr, W, H, part) {
+  // A browser saves up what is drawn on a canvas until that canvas is used: pieces painted straight into the picture
+  // would all be worked out in the one frame that shows it. So a piece is painted on a small canvas, and laid in done.
+  let pieceCv = null, pieceG = null;
+  function paintGround(dpr, p, m) {
+    if (!pieceCv) { pieceCv = document.createElement('canvas'); pieceG = pieceCv.getContext('2d'); }
+    if (pieceCv.width < p.w || pieceCv.height < p.h) { pieceCv.width = Math.max(pieceCv.width, p.w); pieceCv.height = Math.max(pieceCv.height, p.h); }
+    const g = groundG; let whole; groundG = pieceG;
+    try { pieceG.setTransform(1, 0, 0, 1, 0, 0); pieceG.clearRect(0, 0, pieceCv.width, pieceCv.height); whole = paintPart(dpr, { x: m, y: m, w: p.w, h: p.h }, m, m); } finally { groundG = g; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(p.x, p.y, p.w, p.h);
+    g.drawImage(pieceCv, 0, 0, p.w, p.h, p.x, p.y, p.w, p.h); return whole;
+  }
+  // (ox, oy): the corner of the canvas it is painted on, in the frame.
+  function paintPart(dpr, part, ox, oy) {
+    const W = frameWidth, H = frameHeight;
     view.groundIncomplete = false;
-    groundG.setTransform(dpr, 0, 0, dpr, 0, 0); groundG.globalAlpha = 1; groundG.globalCompositeOperation = 'source-over';
-    groundG.save(); groundG.setTransform(1, 0, 0, 1, 0, 0); groundG.beginPath(); groundG.rect(part.x, part.y, part.w, part.h); groundG.clip(); groundG.setTransform(dpr, 0, 0, dpr, 0, 0);
+    groundG.setTransform(dpr, 0, 0, dpr, -ox, -oy); groundG.globalAlpha = 1; groundG.globalCompositeOperation = 'source-over';
+    groundG.save(); groundG.setTransform(1, 0, 0, 1, 0, 0); groundG.beginPath(); groundG.rect(part.x - ox, part.y - oy, part.w, part.h); groundG.clip(); groundG.setTransform(dpr, 0, 0, dpr, -ox, -oy);
     try {
-      drawTerrain(groundG); groundG.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawTerrain(groundG); groundG.setTransform(dpr, 0, 0, dpr, -ox, -oy);
       drawGroundDetail(groundG);
       if (view.ground && z() > .8) {
         if (view.ground.covers === undefined) view.ground.covers = marks.covers(view.ground.img);
@@ -3218,63 +3288,69 @@
   // Make the tiles the picture still misses, a few a frame, without drawing: into a canvas of one point.
   const nowhere = document.createElement('canvas').getContext('2d'); nowhere.canvas.width = nowhere.canvas.height = 1;
   function tilesReady(B) {
-    const oldW = frameWidth, oldH = frameHeight, camX = camera.x, camY = camera.y;
-    frameWidth = innerWidth + 2 * GROUND_M; frameHeight = innerHeight + 2 * GROUND_M; camera.x = B.x; camera.y = B.y; view.groundIncomplete = false;
-    try { if (!view.ground) drawTerrain(nowhere); drawGroundDetail(nowhere); }
-    finally { frameWidth = oldW; frameHeight = oldH; camera.x = camX; camera.y = camY; }
-    return !view.groundIncomplete;
+    return forPicture(B, () => { view.groundIncomplete = false; if (!view.ground) drawTerrain(nowhere); drawGroundDetail(nowhere); return !view.groundIncomplete; });
   }
   function bakeGround(dpr, key, B, dx, dy, due) {
     // Whole device pixels only: a last column half covered by the snow moves inward when the picture shifts, as a seam.
-    const W = innerWidth + 2 * GROUND_M, H = innerHeight + 2 * GROUND_M, bw = Math.floor(W * dpr), bh = Math.floor(H * dpr);
+    const bw = Math.floor((innerWidth + 2 * GROUND_M) * dpr), bh = Math.floor((innerHeight + 2 * GROUND_M) * dpr);
     if (groundCv.width !== bw || groundCv.height !== bh) { groundCv.width = bw; groundCv.height = bh; B = null; }
     // Moved by whole device pixels, so what stays is copied, not resampled.
     const mx = Math.round(dx * dpr), my = Math.round(dy * dpr), strips = B && view.ground && Math.abs(mx) < bw / 2 && Math.abs(my) < bh / 2;
-    const oldW = frameWidth, oldH = frameHeight, camX = camera.x, camY = camera.y;
-    // The ground functions draw for a frame of this (larger) size, centred on the camera.
-    frameWidth = W; frameHeight = H;
-    let parts = [{ x: 0, y: 0, w: bw, h: bh }]; const old = strips ? B.redo : [], bands = [];
-    try {
-      if (strips) {
-        camera.x = B.x - mx / (z() * dpr); camera.y = B.y - my / (z() * dpr * SQ);
+    // 'redo': the parts whose tiles were still being made, drawn again a little later; 'todo': not painted yet.
+    const N = { key, dpr, detail: detailed(), z: z(), x: camera.x, y: camera.y, todo: [], redo: [], bands: [], frame: strips && !due ? B.frame : view.frames, sky: strips ? B.sky : { ...skyNow } };
+    groundBake = N;
+    if (!strips) paintPiece(N, { x: 0, y: 0, w: bw, h: bh });
+    else {
+      N.x = B.x - mx / (z() * dpr); N.y = B.y - my / (z() * dpr * SQ);
+      if (mx || my) {
         groundG.setTransform(1, 0, 0, 1, 0, 0); groundG.globalAlpha = 1; groundG.globalCompositeOperation = 'copy'; groundG.drawImage(groundCv, mx, my);
-        parts = []; const x0 = Math.max(0, mx), w = bw - Math.abs(mx);
-        if (mx) parts.push({ x: mx > 0 ? 0 : bw + mx, y: 0, w: Math.abs(mx), h: bh });
-        if (my) parts.push({ x: x0, y: my > 0 ? 0 : bh + my, w, h: Math.abs(my) });
-        view.stats.groundStrips = (view.stats.groundStrips || 0) + 1;
+        const x0 = Math.max(0, mx), w = bw - Math.abs(mx);
+        if (mx) pieces({ x: mx > 0 ? 0 : bw + mx, y: 0, w: Math.abs(mx), h: bh }, N.todo);
+        if (my) pieces({ x: x0, y: my > 0 ? 0 : bh + my, w, h: Math.abs(my) }, N.todo);
       }
-      // 'redo': the parts whose tiles were still being made, drawn again a little later.
-      const redo = [], again = !strips || due;
+      view.stats.groundStrips = (view.stats.groundStrips || 0) + 1;
       const moved = (list, to) => { for (const p of list) { const x = Math.max(0, p.x + mx), y = Math.max(0, p.y + my), q = { x, y, w: Math.min(bw, p.x + mx + p.w) - x, h: Math.min(bh, p.y + my + p.h) - y }; if (q.w > 0 && q.h > 0) to.push(q); } };
-      moved(old, again ? parts : redo); if (strips) moved(B.bands, bands);
-      for (const p of parts) if (!paintGround(dpr, W, H, p)) redo.push(p);
-      groundBake = { key, z: z(), x: camera.x, y: camera.y, redo, frame: again ? view.frames : B.frame, bands, sky: strips ? B.sky : { ...skyNow } };
-    } finally { frameWidth = oldW; frameHeight = oldH; camera.x = camX; camera.y = camY; }
+      moved(B.todo, N.todo); moved(B.redo, due ? N.todo : N.redo); moved(B.bands, N.bands);
+    }
     view.stats.groundBakes = (view.stats.groundBakes || 0) + 1;
   }
   function drawBakedGround() {
-    const dpr = canvas.width / Math.max(1, innerWidth), key = groundKey(dpr), clock = performance.now(), run = zoomRun;
-    if (run.z !== z()) { run.on = clock - run.at < 150; run.at = clock; run.z = z(); } else if (clock - run.at > 120) run.on = false;
-    const B = groundBake?.key === key && (groundBake.sky.key === skyNow.key || skyNear(groundBake.sky)) ? groundBake : null, due = B?.redo.length && (view.frames - B.frame >= 12 || tilesReady(B)), q = B ? z() / B.z : 0;
-    const dx = B ? (B.x - camera.x) * z() : 0, dy = B ? (B.y - camera.y) * z() * SQ : 0;
+    const dpr = canvas.width / Math.max(1, innerWidth), key = groundKey(), clock = performance.now(), run = zoomRun;
+    if (run.z !== z()) { run.z = z(); run.at = clock; } run.on = clock - run.at < 120;
+    const good = P => P?.key === key && (P.sky.key === skyNow.key || skyNear(P.sky)) ? P : null, same = P => P.z === z() && P.dpr === dpr && P.detail === detailed();
+    groundNext = good(groundNext);
+    if (spareCv && !groundNext && view.frames - spareAt > 600) { spareCv.width = spareCv.height = 0; spareCv = spareG = null; }      // five megabytes, for zooming only
+    let B = good(groundBake);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    if (B && q !== 1 && run.on && q > .6 && q < 1.7) {
-      const w = (innerWidth + 2 * GROUND_M) * q, h = (innerHeight + 2 * GROUND_M) * q, X = innerWidth / 2 + dx - w / 2, Y = innerHeight / 2 + dy - h / 2;
-      if (X <= 0 && Y <= 0 && X + w >= innerWidth && Y + h >= innerHeight) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.drawImage(groundCv, X, Y, w, h);
+    if (B && !same(B)) {
+      // Where the old picture comes to lie, stretched to this zoom; null when it does not fill the screen.
+      const lies = P => {
+        const q = z() / P.z, w = groundCvOf(P).width / P.dpr * q, h = groundCvOf(P).height / P.dpr * q, X = innerWidth / 2 + (P.x - camera.x) * z() - (innerWidth / 2 + GROUND_M) * q, Y = innerHeight / 2 + (P.y - camera.y) * z() * SQ - (innerHeight / 2 + GROUND_M) * q;
+        return q > .5 && q < 2 && X <= 0 && Y <= 0 && X + w >= innerWidth && Y + h >= innerHeight ? { q, X, Y, w, h } : null;
+      };
+      let at = lies(B); const q = z() / B.z;
+      if (groundNext && !run.on && !same(groundNext)) groundNext = null;
+      if (!groundNext && at && (!run.on || q < .93 || q > 1.6)) startNext(run.on ? dpr * .7 : dpr, key, run.on && q < 1 ? z() * .84 : z());
+      if (groundNext && (at || lies(groundNext)) && growNext(!at)) { B = groundBake; at = same(B) ? null : lies(B); }
+      if (at) {
+        const k = B.dpr / at.q; if (B.todo.length) paintPieces(B, [-at.X * k, -at.Y * k, (innerWidth - at.X) * k, (innerHeight - at.Y) * k], 0);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.drawImage(groundCv, at.X, at.Y, at.w, at.h);
         view.stats.groundStretches = (view.stats.groundStretches || 0) + 1; return;
       }
-    }
+    } else if (B) groundNext = null;
+    if (B && !same(B)) B = null;
+    const due = B?.redo.length && (view.frames - B.frame >= 12 || tilesReady(B)), dx = B ? (B.x - camera.x) * z() : 0, dy = B ? (B.y - camera.y) * z() * SQ : 0;
     const reach = view.ground ? GROUND_M / 2 : GROUND_M - 1;
-    if (!B || q !== 1 || due || Math.abs(dx) > reach || Math.abs(dy) > reach) bakeGround(dpr, key, q === 1 ? B : null, dx, dy, due);
-    else {
+    if (!B || due || Math.abs(dx) > reach || Math.abs(dy) > reach) bakeGround(dpr, key, B, dx, dy, due);
+    else if (!B.todo.length) {
       if (B.sky.key !== skyNow.key && !B.bands.length) {
         const h = Math.ceil(groundCv.height / BANDS); B.sky = { ...skyNow };
         for (let y = 0; y < groundCv.height; y += h) B.bands.push({ x: 0, y, w: groundCv.width, h: Math.min(h, groundCv.height - y) });
       }
-      if (B.bands.length) freshenGround(dpr, B); else view.stats.groundReuses = (view.stats.groundReuses || 0) + 1;
+      if (B.bands.length) freshenGround(B); else view.stats.groundReuses = (view.stats.groundReuses || 0) + 1;
     }
     const ox = Math.round(((groundBake.x - camera.x) * z() - GROUND_M) * dpr), oy = Math.round(((groundBake.y - camera.y) * z() * SQ - GROUND_M) * dpr);
+    if (groundBake.todo.length) paintPieces(groundBake, [-ox, -oy, canvas.width - ox, canvas.height - oy], clock + PIECE_MS);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(groundCv, ox, oy);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -3950,12 +4026,12 @@
   }
   // While men dig, the work is shown to have come on by a fiftieth at a time: a picture lasts a second or so.
   const asDug = t => t.progress >= 1 && !t.upgrade ? t : { ...t, progress: t.progress < 1 ? Math.max(.02, Math.floor(t.progress * 50) / 50) : t.progress, upgrade: t.upgrade && { ...t.upgrade, progress: Math.floor(t.upgrade.progress * 50) / 50 } };
-  // The picture of a trench or its bank (trench-pictures-v1); null while it changes every frame (the zoom moves).
+  // The picture of a trench or its bank (trench-pictures-v1); null when it must be painted by hand.
   const around = (pts, room) => { const e = room * z(); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0 - e, y0 - e, x1 + e, y1 + e]; };
   function trenchPicture(t, part, X, Y, box, paint) {
     if (!global.__TRENCH_PICTURES_V1__ || !global.__TRENCH_ART_V1__?.ready(ASSETS + 'iso/earth/', loadImage)) return null;
-    const scale = canvas.width / Math.max(1, innerWidth), key = [z(), scale, t.x, t.y, t.facing, t.length, t.width, t.level || 1, t.progress, t.upgrade?.to, t.upgrade?.progress, !!view.props.fascine_wall].join();
-    return global.__TRENCH_PICTURES_V1__.of(t.id + part, key, X, Y, scale, box, g => { const was = ctx; ctx = g; try { paint(); } finally { ctx = was; } });
+    const scale = canvas.width / Math.max(1, innerWidth), key = [scale, t.x, t.y, t.facing, t.length, t.width, t.level || 1, t.progress, t.upgrade?.to, t.upgrade?.progress, !!view.props.fascine_wall].join();
+    return global.__TRENCH_PICTURES_V1__.of(t.id + part, key, z(), X, Y, scale, box, g => { const was = ctx; ctx = g; try { paint(); } finally { ctx = was; } });
   }
   function paintTrenchBed(t, f, ps, lip, earth, p, depth, X, Y) {
     const { half, w, at } = f;
@@ -4247,7 +4323,7 @@
     wetTracks.reset(); clearTrackPaths(); global.__SEASONAL_PROPS_V1__?.reset(); view.stats.tracks = view.stats.rainDrops = view.stats.trackDrawCalls = 0;
     view.attack = view.lastCam = null;
     fogGeometry.seen = fogGeometry.sight = null;
-    view.lastNow = view.fogAt = 0; view.fogWin = view.fogMaskWin = view.fogWork = null; groundBake = null;
+    view.lastNow = view.fogAt = 0; view.fogWin = view.fogMaskWin = view.fogWork = null; groundBake = groundNext = null;
     view.stats.corpses = view.stats.smoke = view.stats.hitDust = view.stats.hitDustDraws = view.stats.groundDetailDraws = 0;
     queueMicrotask(frameStartingForce);
   });
