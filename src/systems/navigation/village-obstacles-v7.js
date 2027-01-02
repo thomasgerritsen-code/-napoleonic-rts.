@@ -11,7 +11,7 @@
 
   const obstacles=Object.freeze(villages.flatMap(v=>v.houses.map(h=>Object.freeze({
     id:h.id || `${h.kind}-${Math.round(h.x)}-${Math.round(h.y)}`,
-    x:h.x,y:h.y,w:h.w,h:h.h,angle:h.angle||0,kind:h.kind||'cottage',zone:h.zone||'legacy'
+    x:h.x,y:h.y,w:(h.solid||h).w,h:(h.solid||h).h,angle:h.angle||0,kind:h.kind||'cottage',zone:h.zone||'legacy'
   }))));
 
   const ROUTE_MARGIN=Object.freeze({infantry:15,cavalry:20,artillery:23,worker:8});

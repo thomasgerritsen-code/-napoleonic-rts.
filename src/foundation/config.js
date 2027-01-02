@@ -264,10 +264,15 @@
         Object.freeze({id:'lumber', label:'Centraal houtdepot', resource:'wood', rate:2}),
         Object.freeze({id:'mine', label:'Zuidelijk ijzerdepot', resource:'iron', rate:1})]) }) : null,
     // Places in the open country (landmarks-v1): `x`, `y` the flag, as far from the one headquarters as from the other; the building beside
-    // it (w and h its walls before the village scale of 1.6); `sight` px seen from it by its owner.
+    // it (w and h its walls before the village scale of 1.6, `solid` what nobody walks through, `tall` how far up the map its picture reaches);
+    // `sight` px seen from it by its owner; `care`: within `radius` px of it his men, no enemy within `alarm`, get `heal` hp a second back
+    // up to the share `healTo`, and `rest` morale; `note` what the panel says of it.
     landmarks: OPEN_MAP ? Object.freeze({ sites:Object.freeze([
-      Object.freeze({ id:'mill', kind:'mill', label:'De molen op de hei', x:4366, y:1552, resource:'bread', rate:1, sight:950,
-        house:Object.freeze({ x:-58, y:-100, w:46, h:44, hp:620, scale:2.1 }) })]) }) : null,
+      Object.freeze({ id:'mill', kind:'mill', label:'De molen op de hei', x:4366, y:1552, resource:'bread', rate:1, sight:950, note:'wie hem heeft, kijkt ver over het land',
+        house:Object.freeze({ x:-58, y:-100, w:46, h:44, hp:620, scale:2.1, tall:200 }) }),
+      Object.freeze({ id:'abbey', kind:'abbey', label:'Het klooster', x:3330, y:3606, resource:'food', rate:1, note:'de monniken verzorgen de gewonden van wie het heeft',
+        care:Object.freeze({ radius:330, alarm:380, heal:1, healTo:.95, rest:1.5 }),
+        house:Object.freeze({ x:-91, y:-224, w:194, h:143, angle:-.384, hp:1500, scale:1.35, tall:190, solid:Object.freeze({ w:290, h:210 }) }) })]) }) : null,
     // Combat honours belong to the regiment and survive reinforcement.
     regimentExperience: OPEN_MAP ? Object.freeze({ ranks:Object.freeze([
       Object.freeze({ label:'Recruut', victories:0, damage:1, shock:1 }),

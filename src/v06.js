@@ -30,7 +30,7 @@ const TERRAIN_WOODS = globalThis.__BATTLE_MAP__ ? globalThis.__BATTLE_MAP__.wood
   { x: 3150, y: 1480, w: 500, h: 420 },
   // Copses out in the open country of the south and the east, clear of roads, fields, villages and water (`round`: without corners).
   { x: 170, y: 3410, w: 430, h: 300, round: true },
-  { x: 3270, y: 3330, w: 410, h: 280, round: true },
+  { x: 3560, y: 3500, w: 410, h: 280, round: true },
   { x: 4170, y: 3960, w: 430, h: 270, round: true },
   { x: 5490, y: 3340, w: 400, h: 300, round: true },
   { x: 6740, y: 2660, w: 420, h: 290, round: true },

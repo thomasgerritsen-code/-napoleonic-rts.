@@ -19,8 +19,8 @@
 
   // ---- the picture with its damage ----
   // hits: where each blow fell, u over the width and v over the height of the building, 0..1 from the top left.
-  function bake(image, src, id, hits, step) {
-    const t0 = performance.now(), [ix, iy, iw, ih] = src, k = Math.min(1, SIZE / iw), W = Math.round(iw * k), H = Math.round(ih * k), c = document.createElement('canvas'); c.width = W; c.height = H;
+  function bake(image, src, id, hits, step, big = 1) {
+    const t0 = performance.now(), [ix, iy, iw, ih] = src, k = Math.min(1, SIZE * big / iw), W = Math.round(iw * k), H = Math.round(ih * k), c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, ix, iy, iw, ih, 0, 0, W, H);
     const pic = g.getImageData(0, 0, W, H), d = pic.data;
     const topOf = new Int16Array(W).fill(-1), footOf = new Int16Array(W).fill(-1); let x0 = W, x1 = 0, y0 = H, y1 = 0;
@@ -35,7 +35,7 @@
     const holes = [];
     for (let i = 0; i < Math.min(step, 11); i++) {
       const [u, v] = hits[i], x = x0 + u * w, foot = footOf[Math.max(0, Math.min(W - 1, Math.round(x)))], head = topOf[Math.max(0, Math.min(W - 1, Math.round(x)))]; if (foot < 0) continue;
-      const y = head + (foot - head) * v, r = w * (.04 + dice(id, i + 20) * .035 + (step - i) * .0045); holes.push([x, y, r]);
+      const y = head + (foot - head) * v, r = w / big * (.04 + dice(id, i + 20) * .035 + (step - i) * .0045); holes.push([x, y, r]);
       for (let py = Math.max(0, Math.floor(y - r * 1.5)); py <= Math.min(H - 1, y + r * 1.5); py++) for (let px = Math.max(0, Math.floor(x - r * 1.5)); px <= Math.min(W - 1, x + r * 1.5); px++) {
         const q = (py * W + px) * 4; if (d[q + 3] < 200) continue;
         const e = Math.hypot(px - x, (py - y) * .9) / r + rough(px * 60 / w * 2, py * 60 / w * 2, i + id % 13) * .22;
@@ -73,7 +73,7 @@
     const stones = Math.round(step * step * .55 + step * 5);
     const heap = []; for (let i = 0; i < stones; i++) {
       const hole = holes[i % Math.max(1, holes.length)], along = hole && dice(id, i + 300) < 1 - fall * .75 ? (hole[0] - x0) / w + (dice(id, i + 340) - .5) * .16 : dice(id, i + 380), x = Math.round(x0 + Math.max(0, Math.min(1, along)) * w), foot = footOf[Math.max(0, Math.min(W - 1, x))]; if (foot < 0) continue;
-      heap.push([x, foot + (dice(id, i + 420) * 1.5 - 1 - fall * dice(id, i + 460) * 1.6) * h * .05, w * (.007 + dice(id, i + 500) ** 2 * .02), colours[i % colours.length], i]);
+      heap.push([x, foot + (dice(id, i + 420) * 1.5 - 1 - fall * dice(id, i + 460) * 1.6) * h * .05, w / big * (.007 + dice(id, i + 500) ** 2 * .02), colours[i % colours.length], i]);
     }
     heap.sort((a, b) => a[1] - b[1]);
     for (const [x, y, r, [cr, cg, cb], i] of heap) {
@@ -87,12 +87,12 @@
     stats.baked++; stats.bakeMs += performance.now() - t0; return c;
   }
   // The picture for this step of damage; at most one is made a frame, meanwhile the one before stays.
-  function picture(key, image, src, id, hits, step) {
+  function picture(key, image, src, id, hits, step, big) {
     const old = pictures.get(key);
     if (old && old.step === step && old.image === image) { pictures.delete(key); pictures.set(key, old); return old.c; }
     if (bakedAt === stats.frame) return old?.image === image ? old.c : null;
     bakedAt = stats.frame;
-    let c; try { c = bake(image, src, id, hits, step); } catch (_) { return null; }
+    let c; try { c = bake(image, src, id, hits, step, big); } catch (_) { return null; }
     if (old) { old.c.width = old.c.height = 0; pictures.delete(key); }
     pictures.set(key, { step, image, c });
     while (pictures.size > KEEP) { const k = pictures.keys().next().value, p = pictures.get(k); p.c.width = p.c.height = 0; pictures.delete(k); }
@@ -154,12 +154,12 @@
     root.__SNOW_COVER_V1__?.mask?.(c, prop.image);
     return m.shown?.image === c && m.shown.from === prop ? m.shown.prop : (m.shown = { image: c, from: prop, prop: { ...prop, image: c } }).prop;
   }
-  // A house of a village (strongpoint-v1): its frame on a sheet, how much is gone, 0..1.
+  // A house of a village (strongpoint-v1): its frame on a sheet, how much is gone, 0..1. `big`: so many houses wide is it.
   const village = new Map();
-  function house(id, number, image, src, gone) {
+  function house(id, number, image, src, gone, big = 1) {
     const step = Math.max(0, Math.min(STEPS - 1, Math.ceil((gone - .04) * STEPS))); if (step < 1) return null;
     let m = village.get(id); if (!m) village.set(id, m = { hits: [], from: null });
-    return picture('h' + id + ':' + src[0], image, src, number, hitsOf(m, number, step), step);
+    return picture('h' + id + ':' + src[0], image, src, number, hitsOf(m, number, step), step, big);
   }
   // Canvas on the ground: the tents pressed flat over their poles, in folds, trodden and soiled.
   const HEAP = .42;

@@ -18,7 +18,7 @@
     const villages=global.VILLAGE_SCENERY_V4||global.__VILLAGE_SCENERY_V4_DATA__||emptyVillages;
     if(villages===villageSource)return villageRects;
     villageSource=villages;villageGrid=new Map();stats.obstacleBuilds=(stats.obstacleBuilds||0)+1;
-    villageRects=villages.flatMap(v=>v.houses||[]).map(h=>({id:`v:${h.id||`${h.kind}-${h.x}-${h.y}`}`,x:h.x,y:h.y,w:h.w,h:h.h,angle:h.angle||0,kind:'village'}));
+    villageRects=villages.flatMap(v=>v.houses||[]).map(h=>({id:`v:${h.id||`${h.kind}-${h.x}-${h.y}`}`,x:h.x,y:h.y,w:(h.solid||h).w,h:(h.solid||h).h,angle:h.angle||0,kind:'village'}));
     villageRects.forEach((o,i)=>{
       const c=Math.abs(Math.cos(o.angle)),s=Math.abs(Math.sin(o.angle));
       const ex=(o.w*c+o.h*s)/2,ey=(o.w*s+o.h*c)/2;

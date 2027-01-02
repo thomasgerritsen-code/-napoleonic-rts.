@@ -29,17 +29,18 @@
     if (!list) yards.set(key, list = YARD.map(([kind, dx, dy, hp], i) => { const [x, y, w, h] = root.__FORTRESS_V1__.houses[i], house = { id: `${key}-${kind}`, kind, x: f.x + x, y: f.y + y, w: (w - 2) * 2 / cfg.scale, h: (h - 2) * 2 / cfg.scale, angle: 0, hp, out: { x: dx, y: dy } }; byId.set(house.id, house); return house; }));
     return list;
   }
+  const TALLEST = cfg.tall + Math.ceil(Math.max(0, ...houses.map(h => (h.tall || 0) - cfg.tall)) / 6) * 6;
   const held = new Map();                       // house id -> { id, hp, cut, ruin, side }: only houses that were ever used or hit
   const stats = { orders: 0, entered: 0, left: 0, shells: 0, ruined: 0, fellBack: 0, forced: 0, taken: 0 }, say = text => { statusEl.textContent = text; }, cap = text => text[0].toUpperCase() + text.slice(1);
   const online = () => !!root.__ONLINE_MATCH_V1__?.active;
   const alive = u => !u.dead && !u.routing, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const NAME = { farmhouse: 'de hoeve', barn: 'de schuur', inn: 'de herberg', chapel: 'de kapel', barracks: 'de kazerne', governor: 'het gouverneurshuis', forge: 'de smederij', stores: 'het magazijn', mill: 'de molen' }, nameOf = h => NAME[h.kind] || 'het huis';
+  const NAME = { farmhouse: 'de hoeve', barn: 'de schuur', inn: 'de herberg', chapel: 'de kapel', barracks: 'de kazerne', governor: 'het gouverneurshuis', forge: 'de smederij', stores: 'het magazijn', mill: 'de molen', abbey: 'het klooster' }, nameOf = h => NAME[h.kind] || 'het huis';
   // Half length and width of the walls as drawn.
   const half = h => ({ a: h.w * cfg.scale / 2, b: h.h * cfg.scale / 2 });
   const local = (h, x, y) => { const c = Math.cos(h.angle), s = Math.sin(h.angle), dx = x - h.x, dy = y - h.y; return { u: dx * c + dy * s, v: -dx * s + dy * c }; };
   const world = (h, u, v) => { const c = Math.cos(h.angle), s = Math.sin(h.angle); return { x: h.x + u * c - v * s, y: h.y + u * s + v * c }; };
   function houseAt(x, y, room = 0) {
-    for (const h of houses) { if (Math.abs(x - h.x) > 90 || Math.abs(y - h.y) > 90) continue; const q = local(h, x, y), k = half(h); if (Math.abs(q.u) <= k.a + room && Math.abs(q.v) <= k.b + room) return h; }
+    for (const h of houses) { const far = h.solid ? h.w : 90; if (Math.abs(x - h.x) > far || Math.abs(y - h.y) > far) continue; const q = local(h, x, y), k = half(h); if (Math.abs(q.u) <= k.a + room && Math.abs(q.v) <= k.b + room) return h; }
     for (const f of forts()) if (Math.abs(x - f.x) < 420 && Math.abs(y - f.y) < 320) for (const h of yardOf(f)) { const k = half(h); if (Math.abs(x - h.x) <= k.a + room && Math.abs(y - h.y) <= k.b + room) return h; }
     return null;
   }
@@ -47,7 +48,7 @@
   // (The picture rises towards the top of the map; of two houses behind each other the front one is seen.)
   function pointedAt(x, y) {
     if (!root.__ISO_VIEW_V1__?.isOn?.()) return houseAt(x, y);
-    for (let up = cfg.tall; up > 0; up -= 6) { const h = houseAt(x, y + up, 3); if (h) return h; }
+    for (let up = TALLEST; up > 0; up -= 6) { const h = houseAt(x, y + up, 3); if (h && up <= (h.tall || cfg.tall)) return h; }
     return houseAt(x, y, 3);
   }
   // Kept in a saved battle (saved-game-v1).
@@ -68,7 +69,7 @@
   function take(reg, h, facing) {
     const enemy = facing ?? (() => { let best = null, bd = 1400; for (const r of regiments) if (!r.destroyed && r.side !== reg.side) { const c = centroid(regimentMembers(r).filter(alive)), d = dist(c, h); if (d < bd) { bd = d; best = c; } } return best ? Math.atan2(best.y - h.y, best.x - h.x) : reg.side === 'france' ? 0 : Math.PI; })();
     // The reserve stands behind the house, seen from the enemy.
-    const back = Math.hypot(h.w, h.h) / 2 + 34, way = door(h), want = h.out ? { x: way.x + h.out.x * 26, y: way.y + h.out.y * 26 } : { x: h.x - Math.cos(enemy) * back, y: h.y - Math.sin(enemy) * back }, goal = root.__VILLAGE_NAVIGATION_V7__?.nearestOpenPoint(want, 'infantry') || want;
+    const back = Math.hypot((h.solid || h).w, (h.solid || h).h) / 2 + 34, way = door(h), want = h.out ? { x: way.x + h.out.x * 26, y: way.y + h.out.y * 26 } : { x: h.x - Math.cos(enemy) * back, y: h.y - Math.sin(enemy) * back }, goal = root.__VILLAGE_NAVIGATION_V7__?.nearestOpenPoint(want, 'infantry') || want;
     if (reg.side === 'france') {
       const keep = [...selectedUnits]; selectedUnits.clear(); for (const u of regimentMembers(reg)) selectedUnits.add(u);
       try { baseMoveFacing(goal.x, goal.y, enemy); } finally { selectedUnits.clear(); keep.forEach(u => selectedUnits.add(u)); }

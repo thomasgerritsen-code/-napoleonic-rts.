@@ -602,10 +602,10 @@
   }
   // Shot to pieces and burnt out: walls sooty, the roof fallen in between its charred rafters. Made once a house.
   const ruins = new Map();
-  function ruinOf(house, meta, f, heading, share = .56) {
+  function ruinOf(house, meta, f, heading, share = .56, cut = 0) {
     const key = house.id + ':' + heading; if (ruins.has(key)) return ruins.get(key);
     const c = document.createElement('canvas'); c.width = Math.ceil(f.w); c.height = Math.ceil(f.h); const g = c.getContext('2d');
-    g.drawImage(meta.image, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+    g.drawImage(meta.image, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h); if (cut) g.clearRect(0, 0, c.width, c.height * cut);
     // The shadow on the ground is see-through and must stay as it is: work on the solid picture only.
     const solid = g.getImageData(0, 0, c.width, c.height), d = solid.data; let top = c.height, low = 0, left = c.width, right = 0;
     for (let i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 200) { const y = n / c.width | 0, x = n % c.width; if (y < top) top = y; if (y > low) low = y; if (x < left) left = x; if (x > right) right = x; }
@@ -625,20 +625,24 @@
     const held = inHouses.has(house.id); if (!held && !s.ruin) return null;
     return { held, ruin: s.ruin ? ruinOf(house, { image }, { x, y, w, h }, 0, name === 'barracks' ? .74 : .56) : null, after: held ? () => heldHouse(house, 1.25 * PPM * LIFT * z(), 1.35) : null };
   }
-  // The mill of landmarks-v1: its sails turn until men have shut themselves up in it or shells have struck it.
-  function millDrawable(house) {
-    const X = sx(house.x), Y = gy(house.x, house.y), reach = 260 * z(); if (X < -reach || X > innerWidth + reach || Y < -reach || Y > innerHeight + reach) return null;
+  // The buildings of landmarks-v1. The mill's sails turn until men have shut themselves up in it or shells have struck it.
+  // `wall`: px above the ground where the loopholes are; `left`: the share of it shot away in a ruin, `burnt` how far down the fire went, `cut` the top of it that is gone (the tips of the sails).
+  const LANDMARKS = { mill: { wall: 46, left: .97, burnt: .3, cut: .38 }, abbey: { wall: 19, left: .62, burnt: .62, big: 2 } };
+  function landmarkDrawable(house) {
+    const L = LANDMARKS[house.kind], mill = house.kind === 'mill';
+    const X = sx(house.x), Y = gy(house.x, house.y), reach = (mill ? 260 : 420) * z(); if (X < -reach || X > innerWidth + reach || Y < -reach || Y > innerHeight + reach) return null;
     const hold = global.__STRONGPOINT_V1__?.state(house), hurt = hold?.hp > 0 && hold.hp < house.hp * .96, held = inHouses.has(house.id), still = held || hurt || hold?.ruin;
-    const prop = view.props['windmill' + (still ? 0 : Math.floor(elapsed * 2.6) % 6)] || view.props.windmill0; if (!prop) { loadTrades(); return null; }
+    const prop = mill ? view.props['windmill' + (still ? 0 : Math.floor(elapsed * 2.6) % 6)] || view.props.windmill0 : view.props[house.kind]; if (!prop) { loadTrades(); return null; }
     const k = DRESS_PPM * house.scale * z() / SPRITE_PPM, f = { x: 0, y: 0, w: prop.w, h: prop.h };
     return { gpu: true, held, solid: !held, y: house.y + 8, box: box(X, Y, prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
-      const broken = hold?.ruin && global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, prop.image, [0, 0, prop.w, prop.h], .97);      // no sails left on a ruin
-      const image = hold?.ruin ? ruinOf(house, { image: broken || prop.image }, f, 0, .3) : hurt && global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, prop.image, [0, 0, prop.w, prop.h], 1 - hold.hp / house.hp) || prop.image;
-      drawScenery(image, X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k); view.stats.landmarks = (view.stats.landmarks || 0) + 1; heldHouse(house, 46 * z());
+      const broken = hold?.ruin && global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, prop.image, [0, 0, prop.w, prop.h], L.left, L.big);      // no sails left on a ruin
+      const image = hold?.ruin ? ruinOf(house, { image: broken || prop.image }, broken ? { x: 0, y: 0, w: broken.width, h: broken.height } : f, 0, L.burnt, L.cut) : hurt && global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, prop.image, [0, 0, prop.w, prop.h], (1 - hold.hp / house.hp) * (L.big ? .6 : 1), L.big) || prop.image;
+      lamps = mill || hold?.ruin ? 0 : global.__LIT_WINDOWS_V1__?.strength(strHash(house.id + 'l'), true) || 0;
+      drawScenery(image, X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k); lamps = 0; view.stats.landmarks = (view.stats.landmarks || 0) + 1; heldHouse(house, L.wall * z());
     } };
   }
   function houseDrawable(house) {
-    if (house.kind === 'mill') return millDrawable(house);
+    if (LANDMARKS[house.kind]) return landmarkDrawable(house);
     const V = view.village, kind = V && kindOf(house), meta = V && V.kinds[kind];
     if (!meta) return null;
     const X = sx(house.x), Y = gy(house.x, house.y), reach = house.w * VILLAGE_SCALE * z();
@@ -680,11 +684,11 @@
     for (const v of villages) {
       const seed = strHash(v.name || v.x + ':' + v.y), near = all.filter(h => Math.hypot(h.x - v.x, h.y - v.y) < 700);
       // The village well, near the middle.
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 16 && v.landmark !== 'abbey'; i++) {      // (the abbey has one in its garth)
         const a = seed * 6.283 + i * 0.785, d = 34 + (i >> 3) * 22, x = v.x + Math.cos(a) * d, y = v.y + Math.sin(a) * d;
         if (clearSpot(x, y, 12, near)) { items.push({ prop: 'well', x, y, scale: 0.9 }); break; }
       }
-      for (const h of v.houses || []) {
+      for (const h of v.landmark === 'abbey' ? [] : v.houses || []) {
         const r = strHash(String(h.id || h.x)), c = Math.cos(h.angle), s = Math.sin(h.angle);
         const back = headingOf(h, 16) === ((Math.round((Math.PI - h.angle) / (Math.PI / 8)) % 16) + 16) % 16 ? 1 : -1;
         // Behind the house: its local +y for side > 0 (the road is in front).
@@ -819,9 +823,9 @@
       trees.push({ x: px, y: py, kind: q < .8 ? shrub('field', px, py, kind) : tree(kind), scale: q >= 0.8 ? 0.45 + q * 0.1 : 0.6 + q * 0.3 }); field++;
     }
     // The green strips between the fields and the scrub, as painted on the ground (greenery-data.js).
-    const G = global.__GREENERY__; let strips = 0;
+    const G = global.__GREENERY__, flags = global.__LANDMARKS_V1__?.hamlets || []; let strips = 0;      // (no tree before the flag of a landmark)
     for (const [x, y, k, s] of G?.rows || []) {
-      if (blocked(x, y) || inWood(x, y) || bases.some(b => Math.hypot(x - b.x, y - b.y) < 330)) continue;
+      if (blocked(x, y) || inWood(x, y) || bases.some(b => Math.hypot(x - b.x, y - b.y) < 330) || k < 3 && flags.some(v => Math.hypot(x - v.x, y - v.y) < 210)) continue;
       trees.push({ x, y, kind: k > 2 ? shrub('hedge', x, y, G.kinds[k]) : tree(G.kinds[k]), scale: s / 100, strip: true }); strips++;
     }
     // Reed and sallow in clumps along the banks.
