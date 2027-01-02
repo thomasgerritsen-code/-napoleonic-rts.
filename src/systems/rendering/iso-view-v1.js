@@ -3225,7 +3225,8 @@
     return !view.groundIncomplete;
   }
   function bakeGround(dpr, key, B, dx, dy, due) {
-    const W = innerWidth + 2 * GROUND_M, H = innerHeight + 2 * GROUND_M, bw = Math.round(W * dpr), bh = Math.round(H * dpr);
+    // Whole device pixels only: a last column half covered by the snow moves inward when the picture shifts, as a seam.
+    const W = innerWidth + 2 * GROUND_M, H = innerHeight + 2 * GROUND_M, bw = Math.floor(W * dpr), bh = Math.floor(H * dpr);
     if (groundCv.width !== bw || groundCv.height !== bh) { groundCv.width = bw; groundCv.height = bh; B = null; }
     // Moved by whole device pixels, so what stays is copied, not resampled.
     const mx = Math.round(dx * dpr), my = Math.round(dy * dpr), strips = B && view.ground && Math.abs(mx) < bw / 2 && Math.abs(my) < bh / 2;
@@ -3264,7 +3265,7 @@
         view.stats.groundStretches = (view.stats.groundStretches || 0) + 1; return;
       }
     }
-    const reach = view.ground ? GROUND_M / 2 : GROUND_M;
+    const reach = view.ground ? GROUND_M / 2 : GROUND_M - 1;
     if (!B || q !== 1 || due || Math.abs(dx) > reach || Math.abs(dy) > reach) bakeGround(dpr, key, q === 1 ? B : null, dx, dy, due);
     else {
       if (B.sky.key !== skyNow.key && !B.bands.length) {

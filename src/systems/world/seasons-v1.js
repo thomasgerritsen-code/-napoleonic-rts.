@@ -23,7 +23,7 @@
       year:Math.floor(time/yearSeconds)+1, progress:local/config.seasonSeconds,
       snow:(from.key==='winter'?1-blend:0)+(to.key==='winter'?blend:0), groundAlpha:alpha, groundTint });
   }
-  let cachedAt, cached;
+  const WHITE=.72; let cachedAt, cached;
   function state() { const t=typeof elapsed==='number'?elapsed:0; if(!cached||cachedAt!==t){cachedAt=t;cached=at(t);}return cached; }
   function paletteFor(kind,x,y,s=state()) {
     if(!plants.has(kind))return 'base';
@@ -31,7 +31,9 @@
     // Each tree still draws once, retaining its original alpha and depth.
     let h=Math.imul(Math.round(x*4),374761393)^Math.imul(Math.round(y*4),668265263);h^=h>>>13;
     const threshold=((Math.imul(h,1274126177)>>>0)+.5)/4294967296;
-    const season=s.blend>threshold?s.next:s.key;
+    // The last of them is white before the land is, and none greens while the snow still lies thick.
+    const turned=s.next==='winter'?s.blend/WHITE:s.key==='winter'?(s.blend-1+WHITE)/WHITE:s.blend;
+    const season=turned>threshold?s.next:s.key;
     if(season==='winter')return 'winter';
     return season==='autumn'&&!evergreen.has(kind)?'autumn':'base';
   }

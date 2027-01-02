@@ -106,6 +106,21 @@ test('panning draws only the strips of ground that came in, without a seam; a pi
   expect(r.stretched).toBeGreaterThan(0);expect(r.baked).toBeLessThan(12);
 });
 
+test('snow leaves no upright seams where the ground moved in, on a screen of an odd width in device pixels',async({browser})=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}),page=await context.newPage();
+  await page.goto('/play.html?view=iso&test=snow-seam&licht=1');
+  await page.waitForFunction(()=>window.__ISO_ASSETS_READY__===true&&__ISO_VIEW_V1__.stats().ground,null,{timeout:90_000});
+  const r=await page.evaluate(async()=>{
+    window.requestAnimationFrame=()=>0;window.isVisibleToFrance=()=>true;elapsed=860;__WEATHER_V1__?.set('clear',9999);let now=performance.now();const shot=()=>{now+=33;renderStableFrameV1(()=>draw(),now);};
+    camera.zoom=1.03;lookAtPlace(1900,1500);for(let i=0;i<40;i++)shot();await new Promise(f=>setTimeout(f,800));for(let i=0;i<40;i++)shot();
+    const from=__ISO_VIEW_V1__.stats().groundStrips||0;for(let i=0;i<14;i++){camera.x+=47.3;camera.y+=31.7;shot();shot();}
+    const W=canvas.width,H=canvas.height,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(canvas,0,0);const d=g.getImageData(0,0,W,H).data;let worst=0;
+    for(let x=2;x<W-2;x++){let s=0;for(let y=0;y<H;y+=2){const i=(y*W+x)*4+1;s+=d[i]-(d[i-8]+d[i+8])/2;}worst=Math.max(worst,Math.abs(s/(H/2)));}
+    return{worst,strips:__ISO_VIEW_V1__.stats().groundStrips-from,odd:(innerWidth+320)*W/innerWidth%1,snow:__ISO_VIEW_V1__.stats().seasons?.snow};
+  });
+  expect(r.snow).toBeGreaterThan(.5);expect(r.strips).toBeGreaterThan(4);expect(r.odd).toBeGreaterThan(0);expect(r.worst).toBeLessThan(6);await context.close();
+});
+
 test('powder smoke is a lit, woolly cloud with nothing cut off at its edge, and thins to a veil', async ({ page }) => {
   await page.goto('/play.html?view=iso&test=rook&gpu=off'); await page.waitForFunction(() => window.__POWDER_SMOKE_ART_V1__, null, { timeout: 60000 });
   const r = await page.evaluate(() => {
