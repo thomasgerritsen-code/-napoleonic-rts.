@@ -297,7 +297,7 @@
     // of the flames, chance a second, seconds a tree burns, most in one fire, harm a second. `proof`: stone that does not burn.
     // `beside`: how near a regiment does it unasked; what musketry does to walls; seconds a burnt field lies black.
     arson: OPEN_MAP ? Object.freeze({ least:4, reach:62, work:70, hands:14, start:.16, grow:.03, rain:.06, bucket:.014, eat:.016, corn:.02,
-      crew:5, call:520, guard:230, leap:46, sparks:.012, wood:150, jump:66, catch:.05, treeSeconds:26, most:40, heat:3, beside:95, musket:.06, black:100, proof:Object.freeze(['tower']) }) : null,
+      crew:5, call:520, guard:230, leap:46, sparks:.012, wood:150, jump:66, see:900, catch:.05, treeSeconds:26, most:40, heat:3, beside:95, musket:.06, black:100, proof:Object.freeze(['tower']) }) : null,
     quickRegiment: OPEN_MAP ? Object.freeze({ men:18, reach:700, barracksReach:520 }) : null,
     // Gun crews (open map only): crew a cannon from loose men or a regiment, by button or by clicking the gun.
     // Drag-to-face arrow (open map only): screen px before a drag shows; world px per file and front bar limits.

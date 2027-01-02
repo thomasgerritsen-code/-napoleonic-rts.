@@ -61,6 +61,9 @@
     const b = targetAt(x, y, 'france'); if (!b) return false;
     // An enemy soldier under the finger is what was meant.
     if (units.some(u => !u.dead && u.side !== 'france' && u.type !== 'worker' && Math.hypot(u.x - x, u.y - y) < 22)) return false;
+    return burn(us, b);
+  }
+  function burn(us, b) {
     const c = centroid(us), to = beside(b, c); sending = true;
     try { issueMoveWithFacingV06(to.x, to.y, to.a); } finally { sending = false; }
     send(us, b); say(`Uw soldaten gaan ${nameOf(b)} in brand steken.`); return true;
@@ -196,6 +199,21 @@
   const drop = us => { for (const u of us) if (u?.bucket) { u.bucket = null; u.noBucketUntil = elapsed + 25; } };
   root.NRTS?.events?.on?.('command:applied', ({ command }) => { if (command?.unitIds?.length && units.some(u => u.bucket)) { const ids = new Set(command.unitIds); drop(units.filter(u => u.bucket && ids.has(u.id))); } });
 
+  // ---- the button for what the enemy has standing near ----
+  // The nearest building or field of his in sight; another one is burnt by a tap on it.
+  let found = { at: -9, key: '', b: null };
+  const torches = () => { const us = [...selectedUnits].filter(u => soldier(u) && u.side === 'france'); return us.length < cfg.least || online() || gameOver ? null : us; };
+  function houseBeside() {
+    const us = torches(); if (!us) return null;
+    const c = centroid(us), key = `${c.x >> 5},${c.y >> 5}`;
+    if (key !== found.key || elapsed - found.at > 1 || elapsed < found.at) {
+      let best = null, bd = cfg.see;
+      for (const b of buildings) { if (b.side !== 'britain' || Math.abs(b.x - c.x) > bd + 90 || !canBurn(b) || typeof isVisibleToFrance === 'function' && !isVisibleToFrance(b)) continue; const d = Math.hypot(b.x - c.x, b.y - c.y); if (d < bd) { bd = d; best = b; } }
+      found = { at: elapsed, key, b: best };
+    }
+    return found.b && !found.b.dead && !parties.some(p => p.target === found.b && p.men.includes(us[0])) ? found.b : null;
+  }
+  function burnHouseBeside() { const us = torches(), b = houseBeside(); return !!b && burn(us, b); }
   // ---- the button for a wood ----
   let seen = { at: -9, key: '', n: 0 };
   function woodBeside() {
@@ -212,12 +230,19 @@
   if (typeof renderDynamicActions === 'function') {
     const base = renderDynamicActions;
     renderDynamicActions = function renderArsonAction(...args) {
-      const r = base.apply(this, args), can = woodBeside(); let b = actionsEl.querySelector('[data-action="burn-wood"]');
+      const r = base.apply(this, args), can = woodBeside(), near = houseBeside(); let b = actionsEl.querySelector('[data-action="burn-house"]');
+      if (!near) b?.remove();
+      else {
+        if (!b) { b = document.createElement('button'); b.type = 'button'; b.dataset.action = 'burn-house'; b.innerHTML = 'In brand steken<br><small></small>'; b.title = 'Uw soldaten gaan naar dit gebouw of deze akker en steken het in brand. Een ander doel kiest u door erop te tikken.'; actionsEl.appendChild(b); }
+        const text = nameOf(near), small = b.querySelector('small'); if (small && small.textContent !== text) small.textContent = text;
+      }
+      b = actionsEl.querySelector('[data-action="burn-wood"]');
       if (!can) { b?.remove(); return r; }
       if (!b) { b = document.createElement('button'); b.type = 'button'; b.dataset.action = 'burn-wood'; b.innerHTML = 'Bos in brand<br><small>let op de wind</small>'; b.title = 'Steekt de bomen naast uw soldaten in brand. De wind draagt het vuur verder; bij regen dooft het.'; actionsEl.appendChild(b); }
       return r;
     };
   }
+  actionsEl.addEventListener('click', e => { if (e.target.closest('button[data-action="burn-house"]') && burnHouseBeside()) actionSignature = ''; });
   actionsEl.addEventListener('click', e => { if (e.target.closest('button[data-action="burn-wood"]') && !online() && burnWood()) actionSignature = ''; });
 
   // Kept in a saved battle (saved-game-v1).

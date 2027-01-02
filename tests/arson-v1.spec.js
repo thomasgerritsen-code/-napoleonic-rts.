@@ -35,6 +35,20 @@ test('a tap on an enemy house sends the men to burn it down; walls hardly mind m
   expect(r.musket).toBeGreaterThan(0); expect(r.musket).toBeLessThan(60);
 });
 
+test('a button says what of the enemy can be burnt near by, and sends the men to the nearest', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const far = createBuilding('britain', 'barracks', 4500, 2300), own = createBuilding('france', 'house', 3850, 2380), h = createBuilding('britain', 'house', 3900, 2100), a = mk('france', 3850, 2480);
+    const button = () => { actionSignature = ''; updateHud(true); return document.querySelector('[data-action="burn-house"]'); }, out = {};
+    selectedUnits.clear(); out.none = !!button(); run(.5); pick(a); const b = button(); out.text = b?.textContent; b?.click();
+    out.target = __ARSON_V1__.parties()[0]?.target === h; out.told = statusEl.textContent; out.after = !!button();
+    h.dead = own.dead = true; run(2); out.next = button()?.textContent; far.dead = true; run(2); out.gone = !!button();
+    selectedUnits.clear(); regimentMembers(a).slice(0, 3).forEach(u => selectedUnits.add(u)); createBuilding('britain', 'house', 3900, 2100); run(2); out.few = !!button(); return out;
+  });
+  expect(errors).toEqual([]);
+  expect(r).toEqual({ none: false, text: 'In brand stekende woning', target: true, told: 'Uw soldaten gaan de woning in brand steken.', after: false, next: 'In brand stekende kazerne', gone: false, few: false });
+});
+
 test('peasants put a fire out, but not under the eyes of the enemy', async ({ page }) => {
   const errors = await open(page);
   const r = await page.evaluate(() => {
