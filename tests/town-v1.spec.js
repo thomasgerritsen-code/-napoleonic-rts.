@@ -5,7 +5,7 @@ async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/play.html?view=iso&test=nederzetting');
-  await page.waitForFunction(() => window.__TOWN_V1__ && window.__TERRITORIES__?.state()?.points?.length === 3, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__TOWN_V1__ && window.__TERRITORIES__?.state()?.points?.length >= 3, null, { timeout: 60000 });
   await page.evaluate(() => {
     window.__NRTS_HUMAN_BRITAIN__ = true; window.T = window.__TOWN_V1__; window.E = economies.france; TERRAIN_WOODS.length = 0;
     window.go = seconds => { for (let i = 0; i < seconds * 10; i++) update(.1); };

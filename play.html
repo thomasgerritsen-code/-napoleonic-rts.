@@ -31,7 +31,7 @@
     <div class="resources"><span>🇫🇷 🍞 <strong id="food">0</strong></span><span>🪵 <strong id="wood">0</strong></span><span>⛏️ <strong id="iron">0</strong></span><span>👥 <strong id="population">0/0</strong></span></div>
     <div id="status">Ontwikkel je leger.</div><button id="resetBtn" type="button">Nieuwe slag</button>
   </header>
-  <aside class="hud help"><a id="mainMenuButton" class="game-menu-link" href="./">Hoofdmenu</a><strong>Besturing</strong><span>Slepen: selecteren · Shift+slepen: toevoegen</span><span>Klik groepslid: selecteer hele groep</span><span>Rechtsklik: lopen of verzamelen</span><span>Rechtsklik op een vijandelijk gebouw: in brand steken</span><span>Spatie: naar de laatste aanval</span><span>1/2/3: linie, colonne of carré</span><span>Tab / Shift+Tab: volgend / vorig regiment</span><span>F: camera centreren op selectie</span><span>Q/E: groep 15° draaien</span><span>F3: test- en debugpaneel</span><span>Minimap: camera verplaatsen</span><span>WASD / pijltjes: camera verplaatsen</span><span>Muiswiel: in-/uitzoomen</span></aside>
+  <aside class="hud help"><a id="mainMenuButton" class="game-menu-link" href="./">Hoofdmenu</a><strong>Besturing</strong><span>Slepen: selecteren · Shift+slepen: toevoegen</span><span>Klik groepslid: selecteer hele groep</span><span>Rechtsklik: lopen of verzamelen</span><span>Rechtsklik op een vijandelijk gebouw: in brand steken</span><span>Linie naar een veldmuurtje sturen: ze gaat erachter staan</span><span>Spatie: naar de laatste aanval</span><span>1/2/3: linie, colonne of carré</span><span>Tab / Shift+Tab: volgend / vorig regiment</span><span>F: camera centreren op selectie</span><span>Q/E: groep 15° draaien</span><span>F3: test- en debugpaneel</span><span>Minimap: camera verplaatsen</span><span>WASD / pijltjes: camera verplaatsen</span><span>Muiswiel: in-/uitzoomen</span></aside>
   <aside class="hud objective"><strong>Britse ontwikkeling</strong><span id="aiEconomy">Economie: —</span><span id="aiBuildings">Gebouwen: —</span><span id="aiRegiments">Regimenten: —</span><span id="aiPlan">Plan: opbouwen</span></aside>
   <section class="hud bottombar">
     <div class="selection-panel"><span class="label">Selectie</span><strong id="selectionTitle">Niets geselecteerd</strong><span id="selectionDetails">Selecteer troepen of een gebouw.</span></div>
@@ -45,7 +45,7 @@
 <script src="src/foundation/version.js?build=147menu"></script>
 <script src="src/foundation/runtime.js?build=rust1"></script>
 <script src="src/foundation/light-mode.js?build=licht1"></script>
-<script src="src/foundation/config.js?build=abdij1"></script>
+<script src="src/foundation/config.js?build=muur1"></script>
 <script src="src/foundation/nations-v1.js?build=boer1"></script>
 <script src="src/maps/battle-maps.js?build=online2"></script>
 <script src="src/foundation/contracts.js"></script>
@@ -167,7 +167,7 @@
 <script src="src/systems/combat/regiment-orders-v1.js?build=val1"></script>
 <script src="src/systems/combat/watchtower-v1.js?build=keten1"></script>
 <script src="src/systems/combat/battle-depth-v1.js?build=depth4"></script>
-<script src="src/systems/combat/fieldworks-v1.js?build=abdij1"></script>
+<script src="src/systems/combat/fieldworks-v1.js?build=muur1"></script>
 <script src="src/systems/combat/fort-posts-v1.js?build=vee5"></script>
 <script src="src/systems/combat/fort-ditch-v1.js?build=vlot2"></script>
 <script src="src/systems/combat/fort-obstacles-v1.js?build=bres1"></script>
@@ -182,6 +182,7 @@
 <script src="src/systems/navigation/route-tidy-v1.js?build=rond1"></script>
 <script src="src/systems/movement/road-crossing-v1.js?build=over1"></script>
 <script src="src/systems/navigation/bank-orders-v1.js?build=meer1"></script>
+<script src="src/systems/terrain/field-walls-v1.js?build=muur1"></script>
 <script src="src/systems/navigation/fort-gates-v1.js?build=vlot2"></script>
 <script src="src/systems/combat/fort-design-v1.js?build=bos1"></script>
 <script src="src/systems/combat/fort-garrison-v1.js?build=vee4"></script>
@@ -326,7 +327,7 @@
 <script src="src/systems/rendering/falling-weather-v1.js?build=bui1"></script>
 <script src="src/systems/rendering/iso-sprite-boxes.js?build=boer1"></script>
 <script src="src/systems/rendering/fort-glacis-v1.js?build=glacis1"></script>
-<script src="src/systems/rendering/iso-view-v1.js?build=abdij1"></script>
+<script src="src/systems/rendering/iso-view-v1.js?build=muur1"></script>
 <script src="src/systems/rendering/iso-gl-scene-v1.js?build=val1"></script>
 <script src="src/systems/performance/adaptive-resolution-v1.js?build=rust1"></script>
 <script src="src/systems/input/house-orders-v1.js?build=huis1"></script>

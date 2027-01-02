@@ -273,6 +273,17 @@
       Object.freeze({ id:'abbey', kind:'abbey', label:'Het klooster', x:3330, y:3606, resource:'food', rate:1, note:'de monniken verzorgen de gewonden van wie het heeft',
         care:Object.freeze({ radius:330, alarm:380, heal:1, healTo:.95, rest:1.5 }),
         house:Object.freeze({ x:-91, y:-224, w:194, h:143, angle:-.384, hp:1500, scale:1.35, tall:190, solid:Object.freeze({ w:290, h:210 }) }) })]) }) : null,
+    // Dry stone walls in the open country (field-walls-v1), nobody's own. `lines`: where a wall begins and how each piece of `step` px lies
+    // (sixteenths of a full turn); each has its like at the other side of `mirror`. `depth`: so far behind it (px) a man has `cover`, his
+    // share of damage and shock; `thick`: half the strip where men and horses go at the share `pace`; a line sent within `snap` px of one
+    // draws up `stand` px behind it, unless it was told to face more than `askew` away. `ppm`: px a metre, for the picture.
+    fieldWalls: OPEN_MAP ? Object.freeze({ step:86, thick:14, depth:56, snap:60, stand:34, askew:1, ppm:22.5, cover:Object.freeze({ damage:.6, shock:.6 }),
+      pace:Object.freeze({ foot:.6, heavy:.25 }), mirror:Object.freeze({ x:7696, y:5159 }), lines:Object.freeze([
+        Object.freeze({ x:5108, y:2729, ways:Object.freeze([5,5,4]) }), Object.freeze({ x:3425, y:2481, ways:Object.freeze([6,7,7]) }),
+        Object.freeze({ x:3492, y:4112, ways:Object.freeze([7,7,7]) }), Object.freeze({ x:3647, y:743, ways:Object.freeze([3,3,4]) }),
+        Object.freeze({ x:2193, y:528, ways:Object.freeze([7,7,6]) }), Object.freeze({ x:5723, y:2680, ways:Object.freeze([2,3,3,2]) }),
+        Object.freeze({ x:2507, y:3948, ways:Object.freeze([1,0,-1]) }), Object.freeze({ x:6974, y:1117, ways:Object.freeze([5,4,5]) }),
+        Object.freeze({ x:6459, y:2741, ways:Object.freeze([4,3,3]) })]) }) : null,
     // Combat honours belong to the regiment and survive reinforcement.
     regimentExperience: OPEN_MAP ? Object.freeze({ ranks:Object.freeze([
       Object.freeze({ label:'Recruut', victories:0, damage:1, shock:1 }),

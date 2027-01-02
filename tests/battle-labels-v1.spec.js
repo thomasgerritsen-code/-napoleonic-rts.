@@ -7,7 +7,7 @@ test('regiment words do not overlap and the name of the place moves out of the f
     CanvasRenderingContext2D.prototype.fillText = function (t, x, y, ...a) { if (/^W\d/.test(t)) { const w = this.measureText(t).width / 2; SAID.push([t, x - w, y - 11, x + w, y]); if (SAID.length > 4) SAID.shift(); } return base.call(this, t, x, y, ...a); };
   });
   await page.goto('/play.html?view=iso&test=labels', { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__TERRITORIES__?.state()?.points?.length === 3 && window.__BATTLE_COHESION_V1__, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && window.__TERRITORIES__?.state()?.points?.length >= 3 && window.__BATTLE_COHESION_V1__, null, { timeout: 60_000 });
   const r = await page.evaluate(async () => {
     const wait = ms => new Promise(done => setTimeout(done, ms)), t = __TERRITORIES__.state().points[1], seen = () => __ISO_VIEW_V1__.stats().placeNames?.[t.label];
     for (const u of units) u.dead = true; isVisibleToFrance = () => true; camera.x = t.x; camera.y = t.y + 30; camera.zoom = 1; clampCamera(); await wait(500); const calm = seen();

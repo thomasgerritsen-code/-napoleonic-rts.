@@ -370,7 +370,7 @@
     resetGame = function resetGameClearingFieldworks(...args) { works.length = 0; if (mode) setMode(null); return base(...args); };
   }
   refreshButtons();
-  const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, corners, preview, planLine, buildWall, buildGate, byHand, repair, batter, coverFor, crosses,
+  const api = Object.freeze({ version: '1.0', config: cfg, works: () => works, workAt, stands, ends, corners, preview, planLine, buildWall, buildGate, byHand, repair, batter, coverFor, hitFrom, crosses,
     make, distanceTo, barrier, blocked: spotBlocked, gateSpot, takeOut, assign, chosenWorkers, costText, times, online, ext, addTool: (name, t) => { tools.set(name, t); refreshButtons(); }, mode: () => mode, stats: () => ({ ...stats, pieces: works.length, standing: works.filter(stands).length }) });
   // Where the wall turns or stops stands a pier: {x, y, angle}, worked out
   // again only when a piece is added, finished or battered down.

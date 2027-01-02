@@ -5,7 +5,7 @@ async function open(page) {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => { window.__NRTS_HUMAN_BRITAIN__ = true; let q = 23; Math.random = () => { q = q * 16807 % 2147483647; return (q - 1) / 2147483646; }; });
   await page.goto('/play.html?view=iso&gpu=off&licht=1&test=linie');
-  await page.waitForFunction(() => window.__STEADY_LINE_V1__ && window.__COME_TO_AID_V1__ && window.__TERRITORIES__?.state()?.points?.length === 3, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__STEADY_LINE_V1__ && window.__COME_TO_AID_V1__ && window.__TERRITORIES__?.state()?.points?.length >= 3, null, { timeout: 60000 });
   await page.evaluate(() => {
     for (const n of ['aiMilitaryOrder', 'aiCommanderMilitaryOrderV1', 'aiOrderReg']) if (typeof window[n] === 'function') window[n] = () => false;
     for (const u of units) u.dead = true; units.length = regiments.length = 0; TERRAIN_WOODS.length = 0;

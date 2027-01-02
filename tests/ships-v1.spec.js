@@ -5,7 +5,7 @@ async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/play.html?view=iso&test=schepen&kaart=eilanden');
-  await page.waitForFunction(() => window.__SHIPS_V1__ && window.__TERRITORIES__?.state()?.points?.length === 3, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__SHIPS_V1__ && window.__TERRITORIES__?.state()?.points?.length >= 3, null, { timeout: 60000 });
   await page.evaluate(() => {
     window.__NRTS_HUMAN_BRITAIN__ = true;
     window.F = window.__SHIPS_V1__;
