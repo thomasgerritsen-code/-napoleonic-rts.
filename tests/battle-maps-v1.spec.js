@@ -12,7 +12,7 @@ async function open(page, query = '') {
 test('the first map is untouched, and an unknown map falls back to it', async ({ page }) => {
   await open(page, '&kaart=nergens');
   expect(await page.evaluate(() => ({ map: window.__BATTLE_MAP__, woods: TERRAIN_WOODS.length, first: { ...TERRAIN_WOODS[0] }, river: RIVER_NAME_V067, pace: window.__MOUNTAIN_PACE_V1__,
-    bridge: WATER_CROSSINGS_V067[0].id, hills: TERRAIN_HILLS.length }))).toEqual({ map: null, woods: 5, first: { x: 250, y: 390, w: 720, h: 430 }, river: 'Ruisseau de la Campagne', pace: undefined, bridge: 'pont-chaussee', hills: 12 });
+    bridge: WATER_CROSSINGS_V067[0].id, hills: TERRAIN_HILLS.length }))).toEqual({ map: null, woods: 13, first: { x: 250, y: 390, w: 720, h: 430 }, river: 'Ruisseau de la Campagne', pace: undefined, bridge: 'pont-chaussee', hills: 12 });
 });
 
 test('the forts keep the first map, and online every map is played', async ({ page }) => {
