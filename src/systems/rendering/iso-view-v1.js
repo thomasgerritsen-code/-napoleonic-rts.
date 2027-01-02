@@ -3654,6 +3654,7 @@
       art?.shadows(ctx, seen, artView());
       for (const f of forts) list.push(...global.__FORTRESS_ART_V1__.parts(f, artView(), drawScenery, global.__FORTRESS_V1__.gate, innerWidth, innerHeight, yardHouse));
     }
+    if (global.__FIELD_WALLS_V1__ && view.village) list.push(...global.__FIELD_WALLS_V1__.parts(artView(), ASSETS + 'iso/wild/', loadImage, drawScenery, innerWidth, innerHeight));
     for (const tr of trenchList()) { const d = parapetDrawable(asDug(tr)); if (d) list.push(d); list.push(...revetmentDrawables(tr)); }
     if (view.village && view.props.well && !view.dressing) view.dressing = buildDressing().concat(global.__RURAL_LIFE_V1__?.items() || []);
     const own = global.__FORT_RING_V1__, ringed = own && global.__FIELDWORKS_V1__.works().length && own.lines().some(own.yard);
@@ -4241,7 +4242,7 @@
     return { gpu: !!pic && glScene(), y: ridgeY, area: trenchArea(X, Y, half, w), draw: pic ? () => drawImage(pic.canvas, X + pic.x, Y + pic.y, pic.w, pic.h) : paint };
   }
   // Walls and gates of a fort (fieldworks-v1), drawn by fieldworks-art-v1.
-  const artView = () => ({ light: LIGHT || MOBILE_RENDER, rise: (wx, wy) => heightPx(wx, wy) * LIFT, scale: ppm => PPM * z() / ppm, at: (wx, wy, up) => [sx(wx), gy(wx, wy) - up * LIFT * PPM * z()], zoom: z(), hash,
+  const artView = () => ({ light: LIGHT || MOBILE_RENDER, squash: SQ, rise: (wx, wy) => heightPx(wx, wy) * LIFT, scale: ppm => PPM * z() / ppm, at: (wx, wy, up) => [sx(wx), gy(wx, wy) - up * LIFT * PPM * z()], zoom: z(), hash,
     lamp: (k, image, at) => { const was = ctx.globalAlpha; ctx.globalAlpha = was * k; layScenery(image, ...at); ctx.globalAlpha = was; } });
   // The man in a sentry box: his barrel out of the loophole on the side he faces, and a ring if he is chosen.
   function boxedDrawable(u) {

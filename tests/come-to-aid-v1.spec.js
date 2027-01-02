@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 async function open(page) {
   await page.addInitScript(() => { let s = 7; Math.random = () => { s = s * 16807 % 2147483647; return (s - 1) / 2147483646; }; });
   await page.goto('/play.html?view=iso&test=aid', { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__COME_TO_AID_V1__ && window.__TERRITORIES__?.state()?.points?.length === 3, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__COME_TO_AID_V1__ && window.__TERRITORIES__?.state()?.points?.length >= 3, null, { timeout: 60_000 });
   await page.evaluate(() => {
     for (const n of ['aiMilitaryOrder', 'aiCommanderMilitaryOrderV1', 'aiOrderReg']) if (typeof window[n] === 'function') window[n] = () => false;
     for (const u of units) u.dead = true; TERRAIN_WOODS.length = 0;

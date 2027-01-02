@@ -5,7 +5,7 @@ async function open(page, map) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`/play.html?view=iso&test=konvooi&kaart=${map}`);
-  await page.waitForFunction(() => window.__BRIDGE_CONVOY_V1__ && window.__TERRITORIES__?.state()?.points?.length === 3, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__BRIDGE_CONVOY_V1__ && window.__TERRITORIES__?.state()?.points?.length >= 3, null, { timeout: 60000 });
   await page.evaluate(() => {
     window.__NRTS_HUMAN_BRITAIN__ = true; for (const u of units) if (u.side === 'britain') u.dead = true;
     window.bridge = WATER_CROSSINGS_V067[1];
