@@ -132,7 +132,7 @@
       r.burning = Math.min(1, r.burning + (.12 - w.rain * .3) * dt);
       if (r.burning <= 0) { r.burning = 0; trees.delete(r); continue; }
       x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x); y1 = Math.max(y1, r.y);
-      if (age > cfg.treeSeconds) { r.amount = 0; r.dead = true; r.burning = 0; trees.delete(r); continue; }
+      if (age > cfg.treeSeconds) { r.amount = 0; r.dead = true; r.burning = 0; r.charred = elapsed; trees.delete(r); continue; }
       if (age > 5 && t.blaze.n < cfg.most && keen > 0) for (const o of near(r.x, r.y, cfg.jump)) {
         const d = Math.hypot(o.x - r.x, o.y - r.y) || 1, along = ((o.x - r.x) * wind.x + (o.y - r.y) * wind.y) / d / wl;
         if (Math.random() < keen * (1 + along * .8) * dt) { lightTree(o, t.blaze); if (t.blaze.n >= cfg.most) break; }
