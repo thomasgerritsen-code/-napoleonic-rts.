@@ -1,7 +1,7 @@
 'use strict';
 // Dry stone walls in the open country of the usual map (NRTS_CONFIG.fieldWalls). They belong to nobody: who lies close
 // behind one suffers less from the shot that has to pass it, horses and guns get over slowly and a charge breaks on it.
-// A regiment in line that is sent to one draws up behind it. Each wall has its like on the other side of the map, so
+// A line that a player sends to one draws up behind it. Each wall has its like on the other side of the map, so
 // neither army is better off. Nothing stands in the way of building: the piece where a building comes is taken down.
 (function installFieldWallsV1(root) {
   const cfg = root.NRTS_CONFIG?.fieldWalls; if (!cfg || root.__BATTLE_MAP__) return;
@@ -83,9 +83,13 @@
     for (const o of regiments) { if (o === reg || o.destroyed || o.side !== reg.side) continue; const g = o.finalTarget || { x: o.targetX, y: o.targetY }; if (Math.hypot(g.x - to.x, g.y - to.y) < 90) return null; }   // somebody is there
     return to;
   }
+  // Only on the word of a player: the computer, a siege or a neighbour in need counts on the place it named itself.
+  let hand = 0;
+  const byHand = base => Object.assign(function issueByHand(...args) { hand++; try { return base.apply(this, args); } finally { hand--; } }, base);
+  issueMove = byHand(issueMove); issueMoveWithFacingV06 = byHand(issueMoveWithFacingV06);
   const baseOrder = orderGroupPathV06;
   orderGroupPathV06 = Object.assign(function orderBehindFieldWall(reg, x, y, formation = reg?.formation, facing = null, ...rest) {
-    if (reg && !reg.destroyed && !reg.skirmish && formation === 'line' && Number.isFinite(x) && Number.isFinite(y) && groupKindV06(reg) === 'infantry') {
+    if (hand && reg && !reg.destroyed && !reg.skirmish && formation === 'line' && Number.isFinite(x) && Number.isFinite(y) && groupKindV06(reg) === 'infantry') {
       const to = post(x, y, facing, reg); if (to) { stats.lined++; return baseOrder(reg, to.x, to.y, formation, to.facing, ...rest); }
     }
     return baseOrder(reg, x, y, formation, facing, ...rest);

@@ -47,17 +47,19 @@ test('a line sent to a wall draws up behind it on that side; a column or a line 
   const errors = await open(page);
   const r = await page.evaluate(() => {
     const w = __FIELD_WALLS_V1__.walls[2], from = beside(w, 260), a = mk('france', from.x, from.y), to = beside(w, 20), goal = reg => { const g = reg.finalTarget || { x: reg.targetX, y: reg.targetY }; return Math.round(across(w, g)); };
-    orderGroupPathV06(a, to.x, to.y, 'line', null); run(16);
+    const send = (reg, p, formation, face) => { selectedUnits.clear(); for (const u of regimentMembers(reg)) selectedUnits.add(u); reg.formation = formation; if (face === undefined) issueMove(p.x, p.y); else issueMoveWithFacingV06(p.x, p.y, face); };
+    send(a, to, 'line'); run(16);
     const men = regimentMembers(a).filter(u => u.type === 'infantry').map(u => across(w, u)), out = { near: Math.min(...men), deep: Math.max(...men) };
-    const b = mk('france', from.x + 300, from.y); orderGroupPathV06(b, to.x, to.y, 'line', null); out.second = goal(b);      // the place is taken
+    const b = mk('france', from.x + 300, from.y); send(b, to, 'line'); out.second = goal(b);      // the place is taken
     for (const u of regimentMembers(a)) u.dead = true; a.destroyed = true;
-    const on = beside(w, 5); orderGroupPathV06(b, on.x, on.y, 'column', null); out.column = goal(b);
-    orderGroupPathV06(b, on.x, on.y, 'line', w.angle); out.along = goal(b);
-    const far = beside(w, 200); orderGroupPathV06(b, far.x, far.y, 'line', null); out.far = goal(b);
+    const on = beside(w, 5); send(b, on, 'column'); out.column = goal(b);
+    send(b, on, 'line', w.angle); out.along = goal(b);
+    const far = beside(w, 200); send(b, far, 'line'); out.far = goal(b);
+    orderGroupPathV06(b, to.x, to.y, 'line', null); out.unasked = goal(b);      // no player's order
     return out;
   });
   expect(r.near).toBeGreaterThan(12); expect(r.deep).toBeLessThan(60);
-  expect(r.second).toBe(20); expect(r.column).toBe(5); expect(r.along).toBe(5); expect(r.far).toBe(200); expect(errors).toEqual([]);
+  expect(r.second).toBe(20); expect(r.column).toBe(5); expect(r.along).toBe(5); expect(r.far).toBe(200); expect(r.unasked).toBe(20); expect(errors).toEqual([]);
 });
 
 test('horses lose their charge on a wall and get over slowly, men on foot go quicker', async ({ page }) => {
