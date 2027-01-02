@@ -11,7 +11,7 @@
   let looked = -9, hearth = null, flames = null, glow = null, asked = false;
   function load() {
     if (asked) return; asked = true;
-    for (const [name, take] of [['campfire.webp?v=1', im => { hearth = im; }], ['flames.webp?build=vuur1', im => { flames = im; }]]) { const im = new Image(); im.onload = () => take(im); im.src = FOLDER + name; }
+    for (const [name, take] of [['campfire.webp?v=1', im => { hearth = im; }], ['flames.webp?build=vuur2', im => { flames = im; }]]) { const im = new Image(); im.onload = () => take(im); im.src = FOLDER + name; }
     glow = document.createElement('canvas'); glow.width = glow.height = 128; const g = glow.getContext('2d'), r = g.createRadialGradient(64, 64, 2, 64, 64, 62);
     r.addColorStop(0, 'rgba(255,190,96,.75)'); r.addColorStop(.35, 'rgba(255,142,48,.34)'); r.addColorStop(1, 'rgba(255,110,24,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
   }

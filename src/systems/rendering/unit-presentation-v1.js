@@ -28,7 +28,7 @@
     p.ox -= dx; p.oy -= dy; const off = Math.hypot(p.ox, p.oy);
     if (off > STEP_MOST) { p.ox = p.oy = 0; p.stepping = false; return false; }
     // Walking on, or at the bayonet, where every inch counts: his picture goes with him.
-    if (p.moving && !p.stepping || u.attackMode === 'bayonet' || u.meleeActionUntil > simTime - 1) { const k = Math.exp(-dt / .12); p.ox *= k; p.oy *= k; p.stepping = false; return false; }
+    if (p.moving && !p.stepping || u.attackMode === 'bayonet' || u.meleeActionUntil > simTime - 1) { const k = Math.exp(-dt / (u.meleeActionUntil > simTime ? .05 : .12)); p.ox *= k; p.oy *= k; p.stepping = false; return false; }
     const busy = simTime - (u.musketShotAt ?? -99) < .5;
     if (!p.stepping && off > (busy ? SLIP_MOST : SLIP)) p.stepping = true;
     if (!p.stepping) return false;
