@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Trees and shrubs in winter for the iso view: bare branches with snow on them, evergreens
-laden with it, reed and bracken withered to straw.
+laden with it, reed, bracken and heather withered, with snow caught in them.
 
 The same frame and foot as the leafy picture of render-iso-props.py, so the game
 only swaps the image (src/systems/rendering/bare-trees-v1.js). Original models:
@@ -208,7 +208,7 @@ ELDER = [((0, 0, 1.7), (.95, .9, .75)), ((.85, .25, 1.35), (.65, .6, .55)), ((-.
 THORN = [((0, 0, .95), (.85, .8, .8)), ((.75, .3, .7), (.6, .55, .55)), ((-.75, -.2, .75), (.6, .55, .6)), ((-.1, .45, 1.45), (.5, .45, .45))]
 SALLOW = [((0, 0, 1.05), (1.05, .95, .8)), ((.95, .25, .85), (.7, .6, .6)), ((-.9, -.2, .9), (.7, .65, .65)), ((.2, .5, 1.6), (.6, .55, .45))]
 ROUND = [((0, 0, .75), (.95, .9, .72)), ((.5, -.45, .5), (.6, .5, .48)), ((-.6, .3, .6), (.6, .55, .5))]
-# What keeps its green, with snow on it; and what withers to straw.
+# What keeps its green and what withers to straw, both with snow on them.
 LADEN, STRAW = {"spruce": 1.0, "pine": 1.0, "gorse": .9, "juniper": .9}, ("reed", "heather", "fern")
 
 BUILD = {
@@ -240,19 +240,31 @@ def leafy(kind):
 
 
 def straw(kind, out):
+    """What withers: dead stalks (bracken a dull brown, heather browner still), the snow caught in them."""
     a = np.asarray(leafy(kind)).astype(np.float32)
-    rgb, lum = a[..., :3], a[..., :3] @ np.array([.3, .59, .11], np.float32)
+    lum = a[..., :3] @ np.array([.3, .59, .11], np.float32)
     tone = np.clip((lum - 20) / 150, 0, 1)[..., None]
-    dry = np.array([70, 52, 36]) * (1 - tone) + np.array([226, 200, 146]) * tone
-    plant = (lum > 24)[..., None] * (a[..., 3:] > 150)      # the shadow stays as it is
-    top = np.linspace(1, 0, a.shape[0])[:, None, None] ** (.6 if kind == "heather" else 2) * (.75 if kind == "heather" else .35)
-    dry = dry * (1 - top * tone) + 242 * top * tone          # hoar frost on the tips
-    a[..., :3] = np.where(plant, dry, rgb)
-    save(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA"), kind, out)
+    low, high, much = {"reed": ((70, 52, 36), (226, 200, 146), .5), "fern": ((54, 40, 30), (172, 128, 84), .95),
+                       "heather": ((52, 40, 36), (150, 116, 96), .9)}[kind]
+    dry = np.array(low) * (1 - tone) + np.array(high) * tone
+    # Down to its thin rim; the shadow (see-through, blue) stays as it is.
+    plant = ((lum > 24) & ~((a[..., 3] < 200) & (a[..., 2] > a[..., 0] * 1.25) & (a[..., 2] > a[..., 1] * 1.1)))[..., None]
+    # Needles and blades stand upright, so on them the snow holds where the light falls.
+    if kind != "fern": dry = dry + (np.array((232, 238, 246)) - dry) * np.clip((tone - .3) * 2, 0, 1) * {"heather": .8, "reed": .3}[kind]
+    a[..., :3] = np.where(plant, dry, a[..., :3])
+    save(under_snow(a, kind, much), kind, out)
 
 
 def laden(kind, out, much):
-    """An evergreen: its own picture, a little greyer, under the snow of render-iso-snow.py."""
+    """An evergreen: its own picture, a little greyer, under the snow."""
+    a = np.asarray(leafy(kind)).astype(np.float32)
+    bloom = (a[..., 0] > a[..., 1] * .98) & (a[..., 2] < a[..., 1] * .62)      # no flowers on the gorse
+    a[bloom, :3] = a[bloom, :3] * (.42, .5, .75)
+    save(under_snow(a, kind, much), kind, out)
+
+
+def under_snow(a, kind, much):
+    """This picture with the snow of render-iso-snow.py on it."""
     spec = importlib.util.spec_from_file_location("isosnow", HERE / "render-iso-snow.py")
     isosnow = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(isosnow)
@@ -260,14 +272,11 @@ def laden(kind, out, much):
     isosnow.props.BUILDERS.update(SHRUBS)
     with tempfile.TemporaryDirectory() as t:
         white = isosnow.snow(kind, Path(t))
-    art = leafy(kind)
-    white = white.convert("RGBa").resize(art.size, Image.LANCZOS).convert("RGBA")
-    a, s = np.asarray(art).astype(np.float32), np.asarray(white).astype(np.float32)
-    bloom = (a[..., 0] > a[..., 1] * .98) & (a[..., 2] < a[..., 1] * .62)      # no flowers on the gorse
-    a[bloom, :3] = a[bloom, :3] * (.42, .5, .75)
+    white = white.convert("RGBa").resize(a.shape[1::-1], Image.LANCZOS).convert("RGBA")
+    s = np.asarray(white).astype(np.float32)
     k = np.clip(s[..., 3:] / 255 * much, 0, 1) * (a[..., 3:] > 90)
     a[..., :3] = a[..., :3] * (1 - k) + s[..., :3] * k
-    save(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA"), kind, out)
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
 
 
 def save(im, kind, out):

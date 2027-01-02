@@ -17,6 +17,10 @@ test('tree changes are stable in world space, preserve evergreens and progress a
  const {api}=setup(),a=api.at(480),half=api.at(697.5),winter=api.at(720);let autumn=0,white=0;
  for(let i=0;i<200;i++){const x=i*17+10,y=i*31+20;const p=api.paletteFor('oak',x,y,half);assert.equal(p,api.paletteFor('oak',x,y,half));if(p==='winter')white++;else if(p==='autumn')autumn++;assert.equal(api.paletteFor('pine',x,y,a),'base');assert.equal(api.paletteFor('oak',x,y,a),'autumn');assert.equal(api.paletteFor('oak',x,y,winter),'winter');assert.equal(api.paletteFor('cottage',x,y,winter),'base');}
  assert.ok(white>50&&autumn>50);
+ // No green or russet plant in full snow, before the change is over or after it has begun.
+ const all=t=>{const s=api.at(t),q=new Set();for(let i=0;i<400;i++)for(const k of['oak','fern','gorse','bush'])q.add(api.paletteFor(k,i*17+10,i*31+20,s));return[...q];};
+ for(let t=690;t<=980;t+=.5)if(api.at(t).snow>.75)assert.deepEqual(all(t),['winter'],String(t));
+ assert.ok(all(938).length>1);assert.ok(!all(960).includes('winter'));
 });
 test('season state uses only game time, resets at zero and stays absent from the legacy game',()=>{
  const {api,context}=setup();context.elapsed=800;const s=api.state();assert.equal(s.key,'winter');assert.equal(api.state(),s);assert.ok(Object.isFrozen(s));assert.equal(context.elapsed,800);context.elapsed=0;assert.equal(api.state().key,'spring');assert.equal(setup('?test=legacy').api,undefined);
