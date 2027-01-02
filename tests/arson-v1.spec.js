@@ -94,3 +94,26 @@ test('a house that burns has flames on what still stands of it, and its smoke ri
   for (const q of Object.values(r)) { expect(q.low).toBeGreaterThan(0); expect(q.n).toBeGreaterThan(5); expect(q.puffs).toBeGreaterThan(8); expect(q.smokeTop).toBeGreaterThan(q.top + 60); expect(q.smokeFoot).toBeLessThan(q.top + 40); }
   expect(r.ruin.top).toBeLessThan(r.whole.top * .65); expect(r.blaze.n).toBeGreaterThan(r.whole.n); expect(errors).toEqual([]);
 });
+
+test('what has burnt stays black: trunks that stand without a crown, scorched earth and sooty walls, and a felled tree none of it', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(async () => {
+    const B = __BURNT_LAND_V1__, wood = resources.filter(q => q.type === 'wood' && !q.dead), tree = wood[0];
+    const felled = wood.find(q => Math.hypot(q.x - tree.x, q.y - tree.y) > 700); let now = performance.now();
+    const look = (x, y) => { camera.zoom = 1; lookAtPlace(x, y); for (let i = 0; i < 3; i++) renderStableFrameV1(() => draw(), now += 33); return { ...B.stats(), ruins: __ISO_VIEW_V1__.stats().ruins }; };
+    window.isExploredV06 = () => true; look(tree.x, tree.y); const before = B.look(tree, elapsed);
+    __ARSON_V1__.lightWood(tree); run(3); look(tree.x, tree.y); run(8); look(tree.x, tree.y); const half = { ...B.look(tree, elapsed) };
+    run(20); const after = look(tree.x, tree.y), black = { ...B.look(tree, elapsed) };
+    felled.amount = 0; felled.dead = true; run(2); look(felled.x, felled.y); const cut = B.look(felled, elapsed);
+    const h = createBuilding('britain', 'house', 3900, 2300); look(h.x, h.y); __ARSON_V1__.ignite(h, 1); run(1); look(h.x, h.y); h.hp = 1; run(3); look(h.x, h.y); run(2); const house = look(h.x, h.y), fallen = __CRUMBLE_V1__.fallen().map(q => q.burnt);
+    const saved = __SAVED_GAME_V1__ ? JSON.stringify(__SAVED_GAME_V1__.pack()).includes('charred') : null;
+    const glow = B.glowing(elapsed).length; elapsed += B.stays + 5; const gone = look(h.x, h.y), old = { ...B.look(tree, elapsed) };
+    return { before, half, after, black, dead: tree.dead, cut, house, fallen, glow, gone, old, saved };
+  });
+  expect(errors).toEqual([]);
+  expect(r.before).toBeNull(); expect(r.half.trunk).toBe(1); expect(r.half.crown).toBeGreaterThan(0); expect(r.half.crown).toBeLessThan(1);
+  expect(r.dead).toBe(true); expect(r.black).toEqual({ crown: 0, trunk: 1 }); expect(r.after.spots).toBeGreaterThan(0); expect(r.after.glowing).toBeGreaterThan(0);
+  expect(r.cut).toBeNull();
+  expect(r.fallen).toEqual([true]); expect(r.house.ruins).toBe(1); expect(r.glow).toBeGreaterThan(0); expect(r.saved).not.toBe(false);
+  expect(r.old.trunk).toBe(0); expect(r.gone.spots).toBe(0);
+});

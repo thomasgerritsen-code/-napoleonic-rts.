@@ -10,6 +10,7 @@
   const coarse = root.matchMedia?.('(pointer:coarse)').matches;
   const STEPS = 12, KEEP = coarse ? 8 : 18, SIZE = coarse ? 240 : 320, RUIN = 420, FALL = 1.3;
   const SOFT = new Set(['camp', 'hospital', 'farm']), TENT = new Set(['camp', 'hospital']);     // canvas and corn do not crumble, but a tent comes down
+  const GUTTED = 9;              // fire takes the roof and the floors, and leaves more of the walls than a gun does
   const memory = new Map();      // building id -> { b, hp, hits: [[u, v]], from, prop, at }
   const pictures = new Map(), ruins = [], bits = [], clouds = [], stats = { baked: 0, holes: 0, ruins: 0, bits: 0, bakeMs: 0 };
   let last = 0, bakedAt = -1;
@@ -176,7 +177,7 @@
   }
   // Fallen buildings: { b, image, prop, k, fall } with fall 0..1 while it comes down.
   function fallen() {
-    const out = []; for (const r of ruins) { if (r.soft) { const fall = Math.min(1, (last - r.at) / 1.6); out.push({ b: r.b, image: fall < .5 ? r.prop.image : heap(r), prop: r.prop, k: r.k, fall, low: 1 - (1 - HEAP) * fall * fall * (3 - 2 * fall), old: Math.max(0, Math.min(1, (last - r.at - RUIN + 20) / 20)) }); continue; } const c = picture('r' + r.b.id, r.prop.image, [0, 0, r.prop.image.width, r.prop.image.height], r.b.id, hitsOf(r.m, r.b.id, STEPS), STEPS); if (!c) continue; root.__SNOW_COVER_V1__?.mask?.(c, r.prop.image); out.push({ b: r.b, image: c, whole: r.last, prop: r.prop, k: r.k, fall: Math.min(1, (last - r.at) / FALL), old: Math.max(0, Math.min(1, (last - r.at - RUIN + 20) / 20)) }); } return out;
+    const out = []; for (const r of ruins) { if (r.soft) { const fall = Math.min(1, (last - r.at) / 1.6); out.push({ b: r.b, at: r.at, burnt: r.b.burning > 0, image: fall < .5 ? r.prop.image : heap(r), prop: r.prop, k: r.k, fall, low: 1 - (1 - HEAP) * fall * fall * (3 - 2 * fall), old: Math.max(0, Math.min(1, (last - r.at - RUIN + 20) / 20)) }); continue; } const burnt = r.b.burning > 0, step = burnt ? GUTTED : STEPS, c = picture('r' + r.b.id, r.prop.image, [0, 0, r.prop.image.width, r.prop.image.height], r.b.id, hitsOf(r.m, r.b.id, step), step); if (!c) continue; root.__SNOW_COVER_V1__?.mask?.(c, r.prop.image); const B = burnt && root.__BURNT_LAND_V1__; out.push({ b: r.b, at: r.at, burnt, image: B ? B.charred(c, r.b.id) : c, whole: r.last, prop: r.prop, k: r.k, fall: Math.min(1, (last - r.at) / FALL), old: Math.max(0, Math.min(1, (last - r.at - RUIN + 20) / 20)) }); } return out;
   }
   function draw(ctx, { sx, gy, zoom, ppm, lift, dust }) {
     for (const q of clouds) { const a = q.t / q.life, r = q.r * (.5 + a * 1.2) * zoom; ctx.globalAlpha = Math.min(1, q.t * 9) * (1 - a) * .8; ctx.drawImage(dust, sx(q.x) - r, gy(q.x, q.y) - (q.up + a * 9) * zoom - r * .8, r * 2, r * 1.6); }

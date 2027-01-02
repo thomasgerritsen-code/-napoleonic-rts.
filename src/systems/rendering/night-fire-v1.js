@@ -29,6 +29,8 @@
     const burn = (o, r, up) => { if (!v.seen(o.side || 'wild', o.x, o.y)) return; const [X, Y] = v.at(o.x, o.y, up), beat = .86 + .14 * Math.sin(v.now * 7.1 + o.id) * Math.sin(v.now * 3.3 + o.id * 2); stats.fires += lay(X, Y, r, r * .7, Math.min(1, o.burning * 1.4) * dark * .8 * beat); };
     for (const b of buildings) if (b.burning > 0 && !b.dead) burn(b, Math.max(b.w, b.h) / 22.5 * v.m * 1.25, 1.8);
     for (const r of root.__ARSON_V1__?.trees?.() || []) if (!r.dead) burn(r, v.m * 3.2, 1.6);
+    // What is left of it glows on.
+    for (const s of root.__BURNT_LAND_V1__?.glowing(elapsed) || []) burn(s, s.r / 22.5 * v.m * 1.2, .1);
   }
   root.__NIGHT_FIRE_V1__ = Object.freeze({ shot, draw, stats: () => ({ ...stats, waiting: shots.length }) });
 })(window);

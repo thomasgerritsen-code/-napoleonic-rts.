@@ -889,6 +889,15 @@
       drawHeeled(X, Y, angle, image, X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k);
       ctx.globalAlpha = was; view.stats.props++; view.stats.fallingTrees++; } };
   }
+  // A tree that burns or has burnt (burnt-land-v1): its crown going, the black trunk in it, and that trunk after.
+  // Undefined when there is nothing of the kind, null when nothing is left to draw.
+  function burntDrawable(r, prop, kind, wx, wy, k) {
+    const B = global.__BURNT_LAND_V1__, s = B?.look(r, elapsed); if (!s) return undefined;
+    const image = B.trunk(kind, prop, wx, wy); if (!image) return r.charred === undefined ? undefined : null; if (s.trunk <= 0) return null;
+    const { crown, trunk } = s, X = sx(wx), Y = gy(wx, wy), at = [X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k];
+    return { gpu: true, y: wy, box: box(X, Y, prop.pivot.x, prop.pivot.y, prop.w, prop.h, k), draw: () => {
+      const was = ctx.globalAlpha; ctx.globalAlpha = was * trunk; layScenery(image, ...at); if (crown > 0) { ctx.globalAlpha = was * crown; drawPlant(prop, kind, wx, wy, ...at); } ctx.globalAlpha = was; view.stats.props++; B.drew(); } };
+  }
   // The trees in a grid of world cells, so a frame looks only at the cells the
   // screen can show (with woodTreeDrawable's margins and the highest relief),
   // not at every tree of the map. Rebuilt when the trees are.
@@ -929,6 +938,7 @@
       const r = tr.fellBy, full = Math.max(woodFull.get(r) || 0, r.amount);
       woodFull.set(r, full);
       const down = r.dead || r.amount <= 0 || r.amount < full * tr.fellAt, now = performance.now();
+      if ((r.burning > 0 && r.amount >= full * tr.fellAt || r.charred !== undefined) && !felled.has(tr)) { const d = burntDrawable(r, prop, tr.kind, tr.x, tr.y, k); if (d !== undefined) return d; }
       const f = fallState(tr, down, now);
       if (f) return fallingDrawable(prop, tr.kind, tr.x, tr.y, k, f, now);
       standing.add(tr);
@@ -2064,6 +2074,7 @@
     if (r.type === 'wood') {
       const kind=tree(['oak', 'beech', 'birch', 'pine', 'spruce', 'oak', 'poplar'][Math.floor(hash(r.id, 3) * 7)]),prop=view.props[kind]; if (!prop) return null;
       const k = spriteK() * (0.55 + hash(r.id, 5) * 0.25), now = performance.now();
+      if ((r.burning > 0 || r.charred !== undefined) && !felled.has(r)) { const d = burntDrawable(r, prop, kind, r.x, r.y, k); if (d !== undefined) return d; }
       const f = fallState(r, r.dead || r.amount <= 0, now);
       if (f) return fallingDrawable(prop, kind, r.x, r.y, k, f, now);
       standing.add(r);
@@ -2455,6 +2466,9 @@
     }
     ctx.globalAlpha = 1;
   }
+  // What a fire has left lies on ground the French have seen.
+  const burntLooks = { at: (x, y, up) => [sx(x), gy(x, y) - up * LIFT * PPM * z()], zoom: 1, m: 1, seen: (x, y) => typeof isExploredV06 !== 'function' || isExploredV06(x, y) };
+  const burntView = () => { burntLooks.zoom = z(); burntLooks.m = PPM * z(); return burntLooks; };
   // ---- what soldiers have set on fire (arson-v1, painted by fire-art-v1) ----
   function drawFires(now) {
     global.__FIRE_ART_V1__?.draw(ctx, fireView(), now);
@@ -3444,6 +3458,7 @@
     // Cornfields in use (field-art-v1): the earth now, the corn among the men below.
     const choosing = typeof buildMode !== 'undefined' && buildMode === 'farm', fields = global.__FIELD_ART_V1__ && global.__FIELD_SITES_V1__ ? buildings.filter(b => b.type === 'farm' && !b.dead && (b.side !== 'britain' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b))) : [];
     if (global.__ARSON_V1__ && global.__FIELD_ART_V1__) for (const f of global.__ARSON_V1__.black()) global.__FIELD_ART_V1__.ground(ctx, f, artView());
+    global.__BURNT_LAND_V1__?.ground(ctx, burntView(), elapsed);
     if (choosing || fields.length) global.__FIELD_ART_V1__?.load(ASSETS + 'iso/field/', loadImage);
     for (const f of fields) global.__FIELD_ART_V1__.ground(ctx, f, artView());
     const forts = global.__FORTRESS_ART_V1__ && global.__FORTRESS_V1__?.forts().filter(f => found(f) || f.pieces.some(found)) || [];
@@ -3611,7 +3626,7 @@
     view.stats.fields = fields.length; view.stats.props += fields.length;
     global.__CRUMBLE_V1__?.watch(elapsed, b => b.side === 'france' || typeof isVisibleToFrance !== 'function' || isVisibleToFrance(b));
     for (const b of buildings) { const d = b.type === 'farm' ? null : buildingDrawable(b); if (d) list.push(d); }
-    if (global.__CRUMBLE_V1__) { view.stats.ruins = 0; for (const r of global.__CRUMBLE_V1__.fallen()) { const d = ruinDrawable(r); if (d) list.push(d); } }
+    if (global.__CRUMBLE_V1__) { view.stats.ruins = 0; const ruins = global.__CRUMBLE_V1__.fallen(); global.__BURNT_LAND_V1__?.watch(elapsed, ruins); for (const r of ruins) { const d = ruinDrawable(r); if (d) list.push(d); } }
     if (sea) list.push(...sea.parts(artView(), t, innerWidth, innerHeight, drawScenery, drawImage, drawHeeled, drawFaint));
     for (const h of villageHouses()) { const d = houseDrawable(h); if (d) list.push(d); }
     for (const b of crossings()) { const d = bridgeDrawable(b); if (d) list.push(d); }
@@ -3700,6 +3715,7 @@
     drawStances();
     drawBreath(t, men);
     if (detailed() && !LIGHT) drawChimneySmoke(t);
+    if (!view.overview && z() > .35) global.__BURNT_LAND_V1__?.smoke(burntView(), elapsed, global.__HEARTH_SMOKE_V1__?.add);
     global.__HEARTH_SMOKE_V1__?.draw(ctx, t, global.__MAP_AMBIENT_MOTION_V1__?.currentWind?.(), innerWidth, innerHeight);
     st.hearths = global.__HEARTH_SMOKE_V1__?.stats().plumes || 0;
     drawSmoke(t);
