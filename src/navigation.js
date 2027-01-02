@@ -49,7 +49,7 @@ function nearbyNavUnitsInto(u, result) {
   }
   return result;
 }
-const NAV_VECTOR_NEAR = [];
+const NAV_WIDEST = Math.max(...Object.values(TYPES).map(t => t.radius));
 // Open map: within these last steps to his place a man goes in rather than round.
 const NAV_CLOSE_IN = window.NRTS_CONFIG?.troopPhysics ? 45 : 0;
 
@@ -60,10 +60,16 @@ function navigationVector(u, tx, ty) {
 
   // Local separation: prevents large groups from collapsing into a single point.
   let sx = 0, sy = 0, taken = false; const ownRadius = TYPES[u.type].radius;
-  for (const other of nearbyNavUnitsInto(u, NAV_VECTOR_NEAR)) {
-    if (other === u || other.dead) continue;
-    const ox = u.x - other.x, oy = u.y - other.y;
-    const own = u.regimentId && u.regimentId === other.regimentId, desired = ownRadius + TYPES[other.type].radius + (own ? 2 : 7);
+  // The same neighbours in the same order as nearbyNavUnitsInto. Most stand too far off to matter, whatever
+  // they are: that is seen from the place alone.
+  const ux = u.x, uy = u.y, ownReg = u.regimentId, ownReach = (ownRadius + NAV_WIDEST + 2) * 1.35 + .01, farReach = ownRadius + NAV_WIDEST + 72.01;
+  const ncx = Math.floor(ux / NAV_CELL), ncy = Math.floor(uy / NAV_CELL);
+  for (let cx = ncx - 1; cx <= ncx + 1; cx++) { const column = navColumns.get(cx); if (column) for (let cy = ncy - 1; cy <= ncy + 1; cy++) { const bucket = column.get(cy); if (bucket) for (let k = 0; k < bucket.length; k++) {
+    const other = bucket[k], ox = ux - other.x, oy = uy - other.y;
+    if (ox >= farReach || ox <= -farReach || oy >= farReach || oy <= -farReach || other === u || other.dead) continue;
+    const own = ownReg && ownReg === other.regimentId;
+    if (own && (ox >= ownReach || ox <= -ownReach || oy >= ownReach || oy <= -ownReach)) continue;
+    const desired = ownRadius + TYPES[other.type].radius + (own ? 2 : 7);
     // Too far off to matter below: a comrade beyond the push, another man beyond the look ahead.
     const reach = own ? desired * 1.35 : desired + 65;
     if (ox >= reach || ox <= -reach || oy >= reach || oy <= -reach) continue;
@@ -92,7 +98,7 @@ function navigationVector(u, tx, ty) {
       sx += ox / od * weight;
       sy += oy / od * weight;
     }
-  }
+  } } }
 
   // Separation may slow a man or send him sideways, but must not reverse his
   // intended walk every frame when several friendly neighbours are close.

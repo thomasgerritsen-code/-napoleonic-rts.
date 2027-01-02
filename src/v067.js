@@ -30,23 +30,26 @@ const WATER_CROSSINGS_V067 = globalThis.__BATTLE_MAP__ ? globalThis.__BATTLE_MAP
 // Fixed sample spacing makes the exact same geometry available to navigation,
 // water/riverbank exclusions, the minimap and 2D/3D renderers.
 const RIVER_SAMPLE_STEP_V296=20;
+// What belongs to a reach between two knots is reckoned once.
+const riverReachesV296=RIVER_POINTS_V067.slice(0,-1).map((a,lo)=>{
+  const knots=RIVER_POINTS_V067,b=knots[lo+1],dy=Math.max(1,b.y-a.y),p=knots[Math.max(0,lo-1)],n=knots[Math.min(knots.length-1,lo+2)];
+  return {a,b,dy,d0:(b.x-p.x)/Math.max(1,b.y-p.y),d1:(n.x-a.x)/Math.max(1,n.y-a.y),longReach:Math.min(1,Math.max(0,(dy-145)/260)),bend:Math.sin((lo+1)*1.731)};
+});
 function riverCurveXAtYV296(y){
   const knots=RIVER_POINTS_V067, yy=Math.max(knots[0].y,Math.min(knots[knots.length-1].y,y));
   let lo=0,hi=knots.length-1;
   while(hi-lo>1){const mid=(lo+hi)>>1;if(knots[mid].y<=yy)lo=mid;else hi=mid;}
-  const a=knots[lo],b=knots[hi],dy=Math.max(1,b.y-a.y),t=(yy-a.y)/dy;
-  const p=knots[Math.max(0,lo-1)],n=knots[Math.min(knots.length-1,hi+1)];
-  const d0=(b.x-p.x)/Math.max(1,b.y-p.y),d1=(n.x-a.x)/Math.max(1,n.y-a.y);
+  const reach=riverReachesV296[lo],a=reach.a,b=reach.b,dy=reach.dy,d0=reach.d0,d1=reach.d1,longReach=reach.longReach,t=(yy-a.y)/dy;
   // Hermite is C1 and goes precisely through every knot.
   const t2=t*t,t3=t2*t;
   const base=(2*t3-3*t2+1)*a.x+(t3-2*t2+t)*dy*d0+
     (-2*t3+3*t2)*b.x+(t3-t2)*dy*d1;
   // Additional gentle internal bend only on long rural reaches; do not
   // shift known bridge nodes or their immediate approach sections.
-  const longReach=Math.min(1,Math.max(0,(dy-145)/260));
+  if(!longReach)return base;
   let nearestCrossing=Infinity;for(let i=0;i<WATER_CROSSINGS_V067.length;i++)nearestCrossing=Math.min(nearestCrossing,Math.abs(yy-WATER_CROSSINGS_V067[i].y));
   const safety=Math.min(1,Math.max(0,(nearestCrossing-95)/100));
-  return base+8*longReach*safety*Math.sin(2*Math.PI*t)*Math.sin((lo+1)*1.731);
+  return base+8*longReach*safety*Math.sin(2*Math.PI*t)*reach.bend;
 }
 const RIVER_SMOOTH_POINTS_V296=Object.freeze((()=>{
   const samples=[],knots=RIVER_POINTS_V067;
@@ -183,7 +186,8 @@ function segmentWaterCrossingV067(ax,ay,bx,by){
 }
 // Boolean movement checks need neither a full route report nor repeated tests of
 // the exact same segment. Keep the original sampler for route/crossing metadata.
-const WATER_SEGMENT_CACHE_V1=new Map(),WATER_SEGMENT_STATS_V1={queries:0,hits:0,samples:0};
+// Kept by a number out of the four ends, in plain rows: the ends are compared whole, so a clash only costs a look.
+const WATER_SEGMENT_SLOTS_V1=512,WATER_SEGMENT_ENDS_V1=new Float64Array(WATER_SEGMENT_SLOTS_V1*4).fill(NaN),WATER_SEGMENT_WET_V1=new Uint8Array(WATER_SEGMENT_SLOTS_V1),WATER_SEGMENT_STATS_V1={queries:0,hits:0,samples:0};
 function segmentCrossesBlockedWaterV067(ax,ay,bx,by){
   WATER_SEGMENT_STATS_V1.queries++;
   if(!(Number.isFinite(ax)&&Number.isFinite(ay)&&Number.isFinite(bx)&&Number.isFinite(by)))return false;
@@ -194,8 +198,8 @@ function segmentCrossesBlockedWaterV067(ax,ay,bx,by){
   if(riverFarV067((ax+bx)/2,(ay+by)/2,RIVER_NAV_HALF_WIDTH_V067+half+1)){WATER_SEGMENT_STATS_V1.far=(WATER_SEGMENT_STATS_V1.far||0)+1;return false;}
   const mid=riverHitV067((ax+bx)/2,(ay+by)/2);
   if(!mid||mid.distance>RIVER_NAV_HALF_WIDTH_V067+half+1){WATER_SEGMENT_STATS_V1.far=(WATER_SEGMENT_STATS_V1.far||0)+1;return false;}
-  const key=`${ax}:${ay}:${bx}:${by}`,cached=WATER_SEGMENT_CACHE_V1.get(key);
-  if(cached!==undefined){WATER_SEGMENT_STATS_V1.hits++;return cached;}
+  const slot=((ax*257+ay*8191+bx*31+by*1021)*16|0)&WATER_SEGMENT_SLOTS_V1-1,ends=WATER_SEGMENT_ENDS_V1,at=slot*4;
+  if(ends[at]===ax&&ends[at+1]===ay&&ends[at+2]===bx&&ends[at+3]===by){WATER_SEGMENT_STATS_V1.hits++;return WATER_SEGMENT_WET_V1[slot]===1;}
   const distance=Math.hypot(bx-ax,by-ay),samples=Math.max(1,Math.ceil(distance/12));
   let blocked=false;
   for(let i=0;i<=samples;i++){
@@ -203,11 +207,10 @@ function segmentCrossesBlockedWaterV067(ax,ay,bx,by){
     const raw=riverHitV067(x,y);WATER_SEGMENT_STATS_V1.samples++;if(raw&&raw.distance>RIVER_NAV_HALF_WIDTH_V067){i+=drySamplesV067(raw.distance);continue;}
     if(raw&&!WATER_CROSSINGS_V067.some(c=>crossingPassageContainsV067(c,x,y))){blocked=true;break;}
   }
-  if(WATER_SEGMENT_CACHE_V1.size>=512)WATER_SEGMENT_CACHE_V1.delete(WATER_SEGMENT_CACHE_V1.keys().next().value);
-  WATER_SEGMENT_CACHE_V1.set(key,blocked);return blocked;
+  ends[at]=ax;ends[at+1]=ay;ends[at+2]=bx;ends[at+3]=by;WATER_SEGMENT_WET_V1[slot]=blocked?1:0;return blocked;
 }
-window.NRTS?.events?.on?.('game:reset',()=>WATER_SEGMENT_CACHE_V1.clear());
-window.__WATER_SEGMENT_CACHE_V1__=Object.freeze({stats:()=>({...WATER_SEGMENT_STATS_V1,entries:WATER_SEGMENT_CACHE_V1.size,budget:512})});
+window.NRTS?.events?.on?.('game:reset',()=>WATER_SEGMENT_ENDS_V1.fill(NaN));
+window.__WATER_SEGMENT_CACHE_V1__=Object.freeze({stats:()=>({...WATER_SEGMENT_STATS_V1,entries:WATER_SEGMENT_ENDS_V1.reduce((n,v,i)=>n+(i%4===0&&v===v?1:0),0),budget:WATER_SEGMENT_SLOTS_V1})});
 function crossingDelayV067(c,kind='infantry'){
   if(!c)return 0;
   if(c.type==='ford')return kind==='artillery'?7.5:kind==='cavalry'?3.2:3.8;
