@@ -67,16 +67,20 @@
   }
   // What lies in the way: on the walls and the ditch, or in the yard.
   const full = p => F.works().filter(q => q.side === 'france' && F.barrier(q)).length + p.pieces.length + p.towers.length > all.maxPieces;
-  function obstacle(p, at, c, s) {
-    if (full(p)) return `hoogstens ${all.maxPieces} stukken muur`;
-    for (const q of p.pieces) { const why = F.blocked(...at(q.x, q.y)) || F.blocked(...at(q.x + Math.sin(q.angle) * MID, q.y - Math.cos(q.angle) * MID)); if (why) return why; }
+  // Does a place lie under the plan laid out there?
+  function cover(p, at, c, s) {
     const [ox, oy] = at(0, 0), far = Math.max(...p.outline.map(q => Math.hypot(...q))) + 60;
-    const covers = (q, m) => {
+    return (q, m) => {
       const dx = q.x - ox, dy = q.y - oy; if (Math.hypot(dx, dy) > far + m) return false;
       const x = dx * c + dy * s, y = dy * c - dx * s; return within(p.outline, x, y) || p.pieces.some(w => F.distanceTo(w, x, y) < all.ditch.to + m);
     };
+  }
+  function obstacle(p, at, c, s) {
+    if (full(p)) return `hoogstens ${all.maxPieces} stukken muur`;
+    for (const q of p.pieces) { const why = F.blocked(...at(q.x, q.y)) || F.blocked(...at(q.x + Math.sin(q.angle) * MID, q.y - Math.cos(q.angle) * MID)); if (why) return why; }
+    const covers = cover(p, at, c, s);
     if (buildings.some(q => !q.dead && covers(q, Math.max(q.w, q.h) / 2))) return 'er staat een gebouw';
-    if (resources.some(q => (q.amount ?? 1) > 0 && covers(q, 10))) return 'er ligt een bos, akker of mijn';
+    if (resources.some(q => (q.amount ?? 1) > 0 && !q.woodland && covers(q, 10))) return 'er ligt een bos, akker of mijn';
     if (F.works().some(q => !q.ruin && covers(q, 12))) return 'er staat al een verdedigingswerk';
     for (const v of root.VILLAGE_SCENERY_V4 || []) for (const q of v.houses || []) if (covers(q, 30)) return 'er staat een dorp';
     return null;
@@ -93,12 +97,12 @@
     const problem = obstacle(p, at, c, s) || (canAfford('france', k.cost) ? null : `niet genoeg grondstoffen, ${F.costText(k.cost)} nodig`);
     // The way in stays open in the drawing, so one sees which side is the back.
     const pieces = [...works.filter(q => q.type !== 'fieldgate'), ...[...towers, ...yard].map(q => ({ ...q, depth: q.length }))];
-    return { x: a.x, y: a.y, pieces, works, ditch, towers, yard, facing: look, cost: k.cost, name: k.label, problem };
+    return { x: a.x, y: a.y, pieces, works, ditch, towers, yard, facing: look, cost: k.cost, name: k.label, problem, covers: cover(p, at, c, s) };
   }
   function build(kind, a, b = a, workers = F.chosenWorkers()) {
     if (!workers.length || F.online() || gameOver) return 0;
     const p = plan(kind, a, b), k = cfg[kind]; if (p.problem) { say(`${k.label} kan hier niet: ${p.problem}.`); return 0; }
-    pay('france', k.cost);
+    pay('france', k.cost); root.__WOODLAND_V1__?.fell(r => p.covers(r, 10));
     const put = (q, later, more) => F.make('france', q.type, q.x, q.y, q.angle, q.length, false, { later, ...more });
     const walls = p.works.map(q => put(q, 0, q.inner ? { inner: q.inner } : null)); p.towers.forEach(q => put(q, 1));
     p.ditch.forEach(q => put(q, 2, { outer: q.outer, front: walls[q.front].id })); p.yard.forEach(q => put(q, 3));

@@ -123,7 +123,7 @@
     for (const p of PIECES) { const c = Math.cos(p.angle), n = Math.sin(p.angle), why = F.blocked(x + p.x + n * DITCH, y + p.y - c * DITCH); if (why) return why; }
     const within = (q, m = 0) => inward(q.x - x, q.y - y) > -DITCH - m;
     if (buildings.some(b => !b.dead && within(b, Math.max(b.w, b.h) / 2))) return 'er staat een gebouw';
-    if (resources.some(r => (r.amount ?? 1) > 0 && within(r, 10))) return 'er ligt een bos, akker of mijn';
+    if (resources.some(r => (r.amount ?? 1) > 0 && !r.woodland && within(r, 10))) return 'er ligt een bos, akker of mijn';
     if (F.works().some(s => !s.ruin && within(s, 10))) return 'er staat al een verdedigingswerk';
     for (const v of root.VILLAGE_SCENERY_V4 || []) for (const h of v.houses || []) if (within(h, 40)) return 'er staat een dorp';
     if (typeof riverHitV067 === 'function') for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const hit = riverHitV067(x + i / 4 * REACH.x, y + j / 4 * REACH.y); if (hit && hit.distance < RIVER_NAV_HALF_WIDTH_V067 + 40) return 'er loopt een rivier'; }
@@ -141,6 +141,7 @@
   let count = 0;
   function raise(side, x, y, complete = false) {
     const id = `vesting-${++count}`, own = { fortress: id, fx: x, fy: y }, made = [];
+    root.__WOODLAND_V1__?.fell(r => inward(r.x - x, r.y - y) > -DITCH - 10);
     PIECES.forEach((p, i) => {
       const s = F.make(side, TYPE[p.kind], x + p.x, y + p.y, p.angle, p.length, complete, { ...own, slice: i, level: 2, inner: 1 });
       s.maxHp = strength(s); s.hp = complete ? s.maxHp : s.maxHp * 0.05; made.push(s);

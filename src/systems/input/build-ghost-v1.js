@@ -10,7 +10,7 @@
   if (root.__NRTS_SERVER__ || root.__BUILD_GHOST_V1__) return;
   if (document.readyState !== 'complete') { addEventListener('load', () => installBuildGhostV1(root), { once: true }); return; }
   if (typeof startBuild !== 'function' || typeof validBuildingSpot !== 'function') return;
-  const SPECIAL = new Set(['farm', 'mine', 'lumbercamp', 'quarry', 'goldmine']), ASIDE = 150, AGAIN = 400;
+  const SPECIAL = new Set(['farm', 'mine', 'quarry', 'goldmine']), AGAIN = 400;
   const NEED = { farm: 'kies een akker die oplicht', mine: 'een mijn moet op ijzergrond', quarry: 'een steengroeve moet op steengrond', goldmine: 'een goudmijn moet op een goudader', lumbercamp: 'een houthakkerskamp moet bij het bos', fishery: 'een vishut moet aan het water', harbour: 'een haven moet aan de kust' };
   const mode = () => typeof buildMode !== 'undefined' && !gameOver && BUILDINGS[buildMode] ? buildMode : null, isTouch = () => !!root.__PHONE_CONTROLS_V1__;
   let pointer = null, put = null, laid = false, was = null, last = null, stats = { looked: 0, built: 0 };
@@ -20,7 +20,7 @@
     if (type === 'farm') { const s = root.__FIELD_SITES_V1__?.at(x, y); if (s) { at = s; w = s.w; h = s.h; } }
     else if (type === 'mine') at = root.__MINES_V1__?.buildSite(x, y) || at;
     else if (type === 'quarry' || type === 'goldmine') at = root.__PITS_V1__?.siteAt(type, x, y) || at;
-    else { at = root.__BUILD_SNAP__?.[type]?.(x, y) || at; if (!SPECIAL.has(type) && !validBuildingSpot(type, at.x, at.y) && x > 90 && y > 90 && x < WORLD.width - 90 && y < WORLD.height - 90) at = root.__FREE_SPOT_V1__?.near('building:' + type, at.x, at.y, ASIDE, (a, b) => !validBuildingSpot(type, a, b), root.__FIELDWORKS_V1__?.works().length) || at; }
+    else { at = root.__BUILD_SNAP__?.[type]?.(x, y) || at; if (!SPECIAL.has(type) && !validBuildingSpot(type, at.x, at.y) && x > 90 && y > 90 && x < WORLD.width - 90 && y < WORLD.height - 90) at = root.__FREE_SPOT_V1__?.near('building:' + type, at.x, at.y, root.__FREE_SPOT_V1__.aside(type), (a, b) => !validBuildingSpot(type, a, b), root.__FIELDWORKS_V1__?.works().length) || at; }
     const hands = [...selectedUnits].filter(u => !u.dead && u.type === 'worker'), elsewhere = (root.__BUILD_CHECKS__ || []).map(f => f(type, at.x, at.y, hands)).find(Boolean);
     let why = null;
     if (!hands.length) why = 'er is geen boer gekozen';
