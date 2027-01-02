@@ -92,7 +92,15 @@ test('on a phone wounded men, a trench and a whole fort stay a handful of copies
   });
   expect(lying).toBe(1);
   const f = await measure(field); expect(f.active).toBe(true);
-  expect(await field.evaluate(() => __ISO_VIEW_V1__.stats().wounded)).toBeGreaterThanOrEqual(10); expect(f.copies).toBeLessThanOrEqual(6); await field.close();
+  expect(await field.evaluate(() => __ISO_VIEW_V1__.stats().wounded)).toBeGreaterThanOrEqual(10); expect(f.copies).toBeLessThanOrEqual(1);
+  // The cut and its bank are kept as two pictures, painted once; while men still dig a new pair comes now and then.
+  const kept = await field.evaluate(() => __TRENCH_PICTURES_V1__.stats()); expect(kept.kept).toBe(2);
+  expect((await measure(field)).copies).toBeLessThanOrEqual(1);
+  expect((await field.evaluate(() => __TRENCH_PICTURES_V1__.stats())).painted).toBe(kept.painted);
+  await field.evaluate(() => { __REGIMENT_ORDERS_V1__.trenches()[0].progress = .603; }); await measure(field);
+  await field.evaluate(() => { __REGIMENT_ORDERS_V1__.trenches()[0].progress = .607; }); await measure(field);
+  expect((await field.evaluate(() => __TRENCH_PICTURES_V1__.stats())).painted).toBe(kept.painted + 2);
+  await field.close();
   // A fort is a hundred little pieces: they share the chip's memory and stay in it.
   const fort = await context.newPage();
   await fort.goto('/play.html?view=iso&test=gl-fort&scenario=verdedig&licht=1');
@@ -116,4 +124,25 @@ test('a layer with nothing on it is not laid over the field', async ({ browser }
     for (let i = 0; i < 25; i++) frame(false); out.push(frame(false)); out.push(frame(true)); out.push(frame(false)); for (let i = 0; i < 25; i++) frame(false); out.push(frame(false)); return out;
   });
   expect(fx).toEqual([[false, 0], [true, 255], [true, 0], [false, 0]]);
+});
+
+test('the chip cuts a man in a trench off along the line of its near bank, as a clip would', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await page.goto('/play.html?view=iso&test=1&licht=1&gl=1');
+  await page.waitForFunction(() => window.__ISO_ASSETS_READY__ === true && document.readyState === 'complete');
+  const worst = await page.evaluate(() => {
+    const S = window.__ISO_GL_SCENE_V1__, red = document.createElement('canvas'), out = document.createElement('canvas'), g = out.getContext('2d');
+    red.width = 700; red.height = 90; const r = red.getContext('2d'); r.fillStyle = '#f00'; r.fillRect(0, 0, 700, 90); out.width = 300; out.height = 200;
+    // Over the picture, through its top and its foot, and ending within it (beside the line nothing is cut).
+    const line = [[30, 150], [60, 90], [100, 20], [140, 60], [150, 200], [200, 100]], at = (x, y) => {
+      if (x < 20 || x >= 270 || y < 40 || y >= 130) return false; if (x < 30 || x > 200) return true;
+      const i = line.findIndex((p, k) => x >= p[0] && x <= line[k + 1][0]), [a, b] = [line[i], line[i + 1]]; return y < a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+    };
+    S.beginFrame(innerWidth, innerHeight, 1, performance.now()); S.show(true);
+    S.cut(line); S.draw(red, [20, 40, 250, 90]); S.cut(null); S.flush(); g.drawImage(S.layer, 0, 0);
+    const d = g.getImageData(0, 0, 300, 200).data; let wrong = 0;
+    for (let y = 0; y < 200; y++) for (let x = 0; x < 300; x++) { const in4 = [[-1, -1], [2, -1], [-1, 2], [2, 2]].map(q => at(x + q[0], y + q[1])); if (in4.every(v => v === in4[0]) && (d[(y * 300 + x) * 4 + 3] > 128) !== in4[0]) wrong++; }
+    return wrong;
+  });
+  expect(worst).toBeLessThan(40);
 });

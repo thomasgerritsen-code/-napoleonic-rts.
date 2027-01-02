@@ -15,7 +15,7 @@
   root.__BATTLE__=Object.freeze({state,hunted:e=>hunted(e),resetRemote(){remote=null;shown=null;closeResult();renderProgress();},lobby(){renderRematch();},territoryStep(dt,territories){if(gameOver||root.__ONLINE_MATCH_V1__?.active)return;finish(model.territoryStep(dt,territories,elapsed));renderProgress();},receive(value,side){if(!value)return;remote=value;renderProgress();if(value.result)renderResult(value.result,side);}});
   // A side without headquarters cannot hide: its last buildings, and its last few soldiers, show on the map.
   const FEW=6;
-  function hunted(e){const left=e&&(root.__ONLINE_MATCH_V1__?.active?null:model.state().last[e.side]);return !!left&&!e.dead&&(e.kind==='building'||(e.kind==='unit'&&e.type!=='worker'&&left.troops<=FEW));}
+  function hunted(e){const left=e&&(root.__ONLINE_MATCH_V1__?.active?null:model.left(e.side));return !!left&&!e.dead&&(e.kind==='building'||(e.kind==='unit'&&e.type!=='worker'&&left.troops<=FEW));}
   const baseVisible=isVisibleToFrance;
   isVisibleToFrance=function visibleOrHunted(e){return baseVisible(e)||hunted(e);};
   const names={france:'Frankrijk',britain:'Groot-Brittannië'};

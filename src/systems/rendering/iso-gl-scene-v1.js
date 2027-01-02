@@ -178,7 +178,7 @@
   // What is to be drawn, in order. The pieces are written over every frame: a battle draws some thousands
   // of them, and new ones each time were a good part of what the browser had to clear away.
   const pending = [], pieces = [];
-  const piece = () => ({ layer: 0, x: .5, y: .5, w: .5, h: .5, u0: .5, v0: .5, u1: .5, v1: .5, a: .5, wear: .5, heel: null });
+  const piece = () => ({ layer: 0, x: .5, y: .5, w: .5, h: .5, u0: .5, v0: .5, u1: .5, v1: .5, a: .5, wear: .5, heel: null, hl: .5, hr: .5, vl: .5, vr: .5 });
   const tileCanvas = document.createElement('canvas'), tileCtx = tileCanvas.getContext('2d');
   function textureOf(image, x, y, w, h) {
     let source = sourceIds.get(image); if (!source) sourceIds.set(image, source = { id: nextSourceId++, last: null });
@@ -229,6 +229,29 @@
   // A picture that heels over: all that is drawn until lean(null) turns by 'angle' about a point.
   let heel = null;
   const lean = (x, y, angle) => { heel = x === null ? null : { x, y, c: Math.cos(angle), s: Math.sin(angle) }; };
+  // A line across the screen (points from left to right) below which nothing shows, between its ends: a man in a
+  // trench behind its near bank. Holds until cut(null). The picture is cut in upright strips along it.
+  let edge = null;
+  const cut = line => { edge = line && line.length > 1 ? line : null; };
+  function strip(p, xa, xb, ya, yb) {
+    const low = p.y + p.h; if (xb - xa < 1e-3 || ya <= p.y && yb <= p.y) return;
+    // Where the line leaves the picture at its top or its foot, the strip is parted.
+    for (const c of [p.y, low]) if ((ya - c) * (yb - c) < -1e-6) { const k = (c - ya) / (yb - ya), x = xa + (xb - xa) * k; strip(p, xa, x, ya, c); strip(p, x, xb, c, yb); return; }
+    const q = pending[queued] || (pending[queued] = piece()); queued++;
+    const u = x => p.u0 + (p.u1 - p.u0) * (x - p.x) / p.w, v = y => p.v0 + (p.v1 - p.v0) * (y - p.y) / p.h, l = Math.min(low, ya), r = Math.min(low, yb);
+    q.layer = p.layer; q.x = xa; q.y = p.y; q.w = xb - xa; q.h = p.h; q.u0 = u(xa); q.u1 = u(xb); q.v0 = p.v0; q.v1 = p.v1; q.a = p.a; q.wear = p.wear; q.heel = p.heel;
+    q.hl = l - p.y; q.hr = r - p.y; q.vl = v(l); q.vr = v(r);
+  }
+  function cutPiece(p) {
+    const x0 = p.x, x1 = p.x + p.w, low = p.y + p.h, last = edge.length - 1;
+    if (x0 < edge[0][0]) strip(p, x0, Math.min(x1, edge[0][0]), low, low);
+    for (let i = 0; i < last; i++) {
+      const a = edge[i], b = edge[i + 1]; if (b[0] <= x0 || a[0] >= x1 || b[0] - a[0] < 1e-6) continue;
+      const xa = Math.max(x0, a[0]), xb = Math.min(x1, b[0]), k = (b[1] - a[1]) / (b[0] - a[0]);
+      strip(p, xa, xb, a[1] + (xa - a[0]) * k, a[1] + (xb - a[0]) * k);
+    }
+    if (x1 > edge[last][0]) strip(p, Math.max(x0, edge[last][0]), x1, low, low);
+  }
   function draw(image, args, alpha = 1, before = null, wear = 0) {
     if (!active()) return false;
     let sx = 0, sy = 0, sw = image.width, sh = image.height, dx, dy, dw, dh;
@@ -250,11 +273,12 @@
         const p = pieces[n] || (pieces[n] = piece()); n++;
         p.layer = entry.layer; p.x = dx + (x0 - sx) / sw * dw; p.y = dy + (y0 - sy) / sh * dh; p.w = (x1 - x0) / sw * dw; p.h = (y1 - y0) / sh * dh;
         p.u0 = (entry.x + x0 - tx + 1) / STORAGE; p.v0 = (entry.y + y0 - ty + 1) / STORAGE; p.u1 = (entry.x + x1 - tx + 1) / STORAGE; p.v1 = (entry.y + y1 - ty + 1) / STORAGE;
-        p.a = alpha; p.wear = wear; p.heel = heel;
+        p.a = alpha; p.wear = wear; p.heel = heel; p.hl = p.hr = p.h; p.vl = p.vr = p.v1;
       }
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
     before?.();
     // Into the queue; the worn ones from there serve for the next picture.
+    if (edge) { for (let i = 0; i < n; i++) cutPiece(pieces[i]); stats.sprites++; return true; }
     for (let i = 0; i < n; i++) { const worn = pending[queued] || piece(); pending[queued++] = pieces[i]; pieces[i] = worn; }
     stats.sprites++;
     return true;
@@ -274,8 +298,8 @@
         let count = 0;
         while (cursor < queued && count < 2048) {
           const p = pending[cursor++], o = count * 42;
-          vertex(o, p.x, p.y, p.u0, p.v0, p); vertex(o + 7, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 14, p.x, p.y + p.h, p.u0, p.v1, p);
-          vertex(o + 21, p.x, p.y + p.h, p.u0, p.v1, p); vertex(o + 28, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 35, p.x + p.w, p.y + p.h, p.u1, p.v1, p);
+          vertex(o, p.x, p.y, p.u0, p.v0, p); vertex(o + 7, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 14, p.x, p.y + p.hl, p.u0, p.vl, p);
+          vertex(o + 21, p.x, p.y + p.hl, p.u0, p.vl, p); vertex(o + 28, p.x + p.w, p.y, p.u1, p.v0, p); vertex(o + 35, p.x + p.w, p.y + p.hr, p.u1, p.vr, p);
           count++;
         }
         gl.bufferData(gl.ARRAY_BUFFER, vertices.subarray(0, count * 42), gl.STREAM_DRAW);
@@ -306,7 +330,7 @@
       return true;
     } catch (error) { failed = true; stats.lastError = error.message; return false; }
   }
-  root.__ISO_GL_SCENE_V1__ = Object.freeze({ lean,
+  root.__ISO_GL_SCENE_V1__ = Object.freeze({ lean, cut,
     active, beginFrame, draw, warm, flush, insert, show, settleFx, scratch, scratchCtx, fx, fxCtx, layer: el,
     // Off and on again in a running game (comparisons, a fallback switch); only where it was enabled.
     setPaused(on) { paused = !!on; },
