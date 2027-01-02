@@ -524,39 +524,81 @@
   // A held house: at every man's place a loophole (at first a window he has
   // knocked out), his musket through it, and planks nailed across the door.
   // A house shot to pieces is blackened; drawBuildingDamage makes it burn.
+  // All but the muskets stands still: it is painted once on a picture (fittings), and a musket is a picture that turns.
+  // By hand each frame it was two dozen shapes and a copy of that part of the screen to the graphics chip.
   function heldHouse(house, wall, size = 1) {
     const S = global.__STRONGPOINT_V1__, s = S?.state(house); if (!s) return;
     const men = inHouses.get(house.id); if (!men || z() < .4) return;
-    const px = PPM * z() * size, cut = s.cut >= 1;
+    const px = PPM * z() * size, X = sx(house.x), Y = gy(house.x, house.y), pic = fittings(house, s, men, wall / z(), size);
+    if (pic) layScenery(pic.canvas, X + pic.x * z(), Y + pic.y * z(), pic.w * z(), pic.h * z());
     for (const [u, m] of men) {
       const p = u.housePost, nx = Math.cos(p.facing), ny = Math.sin(p.facing); if (ny < .12) continue;   // the far walls are out of view
-      const hx = sx(p.x + nx * 4), hy = gy(p.x + nx * 4, p.y + ny * 4) - wall, ax = -ny, ay = nx * SQ, w = (cut ? .075 : .13) * px, h = (cut ? .2 : .17) * px;
-      const quad = (kw, kh, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(hx - ax * w * kw, hy - ay * w * kw - h * kh); ctx.lineTo(hx + ax * w * kw, hy + ay * w * kw - h * kh); ctx.lineTo(hx + ax * w * kw, hy + ay * w * kw + h * kh); ctx.lineTo(hx - ax * w * kw, hy - ay * w * kw + h * kh); ctx.closePath(); ctx.fill(); };
-      quad(1.9, 1.3, cut ? 'rgba(188,176,150,.75)' : 'rgba(92,66,42,.95)'); quad(1, 1, 'rgba(18,14,12,.96)');
+      const hx = sx(p.x + nx * 4), hy = gy(p.x + nx * 4, p.y + ny * 4) - wall;
       // The barrel follows his aim as far as the opening lets it; it kicks back when he fires, and is in while he loads.
       const turn = Math.max(-.7, Math.min(.7, Math.atan2(Math.sin(u.facing - p.facing), Math.cos(u.facing - p.facing)))), a = p.facing + turn, loading = u.reload > 0 && (TYPES[u.type].reload - u.reload) < TYPES[u.type].reload * .75;
-      if (s.bar >= .5) barPicture(BAR.board, p.facing, hx, hy + .6 * .866 * px * .8, px * .8);       // a board above and one below the opening
-      m.poke = (m.poke ?? 1) + ((loading ? .15 : 1) - (m.poke ?? 1)) * .15; const l = .8 * px * m.poke, ex = hx + Math.cos(a) * l, ey = hy + Math.sin(a) * SQ * l;
-      ctx.lineCap = 'round'; ctx.strokeStyle = '#4a2f1c'; ctx.lineWidth = Math.max(1, .085 * px); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + (ex - hx) * .7, hy + (ey - hy) * .7); ctx.stroke();
-      ctx.strokeStyle = '#aab0b6'; ctx.lineWidth = Math.max(.8, .045 * px); ctx.beginPath(); ctx.moveTo(hx, hy - .02 * px); ctx.lineTo(ex, ey - .02 * px); ctx.stroke();
+      m.poke = (m.poke ?? 1) + ((loading ? .15 : 1) - (m.poke ?? 1)) * .15; const l = .8 * px * m.poke, ex = Math.cos(a) * l, ey = Math.sin(a) * SQ * l;
+      const M = musketPicture(ex < 0), k = Math.hypot(ex, ey) / M.long, thick = Math.max(1, .085 * px) / M.wood;
+      turned(hx, hy, Math.atan2(ey, ex) - (ex < 0 ? Math.PI : 0), M.canvas, hx - M.x * k, hy - M.y * thick, M.canvas.width * k, M.canvas.height * thick);
       view.stats.loopholes = (view.stats.loopholes || 0) + 1;
     }
-    if (s.bar > 0) barredDoor(S.door(house), house.out ? 11 : 7, s.bar, PPM * z() * size * .72);
+    if (s.bar > 0 && Math.sin(S.door(house).facing) >= .12) view.stats.barred = (view.stats.barred || 0) + 1;
+  }
+  // A small picture turned by 'angle' about (px, py).
+  function turned(px, py, angle, image, ...args) {
+    if (glFrame.mode === 'scene' && !glFrame.hand && glFrame.scene.lean) {
+      glFrame.scene.lean(px, py, angle); try { layScenery(image, ...args); } finally { glFrame.scene.lean(null); } return;
+    }
+    gpu?.end(); ctx.save(); ctx.translate(px, py); ctx.rotate(angle); ctx.translate(-px, -py); ctx.drawImage(image, ...args); ctx.restore();
+  }
+  // A barrel lying to the right of (x, y), or to the left of it, for the stock is always below: 'long' from there to
+  // the muzzle, its stock 'wood' thick.
+  const musketPics = [null, null];
+  function musketPicture(left) {
+    const have = musketPics[+left]; if (have) return have;
+    const c = document.createElement('canvas'), g = c.getContext('2d'), x = left ? 102 : 8, way = left ? -94 : 94; c.width = 110; c.height = 20; g.lineCap = 'round';
+    for (const [color, wide, far, up] of [['#4a2f1c', 10, .7, 0], ['#aab0b6', 5.6, 1, 2.4]]) { g.strokeStyle = color; g.lineWidth = wide; g.beginPath(); g.moveTo(x, 11 - up); g.lineTo(x + way * far, 11 - up); g.stroke(); }
+    return musketPics[+left] = { canvas: c, x, y: 11, long: 94, wood: 10 };
+  }
+  // The openings and the barred door of a house, as large as the zoom asks (in steps, as the scenery cache does);
+  // x, y, w, h in world px from where the house stands on the screen. Made anew when something about them changes.
+  const fitted = new Map();
+  function fittings(house, s, men, wall, size) {
+    const door = s.bar > 0 ? global.__STRONGPOINT_V1__.door(house) : null, done = s.bar >= .6 ? 1 : Math.ceil(s.bar * 32) / 32, cut = s.cut >= 1, board = s.bar >= .5;
+    const posts = []; for (const [u] of men) if (Math.sin(u.housePost.facing) >= .12) posts.push(u.housePost);
+    if (!posts.length && !door) return null;
+    if (door) askBars();
+    const level = 2 ** (Math.ceil(Math.log2(z() * canvas.width / Math.max(1, innerWidth)) * 4) / 4);
+    let key = `${level}|${cut}|${board}|${done}|${!!BAR.image}|${wall.toFixed(2)}`; for (const p of posts) key += `|${Math.round(p.x)},${Math.round(p.y)},${p.facing.toFixed(2)}`;
+    const old = fitted.get(house.id); if (old?.key === key) return old;
+    if (fitted.size > 40) fitted.clear();
+    // World px on the screen at zoom 1, from the foot of the house.
+    const px = PPM * size, up = (x, y) => heightPx(x, y) * LIFT, foot = up(house.x, house.y), at = (x, y) => [x - house.x, (y - house.y) * SQ - up(x, y) + foot];
+    const holes = posts.map(p => { const nx = Math.cos(p.facing), ny = Math.sin(p.facing), [x, y] = at(p.x + nx * 4, p.y + ny * 4); return { x, y: y - wall, nx, ny, facing: p.facing }; });
+    const off = house.out ? 11 : 7, d = door && Math.sin(door.facing) >= .12 ? at(door.x - Math.cos(door.facing) * (off - 3), door.y - Math.sin(door.facing) * (off - 3)) : null, room = px * 2.2;
+    const xs = holes.map(h => h.x), ys = holes.map(h => h.y); if (d) { xs.push(d[0]); ys.push(d[1]); } if (!xs.length) return null;
+    const x0 = Math.min(...xs) - room, y0 = Math.min(...ys) - room, w = Math.max(...xs) + room - x0, h = Math.max(...ys) + room - y0;
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = Math.ceil(w * level); c.height = Math.ceil(h * level); g.scale(level, level); g.translate(-x0, -y0);
+    for (const q of holes) {
+      const ax = -q.ny, ay = q.nx * SQ, W = (cut ? .075 : .13) * px, H = (cut ? .2 : .17) * px;
+      const quad = (kw, kh, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(q.x - ax * W * kw, q.y - ay * W * kw - H * kh); g.lineTo(q.x + ax * W * kw, q.y + ay * W * kw - H * kh); g.lineTo(q.x + ax * W * kw, q.y + ay * W * kw + H * kh); g.lineTo(q.x - ax * W * kw, q.y - ay * W * kw + H * kh); g.closePath(); g.fill(); };
+      quad(1.9, 1.3, cut ? 'rgba(188,176,150,.75)' : 'rgba(92,66,42,.95)'); quad(1, 1, 'rgba(18,14,12,.96)');
+      if (board) barPicture(g, BAR.board, q.facing, q.x, q.y + .6 * .866 * px * .8, px * .8);       // a board above and one below the opening
+    }
+    if (d) barredDoor(g, door, d[0], d[1], done, px * .72);
+    const pic = { key, canvas: c, x: x0, y: y0, w: c.width / level, h: c.height / level }; fitted.set(house.id, pic); return pic;
   }
   // What stands before a barred door, and the boards over a window: rendered with the houses' own camera and light
   // (scripts/render-iso-house-bar.py), for sixteen ways the wall can face. Fetched when the first house is barred.
   const BAR = { w: 128, h: 104, x: 64, y: 66, low: 0, full: 1, board: 2, image: null, asked: false };
-  function barPicture(row, facing, x, y, px, alpha = 1) {
-    if (!BAR.asked) { BAR.asked = true; loadImage(ASSETS + 'iso/fieldworks/housebar.webp').then(image => { BAR.image = image; }).catch(() => {}); }
-    if (!BAR.image) return; const k = px / SPRITE_PPM, i = Math.max(0, Math.min(15, Math.floor(Math.atan2(Math.sin(facing), Math.cos(facing)) / Math.PI * 16))), a = ctx.globalAlpha;
-    ctx.globalAlpha = a * alpha; ctx.drawImage(BAR.image, i * BAR.w, row * BAR.h, BAR.w, BAR.h, x - BAR.x * k, y - BAR.y * k, BAR.w * k, BAR.h * k); ctx.globalAlpha = a;
+  function askBars() { if (!BAR.asked) { BAR.asked = true; loadImage(ASSETS + 'iso/fieldworks/housebar.webp').then(image => { BAR.image = image; }).catch(() => {}); } }
+  function barPicture(g, row, facing, x, y, px, alpha = 1) {
+    if (!BAR.image) return; const k = px / SPRITE_PPM, i = Math.max(0, Math.min(15, Math.floor(Math.atan2(Math.sin(facing), Math.cos(facing)) / Math.PI * 16))), a = g.globalAlpha;
+    g.globalAlpha = a * alpha; g.drawImage(BAR.image, i * BAR.w, row * BAR.h, BAR.w, BAR.h, x - BAR.x * k, y - BAR.y * k, BAR.w * k, BAR.h * k); g.globalAlpha = a;
   }
-  function barredDoor(d, off, done, px) {
-    const nx = Math.cos(d.facing), ny = Math.sin(d.facing); if (ny < .12) return;              // at the back of the house
-    const x = sx(d.x - nx * (off - 3)), y = gy(d.x - nx * (off - 3), d.y - ny * (off - 3));
-    ctx.fillStyle = 'rgba(30,38,66,.26)'; ctx.beginPath(); ctx.ellipse(x + nx * .5 * px + .15 * px, y + ny * .3 * px, (.45 + .75 * Math.abs(ny)) * px, (.3 + .3 * Math.abs(nx)) * px, 0, 0, 7); ctx.fill();
-    if (done < .6) barPicture(BAR.low, d.facing, x, y, px, Math.min(1, done * 4)); else barPicture(BAR.full, d.facing, x, y, px);
-    view.stats.barred = (view.stats.barred || 0) + 1;
+  function barredDoor(g, d, x, y, done, px) {
+    const nx = Math.cos(d.facing), ny = Math.sin(d.facing);
+    g.fillStyle = 'rgba(30,38,66,.26)'; g.beginPath(); g.ellipse(x + nx * .5 * px + .15 * px, y + ny * .3 * px, (.45 + .75 * Math.abs(ny)) * px, (.3 + .3 * Math.abs(nx)) * px, 0, 0, 7); g.fill();
+    if (done < .6) barPicture(g, BAR.low, d.facing, x, y, px, Math.min(1, done * 4)); else barPicture(g, BAR.full, d.facing, x, y, px);
   }
   // Shot to pieces and burnt out: walls sooty, the roof fallen in between its charred rafters. Made once a house.
   const ruins = new Map();
@@ -592,7 +634,7 @@
     if (detailed() && !global.__STRONGPOINT_V1__?.state(house)?.ruin) (LIGHT ? hearthOf : chimneys)(house, kind, meta, heading);
     const k = houseScale(house, meta) * z() / V.pxPerM;
     const held = inHouses.has(house.id);
-    return { gpu: !held, held, solid: !held, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
+    return { gpu: true, held, solid: !held, y: house.y, box: box(X, Y, f.px, f.py, f.w, f.h, k), draw: () => {
       const hold = global.__STRONGPOINT_V1__?.state(house), ruin = hold?.ruin ? ruinOf(house, meta, f, heading) : hold?.hp > 0 ? global.__CRUMBLE_V1__?.house(house.id, strHash(house.id) * 1e6 | 0, meta.image, [f.x, f.y, f.w, f.h], 1 - hold.hp / (house.hp || NRTS_CONFIG.strongpoint?.hp || hold.hp)) : null;
       lamps = ruin ? 0 : global.__LIT_WINDOWS_V1__?.strength(strHash(house.id + 'l'), house.type === 'inn' || kind === 'inn' || !!(hold?.hp > 0)) || 0;
       drawScenery(ruin || meta.image, ruin ? 0 : f.x, ruin ? 0 : f.y, f.w, f.h, X - f.px * k, Y - f.py * k, f.w * k, f.h * k); lamps = 0;
@@ -840,12 +882,12 @@
     const angle = f.dir * (Math.PI * .46) * (p * p) + (t > FELL.fall ? f.dir * Math.sin(Math.min(1, (t - FELL.fall) / .25) * Math.PI) * .05 : 0);
     const alpha = t < FELL.fall + FELL.lie ? 1 : 1 - (t - FELL.fall - FELL.lie) / FELL.fade;
     const reach = Math.max(prop.w, prop.h) * k;
-    return { gpu: false, y: wy, area: [X - reach, Y - reach, X + reach, Y + reach * .3], draw: () => {
+    return { gpu: true, y: wy, area: [X - reach, Y - reach, X + reach, Y + reach * .3], draw: () => {
       const palette = global.__SEASONS_V1__?.paletteFor(kind, wx, wy, seasonState()) || 'base';
       const image = global.__BARE_TREES_V1__?.image(kind, palette) || global.__SEASONAL_PROPS_V1__?.source(prop.image, palette, kind, hash(Math.round(wx), Math.round(wy))) || prop.image;
-      ctx.save(); ctx.globalAlpha *= Math.max(0, alpha); ctx.translate(X, Y); ctx.rotate(angle);
-      ctx.drawImage(image, -prop.pivot.x * k, -prop.pivot.y * k, prop.w * k, prop.h * k);
-      ctx.restore(); view.stats.props++; view.stats.fallingTrees++; } };
+      const was = ctx.globalAlpha; ctx.globalAlpha = was * Math.max(0, alpha);
+      drawHeeled(X, Y, angle, image, X - prop.pivot.x * k, Y - prop.pivot.y * k, prop.w * k, prop.h * k);
+      ctx.globalAlpha = was; view.stats.props++; view.stats.fallingTrees++; } };
   }
   // The trees in a grid of world cells, so a frame looks only at the cells the
   // screen can show (with woodTreeDrawable's margins and the highest relief),
@@ -1663,7 +1705,7 @@
       teams++;
       const carried = tm.state === 'carry' && tm.target, c = Math.cos(tm.facing), sn = Math.sin(tm.facing), half = 0.95 * PPM;
       const ends = [[tm.x - c * half, tm.y - sn * half], [tm.x + c * half, tm.y + sn * half]].sort((a, b) => a[1] - b[1]);
-      list.push({ y: tm.y, area: [X - 70 * k0, Y - 80 * k0, X + 70 * k0, Y + 40 * k0], draw: () => {
+      list.push({ gpu: true, y: tm.y, area: [X - 70 * k0, Y - 80 * k0, X + 70 * k0, Y + 40 * k0], draw: () => {
         const d = DIRS[dirOf(tm.facing)], atlas = view.atlases[NATIONS.look(NATIONS.prefix(tm), 'w')];
         const anim = (tm.moving ? 'march_' : 'idle_') + d, f = tm.moving ? footstep(tm) : Math.floor(t / 0.7 + tm.id) % 2;
         drawSprite(atlas, anim, f, sx(ends[0][0]), gy(ends[0][0], ends[0][1]), k);
@@ -1672,13 +1714,27 @@
         const corner = (ex, ey, s) => [sx(ex + nx * s), gy(ex + nx * s, ey + ny * s) - lift];
         const a = [tm.x - c * half * 0.8, tm.y - sn * half * 0.8], b = [tm.x + c * half * 0.8, tm.y + sn * half * 0.8];
         const q = [corner(a[0], a[1], -1), corner(b[0], b[1], -1), corner(b[0], b[1], 1), corner(a[0], a[1], 1)];
-        ctx.fillStyle = '#d9d1ba'; ctx.beginPath(); ctx.moveTo(...q[0]); for (const pt of q.slice(1)) ctx.lineTo(...pt); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#5a4026'; ctx.lineWidth = Math.max(1, 1.6 * z()); ctx.beginPath(); ctx.moveTo(...q[0]); ctx.lineTo(...q[1]); ctx.moveTo(...q[3]); ctx.lineTo(...q[2]); ctx.stroke();
+        layStretcher(q);
         if (carried && tm.target.iso?.key) drawSprite(view.atlases[tm.target.iso.key], tm.target.iso.anim, 3, X, Y - lift * 0.85, k * 0.95);
         drawSprite(atlas, anim, (f + 3) % (tm.moving ? 6 : 2), sx(ends[1][0]), gy(ends[1][0], ends[1][1]), k);
       } });
     }
     st().wounded = lying; st().stretcherTeams = teams;
+  }
+  // Canvas between two poles, laid over the four corners q: a picture on the graphics chip, by hand elsewhere.
+  const stretcherPics = new Map();
+  function layStretcher(q) {
+    const thick = Math.max(1, 1.6 * z()), ux = q[1][0] - q[0][0], uy = q[1][1] - q[0][1], vx = q[3][0] - q[0][0], vy = q[3][1] - q[0][1], long = Math.hypot(ux, uy), wide = Math.abs(ux * vy - uy * vx) / (long || 1);
+    if (glFrame.mode === 'scene' && !glFrame.hand && glFrame.scene.lay && wide > .5) {
+      // How thick a pole is beside the width between them, in sixteenths: the picture is as wide as the canvas and both poles.
+      const part = Math.min(16, Math.max(1, Math.round(thick / wide * 16))), H = 16 + part; let c = stretcherPics.get(part);
+      if (!c) { c = document.createElement('canvas'); c.width = 64; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#d9d1ba'; g.fillRect(0, 0, 64, H); g.fillStyle = '#5a4026'; g.fillRect(0, 0, 64, part); g.fillRect(0, 16, 64, part); stretcherPics.set(part, c); }
+      const k = part / 32, h = 1 + part / 16;
+      glFrame.scene.lay(q[0][0], q[0][1], ux, uy, vx, vy); try { if (glSprite(c, [q[0][0], q[0][1] - k, 1, h])) return; } finally { glFrame.scene.lean(null); }
+    }
+    gpu?.end();
+    ctx.fillStyle = '#d9d1ba'; ctx.beginPath(); ctx.moveTo(...q[0]); for (const pt of q.slice(1)) ctx.lineTo(...pt); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#5a4026'; ctx.lineWidth = thick; ctx.beginPath(); ctx.moveTo(...q[0]); ctx.lineTo(...q[1]); ctx.moveTo(...q[3]); ctx.lineTo(...q[2]); ctx.stroke();
   }
   // ---- the ammunition carts (army-supply-v1, supply-art-v1) ----
   function supplyDrawables(list, t, k) {

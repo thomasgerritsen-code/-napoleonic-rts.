@@ -728,7 +728,9 @@ test('iso view: flank and rear blows hurt more, tirailleurs spread out, round sh
     for (let k = 0; k < 8; k++) window.__RTS_DEBUG__.tick(1);
     const skFront = sum(0);
     const charge = () => { const s = createUnit('britain', 'cavalry', man.x + 10, man.y), h = man.hp; fire(s, man); s.dead = true; const d = h - man.hp; man.hp = 100; return d; };
-    const horseOpen = charge(); D.toggleSkirmish([a]); const horseClosed = charge();
+    // One blow is a matter of luck: a dozen of each.
+    const charges = () => { let d = 0; for (let i = 0; i < 12; i++) d += charge(); return d; };
+    const horseOpen = charges(); D.toggleSkirmish([a]); const horseClosed = charges();
     // Round shot falling on a revetted trench.
     const b = mk(1500, 1300); arrangeFacingRegimentV146(b, 1560, 1300, 'line', Math.PI / 2); O.toggleDefend([b]);
     for (let k = 0; k < 45; k++) window.__RTS_DEBUG__.tick(1);

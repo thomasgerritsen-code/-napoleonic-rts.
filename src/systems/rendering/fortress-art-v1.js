@@ -65,7 +65,7 @@
       const q = burns > .02 && lit.where[name], glow = !q ? null : () => { const at = [q[0], q[1], q[2], q[3], x + q[4] * k, y + q[5] * k, q[2] * 2 * k, q[3] * 2 * k]; v.lamp(burns, lit.image, at); L.add(lit.image, at, burns); };
       // A house of the yard that is held or burnt out: the view adds to it (strongpoint-v1).
       const more = sheet === 'yard' && house?.(f, name.slice(0, -2), set.sheets[sheet], p);
-      if (more) { out.push({ gpu: !more.held, y: f.y + key, draw: () => { more.ruin ? paint(more.ruin, 0, 0, sw, sh, X, Y, sw * k, sh * k) : paint(set.sheets[sheet], sx, sy, sw, sh, X, Y, sw * k, sh * k); if (!more.ruin) glow?.(); more.after?.(); } }); return; }
+      if (more) { out.push({ gpu: true, y: f.y + key, draw: () => { more.ruin ? paint(more.ruin, 0, 0, sw, sh, X, Y, sw * k, sh * k) : paint(set.sheets[sheet], sx, sy, sw, sh, X, Y, sw * k, sh * k); if (!more.ruin) glow?.(); more.after?.(); } }); return; }
       out.push({ gpu: true, y: f.y + key, draw: () => { paint(set.sheets[sheet], sx, sy, sw, sh, X, Y, sw * k, sh * k); glow?.(); } });
     };
     for (let i = 0; i < f.pieces.length; i++) for (const name of shown(f, i, gate)) add(name);
